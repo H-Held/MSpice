@@ -1,0 +1,19 @@
+* all features in one deck: includes, subcircuits, models, directives, notes
+.param r0=1k
+.subckt S a b params: g=2
+.param gg={g*2}
+R1 a b {r0*gg}
+.model DM D(is=1f)
+.ends
+.subckt S a b
+R2 a b 1
+.ends T
+X1 n1 n2 S g=3
+X2 n2 n3 S
+D1 n1 0 DM
+K1 L1 L2 0.9
+L1 n1 0 1m
+L2 n3 0 1m
+.model SW SW(vt=1 vh=0.1)
+S1 n1 0 n3 0 SW on
+.end

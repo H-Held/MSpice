@@ -44,9 +44,32 @@ struct Parser<'s> {
     src: &'s str,
     toks: Vec<Token>,
     at: usize,
+    /// Nesting of the recursive productions (parentheses, arguments, unary signs).
+    depth: usize,
 }
 
+/// Maximum nesting of parentheses, arguments and unary signs, and maximum depth of the
+/// tree. Deeper input is an error: the recursive stages (parser, resolve, fold, compile)
+/// would otherwise exhaust the thread stack. The C++ reference overflows its stack on
+/// comparable input.
+const MAX_DEPTH: usize = 256;
+
 impl<'s> Parser<'s> {
+    /// Enter one level of nesting; the caller calls [`Parser::leave`] afterwards.
+    fn enter(&mut self) -> Result<(), ExprError> {
+        if self.depth >= MAX_DEPTH {
+            return self.fail(&format!(
+                "expression nested too deeply (depth > {MAX_DEPTH})"
+            ));
+        }
+        self.depth += 1;
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.depth -= 1;
+    }
+
     /// Error with the position of the current token (as the C++ reference).
     fn fail<T>(&self, msg: &str) -> Result<T, ExprError> {
         let pos = self.toks.get(self.at).map_or(self.src.len(), |t| t.pos);
@@ -73,6 +96,7 @@ impl<'s> Parser<'s> {
             src,
             toks: Vec::new(),
             at: 0,
+            depth: 0,
         };
         let s = src.as_bytes();
         let mut i = 0;
@@ -97,7 +121,12 @@ impl<'s> Parser<'s> {
                 }
                 t.kind = Tok::Num;
                 t.text = src[i..j].to_owned();
-                t.value = scaled_value(&src[i..i + m], &src[i + m..j]);
+                let Some(value) = scaled_value(&src[i..i + m], &src[i + m..j]) else {
+                    p.at = p.toks.len();
+                    p.toks.push(t.clone());
+                    return p.fail(&format!("number out of range '{}'", t.text));
+                };
+                t.value = value;
                 p.toks.push(t);
                 i = j;
                 continue;
@@ -197,6 +226,13 @@ impl<'s> Parser<'s> {
     }
 
     fn ternary(&mut self) -> Result<ExprPtr, ExprError> {
+        self.enter()?;
+        let r = self.ternary_body();
+        self.leave();
+        r
+    }
+
+    fn ternary_body(&mut self) -> Result<ExprPtr, ExprError> {
         let c = self.logic_or()?;
         if self.peek().kind == Tok::Question {
             self.advance();
@@ -266,7 +302,10 @@ impl<'s> Parser<'s> {
     fn unary(&mut self) -> Result<ExprPtr, ExprError> {
         for op in ["-", "+", "!"] {
             if self.accept_op(op) {
-                return Ok(node(ExprKind::Unary(op_static(op)), vec![self.unary()?]));
+                self.enter()?;
+                let operand = self.unary();
+                self.leave();
+                return Ok(node(ExprKind::Unary(op_static(op)), vec![operand?]));
             }
         }
         self.power()
@@ -285,10 +324,10 @@ impl<'s> Parser<'s> {
     fn power_operand(&mut self) -> Result<ExprPtr, ExprError> {
         for op in ["-", "+"] {
             if self.accept_op(op) {
-                return Ok(node(
-                    ExprKind::Unary(op_static(op)),
-                    vec![self.power_operand()?],
-                ));
+                self.enter()?;
+                let operand = self.power_operand();
+                self.leave();
+                return Ok(node(ExprKind::Unary(op_static(op)), vec![operand?]));
             }
         }
         self.primary()
@@ -400,11 +439,30 @@ pub fn parse_expression(text: &str) -> Result<ExprPtr, ExprError> {
         src: t,
         toks,
         at: 0,
+        depth: 0,
     };
     let e = p.ternary()?;
     if p.peek().kind != Tok::End {
         let found = p.peek().text.clone();
         return p.fail(&format!("unexpected character '{found}'"));
     }
+    // Left-associative chains (`1+1+...`) nest the tree without nesting the parser.
+    if tree_deeper_than(&e, MAX_DEPTH) {
+        return Err(ExprError::new(format!(
+            "expression nested too deeply (depth > {MAX_DEPTH})"
+        )));
+    }
     Ok(e)
+}
+
+/// True when the tree below `root` is deeper than `max` levels (iterative walk).
+fn tree_deeper_than(root: &ExprPtr, max: usize) -> bool {
+    let mut stack: Vec<(&ExprPtr, usize)> = vec![(root, 1)];
+    while let Some((n, depth)) = stack.pop() {
+        if depth > max {
+            return true;
+        }
+        stack.extend(n.args.iter().map(|a| (a, depth + 1)));
+    }
+    false
 }

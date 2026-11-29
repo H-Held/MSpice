@@ -424,6 +424,13 @@ impl Compiler {
             ExprKind::Call(name) => {
                 let f = find_func(name)
                     .ok_or_else(|| ExprError::new(format!("unknown function '{name}'")))?;
+                if e.args.len() != f.arity {
+                    return Err(ExprError::new(format!(
+                        "function '{name}' expects {} argument(s), got {}",
+                        f.arity,
+                        e.args.len()
+                    )));
+                }
                 if matches!(f.op, OpCode::Step | OpCode::Uramp) {
                     self.breakpoint_from(&e.args[0]);
                 }

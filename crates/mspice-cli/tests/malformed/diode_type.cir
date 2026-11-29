@@ -1,0 +1,7 @@
+t
+V1 a 0 1
+R1 a 0 1k
+D1 a 0 dm
+.model dm npn
+.tran 1u 1m
+.end

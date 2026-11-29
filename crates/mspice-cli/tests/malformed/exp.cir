@@ -1,0 +1,5 @@
+t
+V1 a 0 exp(0 1 0 1n)
+R1 a 0 1k
+.tran 1u 1m
+.end

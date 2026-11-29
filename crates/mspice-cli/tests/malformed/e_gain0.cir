@@ -1,0 +1,7 @@
+t
+V1 a 0 1
+R1 a 0 1k
+E1 b 0 a 0 0
+R2 b 0 1k
+.tran 1u 1m
+.end

@@ -1,0 +1,6 @@
+t
+V1 a 0 1
+R1 a 0 1k
+.tran 1u 1m
+C1 a 0 -1u
+.end

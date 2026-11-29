@@ -1,0 +1,7 @@
+t
+V1 a 0 1
+R1 a 0 1k
+M1 a a 0 0 nm w=1u l=0
+.model nm nmos level=2
+.tran 1u 1m
+.end

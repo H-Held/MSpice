@@ -38,22 +38,34 @@ build/golden-gen/golden_gen.exe engine-golden/cases          # all cases
 # CLI goldens (needs the C++ mspice binary, built from engine/ with MSPICE_BUILD_TESTS=ON):
 cmake -S engine -B build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/engine --target mspice_cli
-for f in engine/tests/cli/*.cir engine/tests/spice/basic.cir; do
-  n=$(basename "$f" .cir)
-  build/engine/mspice.exe run "$f" > engine-golden/cli/$n.csv 2> engine-golden/cli/$n.stderr
-  echo $? > engine-golden/cli/$n.exit
+# Each netlist runs from its own directory with the basename on the command line (the paths
+# in the messages are therefore basenames), output text normalised from CRLF to LF:
+G=$PWD/engine-golden/cli
+for d in engine/tests/cli engine/tests/spice; do
+  for f in $d/*.cir; do
+    case "$f" in *.cir) ;; *) continue ;; esac
+    n=$(basename "$f" .cir)
+    (cd "$d" && build/engine/mspice.exe run "$n.cir" > "$G/$n.csv" 2> "$G/$n.stderr"; echo $? > "$G/$n.exit")
+  done
 done
+for f in engine-golden/cli/*.csv engine-golden/cli/*.stderr; do tr -d '\r' < "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
 ```
 
-Run `cli/` from the repository root as above; the netlist paths printed in the messages are
-the paths given on the command line.
+The CLI goldens are the stdout (`.csv`), standard error (`.stderr`) and exit code (`.exit`)
+of `mspice run <netlist>` for `engine/tests/cli/*.cir` and `engine/tests/spice/basic.cir`.
+The C++ tool writes CRLF on Windows (text-mode streams); the goldens store LF. A golden with a
+non-zero exit code has no CSV content.
 
 ## Known issues recorded in the golden data
 
-- `cli/basic.exit` is `1`: `engine/tests/spice/basic.cir` line 34 uses the placeholder
-  `@inc@`, which needs a path variable the CLI does not set. This is the known missing fixture
-  behind the failing ctest `spice_netlist_basic` (not related to the core). The Rust side must
-  keep this error text until the fixture is fixed upstream.
+- `cli/basic.exit` is `1`. `engine/tests/spice/basic.cir` line 34 uses the placeholder
+  `@INC@`, whose path variable the CLI does not set (`ReadOptions::path_vars` is empty in
+  `mspice run`). The `.lib "lib.lib"` fixture (`engine/tests/spice/lib.lib`) now exists and no
+  longer fails; the remaining errors are the placeholder ones and the features the import
+  rejects (coupled inductors, JFET, `.subckt` parameters). The Rust side must keep this text.
+- The include message contains the platform path separator (`@INC@\part.inc` on Windows, which
+  the C++ tool printed); a Linux run prints `@INC@/part.inc`. The Rust comparison on Windows
+  must match the Windows text.
 
 ## Tolerance for comparison
 

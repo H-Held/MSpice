@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! Differential test of the Rust `mspice` against the C++ `mspice` binary.
+//!
+//! Ignored by default. Run with the C++ binary in the environment variable `MSPICE_CPP`:
+//!
+//! ```text
+//! MSPICE_CPP=/path/to/engine/mspice.exe cargo test -p mspice-cli --test differential -- --ignored
+//! ```
+//!
+//! Inputs: every `.cir` file of the repository and the malformed netlists of
+//! `tests/malformed`, each in `run` (adaptive) and `run --fixed-step`. Every case runs in the
+//! netlist's directory with the basename on the command line (the convention of the golden
+//! files). The C++ tool writes CRLF on Windows; its output is compared after CRLF is turned into
+//! LF. Standard output, standard error and exit code must be identical.
+
+mod support;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use support::MALFORMED;
+
+/// Inputs on which the C++ tool does not finish: `std::stod` throws `std::out_of_range`
+/// for `1e400`, the exception is not caught and the process terminates (exit 127). The Rust
+/// tool reports `invalid number`; the case is checked on its own, not compared.
+const CPP_ABORTS: [&str; 1] = ["huge_number.cir"];
+
+/// Every `.cir` file under `dir`, recursively, skipping build and VCS directories.
+fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let p = e.path();
+        let name = e.file_name().to_string_lossy().into_owned();
+        if p.is_dir() {
+            if !name.starts_with('.') && !name.starts_with("target") && name != "build" {
+                collect(&p, out);
+            }
+        } else if p.extension().is_some_and(|x| x == "cir") {
+            out.push(p);
+        }
+    }
+}
+
+/// Output of one tool run: exit code, standard output and standard error with LF endings.
+#[derive(Debug, PartialEq, Eq)]
+struct Output {
+    code: i32,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+}
+
+fn lf(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut k = 0;
+    while k < bytes.len() {
+        if bytes[k] == b'\r' && bytes.get(k + 1) == Some(&b'\n') {
+            k += 1;
+            continue;
+        }
+        out.push(bytes[k]);
+        k += 1;
+    }
+    out
+}
+
+/// `Some(lossy)` when the outputs are equal, or equal after lossy UTF-8 decoding of the C++
+/// output (`lossy` true; only for outputs that are not valid UTF-8). `None` when they differ.
+///
+/// The C++ tool prints the raw bytes of a netlist line in its messages, the Rust netlist
+/// reader keeps text as `String` and writes U+FFFD for each invalid byte. Only this case is
+/// compared that way (see `binary_bytes.cir`).
+fn lossy_equal(want: &Output, got: &Output) -> Option<bool> {
+    if want == got {
+        return Some(false);
+    }
+    if want.code != got.code {
+        return None;
+    }
+    let text = |b: &[u8]| String::from_utf8(b.to_vec()).is_err();
+    if !(text(&want.stdout) || text(&want.stderr)) {
+        return None;
+    }
+    let same = String::from_utf8_lossy(&want.stdout) == String::from_utf8_lossy(&got.stdout)
+        && String::from_utf8_lossy(&want.stderr) == String::from_utf8_lossy(&got.stderr);
+    same.then_some(true)
+}
+
+fn run_tool(tool: &Path, dir: &Path, args: &[&str]) -> Output {
+    let out = Command::new(tool)
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap_or_else(|e| panic!("cannot run {}: {e}", tool.display()));
+    Output {
+        code: out.status.code().unwrap_or(-1),
+        stdout: lf(&out.stdout),
+        stderr: lf(&out.stderr),
+    }
+}
+
+#[test]
+#[ignore = "needs the C++ mspice binary in MSPICE_CPP"]
+fn rust_cli_matches_cpp_cli_on_all_netlists() {
+    let cpp = std::env::var_os("MSPICE_CPP").expect("set MSPICE_CPP to the C++ mspice binary");
+    let cpp = PathBuf::from(cpp);
+    let rust = PathBuf::from(env!("CARGO_BIN_EXE_mspice"));
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    collect(&root, &mut files);
+    files.sort();
+    files.dedup();
+    assert!(
+        files.len() >= 30,
+        "expected the repository netlists, found {}",
+        files.len()
+    );
+
+    let mut cases = 0;
+    let mut differences = Vec::new();
+    let mut lossy_cases = Vec::new();
+    for file in &files {
+        let dir = file.parent().expect("netlist directory");
+        let name = file
+            .file_name()
+            .expect("file name")
+            .to_string_lossy()
+            .into_owned();
+        if CPP_ABORTS.contains(&name.as_str()) {
+            continue;
+        }
+        for args in [
+            vec!["run", name.as_str()],
+            vec!["run", name.as_str(), "--fixed-step"],
+        ] {
+            cases += 1;
+            let want = run_tool(&cpp, dir, &args);
+            let got = run_tool(&rust, dir, &args);
+            if let Some(lossy) = lossy_equal(&want, &got) {
+                if lossy {
+                    lossy_cases.push(format!("{} {:?}", file.display(), args));
+                }
+                continue;
+            }
+            if want != got {
+                differences.push(format!(
+                    "{} {:?}:\n  C++:  exit {} stderr {:?} stdout {} bytes\n  Rust: exit {} stderr {:?} stdout {} bytes",
+                    file.display(),
+                    args,
+                    want.code,
+                    String::from_utf8_lossy(&want.stderr),
+                    want.stdout.len(),
+                    got.code,
+                    String::from_utf8_lossy(&got.stderr),
+                    got.stdout.len(),
+                ));
+            }
+        }
+    }
+    println!(
+        "differential: {cases} cases, {} differences, {} compared after lossy UTF-8 decoding: {lossy_cases:?}",
+        differences.len(),
+        lossy_cases.len()
+    );
+    assert!(
+        lossy_cases.iter().all(|c| c.contains("binary_bytes.cir")),
+        "only the documented non-UTF-8 input may use the lossy comparison: {lossy_cases:?}"
+    );
+    assert!(
+        differences.is_empty(),
+        "differences:\n{}",
+        differences.join("\n")
+    );
+}
+
+#[test]
+#[ignore = "needs the C++ mspice binary in MSPICE_CPP"]
+fn known_cpp_abort_is_reported_as_an_error_by_rust() {
+    let rust = PathBuf::from(env!("CARGO_BIN_EXE_mspice"));
+    let out = run_tool(&rust, Path::new(MALFORMED), &["run", "huge_number.cir"]);
+    assert_eq!(out.code, 1);
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr),
+        "huge_number.cir:3: error: r1: invalid number '1e400'\n"
+    );
+}

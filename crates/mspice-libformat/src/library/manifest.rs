@@ -9,7 +9,7 @@ use crate::diag::{Diagnostics, Loc};
 use crate::part::{check_part_file, PartInfo};
 use crate::paths::{canonical_key, fs_join, join_display, parent_dir, parent_display};
 use crate::toml::{self, Node, Table};
-use crate::util::{is_library_name, parse_semver, parse_version_req, read_text, version_satisfies};
+use crate::util::{is_library_name, parse_semver, parse_version_req, version_satisfies};
 
 use super::glob::{glob_files, has_wildcards};
 use super::{Dependency, Library, LibrarySet, Override};
@@ -39,9 +39,9 @@ impl LibrarySet {
         self.by_key.insert(key.clone(), idx);
         let dir_display = parent_display(display);
 
-        let text = read_text(Path::new(manifest_path));
+        let bytes = std::fs::read(Path::new(manifest_path)).ok();
         self.files += 1;
-        let Some(text) = text else {
+        let Some(bytes) = bytes else {
             let mut ctx = Ctx::new(diags, display);
             ctx.report1(
                 "E0002",
@@ -51,8 +51,9 @@ impl LibrarySet {
             );
             return idx;
         };
+        let text = String::from_utf8_lossy(&bytes).into_owned();
         diags.add_source(display, &text);
-        let root = match toml::parse(&text) {
+        let root = match toml::parse_bytes(&bytes) {
             Ok(r) => r,
             Err(e) => {
                 let mut ctx = Ctx::new(diags, display);

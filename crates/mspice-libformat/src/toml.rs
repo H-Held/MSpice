@@ -328,7 +328,22 @@ pub fn parse(text: &str) -> Result<Table, ParseError> {
             Ok(root)
         }
         Err(e) => {
-            let offset = e.span().map_or(0, |r| r.start);
+            let mut offset = e.span().map_or(0, |r| r.start);
+            // An invalid escape is reported at its backslash.
+            if e.message().starts_with("invalid escape")
+                || e.message().starts_with("invalid unicode")
+            {
+                if let Some(i) = text[..offset.min(text.len())].rfind('\\') {
+                    offset = i;
+                }
+            }
+            // At the end of the file, report the end of the last line instead.
+            if offset >= text.len() {
+                offset = text.len();
+                while offset > 0 && matches!(text.as_bytes()[offset - 1], b'\n' | b'\r') {
+                    offset -= 1;
+                }
+            }
             let message = syntax_message(e.message(), text, offset);
             Err(ParseError {
                 message,
@@ -338,9 +353,9 @@ pub fn parse(text: &str) -> Result<Table, ParseError> {
     }
 }
 
-/// The reference tool reports syntax errors with the wording of toml++.
-/// The common cases are reproduced; other errors keep the wording of
-/// `toml_edit`.
+/// The message of a syntax error. An unterminated string at a line break keeps
+/// the wording of the reference tool (it is pinned by an existing fixture);
+/// all other messages are rewritten by [`describe`].
 fn syntax_message(message: &str, text: &str, offset: usize) -> String {
     let at_control = text
         .get(offset..)
@@ -351,5 +366,195 @@ fn syntax_message(message: &str, text: &str, offset: usize) -> String {
                 (U+0009) are explicitly prohibited"
             .to_string();
     }
-    format!("TOML syntax error: {}", message.replace('\n', "; "))
+    format!("TOML syntax error: {}", describe(message, text, offset))
+}
+
+/// What is at the error position, in words a reader understands.
+fn found_at(text: &str, offset: usize) -> String {
+    match text.get(offset..).and_then(|s| s.chars().next()) {
+        None => "the end of the file".to_string(),
+        Some('\n') | Some('\r') => "the end of the line".to_string(),
+        Some(c) if (c as u32) < 0x20 || c as u32 == 0x7f => {
+            format!("the control character U+{:04X}", c as u32)
+        }
+        Some(c) => format!("`{c}`"),
+    }
+}
+
+/// The text of the line that contains `offset`, without the line break.
+fn line_at(text: &str, offset: usize) -> &str {
+    let start = text[..offset.min(text.len())]
+        .rfind('\n')
+        .map_or(0, |i| i + 1);
+    let end = text[start..].find('\n').map_or(text.len(), |i| start + i);
+    text[start..end].trim_end_matches('\r')
+}
+
+/// The last non-blank character before `offset` on the same line.
+fn previous_char(text: &str, offset: usize) -> Option<char> {
+    let before = &text[..offset.min(text.len())];
+    before.trim_end_matches([' ', '\t']).chars().next_back()
+}
+
+/// A short, precise description of a syntax error. `message` is the first
+/// line of the `toml_edit` message, which names the construct that failed.
+fn describe(message: &str, text: &str, offset: usize) -> String {
+    let first = message.lines().next().unwrap_or("").trim();
+    let found = found_at(text, offset);
+    let line = line_at(text, offset).trim();
+    let at_eol = matches!(
+        text.get(offset..).and_then(|s| s.chars().next()),
+        None | Some('\n') | Some('\r')
+    );
+    let prev = previous_char(text, offset);
+
+    if first.starts_with("invalid basic string") || first.starts_with("invalid literal string") {
+        if matches!(text.get(offset..), None | Some("")) {
+            return "the string is not closed: add the closing quote".to_string();
+        }
+        if at_eol {
+            return "the string is not closed on this line: add the closing quote before the end of the line"
+                .to_string();
+        }
+        return format!("{found} is not allowed inside a string");
+    }
+    if first.starts_with("invalid escape sequence") {
+        // `offset` is the backslash of the escape (see `parse`).
+        let escape = text.get(offset + 1..).and_then(|s| s.chars().next());
+        let shown = escape.map_or_else(|| found.clone(), |c| format!("`\\{c}`"));
+        return format!(
+            "unknown escape sequence {shown} in a string; valid escapes are \\b \\t \\n \\f \\r \\\" \\\\ \\uXXXX \\UXXXXXXXX"
+        );
+    }
+    if first.starts_with("invalid unicode 4-digit") {
+        return "invalid \\u escape: expected 4 hexadecimal digits after \\u".to_string();
+    }
+    if first.starts_with("invalid unicode 8-digit") {
+        return "invalid \\U escape: expected 8 hexadecimal digits after \\U".to_string();
+    }
+    if first.starts_with("duplicate key") {
+        let key = first.split('`').nth(1).unwrap_or("");
+        return format!(
+            "key `{key}` is defined more than once in this table: each key may be set only once"
+        );
+    }
+    if first.starts_with("invalid table header") && message.contains("duplicate key") {
+        return format!(
+            "table `{line}` is defined more than once: each table header may be used only once"
+        );
+    }
+    if first.starts_with("invalid table header") && message.contains("expected `.`, `]`") {
+        return format!(
+            "the table header is not closed: expected `]` after the table name, found {found}"
+        );
+    }
+    if first.starts_with("invalid table header") {
+        return format!(
+            "{found} is not allowed after the table header `{line}`: only a comment may follow it"
+        );
+    }
+    if first.starts_with("invalid key") {
+        if line.starts_with('[') && line.get(1..).is_some_and(|r| r.starts_with(']')) {
+            return "the table name is empty: write a name between the brackets, for example [name]".to_string();
+        }
+        if found == "`=`" {
+            return "a line must start with a key, but this line starts with `=`".to_string();
+        }
+        return format!(
+            "invalid key, found {found}: keys may contain only letters, digits, `_` and `-`; quote other keys"
+        );
+    }
+    if first.starts_with("expected `.`, `=`") {
+        return format!("expected `=` after the key, found {found}");
+    }
+    if first.starts_with("invalid array") {
+        if at_eol {
+            return format!("the array is not closed: expected `]`, found {found}");
+        }
+        return format!("expected `,` or `]` between array values, found {found}");
+    }
+    if first.starts_with("invalid inline table") {
+        let rest = text.get(offset..).unwrap_or("");
+        let trailing =
+            rest.starts_with(',') && rest[1..].trim_start_matches([' ', '\t']).starts_with('}');
+        if prev == Some(',') || trailing {
+            return "a trailing comma is not allowed in an inline table: remove the `,` before `}`"
+                .to_string();
+        }
+        if at_eol {
+            return "the inline table is not closed: expected `}` on the same line".to_string();
+        }
+        return format!("expected `,` or `}}` in the inline table, found {found}");
+    }
+    if first.starts_with("invalid floating-point") || first.starts_with("invalid integer") {
+        if prev == Some('.') {
+            return "invalid number: a decimal point must be followed by digits".to_string();
+        }
+        return format!("invalid number, found {found}");
+    }
+    if first.starts_with("invalid date") || first.starts_with("invalid time") {
+        return "invalid date or time: a value is out of range (month 01-12, day 01-31, hour 00-23, \
+                minute and second 00-59)"
+            .to_string();
+    }
+    if first.starts_with("invalid string") || first.starts_with("invalid value") {
+        if at_eol && prev == Some('=') {
+            return "missing value after `=`: write a value such as \"text\", 1, true or [1, 2]"
+                .to_string();
+        }
+        let word: String = text[offset.min(text.len())..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric())
+            .collect();
+        if !word.is_empty() {
+            let hint = match crate::util::suggest(&word, &["true", "false"]) {
+                s if !s.is_empty() => format!("; did you mean `{s}`?"),
+                _ => String::new(),
+            };
+            return format!(
+                "invalid value `{word}`: a value must be a string (\"...\"), a number, true or false, a date, an array or an inline table{hint}"
+            );
+        }
+        return format!(
+            "invalid value, found {found}: a value must be a string (\"...\"), a number, true or false, a date, an array or an inline table"
+        );
+    }
+    if first.starts_with("expected newline") {
+        let c = text.get(offset..).and_then(|s| s.chars().next());
+        if c.is_some_and(|c| c.is_ascii_digit()) && prev == Some('0') {
+            return "leading zeros are not allowed in numbers: remove them".to_string();
+        }
+        return format!(
+            "{found} is not allowed after the value: a value must be followed by the end of the line or a comment"
+        );
+    }
+    if first.is_empty() {
+        if prev == Some('=') {
+            return "missing value after `=`: write a value such as \"text\", 1, true or [1, 2]"
+                .to_string();
+        }
+        return "unexpected end of the file".to_string();
+    }
+    first.to_string()
+}
+
+/// Parses TOML given as bytes. Invalid UTF-8 is reported at the first bad
+/// byte, with its line and column.
+pub fn parse_bytes(bytes: &[u8]) -> Result<Table, ParseError> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => parse(text),
+        Err(e) => {
+            let valid = &bytes[..e.valid_up_to()];
+            let prefix = std::str::from_utf8(valid).unwrap_or("");
+            let line = prefix.matches('\n').count() + 1;
+            let col = prefix.rsplit('\n').next().map_or(0, |s| s.chars().count()) + 1;
+            let byte = bytes.get(e.valid_up_to()).copied().unwrap_or(0);
+            Err(ParseError {
+                message: format!(
+                    "TOML syntax error: the file is not valid UTF-8: byte 0x{byte:02X} is not part of a UTF-8 character; save TOML files as UTF-8"
+                ),
+                pos: Pos { line, col },
+            })
+        }
+    }
 }

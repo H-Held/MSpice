@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+# Copyright 2026 The MSpice Authors
+[workspace]
+resolver = "2"
+members = [
+    "crates/mspice-core",
+    "crates/mspice-spice",
+    "crates/mspice-cli",
+    "crates/mspice-libformat",
+    "crates/mspice-libcheck",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-Apache-2.0-with-Commons-Clause"
+authors = ["The MSpice Authors"]
+publish = false
+rust-version = "1.80"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
+[profile.release]
+debug = 1

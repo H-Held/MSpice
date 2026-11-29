@@ -874,3 +874,34 @@ fn node_names_register_on_first_use() {
     assert_eq!(c.node("a"), a, "same name, same node");
     assert_ne!(c.node("b"), a);
 }
+
+#[test]
+fn waveform_queries_past_the_end_are_defined() {
+    // Negative queries: beyond the last trace vertex there is no further event, and the
+    // value holds the last level; a sine has no event after its delay.
+    let w = Waveform {
+        trace: vec![
+            WavePoint {
+                time: 0.0,
+                volts: 0.0,
+            },
+            WavePoint {
+                time: 1.0,
+                volts: 2.0,
+            },
+        ],
+        ..Waveform::default()
+    };
+    assert!(w.next_event(1.0).is_infinite());
+    assert_eq!(w.at(5.0), 2.0);
+    assert_eq!(w.at(-1.0), 0.0);
+    let sine = Waveform {
+        sine: true,
+        high: 1.0,
+        freq: 1.0,
+        delay: 0.5,
+        ..Waveform::default()
+    };
+    assert!(sine.next_event(1.0).is_infinite());
+    assert_eq!(sine.next_event(0.0), 0.5);
+}

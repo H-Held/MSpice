@@ -29,7 +29,8 @@ fn json_string(s: &str) -> String {
 }
 
 /// Number for JSON with round-trip precision (C `%.17g`); non-finite values give `null`.
-fn json_number(v: f64) -> String {
+/// Number as JSON text with round-trip precision (`null` for non-finite values).
+pub fn json_number(v: f64) -> String {
     if !v.is_finite() {
         return "null".to_string();
     }

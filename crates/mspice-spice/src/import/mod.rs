@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! Map a flattened SPICE netlist onto a [`Circuit`] and transient [`Settings`] (port of
+//! `engine/src/io/spice_import.cpp`).
+//!
+//! Supported elements: R, C, L, V, I (DC, PULSE, SIN, PWL), D, Q (NPN/PNP), M (level-1
+//! NMOS/PMOS), S (voltage-controlled switch), B (V= or I= expression), E and G (linear gain
+//! or value expression). Supported directives: `.tran`, `.options` (reltol, abstol, method),
+//! `.ic`. Everything else is rejected with an [`ImportError`] that names file, line and
+//! element: unsupported input is never dropped silently. Nets without any DC path to ground
+//! are reported by name before the run, instead of a singular matrix.
+//!
+//! ```
+//! use mspice_spice::import::{build_simulation, ImportOptions};
+//! use mspice_spice::netlist::{flatten, read_spice_text, FlattenOptions, ReadOptions};
+//!
+//! let deck = read_spice_text(
+//!     "rc\nV1 in 0 DC 1\nR1 in out 1k\nC1 out 0 1u\n.tran 1u 1m\n.end\n",
+//!     ".",
+//!     "rc.cir",
+//!     &ReadOptions::default(),
+//! );
+//! let flat = flatten(&deck, &FlattenOptions::default());
+//! let sim = build_simulation(&flat, &ImportOptions::default()).expect("valid netlist");
+//! assert_eq!(sim.settings.stop, 1e-3);
+//! assert!(sim.warnings.is_empty());
+//! ```
+
+mod behaviour;
+mod diagnostic;
+mod directives;
+mod elements;
+mod nets;
+mod sources;
+mod values;
+
+use mspice_core::sim::circuit::{Circuit, Settings};
+
+use crate::netlist::FlatNetlist;
+
+pub(crate) use diagnostic::Result;
+pub use diagnostic::{Diagnostic, ImportError};
+use directives::Tran;
+use nets::NetGraph;
+
+/// Options of [`build_simulation`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImportOptions {
+    /// Adaptive time steps (default). `false`: fixed steps of the `.tran` maximum step.
+    pub adaptive: bool,
+}
+
+impl Default for ImportOptions {
+    fn default() -> Self {
+        Self { adaptive: true }
+    }
+}
+
+/// Circuit plus settings ready for [`Circuit::run`].
+pub struct Simulation {
+    /// The mapped circuit.
+    pub circuit: Circuit,
+    /// Transient settings from `.tran` and `.options`.
+    pub settings: Settings,
+    /// `.tran` tstart: earlier samples are not reported.
+    pub start: f64,
+    /// Non-fatal notes (e.g. an ignored AC specification).
+    pub warnings: Vec<Diagnostic>,
+}
+
+/// Map a flattened netlist onto a circuit.
+///
+/// # Errors
+/// [`ImportError`] listing every `unsupported` report entry of the netlist, or the first
+/// problem found while mapping elements and directives.
+///
+/// # Examples
+///
+/// ```
+/// use mspice_spice::import::{build_simulation, ImportOptions};
+/// use mspice_spice::netlist::{flatten, read_spice_text, FlattenOptions, ReadOptions};
+///
+/// // No .tran directive: rejected with the exact message of the C++ importer.
+/// let deck = read_spice_text("t\nR1 a 0 1k\nV1 a 0 1\n.end\n", ".", "x.cir", &ReadOptions::default());
+/// let flat = flatten(&deck, &FlattenOptions::default());
+/// let err = build_simulation(&flat, &ImportOptions::default()).err().expect("error");
+/// assert!(err.to_string().contains("no .tran directive"));
+/// ```
+pub fn build_simulation(netlist: &FlatNetlist, opt: &ImportOptions) -> Result<Simulation> {
+    Importer {
+        net: netlist,
+        opt: *opt,
+        sim: Simulation {
+            circuit: Circuit::new(),
+            settings: Settings::default(),
+            start: 0.0,
+            warnings: Vec::new(),
+        },
+        tran: Tran::default(),
+        ic: Vec::new(),
+        nets: NetGraph::default(),
+    }
+    .run()
+}
+
+/// Parser and mapper state for one netlist.
+pub(crate) struct Importer<'a> {
+    pub(super) net: &'a FlatNetlist,
+    pub(super) opt: ImportOptions,
+    pub(super) sim: Simulation,
+    pub(super) tran: Tran,
+    /// `.ic` entries: net, voltage and the location of the `.ic` line.
+    pub(super) ic: Vec<directives::InitialCondition>,
+    pub(super) nets: NetGraph,
+}
+
+impl Importer<'_> {
+    fn run(mut self) -> Result<Simulation> {
+        self.check_report()?;
+        self.directives()?;
+        let net = self.net;
+        for e in &net.elements {
+            self.element(e)?;
+            self.nets.connect(e);
+        }
+        self.nets.check_floating()?;
+        self.apply_initial_conditions()?;
+        self.sim.start = self.tran.start;
+        Ok(self.sim)
+    }
+}

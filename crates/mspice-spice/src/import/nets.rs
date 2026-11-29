@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! DC connectivity of the nets: nets without a DC path to ground are reported by name.
+
+use std::collections::BTreeMap;
+
+use super::diagnostic::{Diagnostic, ImportError, Result};
+use super::Importer;
+use crate::netlist::{FlatElement, ReportKind, SourceLoc};
+
+/// Ground names as the circuit treats them.
+pub(super) fn is_ground(n: &str) -> bool {
+    n == "0" || n == "gnd"
+}
+
+/// Union-find over the nets joined by a DC path.
+#[derive(Default)]
+pub(crate) struct NetGraph {
+    parent: BTreeMap<String, String>,
+    first_use: BTreeMap<String, SourceLoc>,
+    /// Nets in order of first use.
+    order: Vec<String>,
+}
+
+impl NetGraph {
+    /// Union-find root of net `n` (ground nets map to `"0"`).
+    fn root(&self, n: &str) -> String {
+        let mut r = if is_ground(n) {
+            "0".to_owned()
+        } else {
+            n.to_owned()
+        };
+        while let Some(p) = self.parent.get(&r) {
+            if *p == r {
+                break;
+            }
+            r = p.clone();
+        }
+        r
+    }
+
+    /// Join the nets `a` and `b`; ground stays the root of its set.
+    fn join(&mut self, a: &str, b: &str) {
+        let ra = self.root(a);
+        let rb = self.root(b);
+        if ra == rb {
+            return;
+        }
+        if rb == "0" {
+            self.parent.insert(ra, rb);
+        } else {
+            self.parent.insert(rb, ra);
+        }
+    }
+
+    /// Record the nets of `e` and the DC paths it provides. Current sources, the MOSFET
+    /// gate and the control inputs of E/G/S provide none; everything else connects its
+    /// terminals (capacitors included: the operating point is solved with them).
+    pub(super) fn connect(&mut self, e: &FlatElement) {
+        for n in &e.nodes {
+            if is_ground(n) || self.parent.contains_key(n) {
+                continue;
+            }
+            self.parent.insert(n.clone(), n.clone());
+            self.order.push(n.clone());
+            self.first_use.insert(n.clone(), e.loc.clone());
+        }
+        let nodes = &e.nodes;
+        match e.kind {
+            'i' => {}
+            // drain-source; gate and bulk carry no DC current
+            'm' if nodes.len() >= 3 => self.join(&nodes[0], &nodes[2]),
+            'q' if nodes.len() >= 3 => {
+                self.join(&nodes[0], &nodes[1]);
+                self.join(&nodes[1], &nodes[2]);
+            }
+            // Two-terminal elements and the outputs of S, E, G, B (controls are not paths).
+            _ if nodes.len() >= 2 => self.join(&nodes[0], &nodes[1]),
+            _ => {}
+        }
+    }
+
+    /// Nets without any DC path to ground make the MNA matrix singular: name them.
+    pub(super) fn check_floating(&self) -> Result<()> {
+        let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut order: Vec<String> = Vec::new();
+        for n in &self.order {
+            let r = self.root(n);
+            if r == "0" {
+                continue;
+            }
+            if !groups.contains_key(&r) {
+                order.push(r.clone());
+            }
+            groups.entry(r).or_default().push(n.clone());
+        }
+        let mut errors = Vec::new();
+        for r in &order {
+            let g = &groups[r];
+            let names = g
+                .iter()
+                .map(|n| format!("'{n}'"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let loc = &self.first_use[&g[0]];
+            let subject = if g.len() == 1 {
+                format!("node {names} has")
+            } else {
+                format!("nodes {names} have")
+            };
+            errors.push(Diagnostic::new(
+                loc,
+                format!("{subject} no DC path to ground (floating)"),
+            ));
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(ImportError::new(errors))
+        }
+    }
+
+    /// True when `net` is ground or was used by an element (valid `.ic` target).
+    pub(super) fn knows(&self, net: &str) -> bool {
+        is_ground(net) || self.parent.contains_key(net)
+    }
+}
+
+impl Importer<'_> {
+    /// Every `unsupported` report entry becomes one diagnostic; the others are warnings.
+    pub(super) fn check_report(&mut self) -> Result<()> {
+        let mut errors = Vec::new();
+        for r in &self.net.report {
+            let who = if r.element.is_empty() {
+                &r.feature
+            } else {
+                &r.element
+            };
+            let msg = if who.is_empty() {
+                r.reason.clone()
+            } else {
+                format!("{who}: {}", r.reason)
+            };
+            let d = Diagnostic {
+                file: r.file.clone(),
+                line: r.line,
+                message: msg,
+            };
+            if r.kind == ReportKind::Unsupported {
+                errors.push(d);
+            } else {
+                self.sim.warnings.push(d);
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(ImportError::new(errors))
+        }
+    }
+}

@@ -2,6 +2,7 @@
 // Copyright 2026 The MSpice Authors
 //! CSV output of `mspice run`: numbers are written with C's `%.10g`.
 
+use std::fmt::{self, Write as _};
 use std::io::{self, Write};
 
 use mspice_core::sim::circuit::SimResult;
@@ -9,8 +10,80 @@ use mspice_core::sim::circuit::SimResult;
 /// Significant digits of the CSV numbers (C `%.10g`).
 const PRECISION: i32 = 10;
 
-/// C `printf("%.10g", v)`: exponent form when the decimal exponent is below -4 or at least
-/// 10, trailing zeros removed, `inf`, `-inf`, `nan` and signed zero as in C.
+/// Stack buffer for the intermediate formatting of one number (no heap allocation).
+struct Scratch {
+    data: [u8; 64],
+    len: usize,
+}
+
+impl Scratch {
+    fn new() -> Self {
+        Self {
+            data: [0; 64],
+            len: 0,
+        }
+    }
+
+    fn as_str(&self) -> &str {
+        // Only ASCII is ever written (numbers and punctuation of `format!`).
+        std::str::from_utf8(&self.data[..self.len]).unwrap_or("")
+    }
+}
+
+impl fmt::Write for Scratch {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        let bytes = s.as_bytes();
+        let room = self.data.len() - self.len;
+        let take = bytes.len().min(room);
+        self.data[self.len..self.len + take].copy_from_slice(&bytes[..take]);
+        self.len += take;
+        Ok(())
+    }
+}
+
+/// Append C `printf("%.10g", v)` to `out`: exponent form when the decimal exponent is below
+/// -4 or at least 10, trailing zeros removed, `inf`, `-inf`, `nan` and signed zero as in C.
+pub fn push_g10(out: &mut String, v: f64) {
+    if v.is_nan() {
+        out.push_str(if v.is_sign_negative() { "-nan" } else { "nan" });
+        return;
+    }
+    if v.is_infinite() {
+        out.push_str(if v < 0.0 { "-inf" } else { "inf" });
+        return;
+    }
+    if v == 0.0 {
+        out.push_str(if v.is_sign_negative() { "-0" } else { "0" });
+        return;
+    }
+    // The exponent after rounding to PRECISION digits decides the notation.
+    let mut sci = Scratch::new();
+    // Writing to a fixed buffer cannot fail; the buffer is large enough for any f64.
+    let _ = write!(sci, "{:.*e}", (PRECISION - 1) as usize, v);
+    let text = sci.as_str();
+    let Some((mantissa, exp)) = text.split_once('e') else {
+        out.push_str(text);
+        return;
+    };
+    let x: i32 = exp.parse().unwrap_or(0);
+    if !(-4..PRECISION).contains(&x) {
+        out.push_str(strip_zeros(mantissa));
+        out.push('e');
+        out.push(if x < 0 { '-' } else { '+' });
+        let digits = x.unsigned_abs();
+        if digits < 10 {
+            out.push('0');
+        }
+        let _ = write!(out, "{digits}");
+        return;
+    }
+    let decimals = (PRECISION - 1 - x) as usize;
+    let mut fixed = Scratch::new();
+    let _ = write!(fixed, "{v:.decimals$}");
+    out.push_str(strip_zeros(fixed.as_str()));
+}
+
+/// C `printf("%.10g", v)` as a new string (see [`push_g10`]).
 ///
 /// ```
 /// use mspice_cli::format_g10;
@@ -21,35 +94,17 @@ const PRECISION: i32 = 10;
 /// ```
 #[must_use]
 pub fn format_g10(v: f64) -> String {
-    if v.is_nan() {
-        return if v.is_sign_negative() { "-nan" } else { "nan" }.to_owned();
-    }
-    if v.is_infinite() {
-        return if v < 0.0 { "-inf" } else { "inf" }.to_owned();
-    }
-    if v == 0.0 {
-        return if v.is_sign_negative() { "-0" } else { "0" }.to_owned();
-    }
-    // The exponent after rounding to PRECISION digits decides the notation.
-    let sci = format!("{:.*e}", (PRECISION - 1) as usize, v);
-    let Some((mantissa, exp)) = sci.split_once('e') else {
-        return sci;
-    };
-    let x: i32 = exp.parse().unwrap_or(0);
-    if !(-4..PRECISION).contains(&x) {
-        let sign = if x < 0 { '-' } else { '+' };
-        return format!("{}e{sign}{:02}", strip_zeros(mantissa), x.abs());
-    }
-    let decimals = (PRECISION - 1 - x) as usize;
-    strip_zeros(&format!("{v:.decimals$}"))
+    let mut s = String::new();
+    push_g10(&mut s, v);
+    s
 }
 
 /// Remove trailing zeros of a decimal fraction, and the point when nothing follows it.
-fn strip_zeros(s: &str) -> String {
+fn strip_zeros(s: &str) -> &str {
     if s.contains('.') {
-        s.trim_end_matches('0').trim_end_matches('.').to_owned()
+        s.trim_end_matches('0').trim_end_matches('.')
     } else {
-        s.to_owned()
+        s
     }
 }
 
@@ -75,14 +130,14 @@ pub fn write_csv(r: &SimResult, start: f64, out: &mut dyn Write) -> io::Result<(
             continue;
         }
         line.clear();
-        line.push_str(&format_g10(s.time));
+        push_g10(&mut line, s.time);
         for v in s.volts.iter().skip(1) {
             line.push(',');
-            line.push_str(&format_g10(*v));
+            push_g10(&mut line, *v);
         }
         for a in &s.amps {
             line.push(',');
-            line.push_str(&format_g10(*a));
+            push_g10(&mut line, *a);
         }
         line.push('\n');
         out.write_all(line.as_bytes())?;

@@ -298,6 +298,11 @@ impl Div for DoubleDouble {
     type Output = Self;
     fn div(self, b: Self) -> Self {
         let q1 = self.hi / b.hi;
+        // Zero, infinite or NaN operands: the leading quotient is the IEEE result (1/0 is
+        // infinity, as in long double; the correction terms would give NaN).
+        if !q1.is_finite() || !b.hi.is_finite() {
+            return Self::from(q1);
+        }
         let r = self - b * q1;
         let q2 = r.hi / b.hi;
         let r = r - b * q2;
@@ -540,5 +545,151 @@ mod tests {
                 .abs()
                 < 1e-31
         );
+    }
+}
+
+/// Positive and negative tests of the operations of [`DoubleDouble`] and of its [`Scalar`]
+/// functions. Accuracy is the one documented in the module header (about 30 decimal digits
+/// for the transcendental functions); special values follow IEEE 754 (no errors).
+#[cfg(test)]
+mod operation_tests {
+    use super::*;
+    use crate::dual::Scalar;
+
+    fn dd(v: f64) -> DoubleDouble {
+        DoubleDouble::from(v)
+    }
+
+    #[test]
+    fn construction_and_components() {
+        assert_eq!(DoubleDouble::default(), dd(0.0));
+        assert_eq!(dd(2.0), DoubleDouble { hi: 2.0, lo: 0.0 });
+        let x = DoubleDouble::new(1.0, 1e-20);
+        assert_eq!((x.hi, x.lo), (1.0, 1e-20));
+        assert_eq!(x.to_f64(), 1.0);
+        assert_eq!(DoubleDouble::new(0.5, 1e-30).to_f64(), 0.5);
+    }
+
+    #[test]
+    fn extra_precision_is_kept() {
+        // Positive: 1/3 keeps its correction, so 3 * (1/3) - 1 is exactly zero.
+        let third = dd(1.0) / dd(3.0);
+        assert_eq!((third * dd(3.0) - dd(1.0)).to_f64(), 0.0);
+        // Positive: the sum of three thirds is one to about 32 digits (not to 16).
+        assert!(((third + third + third) - dd(1.0)).to_f64().abs() < 1e-31);
+        // Positive: the value of 1 + 1e-20 keeps the low part.
+        let s = DoubleDouble::new(1.0, 0.0) + dd(1e-20);
+        assert_eq!(s.lo, 1e-20);
+    }
+
+    #[test]
+    fn arithmetic_with_f64_operands() {
+        assert_eq!(dd(2.0) * 3.0, 6.0);
+        assert_eq!(dd(1.0) / 4.0, 0.25);
+        assert_eq!(dd(7.0) - 2.0, 5.0);
+        assert_eq!(dd(7.0) + 2.0, 9.0);
+        assert_eq!(-dd(2.0), -2.0);
+        assert_eq!(dd(0.0) - dd(0.0), 0.0);
+    }
+
+    #[test]
+    fn comparisons() {
+        let x = DoubleDouble::new(1.0, 1e-20);
+        assert!(x > dd(1.0));
+        assert!(dd(1.0) < x);
+        assert!(x > 1.0);
+        assert!(x != dd(1.0));
+        assert_eq!(dd(1.0), 1.0);
+        // Negative: equal to a float only when the low part is zero.
+        assert!(x != 1.0);
+        assert!(!(x == 1.0));
+    }
+
+    #[test]
+    fn square_root_and_exponentials() {
+        let r = Scalar::sqrt(dd(2.0));
+        assert!((r * r - dd(2.0)).to_f64().abs() < 1e-30);
+        let e = Scalar::exp(Scalar::ln(dd(3.0)));
+        assert!((e - dd(3.0)).to_f64().abs() < 1e-29);
+        assert!((Scalar::ln(Scalar::exp(dd(1.0))) - dd(1.0)).to_f64().abs() < 1e-29);
+        let p = Scalar::pow(dd(2.0), dd(10.0));
+        assert!((p - dd(1024.0)).to_f64().abs() < 1e-28);
+        assert!((Scalar::powf(dd(9.0), 0.5) - dd(3.0)).to_f64().abs() < 1e-29);
+    }
+
+    #[test]
+    fn trigonometric_and_hyperbolic_identities() {
+        let x = dd(0.7);
+        let s = Scalar::sin(x);
+        let c = Scalar::cos(x);
+        assert!((s * s + c * c - dd(1.0)).to_f64().abs() < 1e-29);
+        let y = dd(1.3);
+        let sh = Scalar::sinh(y);
+        let ch = Scalar::cosh(y);
+        assert!((ch * ch - sh * sh - dd(1.0)).to_f64().abs() < 1e-28);
+        let t = Scalar::atan(dd(1.0)) * dd(4.0);
+        assert!(
+            (t - DoubleDouble::new(core::f64::consts::PI, 1.224_646_799_147_353_2e-16))
+                .to_f64()
+                .abs()
+                < 1e-28
+        );
+    }
+
+    #[test]
+    fn tanh_saturates() {
+        assert_eq!(Scalar::tanh(dd(0.0)), 0.0);
+        assert_eq!(Scalar::tanh(dd(50.0)), 1.0);
+        assert_eq!(Scalar::tanh(dd(-50.0)), -1.0);
+    }
+
+    #[test]
+    fn abs_min_max_clamp() {
+        assert_eq!(Scalar::abs(dd(-3.0)), 3.0);
+        assert_eq!(Scalar::min(dd(2.0), dd(-1.0)), -1.0);
+        assert_eq!(Scalar::max(dd(2.0), dd(-1.0)), 2.0);
+        assert_eq!(Scalar::clamp(dd(5.0), dd(0.0), dd(1.0)), 1.0);
+        assert_eq!(Scalar::clamp(dd(-5.0), dd(0.0), dd(1.0)), 0.0);
+    }
+
+    #[test]
+    fn floor_ceil_and_ustep() {
+        assert_eq!(Scalar::floor(dd(2.7)), 2.0);
+        assert_eq!(Scalar::ceil(dd(2.7)), 3.0);
+        assert_eq!(Scalar::ustep(dd(1.0), 0.25), 1.0);
+        // Negative: below zero the step is zero, whatever the value at zero is.
+        assert_eq!(Scalar::ustep(dd(-1.0), 0.25), 0.0);
+    }
+
+    #[test]
+    fn domain_errors_are_ieee_values() {
+        // Negative: no error is raised outside the domain of a function.
+        assert!(Scalar::sqrt(dd(-1.0)).to_f64().is_nan());
+        assert!(Scalar::ln(dd(-1.0)).to_f64().is_nan());
+        assert_eq!(Scalar::ln(dd(0.0)).to_f64(), f64::NEG_INFINITY);
+        assert_eq!(Scalar::exp(dd(800.0)).to_f64(), f64::INFINITY);
+        assert_eq!(Scalar::exp(dd(-800.0)).to_f64(), 0.0);
+        assert!(Scalar::sqrt(dd(f64::NAN)).to_f64().is_nan());
+        assert!(Scalar::tanh(dd(f64::NAN)).to_f64().is_nan());
+    }
+
+    #[test]
+    fn division_by_zero_and_infinities() {
+        // Negative: 1/0 is infinite, 0/0 and inf - inf are NaN.
+        assert_eq!((dd(1.0) / dd(0.0)).to_f64(), f64::INFINITY);
+        assert!((dd(0.0) / dd(0.0)).to_f64().is_nan());
+        assert!((dd(f64::INFINITY) - dd(f64::INFINITY)).to_f64().is_nan());
+        assert!((dd(f64::NAN) + dd(1.0)).to_f64().is_nan());
+        assert!((dd(f64::NAN) * dd(0.0)).to_f64().is_nan());
+    }
+
+    #[test]
+    fn nan_is_unordered() {
+        let nan = dd(f64::NAN);
+        assert!(nan.partial_cmp(&dd(1.0)).is_none());
+        let (lt, gt) = (nan < dd(1.0), nan > dd(1.0));
+        assert!(!lt && !gt);
+        assert!(nan != nan);
+        assert!(nan.hi.is_nan());
     }
 }

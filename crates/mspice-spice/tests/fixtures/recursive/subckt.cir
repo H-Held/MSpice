@@ -1,0 +1,6 @@
+* subckt recursion
+.subckt S a
+R1 a 0 1
+X1 a S
+.ends
+X0 q S

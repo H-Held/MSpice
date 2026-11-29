@@ -88,9 +88,23 @@ fn suffix_exponent(suf: &str) -> Option<i32> {
     })
 }
 
-/// Value of mantissa `mant` with suffix `suf`. The suffix is applied as a decimal exponent
-/// before rounding, so `5u` is exactly `5e-6` (as strtod reads it).
-pub(crate) fn scaled_value(mant: &str, suf: &str) -> f64 {
+/// Value of mantissa `mant` with suffix `suf`, or `None` when it is out of range.
+///
+/// The suffix is applied as a decimal exponent before rounding, so `5u` is exactly `5e-6`
+/// (as strtod reads it). Out of range is what the C++ reference rejects by throwing from
+/// `std::stod` (`std::out_of_range`): an overflow to infinity, or a non-zero mantissa that
+/// underflows into the subnormal range or to zero (`1e-308`, `1e-400`).
+pub(crate) fn scaled_value(mant: &str, suf: &str) -> Option<f64> {
+    let v = scaled_unchecked(mant, suf);
+    let nonzero = mant
+        .bytes()
+        .take_while(|c| !matches!(c, b'e' | b'E'))
+        .any(|c| matches!(c, b'1'..=b'9'));
+    (v.is_finite() && !(nonzero && v.abs() < f64::MIN_POSITIVE)).then_some(v)
+}
+
+/// [`scaled_value`] without the range check (overflow gives infinity, underflow zero).
+fn scaled_unchecked(mant: &str, suf: &str) -> f64 {
     let plain = || mant.parse::<f64>().unwrap_or(f64::NAN);
     let Some(ex) = suffix_exponent(suf) else {
         return plain() * suffix_scale(suf);
@@ -113,13 +127,16 @@ pub(crate) fn scaled_value(mant: &str, suf: &str) -> f64 {
 /// Parse a SPICE number with suffix (`2n`, `1meg`, `10uF`, `.5`, `1e-3`, `-2k`).
 ///
 /// Trailing letters after the scale suffix are ignored (units); any other trailing
-/// character makes the text not a number.
+/// character makes the text not a number. A number out of the double range (`1e400`,
+/// `1e-400`, subnormal results) is `None` as well.
 ///
 /// ```
 /// use mspice_spice::expr::parse_spice_number;
 /// assert_eq!(parse_spice_number("2n"), Some(2e-9));
 /// assert_eq!(parse_spice_number("10uF"), Some(10e-6));
 /// assert_eq!(parse_spice_number("1k2"), None);
+/// // Out of range (the C++ reference throws std::out_of_range here):
+/// assert_eq!(parse_spice_number("1e400"), None);
 /// ```
 pub fn parse_spice_number(text: &str) -> Option<f64> {
     let (sign, s) = match text.as_bytes().first() {
@@ -135,5 +152,5 @@ pub fn parse_spice_number(text: &str) -> Option<f64> {
     if !suf.bytes().all(|c| c.is_ascii_alphabetic()) {
         return None;
     }
-    Some(sign * scaled_value(&s[..m], suf))
+    Some(sign * scaled_value(&s[..m], suf)?)
 }

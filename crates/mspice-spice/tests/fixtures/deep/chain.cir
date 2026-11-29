@@ -1,0 +1,185 @@
+* deep subckt chain
+.subckt S1 a
+X1 a S2
+.ends
+.subckt S2 a
+X1 a S3
+.ends
+.subckt S3 a
+X1 a S4
+.ends
+.subckt S4 a
+X1 a S5
+.ends
+.subckt S5 a
+X1 a S6
+.ends
+.subckt S6 a
+X1 a S7
+.ends
+.subckt S7 a
+X1 a S8
+.ends
+.subckt S8 a
+X1 a S9
+.ends
+.subckt S9 a
+X1 a S10
+.ends
+.subckt S10 a
+X1 a S11
+.ends
+.subckt S11 a
+X1 a S12
+.ends
+.subckt S12 a
+X1 a S13
+.ends
+.subckt S13 a
+X1 a S14
+.ends
+.subckt S14 a
+X1 a S15
+.ends
+.subckt S15 a
+X1 a S16
+.ends
+.subckt S16 a
+X1 a S17
+.ends
+.subckt S17 a
+X1 a S18
+.ends
+.subckt S18 a
+X1 a S19
+.ends
+.subckt S19 a
+X1 a S20
+.ends
+.subckt S20 a
+X1 a S21
+.ends
+.subckt S21 a
+X1 a S22
+.ends
+.subckt S22 a
+X1 a S23
+.ends
+.subckt S23 a
+X1 a S24
+.ends
+.subckt S24 a
+X1 a S25
+.ends
+.subckt S25 a
+X1 a S26
+.ends
+.subckt S26 a
+X1 a S27
+.ends
+.subckt S27 a
+X1 a S28
+.ends
+.subckt S28 a
+X1 a S29
+.ends
+.subckt S29 a
+X1 a S30
+.ends
+.subckt S30 a
+X1 a S31
+.ends
+.subckt S31 a
+X1 a S32
+.ends
+.subckt S32 a
+X1 a S33
+.ends
+.subckt S33 a
+X1 a S34
+.ends
+.subckt S34 a
+X1 a S35
+.ends
+.subckt S35 a
+X1 a S36
+.ends
+.subckt S36 a
+X1 a S37
+.ends
+.subckt S37 a
+X1 a S38
+.ends
+.subckt S38 a
+X1 a S39
+.ends
+.subckt S39 a
+X1 a S40
+.ends
+.subckt S40 a
+X1 a S41
+.ends
+.subckt S41 a
+X1 a S42
+.ends
+.subckt S42 a
+X1 a S43
+.ends
+.subckt S43 a
+X1 a S44
+.ends
+.subckt S44 a
+X1 a S45
+.ends
+.subckt S45 a
+X1 a S46
+.ends
+.subckt S46 a
+X1 a S47
+.ends
+.subckt S47 a
+X1 a S48
+.ends
+.subckt S48 a
+X1 a S49
+.ends
+.subckt S49 a
+X1 a S50
+.ends
+.subckt S50 a
+X1 a S51
+.ends
+.subckt S51 a
+X1 a S52
+.ends
+.subckt S52 a
+X1 a S53
+.ends
+.subckt S53 a
+X1 a S54
+.ends
+.subckt S54 a
+X1 a S55
+.ends
+.subckt S55 a
+X1 a S56
+.ends
+.subckt S56 a
+X1 a S57
+.ends
+.subckt S57 a
+X1 a S58
+.ends
+.subckt S58 a
+X1 a S59
+.ends
+.subckt S59 a
+X1 a S60
+.ends
+.subckt S60 a
+X1 a S61
+.ends
+.subckt S61 a
+R1 a 0 1
+.ends
+X0 q S1

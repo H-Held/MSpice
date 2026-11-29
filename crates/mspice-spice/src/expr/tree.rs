@@ -75,6 +75,19 @@ pub struct ExprNode {
     pub args: Vec<ExprPtr>,
 }
 
+impl Drop for ExprNode {
+    /// Drops the subtree without recursion: a long chain (`1+1+...`) is a deep tree, and
+    /// discarding it (for example after a depth error) must not exhaust the stack.
+    fn drop(&mut self) {
+        let mut pending: Vec<ExprPtr> = std::mem::take(&mut self.args);
+        while let Some(child) = pending.pop() {
+            if let Ok(mut node) = Arc::try_unwrap(child) {
+                pending.append(&mut node.args);
+            }
+        }
+    }
+}
+
 /// Shared expression tree.
 pub type ExprPtr = Arc<ExprNode>;
 
@@ -237,8 +250,20 @@ pub(crate) fn op_of(e: &ExprNode) -> Option<OpCode> {
 /// ```
 ///
 /// # Errors
-/// Only for trees that were not resolved (unknown function).
+/// Only for trees that were not resolved: unknown function, or a wrong argument count
+/// (the same checks as [`resolve`], so that folding never evaluates a short argument list).
 pub fn fold(e: &ExprPtr) -> Result<ExprPtr, ExprError> {
+    if let ExprKind::Call(name) = &e.kind {
+        let f =
+            find_func(name).ok_or_else(|| ExprError::new(format!("unknown function '{name}'")))?;
+        if e.args.len() != f.arity {
+            return Err(ExprError::new(format!(
+                "function '{name}' expects {} argument(s), got {}",
+                f.arity,
+                e.args.len()
+            )));
+        }
+    }
     if e.args.is_empty() {
         return Ok(e.clone());
     }

@@ -485,3 +485,209 @@ mod tests {
         assert!(a < 2.0);
     }
 }
+
+/// Positive and negative tests of every operation of [`Dual`] and of [`Scalar`] for
+/// `Dual<N>` (values and gradients; formulas as in `engine/include/mspice/sim/dual.hpp`).
+#[cfg(test)]
+mod operation_tests {
+    use super::*;
+
+    fn close(a: f64, b: f64, tol: f64) -> bool {
+        (a - b).abs() <= tol * b.abs().max(1.0)
+    }
+
+    #[test]
+    fn variables_have_unit_gradients() {
+        let xs = make_variables::<3>(&[1.0, 2.0, 3.0]);
+        for (i, x) in xs.iter().enumerate() {
+            assert_eq!(x.v, (i + 1) as f64);
+            for (j, d) in x.d.iter().enumerate() {
+                assert_eq!(*d, if i == j { 1.0 } else { 0.0 });
+            }
+        }
+        assert_eq!(make_variable::<1>(4.0, 0).d, [1.0]);
+    }
+
+    #[test]
+    fn constants_have_zero_gradient() {
+        let c = Dual::<2>::constant(5.0);
+        assert_eq!(c.v, 5.0);
+        assert_eq!(c.d, [0.0, 0.0]);
+        assert_eq!(Dual::<2>::default().v, 0.0);
+        assert_eq!(Dual::<2>::from(2.5).d, [0.0, 0.0]);
+        assert_eq!(Dual::<2>::new(1.0, [0.5, -0.5]).d, [0.5, -0.5]);
+    }
+
+    #[test]
+    #[should_panic]
+    fn variable_index_beyond_n_is_a_programming_error() {
+        // Not an input error: the index is a constant of the caller's code.
+        let _ = make_variable::<2>(1.0, 2);
+    }
+
+    #[test]
+    fn sum_difference_product_quotient() {
+        let [x, y] = make_variables::<2>(&[3.0, 5.0]);
+        let s = x + y;
+        assert_eq!((s.v, s.d), (8.0, [1.0, 1.0]));
+        let d = x - y;
+        assert_eq!((d.v, d.d), (-2.0, [1.0, -1.0]));
+        let p = x * y;
+        assert_eq!((p.v, p.d), (15.0, [5.0, 3.0]));
+        let q = x / y;
+        assert!(close(q.v, 0.6, 1e-15));
+        assert!(close(q.d[0], 0.2, 1e-15)); // 1/y
+        assert!(close(q.d[1], -0.12, 1e-15)); // -x/y^2
+    }
+
+    #[test]
+    fn mixed_f64_operations() {
+        let x = make_variable::<1>(4.0, 0);
+        assert_eq!((x + 2.0).d, [1.0]);
+        assert_eq!((x - 2.0).d, [1.0]);
+        assert_eq!((2.0 - x).d, [-1.0]);
+        assert_eq!((2.0 - x).v, -2.0);
+        assert_eq!((x * 2.0).d, [2.0]);
+        assert_eq!((2.0 * x).v, 8.0);
+        assert_eq!((x / 2.0).d, [0.5]);
+        let r = 2.0 / x; // d/dx (2/x) = -2/x^2
+        assert_eq!(r.v, 0.5);
+        assert!(close(r.d[0], -0.125, 1e-15));
+        assert_eq!((3.0 + x).v, 7.0);
+    }
+
+    #[test]
+    fn negation_and_chain_rule() {
+        let x = make_variable::<2>(2.0, 1);
+        let n = -x;
+        assert_eq!((n.v, n.d), (-2.0, [0.0, -1.0]));
+        let c = chain(&x, 7.0, 0.5);
+        assert_eq!((c.v, c.d), (7.0, [0.0, 0.5]));
+    }
+
+    #[test]
+    fn division_by_zero_is_ieee() {
+        // Negative: no error is raised; the value is infinite and the gradient is NaN
+        // (inf * 0 in the quotient rule), as the C++ formulas give.
+        let x = make_variable::<1>(1.0, 0);
+        let zero = Dual::<1>::constant(0.0);
+        let q = x / zero;
+        assert!(q.v.is_infinite());
+        assert!(q.d[0].is_nan());
+        assert!((1.0 / Dual::<1>::constant(0.0)).v.is_infinite());
+        assert!((Dual::<1>::constant(0.0) / Dual::<1>::constant(0.0))
+            .v
+            .is_nan());
+    }
+
+    #[test]
+    fn nan_comparisons_are_false() {
+        // Negative: comparisons use the value only; NaN is unordered.
+        let nan = Dual::<1>::constant(f64::NAN);
+        let one = Dual::<1>::constant(1.0);
+        assert!(nan != nan);
+        assert!(nan.partial_cmp(&one).is_none());
+        let (lt, gt, eq) = (nan < one, nan > one, nan == one);
+        assert!(!lt && !gt && !eq);
+        let not_a_number = f64::NAN;
+        let below = one < not_a_number;
+        assert!(!below);
+        assert!(one == 1.0);
+        assert!(one != 2.0);
+    }
+
+    #[test]
+    fn exp_ln_sqrt_gradients() {
+        let x = make_variable::<1>(0.5, 0);
+        let e = x.exp();
+        assert!(close(e.v, 0.5f64.exp(), 1e-15) && close(e.d[0], 0.5f64.exp(), 1e-15));
+        let l = x.ln();
+        assert!(close(l.v, 0.5f64.ln(), 1e-15) && close(l.d[0], 2.0, 1e-15));
+        let s = x.sqrt();
+        assert!(close(s.v, 0.5f64.sqrt(), 1e-15) && close(s.d[0], 0.5 / 0.5f64.sqrt(), 1e-15));
+        let p = x.powf(3.0);
+        assert!(close(p.v, 0.125, 1e-15) && close(p.d[0], 0.75, 1e-15));
+        let l1 = x.ln_1p();
+        assert!(close(l1.d[0], 1.0 / 1.5, 1e-15));
+    }
+
+    #[test]
+    fn trigonometric_and_hyperbolic_gradients() {
+        let x = make_variable::<1>(0.5, 0);
+        assert!(close(x.sin().d[0], 0.5f64.cos(), 1e-15));
+        assert!(close(x.cos().d[0], -0.5f64.sin(), 1e-15));
+        assert!(close(x.atan().d[0], 1.0 / 1.25, 1e-15));
+        assert!(close(x.sinh().d[0], 0.5f64.cosh(), 1e-15));
+        assert!(close(x.cosh().d[0], 0.5f64.sinh(), 1e-15));
+        let t = x.tanh();
+        assert!(close(t.v, 0.5f64.tanh(), 1e-15));
+        assert!(close(t.d[0], 1.0 - 0.5f64.tanh().powi(2), 1e-15));
+    }
+
+    #[test]
+    fn pow_with_variable_exponent() {
+        // d/dx x^y = y x^(y-1); d/dy x^y = x^y ln x.
+        let [x, y] = make_variables::<2>(&[2.0, 3.0]);
+        let p = x.pow(y);
+        assert!(close(p.v, 8.0, 1e-15));
+        assert!(close(p.d[0], 12.0, 1e-15));
+        assert!(close(p.d[1], 8.0 * 2f64.ln(), 1e-15));
+    }
+
+    #[test]
+    fn domain_errors_give_nan_or_infinity() {
+        // Negative: the functions are not defined on the whole line; the result is the
+        // IEEE value (no error), and the gradient of sqrt at 0 is infinite.
+        let neg = make_variable::<1>(-1.0, 0);
+        assert!(neg.sqrt().v.is_nan());
+        assert!(neg.ln().v.is_nan());
+        assert!(Dual::<1>::constant(0.0).ln().v.is_infinite());
+        assert!(Dual::<1>::constant(0.0).ln().v < 0.0);
+        let zero = make_variable::<1>(0.0, 0);
+        assert!(zero.sqrt().d[0].is_infinite());
+        assert!(Dual::<1>::constant(0.0)
+            .pow(Dual::<1>::constant(-1.0))
+            .v
+            .is_infinite());
+    }
+
+    #[test]
+    fn abs_min_max_clamp_select_the_branch_gradient() {
+        let [x, y] = make_variables::<2>(&[-3.0, 2.0]);
+        let a = x.abs();
+        assert_eq!((a.v, a.d), (3.0, [-1.0, 0.0]));
+        let m = x.min(y);
+        assert_eq!((m.v, m.d), (-3.0, [1.0, 0.0]));
+        let big = x.max(y);
+        assert_eq!((big.v, big.d), (2.0, [0.0, 1.0]));
+        let c = y.clamp(Dual::constant(-1.0), Dual::constant(1.0));
+        assert_eq!((c.v, c.d), (1.0, [0.0, 0.0]));
+        let inside = Dual::<1>::new(0.5, [1.0]).clamp(Dual::constant(-1.0), Dual::constant(1.0));
+        assert_eq!(inside.d, [1.0]);
+    }
+
+    #[test]
+    fn floor_ceil_and_ustep_have_zero_gradient() {
+        let x = make_variable::<1>(2.7, 0);
+        assert_eq!((x.floor().v, x.floor().d), (2.0, [0.0]));
+        assert_eq!((x.ceil().v, x.ceil().d), (3.0, [0.0]));
+        assert_eq!(Dual::<1>::new(0.0, [1.0]).ustep(0.25).v, 0.25);
+        assert_eq!(Dual::<1>::new(1.0, [1.0]).ustep(0.25).v, 1.0);
+        // Negative: below zero the step is 0, not the value at zero.
+        assert_eq!(Dual::<1>::new(-1.0, [1.0]).ustep(0.25).v, 0.0);
+        assert_eq!(Dual::<1>::new(-1.0, [1.0]).ustep(0.25).d, [0.0]);
+    }
+
+    #[test]
+    fn f64_scalar_implementation_matches_std() {
+        let x: f64 = 0.5;
+        assert_eq!(Scalar::value(&x), 0.5);
+        assert_eq!(Scalar::exp(x), 0.5f64.exp());
+        assert_eq!(Scalar::pow(x, 2.0), 0.25);
+        assert_eq!(Scalar::min(x, 1.0), 0.5);
+        assert_eq!(Scalar::max(x, 1.0), 1.0);
+        // Negative: domain errors are NaN or infinity, as for std.
+        assert!(Scalar::sqrt(-1.0_f64).is_nan());
+        assert!(Scalar::ln(0.0_f64).is_infinite());
+    }
+}

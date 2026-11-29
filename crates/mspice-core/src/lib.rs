@@ -3,3 +3,4 @@
 //! mspice-core (port of the C++ reference, see docs/RUST_MIGRATION.md).
 
 pub mod dual;
+pub mod ext;

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! SPICE netlist reading and flattening with ngspice names (see the module documentation
+//! of each file for the rules).
+//!
+//! Flow: [`read_spice_file`] / [`read_spice_text`] -> [`Deck`] -> [`flatten`] ->
+//! [`FlatNetlist`].
+
+mod definitions;
+mod flatten;
+mod model;
+mod read;
+
+pub use definitions::{collect_definitions, Definitions, ModelDef, Scope, SubcktDef};
+pub use flatten::{flatten, load_spice_file};
+pub use model::{
+    Deck, Directive, FlatElement, FlatModel, FlatNetlist, FlattenOptions, ReadOptions, ReportItem,
+    ReportKind,
+};
+pub use read::{read_spice_file, read_spice_text};
+
+pub use crate::lexer::{split_assignments, tokenize_line, Line, SourceLoc};

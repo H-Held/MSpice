@@ -4,6 +4,7 @@
 //! propagator, and the transient circuit.
 
 pub mod batched_plan;
+pub mod circuit;
 pub mod linear_exact;
 pub mod linear_solver;
 pub mod sparse_plan;

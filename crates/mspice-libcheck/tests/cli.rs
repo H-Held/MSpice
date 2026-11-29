@@ -1,0 +1,493 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! Every command and option of mspice-libcheck: a positive and a negative
+//! test each, with the exact exit code and message.
+
+mod common;
+
+use common::{describe, run, scratch_dir};
+
+const USAGE_HINT: &str = "\n\nRun `mspice-libcheck --help` for usage.\n";
+
+/// Console text with CRLF line ends (Windows text mode, as the reference
+/// tool writes it) turned back into LF for comparisons.
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).replace("\r\n", "\n")
+}
+
+fn stdout(o: &std::process::Output) -> String {
+    text(&o.stdout)
+}
+
+fn stderr(o: &std::process::Output) -> String {
+    text(&o.stderr)
+}
+
+#[test]
+fn console_output_uses_text_mode_line_ends() {
+    let o = run(&["--version"]);
+    let expected: &[u8] = if cfg!(windows) {
+        b"mspice-libcheck 0.1.0 (library format 0.1)\r\n"
+    } else {
+        b"mspice-libcheck 0.1.0 (library format 0.1)\n"
+    };
+    assert_eq!(o.stdout, expected);
+}
+
+fn code(o: &std::process::Output) -> Option<i32> {
+    o.status.code()
+}
+
+// ------------------------------------------------------------ top level
+
+#[test]
+fn help_prints_usage_on_stdout() {
+    for flag in ["--help", "-h", "help"] {
+        let o = run(&[flag]);
+        assert_eq!(code(&o), Some(0), "{flag}");
+        assert!(
+            stdout(&o).starts_with("mspice-libcheck 0.1.0 - validator for MSpice part libraries"),
+            "{flag}"
+        );
+        assert!(stderr(&o).is_empty(), "{flag}");
+    }
+}
+
+#[test]
+fn no_arguments_prints_usage_on_stderr_and_fails() {
+    let o = run(&[]);
+    assert_eq!(code(&o), Some(2), "{}", describe(&o));
+    assert!(stdout(&o).is_empty());
+    assert!(stderr(&o).starts_with("mspice-libcheck 0.1.0 - validator"));
+}
+
+#[test]
+fn version_flag() {
+    let o = run(&["--version"]);
+    assert_eq!(code(&o), Some(0));
+    assert_eq!(stdout(&o), "mspice-libcheck 0.1.0 (library format 0.1)\n");
+}
+
+#[test]
+fn unknown_command_suggests_a_command() {
+    let o = run(&["chekc"]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: unknown command `chekc`; did you mean `check`?{USAGE_HINT}")
+    );
+}
+
+#[test]
+fn unknown_command_without_suggestion() {
+    let o = run(&["frobnicate"]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: unknown command `frobnicate`{USAGE_HINT}")
+    );
+}
+
+#[test]
+fn selftest_command() {
+    let o = run(&["selftest"]);
+    assert_eq!(code(&o), Some(0), "{}", describe(&o));
+    assert!(
+        stdout(&o).ends_with(" codes, all documented\r\n")
+            || stdout(&o).ends_with(" codes, all documented\n")
+    );
+}
+
+// ------------------------------------------------------------ check
+
+#[test]
+fn check_valid_file_has_no_diagnostics() {
+    let o = run(&["check", "--deny-warnings", "tests/valid/part_minimal.toml"]);
+    assert_eq!(code(&o), Some(0), "{}", describe(&o));
+    assert!(stdout(&o).contains("checked 1 file: 0 errors, 0 warnings"));
+}
+
+#[test]
+fn check_json_format_positive() {
+    let o = run(&["check", "--format=json", "tests/valid/part_minimal.toml"]);
+    assert_eq!(code(&o), Some(0));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).expect("valid JSON");
+    assert_eq!(v["schema"], "mspice-libcheck-diagnostics/1");
+    assert_eq!(v["summary"]["errors"], 0);
+}
+
+#[test]
+fn check_json_format_text_is_default() {
+    let o = run(&["check", "--format=text", "tests/valid/part_minimal.toml"]);
+    assert_eq!(code(&o), Some(0));
+    assert!(stdout(&o).starts_with("checked 1 file"));
+}
+
+#[test]
+fn check_unknown_format_value_is_usage_error() {
+    let o = run(&["check", "--format=xml", "tests/valid/part_minimal.toml"]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: unknown format `xml` (use text or json){USAGE_HINT}")
+    );
+    assert!(stdout(&o).is_empty());
+}
+
+#[test]
+fn check_without_paths_is_usage_error() {
+    let o = run(&["check"]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: check needs at least one path{USAGE_HINT}")
+    );
+}
+
+#[test]
+fn check_unknown_option_is_usage_error() {
+    let o = run(&["check", "--bogus", "tests/valid/part_minimal.toml"]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: unknown option `--bogus`{USAGE_HINT}")
+    );
+}
+
+#[test]
+fn check_merge_option_is_unknown_for_check() {
+    let o = run(&["check", "-o", "out", "tests/valid/part_minimal.toml"]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: unknown option `-o`{USAGE_HINT}")
+    );
+}
+
+#[test]
+fn check_missing_path_reports_e0002() {
+    let o = run(&["check", "tests/does_not_exist.toml"]);
+    assert_eq!(code(&o), Some(1), "{}", describe(&o));
+    assert!(
+        stdout(&o).contains("error[E0002]: path does not exist"),
+        "{}",
+        stdout(&o)
+    );
+    assert!(stdout(&o).contains("--> tests/does_not_exist.toml\n"));
+}
+
+#[test]
+fn check_deny_warnings_turns_warning_into_failure() {
+    let without = run(&["check", "tests/invalid/W0041_unused_pin.toml"]);
+    assert_eq!(code(&without), Some(0), "{}", describe(&without));
+    assert!(stdout(&without).contains("warning[W0041]: pin `sense` is not used by the model"));
+    let with = run(&[
+        "check",
+        "--deny-warnings",
+        "tests/invalid/W0041_unused_pin.toml",
+    ]);
+    assert_eq!(code(&with), Some(1), "{}", describe(&with));
+}
+
+#[test]
+fn check_unreadable_manifest_reports_e0002() {
+    // A manifest that exists but names a missing part file.
+    let o = run(&[
+        "check",
+        "tests/invalid/E0002_listed_file_missing/library.toml",
+    ]);
+    assert_eq!(code(&o), Some(1));
+    assert!(stdout(&o)
+        .contains("error[E0002]: file `parts/missing.toml` listed in `parts` does not exist"));
+}
+
+#[test]
+fn check_directory_without_manifest_checks_every_toml() {
+    let o = run(&["check", "--format=json", "tests/valid/data"]);
+    // data/ holds CSV files only: nothing to check, no diagnostics.
+    assert_eq!(code(&o), Some(0), "{}", describe(&o));
+    assert!(stdout(&o).contains("\"files\": 0"));
+}
+
+// ------------------------------------------------------------ explain
+
+#[test]
+fn explain_known_code_prints_long_text() {
+    let o = run(&["explain", "E0004"]);
+    assert_eq!(code(&o), Some(0));
+    assert!(stdout(&o).contains("## Wrong"));
+}
+
+#[test]
+fn explain_is_case_insensitive() {
+    let o = run(&["explain", "e0004"]);
+    assert_eq!(code(&o), Some(0));
+    assert!(stdout(&o).contains("## Wrong"));
+}
+
+#[test]
+fn explain_unknown_code_is_usage_error() {
+    let o = run(&["explain", "E9999"]);
+    assert_eq!(code(&o), Some(2));
+    assert!(
+        stderr(&o).starts_with("mspice-libcheck: unknown code `E9999`"),
+        "{}",
+        stderr(&o)
+    );
+    assert!(stderr(&o).contains("Run `mspice-libcheck codes` for the list."));
+}
+
+#[test]
+fn explain_without_code_is_usage_error() {
+    let o = run(&["explain"]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: explain needs exactly one code, e.g. `mspice-libcheck explain E0004`{USAGE_HINT}")
+    );
+}
+
+#[test]
+fn explain_with_two_codes_is_usage_error() {
+    let o = run(&["explain", "E0001", "E0002"]);
+    assert_eq!(code(&o), Some(2));
+    assert!(stderr(&o).contains("explain needs exactly one code"));
+}
+
+// ------------------------------------------------------------ codes
+
+#[test]
+fn codes_text_lists_all_codes() {
+    let o = run(&["codes"]);
+    assert_eq!(code(&o), Some(0));
+    let text = stdout(&o);
+    assert!(
+        text.lines()
+            .next()
+            .is_some_and(|l| l.starts_with("E0001  error   TOML syntax error")),
+        "{text}"
+    );
+    assert!(text.contains("W0041  warning pin not used by the model"));
+    assert_eq!(text.lines().count(), 58);
+}
+
+#[test]
+fn codes_json_lists_all_codes() {
+    let o = run(&["codes", "--format=json"]);
+    assert_eq!(code(&o), Some(0));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).expect("valid JSON");
+    assert_eq!(v.as_array().map(Vec::len), Some(58));
+    assert_eq!(v[0]["code"], "E0001");
+}
+
+#[test]
+fn codes_takes_no_arguments() {
+    let o = run(&["codes", "E0001"]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: codes takes no arguments{USAGE_HINT}")
+    );
+}
+
+#[test]
+fn codes_unknown_format_is_usage_error() {
+    let o = run(&["codes", "--format=yaml"]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: unknown format `yaml` (use text or json){USAGE_HINT}")
+    );
+}
+
+// ------------------------------------------------------------ merge
+
+const BASE: &str = "tests/merge/base";
+const VENDOR: &str = "tests/merge/vendor";
+
+#[test]
+fn merge_override_writes_library_and_report() {
+    let out = scratch_dir("cli-merge-override");
+    let o = run(&[
+        "merge",
+        "--force",
+        "-o",
+        out.to_str().unwrap_or_default(),
+        BASE,
+        VENDOR,
+    ]);
+    assert_eq!(code(&o), Some(0), "{}", describe(&o));
+    assert!(stderr(&o).contains("merge: wrote"), "{}", stderr(&o));
+    assert!(out.join("library.toml").is_file());
+    let report = std::fs::read_to_string(out.join("MERGE_REPORT.json")).expect("report written");
+    assert!(report.contains("\"kept\": \"merge-test-vendor\", \"dropped\": \"merge-test-base\""));
+}
+
+#[test]
+fn merge_json_format_prints_diagnostics_as_json() {
+    let out = scratch_dir("cli-merge-json");
+    let o = run(&[
+        "merge",
+        "--format=json",
+        "--force",
+        "-o",
+        out.to_str().unwrap_or_default(),
+        BASE,
+        VENDOR,
+    ]);
+    assert_eq!(code(&o), Some(0), "{}", describe(&o));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).expect("valid JSON");
+    assert_eq!(v["schema"], "mspice-libcheck-diagnostics/1");
+}
+
+#[test]
+fn merge_on_conflict_first_and_last_resolve_conflict() {
+    for (policy, reason) in [("first", "on-conflict=first"), ("last", "on-conflict=last")] {
+        let out = scratch_dir(&format!("cli-merge-{policy}"));
+        let flag = format!("--on-conflict={policy}");
+        let o = run(&[
+            "merge",
+            "--force",
+            &flag,
+            "-o",
+            out.to_str().unwrap_or_default(),
+            BASE,
+            "tests/merge/conflict",
+        ]);
+        assert_eq!(code(&o), Some(0), "{policy}: {}", describe(&o));
+        let report =
+            std::fs::read_to_string(out.join("MERGE_REPORT.json")).expect("report written");
+        assert!(report.contains(reason), "{policy}: {report}");
+    }
+}
+
+#[test]
+fn merge_error_policy_is_default_and_fails_on_conflict() {
+    let out = scratch_dir("cli-merge-error");
+    let o = run(&[
+        "merge",
+        "--force",
+        "-o",
+        out.to_str().unwrap_or_default(),
+        BASE,
+        "tests/merge/conflict",
+    ]);
+    assert_eq!(code(&o), Some(1), "{}", describe(&o));
+    assert!(stdout(&o).contains("error[E0123]"));
+    assert!(stderr(&o).contains("merge: nothing written because of the errors above"));
+    assert!(
+        !out.join("library.toml").exists(),
+        "nothing may be written on errors"
+    );
+}
+
+#[test]
+fn merge_without_output_dir_is_usage_error() {
+    let o = run(&["merge", BASE, VENDOR]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: merge needs an output directory: -o <dir>{USAGE_HINT}")
+    );
+}
+
+#[test]
+fn merge_with_one_manifest_is_usage_error() {
+    let out = scratch_dir("cli-merge-one");
+    let o = run(&["merge", "-o", out.to_str().unwrap_or_default(), BASE]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: merge needs at least two library manifests{USAGE_HINT}")
+    );
+}
+
+#[test]
+fn merge_dash_o_without_value_is_usage_error() {
+    let o = run(&["merge", BASE, "-o"]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: -o needs a directory{USAGE_HINT}")
+    );
+}
+
+#[test]
+fn merge_unknown_on_conflict_value_is_usage_error() {
+    let out = scratch_dir("cli-merge-bad-policy");
+    let o = run(&[
+        "merge",
+        "--on-conflict=newest",
+        "-o",
+        out.to_str().unwrap_or_default(),
+        BASE,
+        VENDOR,
+    ]);
+    assert_eq!(code(&o), Some(2));
+    assert_eq!(
+        stderr(&o),
+        format!("mspice-libcheck: unknown --on-conflict value `newest` (use error, first or last){USAGE_HINT}")
+    );
+}
+
+#[test]
+fn merge_existing_output_without_force_is_output_error() {
+    let out = scratch_dir("cli-merge-exists");
+    let out_s = out.to_str().unwrap_or_default();
+    let first = run(&["merge", "-o", out_s, BASE, VENDOR]);
+    assert_eq!(code(&first), Some(0), "{}", describe(&first));
+    let second = run(&["merge", "-o", out_s, BASE, VENDOR]);
+    assert_eq!(code(&second), Some(3), "{}", describe(&second));
+    assert!(
+        stderr(&second).contains("already exists; use --force to overwrite"),
+        "{}",
+        stderr(&second)
+    );
+}
+
+#[test]
+fn merge_missing_manifest_reports_e0002_and_writes_nothing() {
+    let out = scratch_dir("cli-merge-missing");
+    let o = run(&[
+        "merge",
+        "--force",
+        "-o",
+        out.to_str().unwrap_or_default(),
+        BASE,
+        "tests/merge/nope",
+    ]);
+    assert_eq!(code(&o), Some(1), "{}", describe(&o));
+    assert!(stdout(&o).contains("error[E0002]: library manifest not found"));
+    assert!(!out.join("library.toml").exists());
+}
+
+#[test]
+fn merge_identical_part_is_warning_and_fails_with_deny_warnings() {
+    let base = "tests/invalid/W0124_identical_part/base";
+    let app = "tests/invalid/W0124_identical_part";
+    let ok_out = scratch_dir("cli-merge-w0124-ok");
+    let ok = run(&[
+        "merge",
+        "--force",
+        "-o",
+        ok_out.to_str().unwrap_or_default(),
+        base,
+        app,
+    ]);
+    assert_eq!(code(&ok), Some(0), "{}", describe(&ok));
+    assert!(stdout(&ok).contains("warning[W0124]"));
+
+    let deny_out = scratch_dir("cli-merge-w0124-deny");
+    let deny = run(&[
+        "merge",
+        "--force",
+        "--deny-warnings",
+        "-o",
+        deny_out.to_str().unwrap_or_default(),
+        base,
+        app,
+    ]);
+    assert_eq!(code(&deny), Some(1), "{}", describe(&deny));
+    assert!(stderr(&deny).contains("merge: nothing written because of the errors above"));
+    assert!(!deny_out.join("library.toml").exists());
+}

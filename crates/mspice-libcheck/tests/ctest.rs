@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! The remaining ctests of library/tools/libcheck/CMakeLists.txt that are
+//! not fixtures: library_parts, codes_listed, every_code_has_negative_test
+//! (cmake/check_coverage.cmake) and the merge checks.
+
+mod common;
+
+use common::{check_expected, describe, library_dir, run, scratch_dir};
+
+#[test]
+fn library_parts_validate_without_warnings() {
+    let o = run(&["check", "--deny-warnings", "."]);
+    assert!(o.status.success(), "{}", describe(&o));
+}
+
+#[test]
+fn codes_listed_as_json() {
+    let o = run(&["codes", "--format=json"]);
+    assert!(o.status.success(), "{}", describe(&o));
+}
+
+/// cmake/check_coverage.cmake: every code of `codes` has a fixture whose
+/// `.expected` file names it.
+#[test]
+fn every_code_has_negative_test() {
+    let o = run(&["codes"]);
+    assert!(o.status.success(), "{}", describe(&o));
+    let listed: Vec<String> = String::from_utf8_lossy(&o.stdout)
+        .lines()
+        .filter_map(|l| {
+            let code = l.get(..5)?;
+            let ok = code.starts_with(['E', 'W']) && code[1..].bytes().all(|b| b.is_ascii_digit());
+            ok.then(|| code.to_string())
+        })
+        .collect();
+    assert_eq!(listed.len(), 58, "codes listed: {listed:?}");
+
+    let mut tested: Vec<String> = Vec::new();
+    let dir = library_dir().join("tests/invalid");
+    for entry in std::fs::read_dir(&dir)
+        .expect("tests/invalid exists")
+        .flatten()
+    {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.ends_with(".expected") {
+            continue;
+        }
+        let text = std::fs::read_to_string(entry.path()).unwrap_or_default();
+        for line in text.lines() {
+            if let Some(code) = line.strip_prefix("code: ") {
+                tested.push(code.trim().to_string());
+            }
+        }
+    }
+    let missing: Vec<&String> = listed.iter().filter(|c| !tested.contains(c)).collect();
+    assert!(
+        missing.is_empty(),
+        "codes without a negative test in tests/invalid: {missing:?}"
+    );
+}
+
+/// Merge output of the fixtures in library/tests/merge.
+#[test]
+fn merge_override_result_validates() {
+    let out = scratch_dir("ctest-merge-validates");
+    let out_s = out.to_str().unwrap_or_default();
+    let m = run(&[
+        "merge",
+        "--force",
+        "-o",
+        out_s,
+        "tests/merge/base",
+        "tests/merge/vendor",
+    ]);
+    assert!(m.status.success(), "{}", describe(&m));
+    let c = run(&["check", "--deny-warnings", out_s]);
+    assert!(c.status.success(), "{}", describe(&c));
+}
+
+#[test]
+fn merge_override_applied_in_report() {
+    let out = scratch_dir("ctest-merge-applied");
+    let out_s = out.to_str().unwrap_or_default();
+    let m = run(&[
+        "merge",
+        "--force",
+        "-o",
+        out_s,
+        "tests/merge/base",
+        "tests/merge/vendor",
+    ]);
+    assert!(m.status.success(), "{}", describe(&m));
+    let report = std::fs::read_to_string(out.join("MERGE_REPORT.json")).expect("MERGE_REPORT.json");
+    assert!(report.contains("\"kept\": \"merge-test-vendor\", \"dropped\": \"merge-test-base\""));
+}
+
+#[test]
+fn merge_conflict_is_error() {
+    check_expected(
+        "tests/merge/conflict.expected",
+        &[
+            "merge",
+            "--force",
+            "-o",
+            scratch_dir("ctest-merge-conflict")
+                .to_str()
+                .unwrap_or_default(),
+            "tests/merge/base",
+            "tests/merge/conflict",
+        ],
+    );
+}
+
+#[test]
+fn merge_conflict_policy_last() {
+    let out = scratch_dir("ctest-merge-last");
+    let o = run(&[
+        "merge",
+        "--force",
+        "--on-conflict=last",
+        "-o",
+        out.to_str().unwrap_or_default(),
+        "tests/merge/base",
+        "tests/merge/conflict",
+    ]);
+    assert!(o.status.success(), "{}", describe(&o));
+}
+
+#[test]
+fn selftest_passes() {
+    let o = run(&["selftest"]);
+    assert!(o.status.success(), "{}", describe(&o));
+}
+
+#[test]
+fn explain_known_code_has_wrong_section() {
+    let o = run(&["explain", "E0004"]);
+    assert!(String::from_utf8_lossy(&o.stdout).contains("## Wrong"));
+}
+
+#[test]
+fn explain_unknown_code_fails() {
+    assert!(!run(&["explain", "E9999"]).status.success());
+}
+
+#[test]
+fn usage_unknown_command_fails() {
+    assert!(!run(&["chekc"]).status.success());
+}

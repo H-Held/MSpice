@@ -8,6 +8,7 @@
 *.a
 *.lib
 !library/**/*.lib
+!engine/tests/**/*.lib
 .vscode/
 .idea/
 .cache/

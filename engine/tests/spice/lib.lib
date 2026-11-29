@@ -1,0 +1,7 @@
+* Library file with two sections, read by basic.cir through .lib "lib.lib" typ
+.lib typ
+Rlib out 0 1k
+.endl typ
+.lib worst
+Rworst out 0 2k
+.endl worst

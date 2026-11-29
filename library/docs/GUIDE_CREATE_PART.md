@@ -136,7 +136,11 @@ Fix every error. Each message names a code; `mspice-libcheck explain E0031`
 prints a wrong and a corrected example. Warnings are allowed locally but CI
 runs with `--deny-warnings`.
 
-## Step 7: pull request
+## Step 7: submit
+
+Outside contributors: pull request into `dev`. Team members: ticket and direct
+merge, see [WORKFLOW.md](../../docs/WORKFLOW.md). There, "pull request" below
+means `SUMMARY.md`.
 
 - Put the file into `library/parts/` (or `parts/loads/`, `parts/noise/`).
 - Commit with sign-off: `git commit -s -m "library: add generic_temp_sensor_i2c"`.

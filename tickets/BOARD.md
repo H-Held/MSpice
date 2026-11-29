@@ -1,0 +1,36 @@
+# Ticket board
+
+Last updated: 2026-11-29. Rules: [README.md](README.md). Only the state on `dev`
+counts.
+
+| # | Title | Status | Difficulty | Locked by | Target | Needs |
+|---|---|---|---|---|---|---|
+| 001 | [Rust rewrite R0 to R4](001-rust-rewrite/rd.md) | blocked | expert | - | rust | none |
+| 002 | [Rust takeover](002-rust-takeover/rd.md) | blocked | hard | - | main via dev | 001: R4 done on `rust` |
+| 003 | [Missing test pairs](003-test-pairs/rd.md) | blocked | medium | - | dev | 002: Rust code on `dev` |
+| 004 | [SIL-00 part 1: protocol draft](004-protocol-draft/rd.md) | ready | hard | - | dev | none |
+
+## Can start now
+
+- 004
+
+## Waiting (and why)
+
+- 001: handled by teammate, claim pending. No one else starts it.
+- 002: needs R4 from 001 on `rust`.
+- 003: needs the Rust code from 002 on `dev`.
+
+New feature tickets get `Needs: MSpice#002`. Exceptions:
+[product plan](../docs/PRODUCT_PLAN.md#order).
+
+## Stale locks
+
+None.
+
+## Open decisions
+
+None.
+
+## Test changes
+
+None. Entries stay after archiving.

@@ -1,0 +1,14 @@
+key,value
+samples,15
+accepted,14
+rejected,0
+newton_iterations,14
+matrix_reuses,0
+switch_events,0
+post_switch_skipped,0
+sparse_symbolic_analyses,0
+sparse_fallbacks,0
+plan_builds,0
+plan_fallbacks,0
+backend,dense-LU
+operating_point,0

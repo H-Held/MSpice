@@ -4,3 +4,4 @@
 *.png binary
 *.zip binary
 engine-golden/** -text
+crates/mspice-cli/tests/malformed/crlf_ok.cir -text

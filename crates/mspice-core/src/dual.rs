@@ -679,6 +679,24 @@ mod operation_tests {
     }
 
     #[test]
+    fn constant_inputs_have_no_gradient() {
+        // Negative: the chain rule of a constant carries no gradient, whatever the
+        // derivative factor is.
+        let c = Dual::<2>::constant(2.0);
+        assert_eq!(chain(&c, 7.0, 0.5).d, [0.0, 0.0]);
+        assert_eq!(c.exp().d, [0.0, 0.0]);
+    }
+
+    #[test]
+    fn min_and_max_do_not_skip_nan() {
+        // Negative: the selection is by comparison, so a NaN operand is kept.
+        let nan = Dual::<1>::constant(f64::NAN);
+        let one = Dual::<1>::constant(1.0);
+        assert!(nan.min(one).v.is_nan());
+        assert!(nan.max(one).v.is_nan());
+    }
+
+    #[test]
     fn f64_scalar_implementation_matches_std() {
         let x: f64 = 0.5;
         assert_eq!(Scalar::value(&x), 0.5);

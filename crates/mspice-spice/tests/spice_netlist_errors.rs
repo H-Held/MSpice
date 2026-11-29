@@ -1208,3 +1208,13 @@ fn approximation_and_ignored_are_never_produced() {
         .iter()
         .all(|r| matches!(r.kind, ReportKind::Unsupported | ReportKind::Note)));
 }
+
+#[test]
+fn empty_continuations_and_comment_only_lines_are_dropped() {
+    // Negative: a `+` with nothing after it and comment-only lines produce no line, no
+    // element and no report.
+    let n = flat("+\n$ only comment\n+ ; nothing\nR1 a 0 1\n");
+    assert!(n.report.is_empty(), "{:#?}", n.report);
+    assert_eq!(n.elements.len(), 1);
+    assert_eq!(n.elements[0].name, "r1");
+}

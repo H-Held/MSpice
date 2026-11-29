@@ -500,3 +500,24 @@ fn register_limit_falls_back_to_recomputation() {
     let want: f64 = (1..=70).map(|i| (a + f64::from(i)).powi(2)).sum();
     assert!((evaluate::<f64>(&t, &[a]) - want).abs() < 1e-9 * want);
 }
+
+#[test]
+fn evaluation_outside_the_domain_is_ieee() {
+    // Negative: evaluation never fails; division by zero and invalid operations give
+    // infinity or NaN (as the C++ evaluator does with the same operations).
+    let f = |text: &str, a: f64| {
+        let e = resolve(
+            &parse_expression(text).expect("parses"),
+            &Resolver::default(),
+        )
+        .expect("resolves");
+        let t = compile(&e, &CompileOptions::default()).expect("compiles");
+        evaluate::<f64>(&t, &[a])
+    };
+    assert_eq!(f("1/v(a)", 0.0), f64::INFINITY);
+    assert_eq!(f("-1/v(a)", 0.0), f64::NEG_INFINITY);
+    assert!(f("v(a)/v(a)", 0.0).is_nan());
+    assert!(f("sqrt(v(a))", -1.0).is_nan());
+    // Positive counterpart in the same domain.
+    assert_eq!(f("sqrt(v(a))", 4.0), 2.0);
+}

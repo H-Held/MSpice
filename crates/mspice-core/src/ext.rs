@@ -684,6 +684,29 @@ mod operation_tests {
     }
 
     #[test]
+    fn constructor_absorbs_a_smaller_leading_part() {
+        // Negative: `new` renormalises the pair, so a leading part below the rounding of the
+        // trailing part is lost.
+        let x = DoubleDouble::new(1e-20, 1.0);
+        assert_eq!((x.hi, x.lo), (1.0, 0.0));
+    }
+
+    #[test]
+    fn trigonometry_of_infinity_is_nan() {
+        // Negative: the argument reduction of an infinite argument is NaN.
+        assert!(Scalar::sin(dd(f64::INFINITY)).to_f64().is_nan());
+        assert!(Scalar::cos(dd(f64::INFINITY)).to_f64().is_nan());
+    }
+
+    #[test]
+    fn min_and_max_do_not_skip_nan() {
+        // Negative: the selection is by comparison, so a NaN operand is kept.
+        let nan = dd(f64::NAN);
+        assert!(Scalar::min(nan, dd(1.0)).to_f64().is_nan());
+        assert!(Scalar::max(nan, dd(1.0)).to_f64().is_nan());
+    }
+
+    #[test]
     fn nan_is_unordered() {
         let nan = dd(f64::NAN);
         assert!(nan.partial_cmp(&dd(1.0)).is_none());

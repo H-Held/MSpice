@@ -649,6 +649,10 @@ mod operation_tests {
             .pow(Dual::<1>::constant(-1.0))
             .v
             .is_infinite());
+        // Trigonometry of an infinite argument is NaN in value and gradient.
+        let inf = make_variable::<1>(f64::INFINITY, 0);
+        assert!(inf.sin().v.is_nan() && inf.sin().d[0].is_nan());
+        assert!(inf.cos().v.is_nan());
     }
 
     #[test]

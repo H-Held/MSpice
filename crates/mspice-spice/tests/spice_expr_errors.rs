@@ -391,8 +391,9 @@ fn spice_number_range_and_syntax() {
 #[test]
 fn nesting_limit_is_an_error_not_a_crash() {
     // Not in the C++ reference, which overflows its stack on these inputs (about 5000
-    // terms, 3000 parentheses). Rust answers with an error at a fixed depth.
-    let msg = "expression nested too deeply (depth > 256)";
+    // terms, 3000 parentheses). Rust answers with an error at a fixed depth, far above
+    // what the C++ reference accepts.
+    let msg = "expression nested too deeply (depth > 100000)";
     // Positive: 200 levels parse and evaluate.
     let ok = parse_expression(&right_nested(200)).expect("200 levels parse");
     assert!(!to_string(&ok).is_empty());
@@ -408,11 +409,13 @@ fn nesting_limit_is_an_error_not_a_crash() {
         .expect("valid test input"),
         1.0
     );
-    // Negative: 300 levels of parentheses, unary signs and right-nested sums.
-    assert!(parse_msg(&format!("{}1{}", "(".repeat(300), ")".repeat(300))).starts_with(msg));
-    assert!(parse_msg(&format!("{}1", "-".repeat(300))).starts_with(msg));
-    assert!(parse_msg(&right_nested(300)).starts_with(msg));
-    // Negative: a left-associative chain of 300 terms is a deep tree.
+    // Negative: 100001 levels of parentheses, unary signs and right-nested sums.
+    assert!(
+        parse_msg(&format!("{}1{}", "(".repeat(100_001), ")".repeat(100_001))).starts_with(msg)
+    );
+    assert!(parse_msg(&format!("{}1", "-".repeat(100_001))).starts_with(msg));
+    assert!(parse_msg(&right_nested(100_001)).starts_with(msg));
+    // Negative: a left-associative chain of 100001 terms is a deep tree.
     let chain = |n: usize| {
         let mut s = String::from("1");
         for _ in 1..n {
@@ -420,10 +423,9 @@ fn nesting_limit_is_an_error_not_a_crash() {
         }
         s
     };
-    assert_eq!(parse_msg(&chain(300)), msg);
-    // Negative: a chain of 100000 terms is rejected without overflowing the stack when the
-    // deep tree is discarded.
-    assert_eq!(parse_msg(&chain(100_000)), msg);
+    assert_eq!(parse_msg(&chain(100_001)), msg);
+    // Negative: the deep tree of the rejected chain is discarded without overflowing the
+    // stack (the walk that drops it is iterative).
     // Positive: 200 terms of a chain are fine.
     let ok = parse_expression(&chain(200)).expect("200 terms parse");
     assert_eq!(

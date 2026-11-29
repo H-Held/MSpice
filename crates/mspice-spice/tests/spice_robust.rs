@@ -131,7 +131,8 @@ fn malformed_expressions_do_not_panic_in_later_stages() {
 
 #[test]
 fn deep_expressions_are_errors() {
-    let n = 10_000;
+    // Beyond the nesting limit (100000): every form is an error, not a panic.
+    let n = 100_001;
     let nested = format!("{}1{}", "(".repeat(n), ")".repeat(n));
     assert!(run_expression(&nested));
     let unary = format!("{}1", "-".repeat(n));
@@ -155,7 +156,7 @@ fn deep_expressions_are_errors() {
 
 #[test]
 fn deep_expressions_in_a_deck_are_reported() {
-    let n = 5_000;
+    let n = 100_001;
     let deck = format!(
         "* deep\nR1 a 0 {{{}1{}}}\nB1 a 0 V=1{}\n",
         "(".repeat(n),

@@ -435,10 +435,74 @@ fn lex(s: &str, mega: &mut Vec<usize>) -> Res<Vec<Token>> {
     Ok(out)
 }
 
+/// Recursive-descent parser over the tokens of an expression. Its nesting is kept on an
+/// explicit stack (`steps`), so deep input does not consume the thread stack.
 struct Parser<'a> {
     toks: Vec<Token>,
     p: usize,
     uses: &'a mut Vec<ExprUse>,
+    steps: Vec<Step>,
+}
+
+/// Binary levels from the loosest (`||`) to the tightest (`* /`); the operand of the last
+/// level is a unary expression.
+const LEVELS: [&[&str]; 6] = [
+    &["||"],
+    &["&&"],
+    &["==", "!="],
+    &["<", "<=", ">", ">="],
+    &["+", "-"],
+    &["*", "/"],
+];
+
+/// Grammar position of the explicit parser stack. The grammar is the recursive descent
+/// of the C++ reference, unrolled onto a stack so that nesting does not consume the
+/// thread stack.
+#[derive(Clone, Copy)]
+enum Nt {
+    /// `c ? a : b`, the top level.
+    Ternary,
+    /// Binary level `k` of [`LEVELS`].
+    Level(u8),
+    /// Prefix operators and the operand below them.
+    Unary,
+    /// Primary and the `^` / `**` tail.
+    Power,
+    /// Number, group, name or call.
+    Primary,
+}
+
+/// Work after a nonterminal's sub-parse returned.
+enum Cont {
+    /// After the condition of a ternary: `?` starts the then-branch.
+    TernaryCond,
+    /// After the then-branch: `:` and the else-branch.
+    TernaryColon,
+    /// After an operand of binary level `k`: its operators continue the loop.
+    LevelLoop(u8),
+    /// After the primary of a power: an optional `^` and a unary operand.
+    PowerTail,
+    /// After the inner ternary of a group: `)`.
+    CloseGroup,
+    /// After argument number `argc` of the call to `id`.
+    CallArg { id: Token, argc: usize },
+}
+
+/// One item of the explicit parser stack.
+enum Step {
+    /// Start a nonterminal.
+    Call(Nt),
+    /// Continue after a nonterminal.
+    Cont(Cont),
+}
+
+/// Nonterminal of the operand of binary level `k`.
+fn level_operand(k: u8) -> Nt {
+    if usize::from(k) + 1 < LEVELS.len() {
+        Nt::Level(k + 1)
+    } else {
+        Nt::Unary
+    }
 }
 
 impl Parser<'_> {
@@ -480,7 +544,8 @@ impl Parser<'_> {
     }
 
     fn parse_all(&mut self) -> Res<()> {
-        self.ternary()?;
+        self.steps.push(Step::Call(Nt::Ternary));
+        self.run()?;
         if self.peek().kind != TokKind::End {
             let t = self.peek();
             return err(t.pos, format!("unexpected `{}`", t.text));
@@ -488,70 +553,97 @@ impl Parser<'_> {
         Ok(())
     }
 
-    fn ternary(&mut self) -> Res<()> {
-        self.logic_or()?;
-        if self.is_op("?") {
-            self.next();
-            self.ternary()?;
-            if !self.is_op(":") {
-                return err(
-                    self.peek().pos,
-                    format!("expected `:` of `c ? a : b`, found {}", self.found()),
-                );
+    /// Run the explicit stack until it is empty.
+    fn run(&mut self) -> Res<()> {
+        while let Some(step) = self.steps.pop() {
+            match step {
+                Step::Call(nt) => self.call(nt)?,
+                Step::Cont(c) => self.resume(c)?,
             }
-            self.next();
-            self.ternary()?;
         }
         Ok(())
     }
 
-    fn binary_level(&mut self, ops: &[&str], sub: fn(&mut Self) -> Res<()>) -> Res<()> {
-        sub(self)?;
-        while ops.iter().any(|op| self.is_op(op)) {
-            self.next();
-            sub(self)?;
+    /// Start nonterminal `nt`; its continuations are pushed before its first sub-parse.
+    fn call(&mut self, nt: Nt) -> Res<()> {
+        match nt {
+            Nt::Ternary => {
+                self.steps.push(Step::Cont(Cont::TernaryCond));
+                self.steps.push(Step::Call(Nt::Level(0)));
+            }
+            Nt::Level(k) => {
+                self.steps.push(Step::Cont(Cont::LevelLoop(k)));
+                self.steps.push(Step::Call(level_operand(k)));
+            }
+            Nt::Unary => {
+                if self.is_op("-") || self.is_op("+") || self.is_op("!") {
+                    self.next();
+                    self.steps.push(Step::Call(Nt::Unary));
+                } else {
+                    self.steps.push(Step::Call(Nt::Power));
+                }
+            }
+            Nt::Power => {
+                self.steps.push(Step::Cont(Cont::PowerTail));
+                self.steps.push(Step::Call(Nt::Primary));
+            }
+            Nt::Primary => self.primary()?,
         }
         Ok(())
     }
 
-    fn logic_or(&mut self) -> Res<()> {
-        self.binary_level(&["||"], Self::logic_and)
-    }
-
-    fn logic_and(&mut self) -> Res<()> {
-        self.binary_level(&["&&"], Self::equality)
-    }
-
-    fn equality(&mut self) -> Res<()> {
-        self.binary_level(&["==", "!="], Self::relational)
-    }
-
-    fn relational(&mut self) -> Res<()> {
-        self.binary_level(&["<", "<=", ">", ">="], Self::additive)
-    }
-
-    fn additive(&mut self) -> Res<()> {
-        self.binary_level(&["+", "-"], Self::multiplicative)
-    }
-
-    fn multiplicative(&mut self) -> Res<()> {
-        self.binary_level(&["*", "/"], Self::unary)
-    }
-
-    fn unary(&mut self) -> Res<()> {
-        if self.is_op("-") || self.is_op("+") || self.is_op("!") {
-            self.next();
-            return self.unary();
-        }
-        self.power()
-    }
-
-    fn power(&mut self) -> Res<()> {
-        self.primary()?;
-        if self.is_op("^") || self.is_op("**") {
-            self.next();
-            // right associative, allows 2^-1
-            self.unary()?;
+    /// Continue after a sub-parse.
+    fn resume(&mut self, c: Cont) -> Res<()> {
+        match c {
+            Cont::TernaryCond => {
+                if self.is_op("?") {
+                    self.next();
+                    self.steps.push(Step::Cont(Cont::TernaryColon));
+                    self.steps.push(Step::Call(Nt::Ternary));
+                }
+            }
+            Cont::TernaryColon => {
+                if !self.is_op(":") {
+                    return err(
+                        self.peek().pos,
+                        format!("expected `:` of `c ? a : b`, found {}", self.found()),
+                    );
+                }
+                self.next();
+                self.steps.push(Step::Call(Nt::Ternary));
+            }
+            Cont::LevelLoop(k) => {
+                let ops = LEVELS.get(usize::from(k)).copied().unwrap_or(&[]);
+                if ops.iter().any(|op| self.is_op(op)) {
+                    self.next();
+                    self.steps.push(Step::Cont(Cont::LevelLoop(k)));
+                    self.steps.push(Step::Call(level_operand(k)));
+                }
+            }
+            Cont::PowerTail => {
+                // right associative, allows 2^-1
+                if self.is_op("^") || self.is_op("**") {
+                    self.next();
+                    self.steps.push(Step::Call(Nt::Unary));
+                }
+            }
+            Cont::CloseGroup => self.expect(TokKind::RParen, "`)`")?,
+            Cont::CallArg { id, argc } => {
+                if self.peek().kind == TokKind::Comma {
+                    self.next();
+                    self.steps
+                        .push(Step::Cont(Cont::CallArg { id, argc: argc + 1 }));
+                    self.steps.push(Step::Call(Nt::Ternary));
+                } else {
+                    self.expect(TokKind::RParen, "`,` or `)`")?;
+                    self.uses.push(ExprUse {
+                        kind: UseKind::Call,
+                        name: id.text,
+                        pos: id.pos,
+                        argc,
+                    });
+                }
+            }
         }
         Ok(())
     }
@@ -565,13 +657,14 @@ impl Parser<'_> {
             }
             TokKind::LParen => {
                 self.next();
-                self.ternary()?;
-                self.expect(TokKind::RParen, "`)`")
+                self.steps.push(Step::Cont(Cont::CloseGroup));
+                self.steps.push(Step::Call(Nt::Ternary));
+                Ok(())
             }
             TokKind::Ident => {
                 let id = self.next();
                 if self.peek().kind == TokKind::LParen {
-                    self.call(id)
+                    self.call_named(id)
                 } else {
                     self.uses.push(ExprUse {
                         kind: UseKind::Name,
@@ -599,7 +692,9 @@ impl Parser<'_> {
         err(tk.pos, format!("expected {what}"))
     }
 
-    fn call(&mut self, id: Token) -> Res<()> {
+    /// Call of `id` whose `(` is the current token. Name-argument functions are parsed
+    /// here; other calls push their arguments on the stack.
+    fn call_named(&mut self, id: Token) -> Res<()> {
         self.next(); // (
         let n = id.text.clone();
         let is_v = n == "V" || n == "v";
@@ -641,24 +736,17 @@ impl Parser<'_> {
             });
             return Ok(());
         }
-        let mut argc = 0usize;
         if self.peek().kind != TokKind::RParen {
-            loop {
-                self.ternary()?;
-                argc += 1;
-                if self.peek().kind == TokKind::Comma {
-                    self.next();
-                    continue;
-                }
-                break;
-            }
+            self.steps.push(Step::Cont(Cont::CallArg { id, argc: 1 }));
+            self.steps.push(Step::Call(Nt::Ternary));
+            return Ok(());
         }
         self.expect(TokKind::RParen, "`,` or `)`")?;
         self.uses.push(ExprUse {
             kind: UseKind::Call,
             name: n,
             pos: id.pos,
-            argc,
+            argc: 0,
         });
         Ok(())
     }
@@ -673,6 +761,7 @@ fn parse_inner(text: &str, res: &mut ExprResult) -> Res<()> {
         toks,
         p: 0,
         uses: &mut res.uses,
+        steps: Vec::new(),
     };
     parser.parse_all()
 }

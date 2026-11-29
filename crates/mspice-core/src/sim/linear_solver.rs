@@ -122,6 +122,12 @@ pub struct LinearSolver {
     plan: PlanState,
 }
 
+/// Whether every entry is finite. A fold without early exit, so the loop vectorises; the
+/// result is the same as `iter().all(f64::is_finite)`.
+fn all_finite(v: &[f64]) -> bool {
+    v.iter().fold(true, |ok, x| ok & x.is_finite())
+}
+
 /// `std::max(a, b)` for non-NaN values.
 fn max_f(a: f64, b: f64) -> f64 {
     if a < b {
@@ -157,7 +163,7 @@ impl LinearSolver {
         if n == 0 || matrix.len() != n * n || stamped.len() != matrix.len() {
             return invalid("invalid MNA matrix dimensions");
         }
-        if matrix.iter().any(|x| !x.is_finite()) {
+        if !all_finite(matrix) {
             return Err(Error::Solver("MNA has NaN or infinite coefficients".into()));
         }
         // Forget the old matrix first: a throwing factorization must never leave `matches`
@@ -168,14 +174,16 @@ impl LinearSolver {
         if backend == LinearBackend::Plan {
             if self.plan_factor(matrix, n, stamped) {
                 self.plan_active = true;
-                self.original = matrix.to_vec();
+                self.original.clear();
+                self.original.extend_from_slice(matrix);
                 self.size = n;
                 return Ok(());
             }
             self.plan.fallbacks += 1;
         }
         self.dense_factor(matrix, n)?;
-        self.original = matrix.to_vec();
+        self.original.clear();
+        self.original.extend_from_slice(matrix);
         self.size = n;
         Ok(())
     }
@@ -202,7 +210,9 @@ impl LinearSolver {
 
     /// Partial-pivot dense LU into `self.lu` and `self.pivots`.
     fn dense_factor(&mut self, matrix: &[f64], n: usize) -> Result<()> {
-        self.lu = matrix.to_vec();
+        // Reuse the buffer, as the C++ `lu_ = matrix` assignment does.
+        self.lu.clear();
+        self.lu.extend_from_slice(matrix);
         self.pivots.clear();
         self.pivots.resize(n, 0);
         let lu = &mut self.lu;
@@ -219,20 +229,26 @@ impl LinearSolver {
                 ));
             }
             self.pivots[k] = pivot;
-            for c in 0..n {
-                lu.swap(k * n + c, pivot * n + c);
+            if pivot != k {
+                // Swapping a row with itself changes nothing: skipped.
+                for c in 0..n {
+                    lu.swap(k * n + c, pivot * n + c);
+                }
             }
-            for r in k + 1..n {
+            // Rows below k are updated; row k and the pivot value are read-only here.
+            let (upper, lower) = lu.split_at_mut((k + 1) * n);
+            let row_k = &upper[k * n..];
+            let pivot_value = row_k[k];
+            for row_r in lower.chunks_exact_mut(n) {
                 // MNA rows are mostly empty: a zero multiplier would only subtract 0 * finite
                 // values, so skipping it gives the same result.
-                if lu[r * n + k] == 0.0 {
+                if row_r[k] == 0.0 {
                     continue;
                 }
-                let mult = lu[r * n + k] / lu[k * n + k];
-                lu[r * n + k] = mult;
-                for c in k + 1..n {
-                    let u = lu[k * n + c];
-                    lu[r * n + c] -= mult * u;
+                let mult = row_r[k] / pivot_value;
+                row_r[k] = mult;
+                for (x, &u) in row_r[k + 1..].iter_mut().zip(&row_k[k + 1..]) {
+                    *x -= mult * u;
                 }
             }
         }
@@ -258,7 +274,8 @@ impl LinearSolver {
                 .map(|(&r, &c)| r * n + c)
                 .collect();
         }
-        p.gathered = p.index.iter().map(|&i| matrix[i]).collect();
+        p.gathered.clear();
+        p.gathered.extend(p.index.iter().map(|&i| matrix[i]));
         if p.plan.is_none() && !p.build() {
             return false;
         }

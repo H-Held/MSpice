@@ -6,8 +6,8 @@
 //! (`firmware/pin_bridge.hpp`), [`dual`] (`sim/dual.hpp`) and the solver and circuit modules.
 
 pub mod dual;
-pub mod ext;
 pub mod error;
+pub mod ext;
 pub mod firmware;
 pub mod sim;
 pub mod version;

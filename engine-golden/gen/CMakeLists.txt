@@ -20,3 +20,6 @@ add_subdirectory(${MSPICE_ENGINE_DIR} engine EXCLUDE_FROM_ALL)
 
 add_executable(golden_gen golden_gen.cpp)
 target_link_libraries(golden_gen PRIVATE mspice_core)
+
+add_executable(bench_time bench_time.cpp)
+target_link_libraries(bench_time PRIVATE mspice_core)

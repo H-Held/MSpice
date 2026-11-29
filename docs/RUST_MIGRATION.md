@@ -1,6 +1,8 @@
 # Rust migration plan
 
-Branch: `rust`. Goal: replace the C++ engine and the C++ library validator by
+Branch: `rust`. After R4 it becomes the new `dev` and then `main` by normal
+merges, no force-push (tickets MSpice#001 and MSpice#002; Henry releases
+`main`). Goal: replace the C++ engine and the C++ library validator by
 Rust without losing correctness or speed, then continue with
 [TASKS.md](TASKS.md) in Rust.
 
@@ -37,7 +39,7 @@ engine/                    C++ reference implementation, removed in phase R4
 | R2 Golden data | Before porting the engine, generate reference outputs with the C++ engine: every C++ test circuit plus a benchmark set, as CSV with step counts and Newton iteration counts | Golden files committed under `engine-golden/` with the generating command |
 | R3 Engine | Port core, SPICE import and CLI; sparse LU in Rust (own or `faer`); KLU not used | All C++ tests ported (positive and negative, same messages); waveforms match golden data within 1e-9 relative or the tolerance the original test used; benchmark median time no worse than C++ (same machine, release, `-C target-cpu` default) |
 | R4 Switch | Remove `engine/` and the C++ libcheck, update READMEs, CI and THIRD_PARTY.md | Only Rust builds in CI; docs describe the Rust build |
-| R5 Tasks | Continue with TASKS.md in stage order | Per task as defined in TASKS.md |
+| R5 Tasks | After the takeover (MSpice#002): continue with TASKS.md on `dev` in stage order | Per task as defined in TASKS.md |
 
 If a phase cannot meet its acceptance, it stays open and is documented; the
 C++ code remains the reference until R4.

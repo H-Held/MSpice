@@ -5,14 +5,19 @@
 //! same pattern at once.
 //!
 //! Values are stored structure-of-arrays: slot `s` of variant `j` lives at `v[s * w + j]`, the
-//! right-hand side at `rhs[r * w + j]`. Each operation becomes one loop over the `w` variants.
-//! The arithmetic per variant is the arithmetic of [`SparsePlan::factor`] and
-//! [`SparsePlan::solve`]. The C++ scalar/SIMD kernel switch is not ported: the Rust loops are
-//! the same loops, and the compiler may vectorise them without changing the result.
+//! right-hand side at `rhs[r * w + j]`. Each operation is one lane loop over the `w` variants
+//! (see [`crate::sim::plan_kernel`]). The arithmetic per variant is the arithmetic of
+//! [`SparsePlan::factor`] and [`SparsePlan::solve`]; the C++ scalar/SIMD kernel switch is not
+//! ported (the lane loops are plain loops that the compiler vectorises).
 
-#![allow(clippy::needless_range_loop)] // index loops mirror the C++ loops over several arrays
+#![allow(clippy::needless_range_loop)]
+// index loops mirror the C++ loops over several arrays
+// The lane kernels use unchecked row access (solver kernel). Index ranges are checked by
+// `SparsePlan::build`; `BatchedPlan::new` checks that the rows of each operation are distinct.
+#![allow(unsafe_code)]
 
 use crate::error::{invalid, Result};
+use crate::sim::plan_kernel::{div_rows, sub_prod_rows};
 use crate::sim::sparse_plan::SparsePlan;
 
 /// Batched fixed-structure LU over `w` variants with the operation lists of one plan.
@@ -60,13 +65,14 @@ impl BatchedPlan {
     /// Copy the operation lists of a built [`SparsePlan`].
     ///
     /// # Errors
-    /// [`crate::Error::InvalidArgument`] if the plan has dimension zero.
+    /// [`crate::Error::InvalidArgument`] if the plan has dimension zero, or if an operation
+    /// reads and writes the same row (not produced by [`SparsePlan::build`]).
     pub fn new(plan: &SparsePlan) -> Result<Self> {
         let p = plan.raw_parts();
         if p.n == 0 {
             return invalid("BatchedPlan: plan not built");
         }
-        Ok(Self {
+        let batch = Self {
             n: p.n,
             nnz: p.nnz,
             slots: p.slots,
@@ -83,7 +89,32 @@ impl BatchedPlan {
             fwd: p.fwd.to_vec(),
             bwd_ptr: p.bwd_ptr.to_vec(),
             bwd: p.bwd.to_vec(),
-        })
+        };
+        batch.check_distinct_rows()?;
+        Ok(batch)
+    }
+
+    /// The lane kernels write one row while reading others: the written row must differ from
+    /// the read rows of the same operation (the index ranges themselves are checked by
+    /// [`SparsePlan::build`]).
+    fn check_distinct_rows(&self) -> Result<()> {
+        let ok_slot = (0..self.n).all(|k| {
+            let ldiv = self.ldiv_ptr[k]..self.ldiv_ptr[k + 1];
+            let upd = self.upd_ptr[k]..self.upd_ptr[k + 1];
+            let fwd = self.fwd_ptr[k]..self.fwd_ptr[k + 1];
+            let bwd = self.bwd_ptr[k]..self.bwd_ptr[k + 1];
+            self.ldiv[ldiv].iter().all(|&i| i != self.diag[k])
+                && self.upd[upd]
+                    .chunks_exact(3)
+                    .all(|t| t[0] != t[1] && t[0] != t[2])
+                && self.fwd[fwd].chunks_exact(2).all(|p| p[1] != k)
+                && self.bwd[bwd].chunks_exact(2).all(|p| p[1] != k)
+        });
+        if ok_slot {
+            Ok(())
+        } else {
+            invalid("BatchedPlan: an operation reads and writes the same row")
+        }
     }
 
     /// Factor `w` matrices in place (layout `v[s * w + j]`).
@@ -128,17 +159,18 @@ impl BatchedPlan {
                     & (a >= g * s);
                 ok[j] &= good;
             }
-            for i in self.ldiv_ptr[k]..self.ldiv_ptr[k + 1] {
-                for j in 0..w {
-                    let piv = v[self.diag[k] * w + j];
-                    v[self.ldiv[i] * w + j] /= piv;
-                }
+            // No safe reference into `v` is used below: the lane kernels write through `p`.
+            let p = v.as_mut_ptr();
+            for &dst in &self.ldiv[self.ldiv_ptr[k]..self.ldiv_ptr[k + 1]] {
+                // SAFETY: the row `dst` is a slot below `slots` (checked by `SparsePlan::build`),
+                // it differs from the pivot row `diag[k]` (checked by `new`), and `v` holds
+                // `slots * w` values (checked above).
+                unsafe { div_rows(p, dst, p.cast_const(), self.diag[k], w) };
             }
-            for i in (self.upd_ptr[k]..self.upd_ptr[k + 1]).step_by(3) {
-                for j in 0..w {
-                    let prod = v[self.upd[i + 1] * w + j] * v[self.upd[i + 2] * w + j];
-                    v[self.upd[i] * w + j] -= prod;
-                }
+            for t in self.upd[self.upd_ptr[k]..self.upd_ptr[k + 1]].chunks_exact(3) {
+                // SAFETY: as above; the destination row differs from both source rows (checked
+                // by `new`), so the lane slices do not overlap.
+                unsafe { sub_prod_rows(p, t[0], p.cast_const(), t[1], p.cast_const(), t[2], w) };
             }
         }
         Ok(ok.iter().take(w).filter(|&&f| f).count())
@@ -155,29 +187,32 @@ impl BatchedPlan {
             return invalid("BatchedPlan::solve: bad arguments");
         }
         let mut work = vec![0.0_f64; self.n * w];
+
+        let vp = v.as_ptr();
         for k in 0..self.n {
             // L z = P b, unit diagonal.
             for j in 0..w {
                 work[k * w + j] = rhs[self.perm_r[k] * w + j];
             }
-            for i in (self.fwd_ptr[k]..self.fwd_ptr[k + 1]).step_by(2) {
-                for j in 0..w {
-                    let prod = v[self.fwd[i] * w + j] * work[self.fwd[i + 1] * w + j];
-                    work[k * w + j] -= prod;
-                }
+            let wp = work.as_mut_ptr();
+            for pr in self.fwd[self.fwd_ptr[k]..self.fwd_ptr[k + 1]].chunks_exact(2) {
+                // SAFETY: `work` (row `k`) is written and the source row `pr[1]` is read from the
+                // same buffer; they differ (checked by `new`). `v` is another buffer and its row
+                // index `pr[0]` is below `slots` (checked by `SparsePlan::build`).
+                unsafe { sub_prod_rows(wp, k, vp, pr[0], wp.cast_const(), pr[1], w) };
             }
         }
         for k in (0..self.n).rev() {
             // U y = z.
-            for i in (self.bwd_ptr[k]..self.bwd_ptr[k + 1]).step_by(2) {
-                for j in 0..w {
-                    let prod = v[self.bwd[i] * w + j] * work[self.bwd[i + 1] * w + j];
-                    work[k * w + j] -= prod;
-                }
+            let wp = work.as_mut_ptr();
+            for pr in self.bwd[self.bwd_ptr[k]..self.bwd_ptr[k + 1]].chunks_exact(2) {
+                // SAFETY: as in the forward sweep (source rows differ from `k`, checked by `new`;
+                // the factor row is in the other buffer).
+                unsafe { sub_prod_rows(wp, k, vp, pr[0], wp.cast_const(), pr[1], w) };
             }
-            for j in 0..w {
-                work[k * w + j] /= v[self.diag[k] * w + j];
-            }
+            // SAFETY: the pivot row `diag[k]` of `v` is below `slots` and `work` row `k` is
+            // written; they are different buffers.
+            unsafe { div_rows(work.as_mut_ptr(), k, vp, self.diag[k], w) };
         }
         for k in 0..self.n {
             for j in 0..w {

@@ -8,9 +8,22 @@
 //! [`SparsePlan::solve`] then only walk flat index arrays. The floating-point operations and
 //! their order are those of the C++ code.
 
-#![allow(clippy::needless_range_loop)] // index loops mirror the C++ loops over several arrays
+#![allow(clippy::needless_range_loop)]
+// index loops mirror the C++ loops over several arrays
+// The factor loops use unchecked slot accesses (solver kernel). Every index list is checked
+// once by `SparsePlan::validate` at build time; see the SAFETY comments of the loops.
+#![allow(unsafe_code)]
 
 use crate::error::{invalid, Error, Result};
+use crate::sim::plan_kernel::{div_scalar, sub_prod_scalar};
+use std::cell::RefCell;
+
+thread_local! {
+    // Scratch vectors of factor() and solve(): reused per thread, as the C++ thread_local
+    // buffers, so a call does not allocate.
+    static FACTOR_SCALE: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+    static SOLVE_WORK: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+}
 
 /// Sparsity pattern of an n x n matrix in coordinate form.
 ///
@@ -351,7 +364,46 @@ impl SparsePlan {
             }
             p.csr_ptr[r + 1] = p.csr_col.len();
         }
+        p.validate()?;
         Ok(p)
+    }
+
+    /// Check the index lists that the unchecked loops of [`factor`](Self::factor) and
+    /// [`solve`](Self::solve) rely on: slot indices below `slots`, row and column indices
+    /// below `n`, the triples and pairs complete, and the pointer lists monotone.
+    fn validate(&self) -> Result<()> {
+        fn pointers_ok(ptr: &[usize], n: usize, len: usize) -> bool {
+            ptr.len() == n + 1
+                && ptr[0] == 0
+                && ptr[n] == len
+                && ptr.windows(2).all(|w| w[0] <= w[1])
+        }
+        let (n, s) = (self.n, self.slots);
+        let ok = self.diag.len() == n
+            && self.perm_r.len() == n
+            && self.perm_c.len() == n
+            && self.diag.iter().all(|&d| d < s)
+            && self.perm_r.iter().all(|&r| r < n)
+            && self.perm_c.iter().all(|&c| c < n)
+            && pointers_ok(&self.ldiv_ptr, n, self.ldiv.len())
+            && self.ldiv.iter().all(|&i| i < s)
+            && pointers_ok(&self.upd_ptr, n, self.upd.len())
+            && self.upd.len() % 3 == 0
+            && self.upd.iter().all(|&i| i < s)
+            && pointers_ok(&self.fwd_ptr, n, self.fwd.len())
+            && self.fwd.len() % 2 == 0
+            && self.fwd.chunks_exact(2).all(|c| c[0] < s && c[1] < n)
+            && pointers_ok(&self.bwd_ptr, n, self.bwd.len())
+            && self.bwd.len() % 2 == 0
+            && self.bwd.chunks_exact(2).all(|c| c[0] < s && c[1] < n)
+            && self.upd_ptr.iter().all(|&p| p % 3 == 0)
+            && self.fwd_ptr.iter().all(|&p| p % 2 == 0)
+            && self.bwd_ptr.iter().all(|&p| p % 2 == 0);
+        if ok {
+            Ok(())
+        } else {
+            invalid("SparsePlan: index lists out of range")
+        }
     }
 
     /// Factor in place. `vals` has `slots()` entries; the first `nnz()` hold the matrix in
@@ -365,8 +417,13 @@ impl SparsePlan {
     /// Panics if `vals.len() < self.slots()`; this is a programming error, not user input.
     #[must_use]
     pub fn factor(&self, vals: &mut [f64]) -> bool {
+        FACTOR_SCALE.with(|cell| self.factor_with(vals, &mut cell.borrow_mut()))
+    }
+
+    fn factor_with(&self, vals: &mut [f64], scale: &mut Vec<f64>) -> bool {
         let v = &mut vals[..self.slots];
-        let mut scale = vec![0.0_f64; self.n];
+        scale.clear();
+        scale.resize(self.n, 0.0);
         for r in 0..self.n {
             for s in self.orig_row_ptr[r]..self.orig_row_ptr[r + 1] {
                 if !v[s].is_finite() {
@@ -389,12 +446,15 @@ impl SparsePlan {
             {
                 return false;
             }
-            for i in self.ldiv_ptr[k]..self.ldiv_ptr[k + 1] {
-                v[self.ldiv[i]] /= piv;
+            for &dst in &self.ldiv[self.ldiv_ptr[k]..self.ldiv_ptr[k + 1]] {
+                // SAFETY: `ldiv` entries are slots below `slots` (checked by `validate`), and
+                // `v` has `slots` entries (sliced at the top of this function).
+                unsafe { div_scalar(v, dst, piv) };
             }
-            for i in (self.upd_ptr[k]..self.upd_ptr[k + 1]).step_by(3) {
-                let prod = v[self.upd[i + 1]] * v[self.upd[i + 2]];
-                v[self.upd[i]] -= prod;
+            for t in self.upd[self.upd_ptr[k]..self.upd_ptr[k + 1]].chunks_exact(3) {
+                // SAFETY: `upd` entries are slots below `slots` (checked by `validate`, which
+                // also checks that each step owns whole triples), and `v` has `slots` entries.
+                unsafe { sub_prod_scalar(v, t[0], t[1], t[2]) };
             }
         }
         true
@@ -407,21 +467,31 @@ impl SparsePlan {
     /// # Panics
     /// Panics if the slice lengths do not match the plan; a programming error.
     pub fn solve(&self, vals: &[f64], rhs: &mut [f64]) {
+        SOLVE_WORK.with(|cell| self.solve_with(vals, rhs, &mut cell.borrow_mut()));
+    }
+
+    fn solve_with(&self, vals: &[f64], rhs: &mut [f64], w: &mut Vec<f64>) {
         let v = &vals[..self.slots];
-        let mut w = vec![0.0_f64; self.n];
+        w.clear();
+        w.resize(self.n, 0.0);
         for k in 0..self.n {
             // L z = P b, unit diagonal.
             let mut x = rhs[self.perm_r[k]];
-            for i in (self.fwd_ptr[k]..self.fwd_ptr[k + 1]).step_by(2) {
-                x -= v[self.fwd[i]] * w[self.fwd[i + 1]];
+            for p in self.fwd[self.fwd_ptr[k]..self.fwd_ptr[k + 1]].chunks_exact(2) {
+                // SAFETY: `p[0]` is a slot below `slots` and `p[1]` a step below `n` (checked by
+                // `validate`); `v` has `slots` entries and `w` has `n`.
+                let prod = unsafe { *v.get_unchecked(p[0]) * *w.get_unchecked(p[1]) };
+                x -= prod;
             }
             w[k] = x;
         }
         for k in (0..self.n).rev() {
             // U y = z.
             let mut x = w[k];
-            for i in (self.bwd_ptr[k]..self.bwd_ptr[k + 1]).step_by(2) {
-                x -= v[self.bwd[i]] * w[self.bwd[i + 1]];
+            for p in self.bwd[self.bwd_ptr[k]..self.bwd_ptr[k + 1]].chunks_exact(2) {
+                // SAFETY: as in the forward sweep (checked by `validate`).
+                let prod = unsafe { *v.get_unchecked(p[0]) * *w.get_unchecked(p[1]) };
+                x -= prod;
             }
             w[k] = x / v[self.diag[k]];
         }
@@ -568,5 +638,65 @@ fn fnv_mix(h: &mut u64, values: impl Iterator<Item = usize>) {
             *h ^= (u >> (8 * b)) & 0xff;
             *h = h.wrapping_mul(1_099_511_628_211);
         }
+    }
+}
+
+#[cfg(test)]
+mod validate_tests {
+    use super::{Pattern, SparsePlan};
+    use crate::sim::batched_plan::BatchedPlan;
+
+    /// 2x2 full pattern with a diagonal-dominant matrix.
+    fn plan() -> SparsePlan {
+        let p = Pattern {
+            n: 2,
+            row: vec![0, 0, 1, 1],
+            col: vec![0, 1, 0, 1],
+        };
+        SparsePlan::build(&p, &[2.0, 1.0, 1.0, 3.0]).expect("plan builds")
+    }
+
+    #[test]
+    fn a_built_plan_passes_validation() {
+        assert!(plan().validate().is_ok());
+    }
+
+    #[test]
+    fn slot_index_out_of_range_is_rejected() {
+        let mut p = plan();
+        let slots = p.slots;
+        let first = p.upd.first_mut().expect("plan has updates");
+        *first = slots;
+        let err = p.validate().expect_err("out-of-range slot");
+        assert_eq!(err.to_string(), "SparsePlan: index lists out of range");
+    }
+
+    #[test]
+    fn incomplete_update_triple_is_rejected() {
+        let mut p = plan();
+        p.upd.push(0);
+        let err = p.validate().expect_err("incomplete triple");
+        assert_eq!(err.to_string(), "SparsePlan: index lists out of range");
+    }
+
+    #[test]
+    fn batched_plan_rejects_a_division_by_its_own_row() {
+        let mut p = plan();
+        // Make the division target equal to the pivot slot of step 0 (an invalid operation).
+        let pivot = p.diag[0];
+        if let Some(first) = p.ldiv.first_mut() {
+            *first = pivot;
+        } else {
+            p.ldiv.push(pivot);
+            p.ldiv_ptr[1] = 1;
+            for ptr in p.ldiv_ptr.iter_mut().skip(2) {
+                *ptr = 1;
+            }
+        }
+        let err = BatchedPlan::new(&p).expect_err("same row read and written");
+        assert_eq!(
+            err.to_string(),
+            "BatchedPlan: an operation reads and writes the same row"
+        );
     }
 }

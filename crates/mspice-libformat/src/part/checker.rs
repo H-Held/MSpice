@@ -14,7 +14,7 @@ use crate::toml::{self, Node, Table};
 use crate::units::{known_units, parse_quantity, QuantityError};
 use crate::util::{
     is_category, is_iso_date, is_lower_ident, is_part_id, join_quoted, normalize_newlines,
-    parse_semver, read_text, split, suggest, suggestion_hint, to_lower, trim,
+    parse_semver, split, suggest, suggestion_hint, to_lower, trim,
 };
 
 use super::info::{NamedLoc, PartInfo};
@@ -135,7 +135,7 @@ impl<'a> PartChecker<'a> {
     }
 
     fn run(&mut self) {
-        let Some(text) = read_text(Path::new(&self.info.path)) else {
+        let Some(bytes) = std::fs::read(Path::new(&self.info.path)).ok() else {
             let loc = Loc::new(self.ctx.file.clone(), 0, 0);
             self.ctx.report1(
                 "E0002",
@@ -145,9 +145,10 @@ impl<'a> PartChecker<'a> {
             );
             return;
         };
+        let text = String::from_utf8_lossy(&bytes).into_owned();
         self.info.content = normalize_newlines(&text);
         self.ctx.diags.add_source(&self.ctx.file.clone(), &text);
-        let root = match toml::parse(&text) {
+        let root = match toml::parse_bytes(&bytes) {
             Ok(r) => r,
             Err(e) => {
                 let loc = self.ctx.at_pos(e.pos);

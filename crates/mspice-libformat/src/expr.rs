@@ -420,11 +420,11 @@ fn lex(s: &str, mega: &mut Vec<usize>) -> Res<Vec<Token>> {
                 "braces are only used around a whole value, not inside an expression",
             );
         }
-        let shown = if c.is_ascii() {
-            (c as char).to_string()
-        } else {
-            "\u{fffd}".to_string()
-        };
+        // `pos` is a character boundary: the lexer only steps over whole tokens.
+        let shown = s[pos..]
+            .chars()
+            .next()
+            .map_or_else(String::new, |ch| ch.to_string());
         return err(pos, format!("unexpected character `{shown}`"));
     }
     out.push(Token {

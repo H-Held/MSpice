@@ -12,7 +12,7 @@
 
 mod common;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use common::{library_dir, scratch_dir};
@@ -247,4 +247,55 @@ fn differential_against_cpp_reference() {
         println!("  DIFFERENCE {d}");
     }
     assert!(differences.is_empty(), "{} differences", differences.len());
+}
+
+/// The malformed-TOML corpus: both tools must report one E0001 on the same
+/// line (wording and columns may differ, see tests/toml_errors.rs).
+#[test]
+#[ignore = "needs MSPICE_LIBCHECK_CPP (path to the C++ mspice-libcheck)"]
+fn toml_errors_report_same_line_as_cpp() {
+    let Ok(cpp) = std::env::var("MSPICE_LIBCHECK_CPP") else {
+        panic!("set MSPICE_LIBCHECK_CPP to the path of the C++ mspice-libcheck executable");
+    };
+    let corpus = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/toml_errors");
+    let mut files: Vec<String> = std::fs::read_dir(&corpus)
+        .expect("corpus directory exists")
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".toml"))
+        .collect();
+    files.sort();
+    let mut differences: Vec<String> = Vec::new();
+    for file in &files {
+        let run_in = |exe: &str| {
+            Command::new(exe)
+                .current_dir(&corpus)
+                .args(["check", "--format=json", file])
+                .output()
+                .unwrap_or_else(|e| panic!("cannot run {exe}: {e}"))
+        };
+        let c = run_in(&cpp);
+        let r = run_in(common::tool());
+        let first = |o: &std::process::Output| -> Option<(String, u64)> {
+            let v: serde_json::Value = serde_json::from_slice(&o.stdout).ok()?;
+            let d = v["diagnostics"].as_array()?.first()?.clone();
+            Some((d["code"].as_str()?.to_string(), d["line"].as_u64()?))
+        };
+        let (cf, rf) = (first(&c), first(&r));
+        if cf.as_ref().map(|x| (x.0.as_str(), x.1))
+            != Some(("E0001", cf.as_ref().map_or(0, |x| x.1)))
+            || rf.as_ref().map(|x| (x.0.as_str(), x.1)) != cf.as_ref().map(|x| (x.0.as_str(), x.1))
+        {
+            differences.push(format!("{file}: cpp {cf:?} rust {rf:?}"));
+        }
+    }
+    println!(
+        "toml errors: compared {} files, {} differences",
+        files.len(),
+        differences.len()
+    );
+    for d in &differences {
+        println!("  DIFFERENCE {d}");
+    }
+    assert!(differences.is_empty(), "{differences:?}");
 }

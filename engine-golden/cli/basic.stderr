@@ -1,0 +1,7 @@
+../spice/basic.cir:34: error: placeholder @inc@: placeholder without a value (ReadOptions::path_vars)
+../spice/basic.cir:34: error: .include @INC@/part.inc: file not found: ..\spice\@INC@\part.inc
+../spice/basic.cir:35: error: .include lib.lib: file not found: ..\spice\lib.lib
+../spice/basic.cir:25: error: k1: coupled inductors are not supported
+../spice/basic.cir:28: error: j1: element type not supported
+../spice/basic.cir:29: error: xc: not declared in .subckt stage
+../spice/basic.cir:30: error: xd: m is not declared as a parameter of plain

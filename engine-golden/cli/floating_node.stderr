@@ -1,0 +1,1 @@
+floating_node.cir:4: error: node 'x' has no DC path to ground (floating)

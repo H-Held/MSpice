@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 The MSpice Authors
-//! mspice-core (port of the C++ reference, see docs/RUST_MIGRATION.md).
+//! mspice-core: port of the C++ simulation core (`engine/`, see docs/RUST_MIGRATION.md).
+//!
+//! Modules follow the C++ headers: [`version`] (`core/version.hpp`), [`firmware`]
+//! (`firmware/pin_bridge.hpp`), [`dual`] (`sim/dual.hpp`) and the solver and circuit modules.
 
 pub mod dual;
 pub mod ext;
+pub mod error;
+pub mod firmware;
+pub mod sim;
+pub mod version;
+
+pub use error::{Error, Result};

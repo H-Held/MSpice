@@ -1025,3 +1025,103 @@ fn check_part_set_without_duplicate_check_is_silent() {
     check_part_set(&[&a, &b], &mut d, false, false);
     assert_eq!(d.items().len(), before);
 }
+
+// ------------------------------------------------------- node and table API
+
+#[test]
+fn node_accessors_return_value_for_matching_type() {
+    let t = toml::parse("s = \"x\"\ni = 3\nf = 1.5\nb = true\na = [1]\nt = { k = 1 }\n")
+        .expect("valid");
+    let get = |k: &str| t.get(k).expect("key");
+    assert_eq!(get("s").as_str(), Some("x"));
+    assert_eq!(get("i").as_i64(), Some(3));
+    assert_eq!(get("i").as_f64(), Some(3.0));
+    assert_eq!(get("f").as_f64(), Some(1.5));
+    assert_eq!(get("b").as_bool(), Some(true));
+    assert_eq!(get("a").as_array().map(<[toml::Node]>::len), Some(1));
+    assert!(get("t").as_table().is_some_and(|x| x.contains("k")));
+    assert!(get("s").is_string() && get("i").is_integer() && get("i").is_number());
+    assert!(get("f").is_float() && get("f").is_number() && get("b").is_bool());
+    assert!(get("a").is_array() && get("t").is_table());
+}
+
+#[test]
+fn node_accessors_return_none_for_other_types() {
+    let t = toml::parse("s = \"x\"\nf = 1.5\n").expect("valid");
+    let get = |k: &str| t.get(k).expect("key");
+    assert_eq!(get("s").as_i64(), None, "a string is not an integer");
+    assert_eq!(get("s").as_f64(), None);
+    assert_eq!(get("s").as_bool(), None);
+    assert!(get("s").as_table().is_none() && get("s").as_array().is_none());
+    assert!(!get("f").is_integer() && !get("f").is_string() && !get("f").is_bool());
+}
+
+#[test]
+fn table_get_and_contains_negative_cases() {
+    let t = toml::parse("a = 1\n").expect("valid");
+    assert!(t.get("missing").is_none());
+    assert!(t.entry("missing").is_none());
+    assert!(!t.contains("missing"));
+    assert_eq!(t.entry("a").map(|e| e.key.as_str()), Some("a"));
+}
+
+#[test]
+fn ctx_str_boolean_strings_helpers() {
+    let t = toml::parse("name = \"x\"\nflag = true\nlist = [\"a\", 1, \"b\"]\n").expect("valid");
+    let mut d = Diagnostics::new();
+    let ctx = Ctx::new(&mut d, "f.toml");
+    assert_eq!(ctx.str(&t, "name").as_deref(), Some("x"));
+    assert_eq!(ctx.str(&t, "flag"), None, "a boolean is not a string");
+    assert_eq!(ctx.boolean(&t, "flag"), Some(true));
+    assert_eq!(ctx.boolean(&t, "name"), None);
+    assert_eq!(
+        ctx.strings(&t, "list"),
+        vec!["a", "b"],
+        "non-string elements are skipped"
+    );
+    assert!(ctx.strings(&t, "absent").is_empty());
+}
+
+#[test]
+fn ctx_value_len_for_non_string_and_multiline() {
+    let t = toml::parse("n = 4.7\narr = [\n  1,\n  2\n]\n").expect("valid");
+    let mut d = Diagnostics::new();
+    let ctx = Ctx::new(&mut d, "f.toml");
+    assert_eq!(
+        ctx.value_len(t.get("n").expect("n")),
+        3,
+        "source width of a number"
+    );
+    assert_eq!(
+        ctx.value_len(t.get("arr").expect("arr")),
+        1,
+        "multi-line values have a caret of one"
+    );
+}
+
+#[test]
+fn ctx_report_and_report1_record_diagnostics() {
+    let mut d = Diagnostics::new();
+    {
+        let mut ctx = Ctx::new(&mut d, "f.toml");
+        ctx.report("E0005", Loc::new("f.toml", 1, 1), "m1", "h1", 2);
+        ctx.report1("W0041", Loc::new("f.toml", 2, 1), "m2", "h2");
+    }
+    assert_eq!(d.errors(), 1);
+    assert_eq!(d.warnings(), 1);
+    assert_eq!(d.items()[0].len, 2);
+    assert_eq!(d.items()[1].hint, "h2");
+}
+
+#[test]
+fn vt_names_and_matches_negative() {
+    assert_eq!(vt_name(VT::Bool), "a boolean (true or false)");
+    let t = toml::parse("s = \"x\"\n").expect("valid");
+    assert!(!matches(t.get("s").expect("s"), VT::Bool));
+    assert!(matches(t.get("s").expect("s"), VT::Any));
+}
+
+#[test]
+fn quantity_error_kind_none_for_plain_number() {
+    assert_eq!(parse_quantity("2").kind(), QuantityError::None);
+}

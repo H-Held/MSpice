@@ -4,7 +4,7 @@
 //! with source constraints, a tridiagonal system against dense LU, failed factorizations,
 //! refactor accuracy, and the SparsePlan backend. The KLU branches of the C++ test do not
 //! apply (KLU is not ported); the checks that are unconditional in C++ are kept.
-#![allow(clippy::unwrap_used, clippy::float_cmp)]
+#![allow(clippy::unwrap_used, clippy::float_cmp, clippy::needless_range_loop)]
 
 use mspice_core::sim::linear_solver::{LinearBackend, LinearSolver};
 

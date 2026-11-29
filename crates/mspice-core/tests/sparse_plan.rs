@@ -4,7 +4,7 @@
 //! dense solver, refactorization, vanishing and non-finite pivots, and a larger timing-size
 //! system. The C++ timing section (d) measures run time; the Rust port checks only its result
 //! (timing belongs to the benchmark, see docs/RUST_MIGRATION.md).
-#![allow(clippy::unwrap_used, clippy::float_cmp)]
+#![allow(clippy::unwrap_used, clippy::float_cmp, clippy::needless_range_loop)]
 
 mod support;
 

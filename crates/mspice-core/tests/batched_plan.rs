@@ -4,7 +4,7 @@
 //! through the batched kernel must match the per-variant SparsePlan (relative 1e-12, identical
 //! ok flags) for chunk widths 64, 13, 8 and 1. The C++ scalar and SIMD kernels have the same
 //! arithmetic here, so the single Rust kernel is checked against the same reference.
-#![allow(clippy::unwrap_used, clippy::float_cmp)]
+#![allow(clippy::unwrap_used, clippy::float_cmp, clippy::needless_range_loop)]
 
 mod support;
 

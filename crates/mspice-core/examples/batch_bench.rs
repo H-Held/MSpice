@@ -14,6 +14,7 @@
 #[path = "../tests/support/mod.rs"]
 mod support;
 
+use std::sync::{mpsc, Arc};
 use std::time::Instant;
 
 use mspice_core::sim::batched_plan::BatchedPlan;
@@ -97,74 +98,131 @@ fn time_min(repeats: usize, variants: u64, mut f: impl FnMut() -> f64, sink: &mu
     best
 }
 
-/// Run `body(item)` for every item in `0..items` on `threads` threads with a static
-/// contiguous partition (OpenMP `schedule(static)`), and return the sum of the results.
-fn parallel_sum(threads: usize, items: usize, body: impl Fn(usize, usize) -> f64 + Sync) -> f64 {
-    if threads <= 1 {
-        return body(0, items);
-    }
-    let per = items.div_ceil(threads);
-    std::thread::scope(|s| {
-        let handles: Vec<_> = (0..threads)
+/// Work of one parallel region: `body(lo, hi)` over a contiguous item range.
+type Body<'a> = Arc<dyn Fn(usize, usize) -> f64 + Send + Sync + 'a>;
+
+/// Persistent worker threads, like the thread pool of the OpenMP runtime: the threads are
+/// started once per scope, not per parallel region, so a region costs a wake-up, not a
+/// thread start.
+struct Pool<'a> {
+    jobs: Vec<mpsc::Sender<(Body<'a>, usize, usize)>>,
+    results: mpsc::Receiver<(usize, f64)>,
+}
+
+impl<'a> Pool<'a> {
+    /// Start `threads - 1` workers in `scope` (the calling thread is worker 0).
+    fn new<'s>(scope: &'s std::thread::Scope<'s, 'a>, threads: usize) -> Self {
+        let (done, results) = mpsc::channel();
+        let jobs = (1..threads)
             .map(|t| {
-                let body = &body;
-                s.spawn(move || {
-                    let lo = (t * per).min(items);
-                    let hi = ((t + 1) * per).min(items);
-                    body(lo, hi)
-                })
+                let (tx, rx) = mpsc::channel::<(Body<'a>, usize, usize)>();
+                let done = done.clone();
+                scope.spawn(move || {
+                    while let Ok((body, lo, hi)) = rx.recv() {
+                        if done.send((t, body(lo, hi))).is_err() {
+                            break;
+                        }
+                    }
+                });
+                tx
             })
             .collect();
-        handles.into_iter().map(|h| h.join().unwrap_or(0.0)).sum()
-    })
+        Self { jobs, results }
+    }
+
+    /// Run `body` for `0..items` on `threads` threads (at most the pool size) with a static
+    /// contiguous partition (OpenMP `schedule(static)`), and return the sum of the results in
+    /// thread order.
+    fn sum(&self, threads: usize, items: usize, body: Body<'a>) -> f64 {
+        let threads = threads.clamp(1, self.jobs.len() + 1);
+        if threads == 1 {
+            return body(0, items);
+        }
+        let per = items.div_ceil(threads);
+        let range = |t: usize| ((t * per).min(items), ((t + 1) * per).min(items));
+        for t in 1..threads {
+            let (lo, hi) = range(t);
+            self.jobs[t - 1]
+                .send((Arc::clone(&body), lo, hi))
+                .expect("worker alive");
+        }
+        let (lo, hi) = range(0);
+        let mut parts = vec![0.0; threads];
+        parts[0] = body(lo, hi);
+        for _ in 1..threads {
+            let (t, s) = self.results.recv().expect("worker result");
+            parts[t] = s;
+        }
+        parts.iter().sum()
+    }
 }
 
 /// (a) Loop over variants, one [`SparsePlan`] factor and solve each.
-fn run_single(plan: &SparsePlan, b: &Batch, reps: usize, threads: usize) -> f64 {
+fn run_single<'a>(
+    pool: &Pool<'a>,
+    plan: &'a SparsePlan,
+    b: &'a Batch,
+    reps: usize,
+    threads: usize,
+) -> f64 {
     let nnz = plan.nnz();
     let n = plan.size();
     let slots = plan.slots();
     let items = reps * b.nv;
-    parallel_sum(threads, items, |lo, hi| {
-        let mut v = vec![0.0; slots];
-        let mut x = vec![0.0; n];
-        let mut sum = 0.0;
-        for it in lo..hi {
-            let j = it % b.nv;
-            v[..nnz].copy_from_slice(&b.aos_vals[j * nnz..(j + 1) * nnz]);
-            if plan.factor(&mut v) {
-                x.copy_from_slice(&b.aos_rhs[j * n..(j + 1) * n]);
-                plan.solve(&v, &mut x);
-                sum += x[j % n];
+    pool.sum(
+        threads,
+        items,
+        Arc::new(move |lo, hi| {
+            let mut v = vec![0.0; slots];
+            let mut x = vec![0.0; n];
+            let mut sum = 0.0;
+            for it in lo..hi {
+                let j = it % b.nv;
+                v[..nnz].copy_from_slice(&b.aos_vals[j * nnz..(j + 1) * nnz]);
+                if plan.factor(&mut v) {
+                    x.copy_from_slice(&b.aos_rhs[j * n..(j + 1) * n]);
+                    plan.solve(&v, &mut x);
+                    sum += x[j % n];
+                }
             }
-        }
-        sum
-    })
+            sum
+        }),
+    )
 }
 
 /// (b)-(d) [`BatchedPlan`] over the chunks of the batch.
-fn run_batched(bp: &BatchedPlan, b: &Batch, reps: usize, threads: usize) -> f64 {
+fn run_batched<'a>(
+    pool: &Pool<'a>,
+    bp: &'a BatchedPlan,
+    b: &'a Batch,
+    reps: usize,
+    threads: usize,
+) -> f64 {
     let nnz = bp.nnz();
     let n = bp.size();
     let slots = bp.slots();
     let nchunks = b.soa_vals.len();
     let items = reps * nchunks;
-    parallel_sum(threads, items, |lo, hi| {
-        let mut v = vec![0.0; slots * b.chunk];
-        let mut x = vec![0.0; n * b.chunk];
-        let mut ok = vec![false; b.chunk];
-        let mut sum = 0.0;
-        for it in lo..hi {
-            let c = it % nchunks;
-            let w = b.chunk.min(b.nv - c * b.chunk);
-            v[..nnz * w].copy_from_slice(&b.soa_vals[c][..nnz * w]);
-            let _ = bp.factor(&mut v, w, &mut ok);
-            x[..n * w].copy_from_slice(&b.soa_rhs[c][..n * w]);
-            let _ = bp.solve(&v, w, &mut x);
-            sum += x[(c % n) * w] * if ok[0] { 1.0 } else { 0.0 };
-        }
-        sum
-    })
+    pool.sum(
+        threads,
+        items,
+        Arc::new(move |lo, hi| {
+            let mut v = vec![0.0; slots * b.chunk];
+            let mut x = vec![0.0; n * b.chunk];
+            let mut ok = vec![false; b.chunk];
+            let mut sum = 0.0;
+            for it in lo..hi {
+                let c = it % nchunks;
+                let w = b.chunk.min(b.nv - c * b.chunk);
+                v[..nnz * w].copy_from_slice(&b.soa_vals[c][..nnz * w]);
+                let _ = bp.factor(&mut v, w, &mut ok);
+                x[..n * w].copy_from_slice(&b.soa_rhs[c][..n * w]);
+                let _ = bp.solve(&v, w, &mut x);
+                sum += x[(c % n) * w] * if ok[0] { 1.0 } else { 0.0 };
+            }
+            sum
+        }),
+    )
 }
 
 fn main() {
@@ -207,28 +265,53 @@ fn main() {
         let bw = make_batch(&m, &p, n, nnz, nv, nv, &mut rng); // one chunk of width B
         let reps = (200_000 / nv).max(1);
         let total = (reps * nv) as u64;
-        let ta = time_min(repeats, total, || run_single(&plan, &b, reps, 1), &mut sink);
-        let tb = time_min(repeats, total, || run_batched(&bp, &b, reps, 1), &mut sink);
-        let tc = tb; // one kernel in the Rust port (see module documentation)
-        let reps_w = (reps / 4).max(1);
-        let tcw = time_min(
-            repeats,
-            (reps_w * nv) as u64,
-            || run_batched(&bp, &bw, reps_w, 1),
-            &mut sink,
-        );
-        let ta24 = time_min(
-            repeats,
-            total,
-            || run_single(&plan, &b, reps, 24),
-            &mut sink,
-        );
-        let td12 = time_min(repeats, total, || run_batched(&bp, &b, reps, 12), &mut sink);
-        let td24 = time_min(repeats, total, || run_batched(&bp, &b, reps, 24), &mut sink);
-        println!(
-            "{:>6} {:>10.1} {:>10.1} {:>10.1} {:>10.1} {:>10.1}  {:>10.1}  {:>10.1}",
-            nv, ta, tb, tc, tcw, ta24, td12, td24
-        );
+        let (plan, bp, b, bw) = (&plan, &bp, &b, &bw);
+        std::thread::scope(|s| {
+            let pool = Pool::new(s, 24);
+            let pool = &pool;
+            let ta = time_min(
+                repeats,
+                total,
+                || run_single(pool, plan, b, reps, 1),
+                &mut sink,
+            );
+            let tb = time_min(
+                repeats,
+                total,
+                || run_batched(pool, bp, b, reps, 1),
+                &mut sink,
+            );
+            let tc = tb; // one kernel in the Rust port (see module documentation)
+            let reps_w = (reps / 4).max(1);
+            let tcw = time_min(
+                repeats,
+                (reps_w * nv) as u64,
+                || run_batched(pool, bp, bw, reps_w, 1),
+                &mut sink,
+            );
+            let ta24 = time_min(
+                repeats,
+                total,
+                || run_single(pool, plan, b, reps, 24),
+                &mut sink,
+            );
+            let td12 = time_min(
+                repeats,
+                total,
+                || run_batched(pool, bp, b, reps, 12),
+                &mut sink,
+            );
+            let td24 = time_min(
+                repeats,
+                total,
+                || run_batched(pool, bp, b, reps, 24),
+                &mut sink,
+            );
+            println!(
+                "{:>6} {:>10.1} {:>10.1} {:>10.1} {:>10.1} {:>10.1}  {:>10.1}  {:>10.1}",
+                nv, ta, tb, tc, tcw, ta24, td12, td24
+            );
+        });
     }
-    println!("(sink {sink:.6e})");
+    println!("(sink {sink:.17e})");
 }

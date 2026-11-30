@@ -1,28 +1,30 @@
 # Benchmark: Rust port vs. C++ reference (phase R3 acceptance)
 
 Measured 2026-11-30 with `scripts/benchmark.sh 7 5` (golden circuits and CLI: median of 7 runs;
-batch benchmark: median of 5 complete runs). Same machine, release builds, default target CPU.
+batch benchmark: median of 5 complete runs, each the minimum of 3 repeats). Same machine,
+release builds, default target CPU.
 
 - Machine: AMD Ryzen 9 9900X3D (12 cores, 24 threads), 125 GB RAM, Windows 11
 - C++: g++ 16.2.0 (MSYS2 UCRT64), `-O3 -DNDEBUG`, engine at the last C++ commit of branch `rust`
-- Rust: rustc 1.100.1, target `x86_64-pc-windows-gnu`, `cargo build --release`, commit b94a227
+- Rust: rustc 1.100.1, target `x86_64-pc-windows-gnu`, `cargo build --release`
+  (`codegen-units = 1`, `lto = "fat"`)
 
 ## Golden benchmark circuits (median of 7 runs, ms; Rust/C++ < 1 is faster)
 
 | case | C++ median | Rust median | Rust / C++ | samples (C++, Rust) |
 |---|---|---|---|---|
-| bench_rc_ladder_10 | 0.567 | 0.534 | 0.942 | 501, 501 |
-| bench_rc_ladder_100 | 9.581 | 8.225 | 0.858 | 501, 501 |
-| bench_diode_chain_20 | 0.895 | 0.822 | 0.918 | 101, 101 |
-| bench_mos_bank_4 | 15.446 | 7.681 | 0.497 | 1217, 1217 |
-| bench_mos_bank_32 | 65.546 | 54.623 | 0.833 | 1217, 1217 |
+| bench_rc_ladder_10 | 0.560 | 0.500 | 0.893 | 501, 501 |
+| bench_rc_ladder_100 | 9.447 | 7.997 | 0.847 | 501, 501 |
+| bench_diode_chain_20 | 0.890 | 0.780 | 0.876 | 101, 101 |
+| bench_mos_bank_4 | 14.967 | 7.018 | 0.469 | 1217, 1217 |
+| bench_mos_bank_32 | 65.073 | 52.631 | 0.809 | 1217, 1217 |
 
 ## CLI, rc_ladder_300.cir (wall time incl. process start, median of 7 runs, ms)
 
 | tool | median | min | max |
 |---|---|---|---|
-| cpp | 309.085 | 305.809 | 432.741 |
-| rust | 216.107 | 212.796 | 317.105 |
+| cpp | 298.806 | 298.342 | 358.125 |
+| rust | 192.635 | 191.263 | 208.674 |
 
 ## Batch benchmark (median of 5 complete runs, ns per variant; columns as in the C++ tool)
 
@@ -30,33 +32,43 @@ batch benchmark: median of 5 complete runs). Same machine, release builds, defau
 
 | B | a_single | b_scalar | c_simd | c_simd_wB | a_omp24 | d_omp12 | d_omp24 |
 |---|---|---|---|---|---|---|---|
-| 1 | 6854.3 | 12912.8 | 11474.0 | 11331.7 | 618.0 | 1455.7 | 1135.7 |
-| 16 | 6922.7 | 6211.5 | 3298.1 | 3279.4 | 594.5 | 385.8 | 293.7 |
-| 256 | 6919.8 | 5278.4 | 2962.0 | 2944.8 | 605.3 | 357.9 | 301.1 |
-| 1000 | 7008.2 | 5290.8 | 2965.4 | 3418.8 | 600.6 | 355.0 | 297.9 |
-| 10000 | 7033.3 | 5325.1 | 3003.6 | 6941.8 | 611.8 | 351.9 | 307.9 |
+| 1 | 6845.7 | 12833.7 | 11248.7 | 11262.9 | 609.1 | 1213.5 | 1039.0 |
+| 16 | 6865.7 | 6156.1 | 3273.2 | 3272.2 | 592.1 | 365.1 | 286.6 |
+| 256 | 6841.8 | 5249.0 | 2951.8 | 2926.6 | 585.1 | 318.5 | 293.4 |
+| 1000 | 6870.7 | 5263.2 | 2949.4 | 3290.3 | 587.7 | 315.6 | 293.4 |
+| 10000 | 7042.5 | 5301.6 | 2990.8 | 6859.1 | 592.0 | 338.9 | 303.0 |
 
 ### rust
 
 | B | a_single | b_scalar | c_simd | c_simd_wB | a_omp24 | d_omp12 | d_omp24 |
 |---|---|---|---|---|---|---|---|
-| 1 | 6645.1 | 8538.2 | 8538.2 | 8584.8 | 629.2 | 1406.1 | 1216.3 |
-| 16 | 6687.1 | 3590.9 | 3590.9 | 3585.6 | 622.0 | 427.4 | 319.9 |
-| 256 | 6741.7 | 3197.4 | 3197.4 | 3131.0 | 628.0 | 375.3 | 317.4 |
-| 1000 | 6688.3 | 3210.9 | 3210.9 | 3573.1 | 631.6 | 356.6 | 319.7 |
-| 10000 | 6917.1 | 3254.5 | 3254.5 | 6914.2 | 670.1 | 387.3 | 327.9 |
+| 1 | 6639.8 | 7923.1 | 7923.1 | 7930.7 | 611.8 | 909.1 | 752.4 |
+| 16 | 6669.2 | 3157.5 | 3157.5 | 3155.9 | 604.7 | 323.9 | 283.4 |
+| 256 | 6661.8 | 2911.1 | 2911.1 | 2954.4 | 595.4 | 314.6 | 279.5 |
+| 1000 | 6661.4 | 2923.2 | 2923.2 | 3277.2 | 596.2 | 307.4 | 283.4 |
+| 10000 | 6835.0 | 2961.8 | 2961.8 | 6650.7 | 602.1 | 313.3 | 289.4 |
 
 ## Assessment
 
 - Golden benchmark circuits (the R2 benchmark set) and the CLI: Rust is faster in every case
-  (Rust / C++ 0.50 to 0.94; CLI 216 ms vs. 309 ms).
-- Batch micro-benchmark (`batch_bench`, factor + solve of many matrices with one pattern):
-  - `a_single` and `b_scalar`: Rust faster (`b_scalar` 3.2 us vs. 5.3 us at B >= 256).
-  - `c_simd`: C++ has a separate explicit SIMD kernel, Rust one kernel (the `b_scalar` and `c_simd`
-    columns time the same code). Rust is 8 to 9 % slower than the C++ SIMD kernel at B >= 16 and
-    26 % faster at B = 1.
-  - Multithreaded columns (`a_omp24`, `d_omp12`, `d_omp24`; C++ OpenMP, Rust std threads with
-    static partition): Rust 0 to 11 % slower at B >= 16 (worst: `d_omp12` at B = 16, 427 vs. 386 ns;
-    `a_omp24` at B = 10000, 670 vs. 612 ns), 3 % faster for `d_omp12` at B = 1.
-- Open: the multithreaded and SIMD columns of the batch micro-benchmark. The batched solver is not
-  used by the transient engine or the CLI.
+  (Rust / C++ 0.47 to 0.89; CLI 193 ms vs. 299 ms).
+- Batch micro-benchmark: Rust is faster or equal in every column except two:
+  - `a_omp24` (SparsePlan loop on 24 threads): Rust 0.4 to 2.1 % slower. In four interleaved
+    runs (5 repeats each) C++ ranged 584 to 646 ns, Rust 595 to 646 ns; the mean gap is about 1 %.
+    Single-threaded (`a_single`) the same Rust code is 3 % faster.
+  - `c_simd_wB` at B = 256: 0.9 % slower in this run; in the interleaved runs it alternated
+    (2925 vs. 2930, 2962 vs. 2944, 2929 vs. 2927 ns), i.e. within the run-to-run spread.
+- Rust has one lane kernel (SSE2 on x86_64), so `b_scalar` and `c_simd` time the same code.
+
+## Changes that closed the gap (all results bit-identical, checksum of `batch_bench` unchanged)
+
+| change | effect |
+|---|---|
+| `BatchedPlan` scratch vectors thread-local (as the C++ `thread_local`) instead of one allocation per call | multithreaded columns `d_omp*`: heap contention removed |
+| benchmark threads in a persistent pool (as the OpenMP runtime) instead of a thread start per parallel region | `d_omp*` at B = 1 (together with the thread-local buffers and LTO): 1406 -> 909 ns |
+| explicit SSE2 lane kernel (8 lanes per step, separate multiply and subtract) | `c_simd` about 4 % |
+| `codegen-units = 1`, `lto = "fat"` in the release profile | `c_simd` at B = 256: 3.12 -> 2.92 us |
+| byte masks instead of `bool` lane flags in the pivot checks (as the C++ `uint8_t`) | not measurable, kept for parity |
+
+Tried without effect: `u32` index lists (as the C++ `int32_t`), plain auto-vectorised lane loop
+(slower).

@@ -68,28 +68,54 @@ pub(crate) unsafe fn sub_prod_rows(
     let d = std::slice::from_raw_parts_mut(dst_p.add(dst * w), w);
     let x = std::slice::from_raw_parts(a_p.add(a * w), w);
     let y = std::slice::from_raw_parts(b_p.add(b * w), w);
-    // Four lanes per step (each lane is independent, so the order of the lanes does not
-    // change any result); this lets the compiler keep the products in registers.
-    let mut dc = d.chunks_exact_mut(4);
-    let mut xc = x.chunks_exact(4);
-    let mut yc = y.chunks_exact(4);
-    for ((o, s), t) in (&mut dc).zip(&mut xc).zip(&mut yc) {
-        let p0 = s[0] * t[0];
-        let p1 = s[1] * t[1];
-        let p2 = s[2] * t[2];
-        let p3 = s[3] * t[3];
-        o[0] -= p0;
-        o[1] -= p1;
-        o[2] -= p2;
-        o[3] -= p3;
-    }
-    for ((o, &s), &t) in dc
-        .into_remainder()
-        .iter_mut()
-        .zip(xc.remainder())
-        .zip(yc.remainder())
+    // Each lane is independent, so the grouping of lanes does not change any result. On x86_64
+    // eight lanes per step in SSE2 registers (measured faster than the auto-vectorised loop,
+    // see engine-golden/BENCHMARK.md); elsewhere four lanes per step in plain code.
+    #[cfg(target_arch = "x86_64")]
     {
-        *o -= s * t;
+        use std::arch::x86_64::{_mm_loadu_pd, _mm_mul_pd, _mm_storeu_pd, _mm_sub_pd};
+        let (dp, xp, yp) = (d.as_mut_ptr(), x.as_ptr(), y.as_ptr());
+        let mut j = 0;
+        while j + 8 <= w {
+            // SSE2 is part of the x86_64 baseline. Separate multiply and subtract (no FMA), so
+            // every lane is rounded exactly as `o -= s * t`.
+            let p0 = _mm_mul_pd(_mm_loadu_pd(xp.add(j)), _mm_loadu_pd(yp.add(j)));
+            let p1 = _mm_mul_pd(_mm_loadu_pd(xp.add(j + 2)), _mm_loadu_pd(yp.add(j + 2)));
+            let p2 = _mm_mul_pd(_mm_loadu_pd(xp.add(j + 4)), _mm_loadu_pd(yp.add(j + 4)));
+            let p3 = _mm_mul_pd(_mm_loadu_pd(xp.add(j + 6)), _mm_loadu_pd(yp.add(j + 6)));
+            _mm_storeu_pd(dp.add(j), _mm_sub_pd(_mm_loadu_pd(dp.add(j)), p0));
+            _mm_storeu_pd(dp.add(j + 2), _mm_sub_pd(_mm_loadu_pd(dp.add(j + 2)), p1));
+            _mm_storeu_pd(dp.add(j + 4), _mm_sub_pd(_mm_loadu_pd(dp.add(j + 4)), p2));
+            _mm_storeu_pd(dp.add(j + 6), _mm_sub_pd(_mm_loadu_pd(dp.add(j + 6)), p3));
+            j += 8;
+        }
+        for ((o, &s), &t) in d[j..].iter_mut().zip(&x[j..]).zip(&y[j..]) {
+            *o -= s * t;
+        }
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let mut dc = d.chunks_exact_mut(4);
+        let mut xc = x.chunks_exact(4);
+        let mut yc = y.chunks_exact(4);
+        for ((o, s), t) in (&mut dc).zip(&mut xc).zip(&mut yc) {
+            let p0 = s[0] * t[0];
+            let p1 = s[1] * t[1];
+            let p2 = s[2] * t[2];
+            let p3 = s[3] * t[3];
+            o[0] -= p0;
+            o[1] -= p1;
+            o[2] -= p2;
+            o[3] -= p3;
+        }
+        for ((o, &s), &t) in dc
+            .into_remainder()
+            .iter_mut()
+            .zip(xc.remainder())
+            .zip(yc.remainder())
+        {
+            *o -= s * t;
+        }
     }
 }
 

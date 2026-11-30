@@ -8,7 +8,7 @@
 //! right-hand side at `rhs[r * w + j]`. Each operation is one lane loop over the `w` variants
 //! (see [`crate::sim::plan_kernel`]). The arithmetic per variant is the arithmetic of
 //! [`SparsePlan::factor`] and [`SparsePlan::solve`]; the C++ scalar/SIMD kernel switch is not
-//! ported (the lane loops are plain loops that the compiler vectorises).
+//! ported (one kernel: SSE2 on x86_64, plain loops elsewhere).
 
 #![allow(clippy::needless_range_loop)]
 // index loops mirror the C++ loops over several arrays
@@ -19,6 +19,14 @@
 use crate::error::{invalid, Result};
 use crate::sim::plan_kernel::{div_rows, sub_prod_rows};
 use crate::sim::sparse_plan::SparsePlan;
+use std::cell::RefCell;
+
+thread_local! {
+    // Scratch vectors of factor() and solve(): reused per thread, as the C++ thread_local
+    // buffers (no allocation per call, which contends on the heap with many threads).
+    static FACTOR_SCRATCH: RefCell<(Vec<f64>, Vec<u8>)> = const { RefCell::new((Vec::new(), Vec::new())) };
+    static SOLVE_WORK: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+}
 
 /// Batched fixed-structure LU over `w` variants with the operation lists of one plan.
 ///
@@ -129,35 +137,49 @@ impl BatchedPlan {
         if w < 1 || v.len() < self.slots * w || ok.len() < w {
             return invalid("BatchedPlan::factor: bad arguments");
         }
-        let mut scale = vec![0.0_f64; self.n * w];
-        for f in ok.iter_mut().take(w) {
-            *f = true;
-        }
+        FACTOR_SCRATCH.with(|cell| {
+            let (scale, mask) = &mut *cell.borrow_mut();
+            self.factor_with(v, w, scale, mask);
+            for (f, &m) in ok[..w].iter_mut().zip(mask.iter()) {
+                *f = m != 0;
+            }
+        });
+        Ok(ok[..w].iter().filter(|&&f| f).count())
+    }
+
+    /// Factor with the lane flags as bytes (`1` good, `0` failed): byte masks let the compiler
+    /// vectorise the scale and pivot loops, as the C++ `uint8_t` flags do.
+    fn factor_with(&self, v: &mut [f64], w: usize, scale: &mut Vec<f64>, mask: &mut Vec<u8>) {
+        scale.clear();
+        scale.resize(self.n * w, 0.0);
+        mask.clear();
+        mask.resize(w, 1);
+        let ok = &mut mask[..w];
         // Row scale and finiteness of the original entries, per variant.
         for r in 0..self.n {
+            let sc = &mut scale[r * w..(r + 1) * w];
             for s in self.orig_row_ptr[r]..self.orig_row_ptr[r + 1] {
-                for j in 0..w {
-                    let a = v[s * w + j].abs();
-                    let sc = &mut scale[r * w + j];
+                let x = &v[s * w..(s + 1) * w];
+                for ((sc, f), &x) in sc.iter_mut().zip(ok.iter_mut()).zip(x) {
+                    let a = x.abs();
                     *sc = if a > *sc { a } else { *sc };
-                    ok[j] &= a <= f64::MAX;
+                    *f &= u8::from(a <= f64::MAX);
                 }
             }
         }
-        for x in &mut v[self.nnz * w..self.slots * w] {
-            *x = 0.0;
-        }
+        v[self.nnz * w..self.slots * w].fill(0.0);
         for k in 0..self.n {
             let g = SparsePlan::GROWTH_TOL * self.build_ratio[k];
-            for j in 0..w {
+            let pv = &v[self.diag[k] * w..(self.diag[k] + 1) * w];
+            let sc = &scale[self.perm_r[k] * w..(self.perm_r[k] + 1) * w];
+            for ((f, &x), &s) in ok.iter_mut().zip(pv).zip(sc) {
                 // Same acceptance test as SparsePlan::factor(), without branches.
-                let a = v[self.diag[k] * w + j].abs();
-                let s = scale[self.perm_r[k] * w + j];
+                let a = x.abs();
                 let good = (a <= f64::MAX)
                     & (a != 0.0)
                     & (a >= SparsePlan::ROW_SCALE_TOL * s)
                     & (a >= g * s);
-                ok[j] &= good;
+                *f &= u8::from(good);
             }
             // No safe reference into `v` is used below: the lane kernels write through `p`.
             let p = v.as_mut_ptr();
@@ -170,10 +192,11 @@ impl BatchedPlan {
             for t in self.upd[self.upd_ptr[k]..self.upd_ptr[k + 1]].chunks_exact(3) {
                 // SAFETY: as above; the destination row differs from both source rows (checked
                 // by `new`), so the lane slices do not overlap.
-                unsafe { sub_prod_rows(p, t[0], p.cast_const(), t[1], p.cast_const(), t[2], w) };
+                unsafe {
+                    sub_prod_rows(p, t[0], p.cast_const(), t[1], p.cast_const(), t[2], w);
+                };
             }
         }
-        Ok(ok.iter().take(w).filter(|&&f| f).count())
     }
 
     /// Solve `A_j x_j = b_j` for all `w` variants after [`factor`](Self::factor).
@@ -186,14 +209,18 @@ impl BatchedPlan {
         if w < 1 || v.len() < self.slots * w || rhs.len() < self.n * w {
             return invalid("BatchedPlan::solve: bad arguments");
         }
-        let mut work = vec![0.0_f64; self.n * w];
+        SOLVE_WORK.with(|cell| self.solve_with(v, w, rhs, &mut cell.borrow_mut()));
+        Ok(())
+    }
 
+    fn solve_with(&self, v: &[f64], w: usize, rhs: &mut [f64], work: &mut Vec<f64>) {
+        // Every row of `work` is written before it is read (forward sweep, row k first).
+        work.resize(self.n * w, 0.0);
         let vp = v.as_ptr();
         for k in 0..self.n {
             // L z = P b, unit diagonal.
-            for j in 0..w {
-                work[k * w + j] = rhs[self.perm_r[k] * w + j];
-            }
+            let src = self.perm_r[k] * w;
+            work[k * w..(k + 1) * w].copy_from_slice(&rhs[src..src + w]);
             let wp = work.as_mut_ptr();
             for pr in self.fwd[self.fwd_ptr[k]..self.fwd_ptr[k + 1]].chunks_exact(2) {
                 // SAFETY: `work` (row `k`) is written and the source row `pr[1]` is read from the
@@ -215,11 +242,9 @@ impl BatchedPlan {
             unsafe { div_rows(work.as_mut_ptr(), k, vp, self.diag[k], w) };
         }
         for k in 0..self.n {
-            for j in 0..w {
-                rhs[self.perm_c[k] * w + j] = work[k * w + j];
-            }
+            let dst = self.perm_c[k] * w;
+            rhs[dst..dst + w].copy_from_slice(&work[k * w..(k + 1) * w]);
         }
-        Ok(())
     }
 
     /// Number of slots per variant including fill-in.

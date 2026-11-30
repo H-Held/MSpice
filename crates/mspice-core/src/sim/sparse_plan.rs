@@ -19,10 +19,36 @@ use crate::sim::plan_kernel::{div_scalar, sub_prod_scalar};
 use std::cell::RefCell;
 
 thread_local! {
-    // Scratch vectors of factor() and solve(): reused per thread, as the C++ thread_local
-    // buffers, so a call does not allocate.
+    // Scratch vectors of factor() and solve() for plans larger than `STACK_SCRATCH`: reused per
+    // thread, as the C++ thread_local buffers, so a call does not allocate.
     static FACTOR_SCALE: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     static SOLVE_WORK: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Largest plan dimension whose scratch vector lives on the stack. Smaller plans do not touch
+/// `thread_local!`: on targets without native TLS (x86_64-pc-windows-gnu) every access goes
+/// through the OS TLS API and a process-wide atomic counter, which costs more than the factor
+/// of a small plan once many threads call it at the same time.
+const STACK_SCRATCH: usize = 256;
+
+/// Run `f` on a zeroed scratch slice of `n` entries: on the stack for `n <= STACK_SCRATCH`,
+/// otherwise in the thread-local vector `tls`.
+fn with_scratch<R>(
+    n: usize,
+    tls: &'static std::thread::LocalKey<RefCell<Vec<f64>>>,
+    f: impl FnOnce(&mut [f64]) -> R,
+) -> R {
+    if n <= STACK_SCRATCH {
+        let mut buf = [0.0; STACK_SCRATCH];
+        f(&mut buf[..n])
+    } else {
+        tls.with(|cell| {
+            let mut v = cell.borrow_mut();
+            v.clear();
+            v.resize(n, 0.0);
+            f(&mut v)
+        })
+    }
 }
 
 /// Sparsity pattern of an n x n matrix in coordinate form.
@@ -417,13 +443,12 @@ impl SparsePlan {
     /// Panics if `vals.len() < self.slots()`; this is a programming error, not user input.
     #[must_use]
     pub fn factor(&self, vals: &mut [f64]) -> bool {
-        FACTOR_SCALE.with(|cell| self.factor_with(vals, &mut cell.borrow_mut()))
+        with_scratch(self.n, &FACTOR_SCALE, |scale| self.factor_with(vals, scale))
     }
 
-    fn factor_with(&self, vals: &mut [f64], scale: &mut Vec<f64>) -> bool {
+    /// `scale` has `n` entries, all zero.
+    fn factor_with(&self, vals: &mut [f64], scale: &mut [f64]) -> bool {
         let v = &mut vals[..self.slots];
-        scale.clear();
-        scale.resize(self.n, 0.0);
         for r in 0..self.n {
             for s in self.orig_row_ptr[r]..self.orig_row_ptr[r + 1] {
                 if !v[s].is_finite() {
@@ -467,13 +492,12 @@ impl SparsePlan {
     /// # Panics
     /// Panics if the slice lengths do not match the plan; a programming error.
     pub fn solve(&self, vals: &[f64], rhs: &mut [f64]) {
-        SOLVE_WORK.with(|cell| self.solve_with(vals, rhs, &mut cell.borrow_mut()));
+        with_scratch(self.n, &SOLVE_WORK, |w| self.solve_with(vals, rhs, w));
     }
 
-    fn solve_with(&self, vals: &[f64], rhs: &mut [f64], w: &mut Vec<f64>) {
+    /// `w` has `n` entries, all zero.
+    fn solve_with(&self, vals: &[f64], rhs: &mut [f64], w: &mut [f64]) {
         let v = &vals[..self.slots];
-        w.clear();
-        w.resize(self.n, 0.0);
         for k in 0..self.n {
             // L z = P b, unit diagonal.
             let mut x = rhs[self.perm_r[k]];

@@ -199,3 +199,50 @@ fn timing_size_system_matches_dense() {
     assert!(err < 1e-10, "rel err {err:e}");
     assert!(plan.update_count() > 0);
 }
+
+/// Random MNA system of dimension `n` with its plan.
+fn mna_plan(seed: u64, n: usize) -> (Pattern, Vec<f64>, Vec<bool>, SparsePlan, Mt19937_64) {
+    let mut rng = Mt19937_64::new(seed);
+    let m = make_structure(&mut rng, n, 2 * n);
+    let (mut a, mut used) = (Vec::new(), Vec::new());
+    stamp(&m, &mut rng, &mut a, &mut used);
+    let p = pattern_from_stamped(&used, n).unwrap();
+    let mut v0 = vec![0.0; p.row.len()];
+    gather(&p, &a, &mut v0);
+    let plan = SparsePlan::build(&p, &v0).unwrap();
+    (p, a, used, plan, rng)
+}
+
+#[test]
+fn stack_and_thread_local_scratch_give_the_dense_solution() {
+    // factor() and solve() keep their scratch vector on the stack up to n = 256 and in a
+    // thread-local vector above; both paths, each used twice on the same thread.
+    for n in [255, 256, 257, 300] {
+        let (p, a, used, plan, mut rng) = mna_plan(11, n);
+        for t in 0..2 {
+            let b = random_rhs(&mut rng, n);
+            let x = plan_solve(&plan, &p, &a, &b).unwrap_or_else(|| panic!("n={n} t={t} refused"));
+            let mut dense = LinearSolver::new();
+            dense.factor_prefer(&a, n, &used, false).unwrap();
+            let err = rel_diff(&x, &dense.solve(b).unwrap());
+            assert!(err < 1e-10, "n={n} t={t}: rel err {err:e}");
+        }
+    }
+}
+
+#[test]
+fn non_finite_input_is_refused_on_both_scratch_paths() {
+    for n in [256, 257] {
+        let (p, a, _, plan, mut rng) = mna_plan(12, n);
+        let mut w = vec![0.0; plan.slots()];
+        gather(&p, &a, &mut w);
+        w[p.row.len() - 1] = f64::INFINITY;
+        assert!(!plan.factor(&mut w), "n={n}: non-finite input accepted");
+        // The refused call leaves no state behind: the next valid factor succeeds.
+        let b = random_rhs(&mut rng, n);
+        assert!(
+            plan_solve(&plan, &p, &a, &b).is_some(),
+            "n={n}: valid input refused"
+        );
+    }
+}

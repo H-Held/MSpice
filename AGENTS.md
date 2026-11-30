@@ -9,8 +9,8 @@ Read this file, [README.md](README.md), [docs/design/2026-11-27-mspice-design.md
 |---|---|---|
 | `main` | Released, stable state | Maintainers only |
 | `dev` | Integration of finished work | Maintainers, through pull requests |
-| `rust` | Rewrite of engine and tools in Rust | Merged into `dev` once parity is reached |
-| `task/<ID>-<slug>` | One task from TASKS.md | Pull request into `dev` (or `rust` during the rewrite) |
+| `rust` | Rewrite of engine and tools in Rust; merged into `dev` and `main` on 2026-11-30, no longer used | - |
+| `task/<ID>-<slug>` | One task from TASKS.md | Pull request into `dev` |
 
 Never push to `main` or `dev` directly. Never force-push shared branches.
 
@@ -41,11 +41,12 @@ continue after an interruption.
 Run the full test suite of every component you touched and quote the summary
 line. State what was not verified (for example: Linux build only in CI).
 
-## Rust (branch `rust`, later all branches)
+## Rust
 
-The project is moving from C++ to Rust ([docs/RUST_MIGRATION.md](docs/RUST_MIGRATION.md)).
-Until phase R4, `engine/` (C++) is the reference implementation: change it
-only to fix bugs that affect the golden data, never to add features.
+The project was ported from C++ to Rust ([docs/RUST_MIGRATION.md](docs/RUST_MIGRATION.md));
+the C++ code was removed in phase R4. The golden data in `engine-golden/` stays the
+reference for engine results: never regenerate it from the Rust engine to make a test
+pass.
 
 Workspace layout:
 

@@ -28,7 +28,7 @@ for it.
 
 ## Goals
 
-1. Engine (`engine/`, later `crates/`): simulator core and command line tool `mspice`.
+1. Engine (`crates/`, formerly the C++ `engine/`): simulator core and command line tool `mspice`.
 2. Library (`library/`): an open part library format, a validator with good
    error messages, generic standard parts, configurable loads (consumers), and
    guides for creating parts.
@@ -68,8 +68,8 @@ Consequences, recorded so nobody is surprised:
 - No GPL code may enter the repository. GPL tools (QEMU, simavr, ngspice for
   comparison) are only used as separate processes or as optional external
   references, never linked or copied.
-- SuiteSparse KLU (LGPL-2.1) is optional (`MSPICE_USE_KLU`, default OFF) and
-  only linked dynamically. The built-in sparse LU is the default.
+- SuiteSparse KLU (LGPL-2.1) is not used. The former C++ engine could link it
+  optionally and dynamically; the Rust engine has its own sparse LU only.
 - Before the first public release the licence is reviewed by a lawyer or the
   HTW legal office.
 
@@ -79,22 +79,26 @@ Research notes with sources: [licensing-research.md](licensing-research.md).
 
 ```
 MSpice/
-  engine/     C++ core library, CLI `mspice`, tests, benchmarks
-  library/    format spec, schema, validator, generic parts, loads, guides
-  docs/       design, roadmap, user and developer documentation
+  crates/         Rust workspace: core, SPICE front end, CLI `mspice`,
+                  library format and validator `mspice-libcheck`
+  library/        format spec, schema, generic parts, loads, guides
+  engine-golden/  reference outputs of the former C++ engine, benchmarks
+  docs/           design, roadmap, user and developer documentation
 ```
 
-`engine/` and `library/` build independently. The engine reads library files;
-the library validator does not depend on the engine.
+The engine crates (`mspice-core`, `mspice-spice`, `mspice-cli`) and the
+library crates (`mspice-libformat`, `mspice-libcheck`) do not depend on each
+other. The engine will read library files; the validator does not depend on
+the engine.
 
 ## Key decisions
 
 - Language: Rust (decision 2026-11-27, replaces the earlier choice of C++20).
-  The engine taken over from csim is C++ and serves as the reference until
-  the Rust rewrite reaches the same results and speed
+  The engine taken over from csim was C++; the Rust rewrite reached the same
+  results and speed and replaced it in phase R4
   ([RUST_MIGRATION.md](../RUST_MIGRATION.md)). Reasons: one build tool on all
   platforms, memory safety for parsers of untrusted input, WebAssembly.
-- Build: cargo (target); CMake + Ninja for the C++ reference until it is removed.
+- Build: cargo only.
 - Library format: TOML with a published schema. Readable by people and
   language models, unambiguous to validate.
 - Error messages: every diagnostic has a stable code (e.g. `E0412`), a one-line

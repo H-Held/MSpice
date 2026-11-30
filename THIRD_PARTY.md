@@ -1,8 +1,9 @@
 # Third-party components
 
-| Component | Licence | How it is used |
-|---|---|---|
-| SuiteSparse KLU (optional) | LGPL-2.1-or-later | Not included. Linked dynamically only when built with `-DMSPICE_USE_KLU=ON`. |
+MSpice is written in Rust. The engine crates (`mspice-core`, `mspice-spice`,
+`mspice-cli`) have no third-party dependencies. The library crates use the
+crates below; `cargo deny check` enforces the licence allowlist in
+[deny.toml](deny.toml).
 
 ## Rust crates (mspice-libformat, mspice-libcheck)
 
@@ -26,3 +27,7 @@ Transitive dependencies of the two direct dependencies:
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | memchr | 2.8.3 | Unlicense OR MIT |
 | zmij | 1.0.23 | MIT |
+
+The former C++ implementation used toml++ (MIT) and could optionally link
+SuiteSparse KLU (LGPL-2.1-or-later) dynamically. Both were removed with the
+C++ code in phase R4 of the [Rust migration](docs/RUST_MIGRATION.md).

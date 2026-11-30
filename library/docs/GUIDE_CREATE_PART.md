@@ -9,11 +9,11 @@ This guide walks through writing a part file by hand. The full rules are in
 - Build the validator once (from the repository root):
 
   ```sh
-  cmake -S library/tools/libcheck -B build/libcheck -G Ninja
-  cmake --build build/libcheck
+  cargo build --release -p mspice-libcheck
   ```
 
-  The program is `build/libcheck/mspice-libcheck` (`.exe` on Windows).
+  The program is `target/release/mspice-libcheck` (`.exe` on Windows). A Rust
+  toolchain from [rustup](https://rustup.rs/) is all you need.
 - Pick the closest existing part in `library/parts/` as a starting point.
   `parts/loads/generic_load_custom.toml` is a template for consumers.
 - Have the source at hand: a datasheet (note title, vendor, revision and the
@@ -129,7 +129,7 @@ the engine executes them.
 ## Step 6: validate
 
 ```sh
-build/libcheck/mspice-libcheck check library/
+target/release/mspice-libcheck check library/
 ```
 
 Fix every error. Each message names a code; `mspice-libcheck explain E0031`

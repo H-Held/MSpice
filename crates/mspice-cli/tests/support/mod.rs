@@ -10,11 +10,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Netlists of the command line tests (the C++ `engine/tests/cli`, still the reference
-/// until phase R4).
-pub const CLI_FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../engine/tests/cli");
+/// Netlists of the command line tests (formerly the C++ `engine/tests/cli`).
+pub const CLI_FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/cli");
 /// The SPICE fixture directory (`basic.cir`, `lib.lib`, `inc/`).
-pub const SPICE_FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../engine/tests/spice");
+pub const SPICE_FIXTURES: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../mspice-spice/tests/data/spice"
+);
 /// Golden outputs of the C++ command line tool.
 pub const CLI_GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../engine-golden/cli");
 /// Malformed netlists used by the differential test.

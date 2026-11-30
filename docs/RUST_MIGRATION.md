@@ -1,8 +1,11 @@
 # Rust migration plan
 
-Branch: `rust`. Goal: replace the C++ engine and the C++ library validator by
-Rust without losing correctness or speed, then continue with
-[TASKS.md](TASKS.md) in Rust.
+Branch: `rust`, merged into `dev` and `main` on 2026-11-30. Goal: replace the
+C++ engine and the C++ library validator by Rust without losing correctness or
+speed, then continue with [TASKS.md](TASKS.md) in Rust.
+
+Status: phases R0 to R4 are done; R5 has started. The last commit that contains
+the C++ code is `759ab38`.
 
 ## Why
 
@@ -25,7 +28,7 @@ crates/
   mspice-libformat/        library data model, TOML loading, validation
   mspice-libcheck/         binary `mspice-libcheck`
 library/                   data, docs, tests (unchanged location)
-engine/                    C++ reference implementation, removed in phase R4
+engine-golden/             reference outputs of the C++ engine, benchmark comparison
 ```
 
 ## Phases and acceptance
@@ -41,3 +44,24 @@ engine/                    C++ reference implementation, removed in phase R4
 
 If a phase cannot meet its acceptance, it stays open and is documented; the
 C++ code remains the reference until R4.
+
+## Result
+
+| Phase | Status | Evidence |
+|---|---|---|
+| R0 | done | CI workflow `rust` (fmt, clippy `-D warnings`, test on Linux and Windows, `cargo deny`). |
+| R1 | done | Differential test against the C++ tool: 386 runs over all fixtures, 0 differences in text and JSON output; every code has a negative test. Deviation decided by the maintainers: TOML syntax errors (`E0001`) give a clear message of their own instead of the toml++ text; the line is the same (checked against C++ over a corpus of 32 malformed files). |
+| R2 | done | `engine-golden/`: 73 circuit cases and the CLI outputs, with the generating commands. |
+| R3 | done | Every C++ test (every `add_test` of the former `engine/CMakeLists.txt`) has a Rust test; the 73 golden cases match bit for bit; the CLI matches the C++ CLI on 126 runs (non-UTF-8 input is printed as U+FFFD instead of the raw byte). Speed ([BENCHMARK.md](../engine-golden/BENCHMARK.md)): Rust faster on every golden benchmark circuit and the CLI; in the batch micro-benchmark faster or within the run-to-run spread. KLU is not used. |
+| R4 | done | `engine/`, `library/tools/libcheck/` and the CMake workflows removed; CI builds only Rust; READMEs, [ARCHITECTURE.md](ARCHITECTURE.md), THIRD_PARTY.md updated. |
+| R5 | started | Tasks of [TASKS.md](TASKS.md). |
+
+### Using the C++ reference after R4
+
+The tests marked `#[ignore]` compare with C++ binaries. Build them from commit
+`759ab38` (`git worktree add ../mspice-cpp 759ab38`, then the CMake commands of
+`engine/README.md` and `library/README.md` in that checkout) and run:
+
+```sh
+MSPICE_CPP=/path/to/mspice MSPICE_LIBCHECK_CPP=/path/to/mspice-libcheck   cargo test --workspace -- --include-ignored
+```

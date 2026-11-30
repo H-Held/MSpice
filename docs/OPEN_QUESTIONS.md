@@ -38,8 +38,8 @@ document.
 
 | Item | How to verify |
 |---|---|
-| CI on GitHub (Linux GCC/Clang, Windows MSYS2/MSVC) | look at the Actions tab, fix failures |
-| KLU build path | build with `-DMSPICE_USE_KLU=ON` on a machine with SuiteSparse |
+| CI on GitHub (workflow `rust`: Linux and Windows) | look at the Actions tab, fix failures |
+| Build on macOS | run `cargo test --workspace` on a Mac, or add `macos-latest` to the CI matrix |
 | Values of all 24 library parts (all `draft`) | compare against cited datasheets, then raise `quality` |
 | Whether KiCad would accept an upstream event-subscription API | ask on the KiCad developer list before writing the patch |
 | Licence model (Apache-2.0 + Commons Clause) | lawyer or HTW legal office before the first release |

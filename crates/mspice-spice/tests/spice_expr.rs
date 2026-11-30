@@ -281,7 +281,7 @@ fn eval_dd(t: &Tape, x: &[DoubleDouble], k: Option<usize>, h: DoubleDouble) -> D
 fn expressions() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../engine/tests/spice/expressions.txt"
+        "/tests/data/spice/expressions.txt"
     );
     let text = std::fs::read_to_string(path).expect("expressions.txt is readable");
     let mut r = Report::default();

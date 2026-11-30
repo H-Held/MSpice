@@ -3,6 +3,13 @@
 Reference outputs of the C++ engine (`engine/`, commit `066eb8d` on branch `task/R3-core`,
 which is `rust` at that point). The Rust port must reproduce them.
 
+The C++ engine was removed in phase R4. Every path below that starts with `engine/` and the
+generator in `gen/` refer to commit `759ab38`, the last commit that contains the C++ code:
+check it out (`git worktree add ../mspice-cpp 759ab38`) to rebuild the generator, the C++
+`mspice` or the C++ `mspice-libcheck` (for the ignored differential tests, environment
+variables `MSPICE_CPP` and `MSPICE_LIBCHECK_CPP`). The CLI netlists now live in
+`crates/mspice-cli/tests/data/cli/` and `crates/mspice-spice/tests/data/spice/`.
+
 ## Contents
 
 | Path | Content |
@@ -71,5 +78,5 @@ non-zero exit code has no CSV content.
 
 The Rust test compares each value with relative error 1e-9 (absolute 1e-12 for values that are
 exactly zero in the reference); counts must be equal. Golden files are never regenerated to
-make a Rust test pass; a change of a reference value needs a change of the C++ engine and a
-new commit here.
+make a Rust test pass. Since the C++ engine is gone, a reference value changes only through a
+deliberate, documented change of the engine behaviour in its own pull request.

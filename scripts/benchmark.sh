@@ -3,7 +3,8 @@
 # Copyright 2026 The MSpice Authors
 #
 # Performance comparison of the C++ reference (engine/) and the Rust port (phase R3
-# acceptance). Prints Markdown tables with medians; the results are copied to
+# acceptance). The C++ code was removed in phase R4; build the C++ binaries from commit
+# 759ab38 (see engine-golden/README.md). Prints Markdown tables with medians; the results are copied to
 # engine-golden/BENCHMARK.md by hand together with the machine and compiler versions.
 #
 # Binaries (all release builds, built beforehand):

@@ -22,6 +22,18 @@ Thanks for taking the time. Issues, ideas and pull requests are all welcome.
 5. **Commit messages** follow `area: short summary` (for example
    `engine: add tolerance sweep`), imperative mood, at most 72 characters in
    the first line.
+6. **Checks.** Before every commit, run from the repository root:
+
+   ```sh
+   cargo fmt --check
+   cargo clippy --workspace --all-targets -- -D warnings
+   cargo test --workspace
+   cargo deny check
+   ```
+
+   `cargo deny` is installed with `cargo install --locked cargo-deny`. New
+   dependencies need a licence allowed in `deny.toml` and an entry in
+   [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Developer Certificate of Origin (DCO)
 

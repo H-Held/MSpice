@@ -72,3 +72,25 @@ release builds, default target CPU.
 
 Tried without effect: `u32` index lists (as the C++ `int32_t`), plain auto-vectorised lane loop
 (slower).
+
+## Follow-up: profile of `a_omp24` (2026-11-30)
+
+AMD uProf (time-based sampling) of both batch benchmarks: the update loops of
+`SparsePlan::factor` compile to the same multiply-subtract sequence in C++ and Rust. The one
+difference was thread-local storage. On `x86_64-pc-windows-gnu` Rust has no native TLS:
+every `thread_local!` access calls the TLS guard of `std` (two locked updates of a
+process-wide counter, `IsThreadAFiber`, `FlsSetValue`) and `TlsGetValue`, once per `factor`
+and once per `solve`. The C++ code reads its `thread_local` buffers through the TEB.
+`SparsePlan` now keeps its scratch vector on the stack for plans with n <= 256 (commit
+`c105500`); larger plans keep the thread-local vector.
+
+Interleaved runs on a quiet machine (5 complete runs each, `a_omp24` over all 25 values of
+B, ns per variant; checksum unchanged):
+
+| build | median | mean | min | max |
+|---|---|---|---|---|
+| Rust before (`c27b751`) | 607.9 | 618.5 | 587.4 | 701.4 |
+| Rust after (`c105500`) | 602.5 | 607.2 | 583.9 | 664.5 |
+| C++ | 603.6 | 615.5 | 581.0 | 731.5 |
+
+With this, `a_omp24` is at parity with C++ within the run-to-run spread.

@@ -8,7 +8,7 @@ use mspice_spice::netlist::{
     flatten, load_spice_file, read_spice_text, FlatNetlist, FlattenOptions, ReadOptions, ReportKind,
 };
 
-const SPICE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../engine/tests/spice");
+const SPICE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/spice");
 
 /// Collects failed checks; the test asserts that none failed.
 struct Checks(Vec<String>);

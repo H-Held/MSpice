@@ -137,4 +137,15 @@ fn zero_width_and_short_buffers_are_rejected() {
         bp.solve(&v, 0, &mut [0.0, 0.0]).unwrap_err().message(),
         "BatchedPlan::solve: bad arguments"
     );
+    // A width whose products with `slots` (4) and `n` (2) wrap to zero is rejected, not
+    // accepted with buffers of length zero.
+    let huge = 1usize << (usize::BITS - 1);
+    assert_eq!(
+        bp.solve(&v, huge, &mut []).unwrap_err().message(),
+        "BatchedPlan::solve: bad arguments"
+    );
+    assert_eq!(
+        bp.factor(&mut [], huge, &mut []).unwrap_err().message(),
+        "BatchedPlan::factor: bad arguments"
+    );
 }

@@ -134,7 +134,8 @@ impl BatchedPlan {
     /// # Errors
     /// [`crate::Error::InvalidArgument`] if `w` is zero or the buffers are too short.
     pub fn factor(&self, v: &mut [f64], w: usize, ok: &mut [bool]) -> Result<usize> {
-        if w < 1 || v.len() < self.slots * w || ok.len() < w {
+        let fits = |len: usize, per: usize| per.checked_mul(w).is_some_and(|need| len >= need);
+        if w < 1 || !fits(v.len(), self.slots) || ok.len() < w {
             return invalid("BatchedPlan::factor: bad arguments");
         }
         FACTOR_SCRATCH.with(|cell| {
@@ -206,7 +207,9 @@ impl BatchedPlan {
     /// # Errors
     /// [`crate::Error::InvalidArgument`] if `w` is zero or the buffers are too short.
     pub fn solve(&self, v: &[f64], w: usize, rhs: &mut [f64]) -> Result<()> {
-        if w < 1 || v.len() < self.slots * w || rhs.len() < self.n * w {
+        // Checked products: a huge `w` must not wrap the length checks that guard the kernels.
+        let fits = |len: usize, per: usize| per.checked_mul(w).is_some_and(|need| len >= need);
+        if w < 1 || !fits(v.len(), self.slots) || !fits(rhs.len(), self.n) {
             return invalid("BatchedPlan::solve: bad arguments");
         }
         SOLVE_WORK.with(|cell| self.solve_with(v, w, rhs, &mut cell.borrow_mut()));

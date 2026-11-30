@@ -142,7 +142,7 @@ fn rust_cli_matches_cpp_cli_on_all_netlists() {
             let got = run_tool(&rust, dir, &args);
             if let Some(lossy) = lossy_equal(&want, &got) {
                 if lossy {
-                    lossy_cases.push(format!("{} {:?}", file.display(), args));
+                    lossy_cases.push((file.clone(), format!("{} {:?}", file.display(), args)));
                 }
                 continue;
             }
@@ -162,13 +162,21 @@ fn rust_cli_matches_cpp_cli_on_all_netlists() {
         }
     }
     println!(
-        "differential: {cases} cases, {} differences, {} compared after lossy UTF-8 decoding: {lossy_cases:?}",
+        "differential: {cases} cases, {} differences, {} compared after lossy UTF-8 decoding: {:?}",
         differences.len(),
-        lossy_cases.len()
+        lossy_cases.len(),
+        lossy_cases.iter().map(|(_, c)| c).collect::<Vec<_>>()
     );
+    // C++ echoes invalid input bytes, Rust prints U+FFFD in their place (same position and
+    // meaning). Only netlists that are themselves not valid UTF-8 may differ that way.
+    let wrong: Vec<&String> = lossy_cases
+        .iter()
+        .filter(|(f, _)| std::str::from_utf8(&std::fs::read(f).expect("netlist readable")).is_ok())
+        .map(|(_, c)| c)
+        .collect();
     assert!(
-        lossy_cases.iter().all(|c| c.contains("binary_bytes.cir")),
-        "only the documented non-UTF-8 input may use the lossy comparison: {lossy_cases:?}"
+        wrong.is_empty(),
+        "only non-UTF-8 netlists may use the lossy comparison: {wrong:?}"
     );
     assert!(
         differences.is_empty(),

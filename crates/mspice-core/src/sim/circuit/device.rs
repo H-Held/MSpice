@@ -8,6 +8,7 @@
 
 use super::settings::LedCurve;
 use super::waveform::Waveform;
+use crate::ext::LongDouble;
 use std::fmt;
 
 /// Conductance across every nonlinear branch (SPICE GMIN).
@@ -70,6 +71,9 @@ pub(crate) enum Kind {
 pub type Behaviour = Box<dyn Fn(&[f64]) -> f64>;
 /// Exact gradient of a behavioural expression: returns `f(v)` and writes `df/dv_k`.
 pub type BehaviourGrad = Box<dyn Fn(&[f64], &mut [f64]) -> f64>;
+/// Reference evaluation of a behavioural expression in emulated x87 `long double` (the C++
+/// long-double path; used by the gradient checks, not by the solver).
+pub type BehaviourRef = Box<dyn Fn(&[LongDouble]) -> LongDouble>;
 
 /// One device of the circuit with its terminals and parameters.
 ///
@@ -111,6 +115,9 @@ pub(crate) struct Device {
     pub terms: Vec<Term>,
     pub fn_: Option<Behaviour>,
     pub fg: Option<BehaviourGrad>,
+    /// Reference evaluation in emulated `long double`, when the source was built from an
+    /// [`Expression`](super::Expression).
+    pub fr: Option<BehaviourRef>,
     /// Netlist-export instance index (`None`: top level).
     pub instance: Option<usize>,
 }

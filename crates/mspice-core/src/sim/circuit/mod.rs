@@ -31,6 +31,7 @@ pub mod waveform;
 
 use crate::dual::{make_variables, Dual, Scalar};
 use crate::error::{invalid, Result};
+use crate::ext::LongDouble;
 use device::{is_ground, valid_charge, Device, Junction, Kind, Term};
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
@@ -106,6 +107,49 @@ pub struct BehaviouralInfo {
     pub controls: usize,
     /// Whether an exact gradient was registered.
     pub has_gradient: bool,
+}
+
+/// Read access to one behavioural source: the plain function, the exact gradient and the
+/// `long double` reference (see [`Circuit::behavioural_eval`]). Every method returns `None`
+/// when the source does not provide that evaluation or the slices are too short.
+#[derive(Clone, Copy)]
+pub struct BehaviouralEval<'a> {
+    device: &'a Device,
+}
+
+impl BehaviouralEval<'_> {
+    /// Number of control values.
+    #[must_use]
+    pub fn controls(&self) -> usize {
+        self.device.terms.len()
+    }
+
+    /// `f(x)` on plain values.
+    #[must_use]
+    pub fn value(&self, x: &[f64]) -> Option<f64> {
+        if x.len() < self.controls() {
+            return None;
+        }
+        self.device.fn_.as_ref().map(|f| f(x))
+    }
+
+    /// Exact gradient: writes `df/dx_k` into `grad` and returns `f(x)`.
+    #[must_use]
+    pub fn gradient(&self, x: &[f64], grad: &mut [f64]) -> Option<f64> {
+        if x.len() < self.controls() || grad.len() < self.controls() {
+            return None;
+        }
+        self.device.fg.as_ref().map(|g| g(x, grad))
+    }
+
+    /// `f(x)` evaluated in emulated x87 `long double` ([`LongDouble`]).
+    #[must_use]
+    pub fn reference(&self, x: &[LongDouble]) -> Option<LongDouble> {
+        if x.len() < self.controls() {
+            return None;
+        }
+        self.device.fr.as_ref().map(|r| r(x))
+    }
 }
 
 /// Behavioural expression written once, evaluated on `f64` and on dual numbers.
@@ -848,9 +892,12 @@ impl Circuit {
         probe: &str,
     ) -> Result<()> {
         let value = expr.clone();
+        let reference = expr.clone();
         let f: Behaviour = Box::new(move |v: &[f64]| value.eval::<f64>(v));
         let gradient = gradient_of(expr, controls.len());
-        self.behavioural_current_grad(a, b, controls, f, gradient, probe)
+        self.behavioural_current_grad(a, b, controls, f, gradient, probe)?;
+        self.attach_reference(reference);
+        Ok(())
     }
 
     /// Behavioural voltage source (ngspice `B a b V=f(...)`): `v(a) - v(b) = f(v)`. Adds one
@@ -896,9 +943,19 @@ impl Circuit {
         expr: E,
     ) -> Result<()> {
         let value = expr.clone();
+        let reference = expr.clone();
         let f: Behaviour = Box::new(move |v: &[f64]| value.eval::<f64>(v));
         let gradient = gradient_of(expr, controls.len());
-        self.behavioural_voltage(a, b, controls, f, gradient)
+        self.behavioural_voltage(a, b, controls, f, gradient)?;
+        self.attach_reference(reference);
+        Ok(())
+    }
+
+    /// Store the `long double` reference evaluation of `expr` on the device added last.
+    fn attach_reference<E: Expression + Clone>(&mut self, expr: E) {
+        if let Some(d) = self.devices.last_mut() {
+            d.fr = Some(Box::new(move |v: &[LongDouble]| expr.eval::<LongDouble>(v)));
+        }
     }
 
     /// Behavioural sources in insertion order (current and voltage kinds).
@@ -912,6 +969,17 @@ impl Circuit {
                 has_gradient: d.fg.is_some(),
             })
             .collect()
+    }
+
+    /// Evaluator of behavioural source `index` (position in [`behavioural_sources`](Self::behavioural_sources)),
+    /// or `None` when there is no such source.
+    #[must_use]
+    pub fn behavioural_eval(&self, index: usize) -> Option<BehaviouralEval<'_>> {
+        self.devices
+            .iter()
+            .filter(|d| matches!(d.kind(), Kind::Bi | Kind::Bv))
+            .nth(index)
+            .map(|device| BehaviouralEval { device })
     }
 
     /// Register a time breakpoint: the transient lands exactly on `t` and restarts with a

@@ -509,9 +509,194 @@ pub fn ln10() -> DoubleDouble {
     *LN10.get_or_init(|| DoubleDouble::from(10.0).ln_dd())
 }
 
+/// Round a double-double to the 64-bit significand of x87 `long double` (round half to even).
+///
+/// Values whose quantum `2^(e-63)` would be subnormal, zeros and non-finite values are
+/// returned unchanged.
+fn round64(x: DoubleDouble) -> DoubleDouble {
+    if x.hi == 0.0 || !x.hi.is_finite() {
+        return DoubleDouble::from(x.hi);
+    }
+    let biased = ((x.hi.to_bits() >> 52) & 0x7ff) as i32;
+    if biased == 0 {
+        return x;
+    }
+    let mut e = biased - 1023;
+    // hi a power of two and lo pulling the value below it: the exact sum is one binade lower.
+    if x.hi.to_bits() & ((1_u64 << 52) - 1) == 0 && x.lo != 0.0 && (x.lo < 0.0) == (x.hi > 0.0) {
+        e -= 1;
+    }
+    let qe = e - 63;
+    if qe < -1022 {
+        return x;
+    }
+    // qe is in [-1022, 1023 - 63]: a normal power of two.
+    let q = f64::from_bits(((qe + 1023) as u64) << 52);
+    // hi is a multiple of 2^(e-52) and therefore of q; lo / q and the product are exact.
+    let lo = (x.lo / q).round_ties_even() * q;
+    DoubleDouble::new(x.hi, lo)
+}
+
+/// Emulation of x87 `long double` (64-bit significand) for reference computations.
+///
+/// Every operation is computed in [`DoubleDouble`] and rounded to 64 significand bits, so
+/// results carry the rounding level of the C++ `long double` path (about `5.4e-20`
+/// relative), not the ~`1e-32` of a double-double. Reference checks that rely on that
+/// rounding level (for example a convergence test of finite differences) behave as in C++.
+/// Transcendental functions are correctly rounded up to the double-double error, where the
+/// C library's `long double` functions may differ by an ulp; results are therefore not
+/// bit-identical to C++, only of the same precision.
+///
+/// ```
+/// use mspice_core::dual::Scalar;
+/// use mspice_core::ext::{DoubleDouble, LongDouble};
+///
+/// // 1 + 2^-70 is not representable with 64 significand bits ...
+/// let tiny = 2f64.powi(-70);
+/// assert_eq!((LongDouble::from(1.0) + tiny) - 1.0, LongDouble::from(0.0));
+/// // ... but 1 + 2^-63 is.
+/// let ulp = 2f64.powi(-63);
+/// assert_eq!(((LongDouble::from(1.0) + ulp) - 1.0).to_f64(), ulp);
+/// // A double-double keeps both.
+/// assert_eq!(((DoubleDouble::from(1.0) + tiny) - 1.0).to_f64(), tiny);
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+pub struct LongDouble(DoubleDouble);
+
+impl LongDouble {
+    /// Nearest `f64` (as `static_cast<double>` of a `long double`).
+    pub fn to_f64(self) -> f64 {
+        self.0.hi
+    }
+
+    /// The value as a double-double (exact).
+    pub fn to_double_double(self) -> DoubleDouble {
+        self.0
+    }
+
+    fn r(x: DoubleDouble) -> Self {
+        Self(round64(x))
+    }
+}
+
+impl From<f64> for LongDouble {
+    fn from(v: f64) -> Self {
+        Self(DoubleDouble::from(v))
+    }
+}
+
+impl PartialEq<f64> for LongDouble {
+    fn eq(&self, o: &f64) -> bool {
+        self.0 == *o
+    }
+}
+
+impl PartialOrd<f64> for LongDouble {
+    fn partial_cmp(&self, o: &f64) -> Option<Ordering> {
+        self.0.partial_cmp(o)
+    }
+}
+
+impl Neg for LongDouble {
+    type Output = Self;
+    fn neg(self) -> Self {
+        Self(-self.0)
+    }
+}
+
+macro_rules! long_double_ops {
+    ($($tr:ident $m:ident),*) => {$(
+        impl $tr for LongDouble {
+            type Output = Self;
+            fn $m(self, b: Self) -> Self {
+                Self::r($tr::$m(self.0, b.0))
+            }
+        }
+        impl $tr<f64> for LongDouble {
+            type Output = Self;
+            fn $m(self, b: f64) -> Self {
+                Self::r($tr::$m(self.0, DoubleDouble::from(b)))
+            }
+        }
+    )*};
+}
+long_double_ops!(Add add, Sub sub, Mul mul, Div div);
+
+macro_rules! long_double_unary {
+    ($($m:ident),*) => {$(
+        fn $m(self) -> Self {
+            Self::r(self.0.$m())
+        }
+    )*};
+}
+
+impl Scalar for LongDouble {
+    fn value(&self) -> f64 {
+        self.0.hi
+    }
+    long_double_unary!(exp, ln, tanh, sqrt, abs, sin, cos, atan, sinh, cosh, floor, ceil);
+    fn ln_1p(self) -> Self {
+        // log1p of the rounded argument, not ln of a rounded 1 + x.
+        Self::r(self.0.ln_1p())
+    }
+    fn powf(self, p: f64) -> Self {
+        Self::r(self.0.powf(p))
+    }
+    fn pow(self, y: Self) -> Self {
+        Self::r(self.0.pow(y.0))
+    }
+    fn min(self, b: Self) -> Self {
+        Self(self.0.min(b.0))
+    }
+    fn max(self, b: Self) -> Self {
+        Self(self.0.max(b.0))
+    }
+    fn clamp(self, lo: Self, hi: Self) -> Self {
+        Self(self.0.clamp(lo.0, hi.0))
+    }
+    fn ustep(self, at_zero: f64) -> Self {
+        Self(self.0.ustep(at_zero))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn round64_keeps_64_bits_and_rounds_half_to_even() {
+        let one = DoubleDouble::from(1.0);
+        let ulp = 2f64.powi(-63);
+        // Exactly representable: unchanged.
+        assert_eq!(round64(one + ulp), one + ulp);
+        // Half an ulp above 1: ties to even (down to 1).
+        assert_eq!(round64(one + ulp / 2.0), one);
+        // Half an ulp above 1 + ulp: ties to even (up to 1 + 2 ulp).
+        assert_eq!(round64(one + ulp * 1.5), one + ulp * 2.0);
+        // Below a power of two the quantum halves: 1 - 2^-64 is representable.
+        let below = one - 2f64.powi(-64);
+        assert_eq!(round64(below), below);
+        assert_eq!(round64(one - 2f64.powi(-66)), one);
+        // Zero, infinity and NaN pass through.
+        assert_eq!(round64(DoubleDouble::from(0.0)).hi, 0.0);
+        assert!(round64(DoubleDouble::from(f64::INFINITY)).hi.is_infinite());
+        assert!(round64(DoubleDouble::from(f64::NAN)).hi.is_nan());
+    }
+
+    #[test]
+    fn long_double_rounds_every_operation() {
+        let third = LongDouble::from(1.0) / LongDouble::from(3.0);
+        let dd_third = DoubleDouble::from(1.0) / DoubleDouble::from(3.0);
+        // 1/3 rounded to 64 bits (quantum 2^-65 in [1/4, 1/2)): error 2^-65 / 3.
+        let err = (third.to_double_double() - dd_third).to_f64();
+        let expected = 2f64.powi(-65) / 3.0;
+        assert!((err.abs() - expected).abs() < 1e-3 * expected, "{err:e}");
+        // The 64-bit value is a multiple of the quantum.
+        let q = 2f64.powi(-65);
+        assert_eq!(round64(third.to_double_double()), third.to_double_double());
+        assert_eq!((third.to_double_double().lo / q).fract(), 0.0);
+        assert_eq!(LongDouble::from(2.0).sqrt().to_f64(), 2f64.sqrt());
+    }
 
     #[test]
     fn exp_of_ln2_is_two() {

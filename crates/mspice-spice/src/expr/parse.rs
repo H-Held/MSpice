@@ -39,14 +39,107 @@ pub(crate) fn trim_c(s: &str) -> &str {
     s.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c'))
 }
 
-/// Recursive-descent parser over a token list produced by the lexer.
+/// Parser over a token list produced by the lexer. The grammar is evaluated with an
+/// explicit stack (`steps`, `vals`), so nesting does not consume the thread stack.
 struct Parser<'s> {
     src: &'s str,
     toks: Vec<Token>,
     at: usize,
+    /// Nesting of parentheses, arguments and unary signs (see [`Parser::enter`]).
+    depth: usize,
+    /// Pending work: nonterminal calls and their continuations.
+    steps: Vec<Step>,
+    /// Values produced by the completed nonterminals.
+    vals: Vec<ExprPtr>,
+}
+
+/// Maximum nesting of parentheses, arguments and unary signs, and maximum depth of the
+/// tree. Deeper input is an error. The C++ reference accepts about 1000 nested
+/// parentheses and 2000-term chains and overflows its stack at about 3000 and 5000; this
+/// limit is far above that, and every stage of the pipeline is iterative, so the limit
+/// only bounds the memory used for hostile input.
+pub(crate) const MAX_DEPTH: usize = 100_000;
+
+/// Nonterminals of the grammar, started by [`Step::Call`].
+#[derive(Clone, Copy)]
+enum Nt {
+    /// `?:` (right associative), the top level.
+    Ternary,
+    /// Binary operators with binding strength at least the argument.
+    Binary(u8),
+    /// Prefix `- + !` and the operand below them.
+    Unary,
+    /// Primary with `**` / `^` loop.
+    Power,
+    /// Exponent operand: optional sign and a primary.
+    PowerOperand,
+    /// Number, parenthesised expression, name, call or `v()`/`i()`.
+    Primary,
+}
+
+/// Work after a nonterminal's sub-call returned (the recursion's return path).
+enum Cont {
+    /// Leave one nesting level.
+    Leave,
+    /// Prefix operator `op` whose operand is on the value stack.
+    Prefix(&'static str),
+    /// Loop of binary operators at binding strength `min`.
+    BinLoop { min: u8 },
+    /// Right operand of `op` (strength `min`) is on the value stack.
+    BinRhs { op: &'static str, min: u8 },
+    /// Condition of `?:` is on the value stack.
+    TernaryCond,
+    /// Then-branch of `?:` is on the value stack.
+    TernaryThen,
+    /// Else-branch of `?:` is on the value stack.
+    TernaryElse,
+    /// Closing parenthesis of a group.
+    CloseParen,
+    /// `n` call arguments are on the value stack; `name` is the function.
+    CallArg { name: String, n: usize },
+    /// Power loop after a primary.
+    PowLoop,
+    /// `**` operand is on the value stack.
+    PowCombine,
+}
+
+/// One item of the explicit parser stack.
+enum Step {
+    /// Start a nonterminal.
+    Call(Nt),
+    /// Continue after a nonterminal.
+    Cont(Cont),
+}
+
+/// Binding strength of the left-associative binary operators of the levels `||`, `&&`,
+/// comparisons, `+ -` and `* /` (`**` is handled by the power loop).
+fn binary_prec(text: &str) -> Option<u8> {
+    match text {
+        "||" => Some(1),
+        "&&" => Some(2),
+        "==" | "!=" | "<" | "<=" | ">" | ">=" => Some(3),
+        "+" | "-" => Some(4),
+        "*" | "/" => Some(5),
+        _ => None,
+    }
 }
 
 impl<'s> Parser<'s> {
+    /// Enter one level of nesting; the matching [`Cont::Leave`] leaves it again.
+    fn enter(&mut self) -> Result<(), ExprError> {
+        if self.depth >= MAX_DEPTH {
+            return self.fail(&format!(
+                "expression nested too deeply (depth > {MAX_DEPTH})"
+            ));
+        }
+        self.depth += 1;
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.depth -= 1;
+    }
+
     /// Error with the position of the current token (as the C++ reference).
     fn fail<T>(&self, msg: &str) -> Result<T, ExprError> {
         let pos = self.toks.get(self.at).map_or(self.src.len(), |t| t.pos);
@@ -73,6 +166,9 @@ impl<'s> Parser<'s> {
             src,
             toks: Vec::new(),
             at: 0,
+            depth: 0,
+            steps: Vec::new(),
+            vals: Vec::new(),
         };
         let s = src.as_bytes();
         let mut i = 0;
@@ -97,7 +193,12 @@ impl<'s> Parser<'s> {
                 }
                 t.kind = Tok::Num;
                 t.text = src[i..j].to_owned();
-                t.value = scaled_value(&src[i..i + m], &src[i + m..j]);
+                let Some(value) = scaled_value(&src[i..i + m], &src[i + m..j]) else {
+                    p.at = p.toks.len();
+                    p.toks.push(t.clone());
+                    return p.fail(&format!("number out of range '{}'", t.text));
+                };
+                t.value = value;
                 p.toks.push(t);
                 i = j;
                 continue;
@@ -196,139 +297,198 @@ impl<'s> Parser<'s> {
         node(ExprKind::Binary(op), vec![a, b])
     }
 
+    /// Parse a whole ternary expression (the grammar's top level).
     fn ternary(&mut self) -> Result<ExprPtr, ExprError> {
-        let c = self.logic_or()?;
-        if self.peek().kind == Tok::Question {
-            self.advance();
-            let a = self.ternary()?;
-            self.expect(Tok::Colon, "':'")?;
-            let b = self.ternary()?;
-            return Ok(node(ExprKind::Ternary, vec![c, a, b]));
-        }
-        Ok(c)
+        self.steps.push(Step::Call(Nt::Ternary));
+        self.run()
     }
 
-    fn logic_or(&mut self) -> Result<ExprPtr, ExprError> {
-        let mut a = self.logic_and()?;
-        while self.accept_op("||") {
-            a = Self::binary("||", a, self.logic_and()?);
+    /// Run the explicit stack until it is empty and return the single value left. The
+    /// grammar is the recursive descent of the C++ reference, unrolled onto `steps` so
+    /// that nesting is limited by [`MAX_DEPTH`] and not by the thread stack.
+    fn run(&mut self) -> Result<ExprPtr, ExprError> {
+        while let Some(step) = self.steps.pop() {
+            match step {
+                Step::Call(nt) => self.call(nt)?,
+                Step::Cont(c) => self.resume(c)?,
+            }
         }
-        Ok(a)
+        self.pop_value()
     }
 
-    fn logic_and(&mut self) -> Result<ExprPtr, ExprError> {
-        let mut a = self.compare()?;
-        while self.accept_op("&&") {
-            a = Self::binary("&&", a, self.compare()?);
-        }
-        Ok(a)
+    fn pop_value(&mut self) -> Result<ExprPtr, ExprError> {
+        self.vals
+            .pop()
+            .ok_or_else(|| ExprError::new("internal: expression parser stack"))
     }
 
-    fn compare(&mut self) -> Result<ExprPtr, ExprError> {
-        let mut a = self.additive()?;
-        'outer: loop {
-            for op in ["==", "!=", "<=", ">=", "<", ">"] {
-                if self.accept_op(op) {
-                    a = Self::binary(op_static(op), a, self.additive()?);
-                    continue 'outer;
+    /// Consume the first of the prefix operators `ops` that is the current token.
+    fn accept_prefix(&mut self, ops: &[&'static str]) -> Option<&'static str> {
+        for op in ops {
+            if self.accept_op(op) {
+                return Some(op_static(op));
+            }
+        }
+        None
+    }
+
+    /// Start nonterminal `nt`: push its continuations and then its first sub-call. The
+    /// order of the pushes is the order of the recursive calls they replace.
+    fn call(&mut self, nt: Nt) -> Result<(), ExprError> {
+        match nt {
+            Nt::Ternary => {
+                self.enter()?;
+                self.steps.push(Step::Cont(Cont::Leave));
+                self.steps.push(Step::Cont(Cont::TernaryCond));
+                self.steps.push(Step::Call(Nt::Binary(1)));
+            }
+            Nt::Binary(min) => {
+                self.steps.push(Step::Cont(Cont::BinLoop { min }));
+                self.steps.push(Step::Call(Nt::Unary));
+            }
+            Nt::Unary => match self.accept_prefix(&["-", "+", "!"]) {
+                Some(op) => {
+                    self.enter()?;
+                    self.steps.push(Step::Cont(Cont::Leave));
+                    self.steps.push(Step::Cont(Cont::Prefix(op)));
+                    self.steps.push(Step::Call(Nt::Unary));
+                }
+                None => self.steps.push(Step::Call(Nt::Power)),
+            },
+            Nt::Power => {
+                self.steps.push(Step::Cont(Cont::PowLoop));
+                self.steps.push(Step::Call(Nt::Primary));
+            }
+            Nt::PowerOperand => match self.accept_prefix(&["-", "+"]) {
+                Some(op) => {
+                    self.enter()?;
+                    self.steps.push(Step::Cont(Cont::Leave));
+                    self.steps.push(Step::Cont(Cont::Prefix(op)));
+                    self.steps.push(Step::Call(Nt::PowerOperand));
+                }
+                None => self.steps.push(Step::Call(Nt::Primary)),
+            },
+            Nt::Primary => self.primary()?,
+        }
+        Ok(())
+    }
+
+    /// Continue a started nonterminal; its operands are on the value stack.
+    fn resume(&mut self, c: Cont) -> Result<(), ExprError> {
+        match c {
+            Cont::Leave => self.leave(),
+            Cont::Prefix(op) => {
+                let operand = self.pop_value()?;
+                self.vals.push(node(ExprKind::Unary(op), vec![operand]));
+            }
+            Cont::BinLoop { min } => {
+                let next = self.peek();
+                let found = if next.kind == Tok::Op {
+                    binary_prec(&next.text)
+                        .filter(|&p| p >= min)
+                        .map(|p| (op_static(&next.text), p))
+                } else {
+                    None
+                };
+                if let Some((op, prec)) = found {
+                    self.advance();
+                    self.steps.push(Step::Cont(Cont::BinRhs { op, min }));
+                    self.steps.push(Step::Call(Nt::Binary(prec + 1)));
                 }
             }
-            return Ok(a);
-        }
-    }
-
-    fn additive(&mut self) -> Result<ExprPtr, ExprError> {
-        let mut a = self.multiplicative()?;
-        loop {
-            if self.accept_op("+") {
-                a = Self::binary("+", a, self.multiplicative()?);
-            } else if self.accept_op("-") {
-                a = Self::binary("-", a, self.multiplicative()?);
-            } else {
-                return Ok(a);
+            Cont::BinRhs { op, min } => {
+                let r = self.pop_value()?;
+                let l = self.pop_value()?;
+                self.vals.push(Self::binary(op, l, r));
+                self.steps.push(Step::Cont(Cont::BinLoop { min }));
+            }
+            Cont::TernaryCond => {
+                if self.peek().kind == Tok::Question {
+                    self.advance();
+                    self.steps.push(Step::Cont(Cont::TernaryThen));
+                    self.steps.push(Step::Call(Nt::Ternary));
+                }
+            }
+            Cont::TernaryThen => {
+                self.expect(Tok::Colon, "':'")?;
+                self.steps.push(Step::Cont(Cont::TernaryElse));
+                self.steps.push(Step::Call(Nt::Ternary));
+            }
+            Cont::TernaryElse => {
+                let b = self.pop_value()?;
+                let a = self.pop_value()?;
+                let c = self.pop_value()?;
+                self.vals.push(node(ExprKind::Ternary, vec![c, a, b]));
+            }
+            Cont::CloseParen => self.expect(Tok::RParen, "')'")?,
+            Cont::CallArg { name, n } => {
+                if self.peek().kind == Tok::Comma {
+                    self.advance();
+                    self.steps
+                        .push(Step::Cont(Cont::CallArg { name, n: n + 1 }));
+                    self.steps.push(Step::Call(Nt::Ternary));
+                } else {
+                    self.expect(Tok::RParen, "')'")?;
+                    let at = self
+                        .vals
+                        .len()
+                        .checked_sub(n)
+                        .ok_or_else(|| ExprError::new("internal: expression parser stack"))?;
+                    let args = self.vals.split_off(at);
+                    self.vals.push(node(ExprKind::Call(name), args));
+                }
+            }
+            Cont::PowLoop => {
+                if self.accept_op("**") || self.accept_op("^") {
+                    self.steps.push(Step::Cont(Cont::PowCombine));
+                    self.steps.push(Step::Call(Nt::PowerOperand));
+                }
+            }
+            Cont::PowCombine => {
+                let r = self.pop_value()?;
+                let l = self.pop_value()?;
+                self.vals.push(Self::binary("**", l, r));
+                self.steps.push(Step::Cont(Cont::PowLoop));
             }
         }
+        Ok(())
     }
 
-    fn multiplicative(&mut self) -> Result<ExprPtr, ExprError> {
-        let mut a = self.unary()?;
-        loop {
-            if self.accept_op("*") {
-                a = Self::binary("*", a, self.unary()?);
-            } else if self.accept_op("/") {
-                a = Self::binary("/", a, self.unary()?);
-            } else {
-                return Ok(a);
-            }
-        }
-    }
-
-    fn unary(&mut self) -> Result<ExprPtr, ExprError> {
-        for op in ["-", "+", "!"] {
-            if self.accept_op(op) {
-                return Ok(node(ExprKind::Unary(op_static(op)), vec![self.unary()?]));
-            }
-        }
-        self.power()
-    }
-
-    /// `primary {(** | ^) operand}`, left associative as ngspice-46.
-    fn power(&mut self) -> Result<ExprPtr, ExprError> {
-        let mut a = self.primary()?;
-        while self.accept_op("**") || self.accept_op("^") {
-            a = Self::binary("**", a, self.power_operand()?);
-        }
-        Ok(a)
-    }
-
-    /// Exponent operand: an optional sign and a primary (`x**-2`).
-    fn power_operand(&mut self) -> Result<ExprPtr, ExprError> {
-        for op in ["-", "+"] {
-            if self.accept_op(op) {
-                return Ok(node(
-                    ExprKind::Unary(op_static(op)),
-                    vec![self.power_operand()?],
-                ));
-            }
-        }
-        self.primary()
-    }
-
-    fn primary(&mut self) -> Result<ExprPtr, ExprError> {
+    /// Operand: number, parenthesised expression, name, function call or `v()`/`i()`.
+    fn primary(&mut self) -> Result<(), ExprError> {
         let t = self.peek().clone();
         match t.kind {
             Tok::Num => {
                 self.advance();
-                Ok(number(t.value))
+                self.vals.push(number(t.value));
             }
             Tok::LParen => {
                 self.advance();
-                let e = self.ternary()?;
-                self.expect(Tok::RParen, "')'")?;
-                Ok(e)
+                self.steps.push(Step::Cont(Cont::CloseParen));
+                self.steps.push(Step::Call(Nt::Ternary));
             }
             Tok::Ident => {
                 self.advance();
                 if matches!(t.text.as_bytes(), [b'v' | b'i', b'(', ..]) {
-                    return self.probe(&t.text);
-                }
-                if self.peek().kind == Tok::LParen {
+                    let e = self.probe(&t.text)?;
+                    self.vals.push(e);
+                } else if self.peek().kind == Tok::LParen {
                     self.advance();
-                    let mut args = Vec::new();
-                    if self.peek().kind != Tok::RParen {
-                        args.push(self.ternary()?);
-                        while self.peek().kind == Tok::Comma {
-                            self.advance();
-                            args.push(self.ternary()?);
-                        }
+                    if self.peek().kind == Tok::RParen {
+                        self.expect(Tok::RParen, "')'")?;
+                        self.vals.push(node(ExprKind::Call(t.text), Vec::new()));
+                    } else {
+                        self.steps
+                            .push(Step::Cont(Cont::CallArg { name: t.text, n: 1 }));
+                        self.steps.push(Step::Call(Nt::Ternary));
                     }
-                    self.expect(Tok::RParen, "')'")?;
-                    return Ok(node(ExprKind::Call(t.text), args));
+                } else {
+                    self.vals.push(node(ExprKind::Name(t.text), Vec::new()));
                 }
-                Ok(node(ExprKind::Name(t.text), Vec::new()))
             }
-            _ => self.fail(&format!("operand expected, found '{}'", t.text)),
+            _ => return self.fail(&format!("operand expected, found '{}'", t.text)),
         }
+        Ok(())
     }
 
     /// Node `v(a)`, `v(a,b)` or device `i(name)` from its raw lexer text.
@@ -400,11 +560,32 @@ pub fn parse_expression(text: &str) -> Result<ExprPtr, ExprError> {
         src: t,
         toks,
         at: 0,
+        depth: 0,
+        steps: Vec::new(),
+        vals: Vec::new(),
     };
     let e = p.ternary()?;
     if p.peek().kind != Tok::End {
         let found = p.peek().text.clone();
         return p.fail(&format!("unexpected character '{found}'"));
     }
+    // Left-associative chains (`1+1+...`) nest the tree without nesting the parser.
+    if tree_deeper_than(&e, MAX_DEPTH) {
+        return Err(ExprError::new(format!(
+            "expression nested too deeply (depth > {MAX_DEPTH})"
+        )));
+    }
     Ok(e)
+}
+
+/// True when the tree below `root` is deeper than `max` levels (iterative walk).
+fn tree_deeper_than(root: &ExprPtr, max: usize) -> bool {
+    let mut stack: Vec<(&ExprPtr, usize)> = vec![(root, 1)];
+    while let Some((n, depth)) = stack.pop() {
+        if depth > max {
+            return true;
+        }
+        stack.extend(n.args.iter().map(|a| (a, depth + 1)));
+    }
+    false
 }

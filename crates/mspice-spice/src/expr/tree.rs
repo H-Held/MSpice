@@ -67,12 +67,25 @@ pub enum ExprKind {
 }
 
 /// Node of the expression tree (immutable once built).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct ExprNode {
     /// Kind and payload.
     pub kind: ExprKind,
     /// Operands or call arguments.
     pub args: Vec<ExprPtr>,
+}
+
+impl Drop for ExprNode {
+    /// Drops the subtree without recursion: a long chain (`1+1+...`) is a deep tree, and
+    /// discarding it (for example after a depth error) must not exhaust the stack.
+    fn drop(&mut self) {
+        let mut pending: Vec<ExprPtr> = std::mem::take(&mut self.args);
+        while let Some(child) = pending.pop() {
+            if let Ok(mut node) = Arc::try_unwrap(child) {
+                pending.append(&mut node.args);
+            }
+        }
+    }
 }
 
 /// Shared expression tree.
@@ -125,31 +138,65 @@ pub struct Resolver<'a> {
 /// Unknown names or functions, wrong argument counts and, with
 /// [`Resolver::constant_only`], `v()`, `i()` and `time`.
 pub fn resolve(e: &ExprPtr, r: &Resolver<'_>) -> Result<ExprPtr, ExprError> {
-    match &e.kind {
-        ExprKind::Number(_) => Ok(e.clone()),
+    /// Work of the iterative walk: visit a node, or rebuild it from its resolved operands
+    /// (the operands are the last `args.len()` values of `out`).
+    enum Task<'a> {
+        Visit(&'a ExprPtr),
+        Build(&'a ExprPtr),
+    }
+    let mut tasks = vec![Task::Visit(e)];
+    let mut out: Vec<ExprPtr> = Vec::new();
+    while let Some(task) = tasks.pop() {
+        match task {
+            Task::Visit(n) => {
+                if let Some(leaf) = resolve_leaf(n, r)? {
+                    out.push(leaf);
+                } else {
+                    tasks.push(Task::Build(n));
+                    for a in n.args.iter().rev() {
+                        tasks.push(Task::Visit(a));
+                    }
+                }
+            }
+            Task::Build(n) => {
+                let args = split_last(&mut out, n.args.len())?;
+                out.push(with_args(n, args));
+            }
+        }
+    }
+    out.pop()
+        .ok_or_else(|| ExprError::new("internal: resolve stack"))
+}
+
+/// Resolution of a node without operands: `Some` with the result for leaves, `None` for
+/// an operator or call whose operands are resolved next. Checks of the node itself come
+/// before its operands, as in the recursive definition.
+fn resolve_leaf(e: &ExprPtr, r: &Resolver<'_>) -> Result<Option<ExprPtr>, ExprError> {
+    let leaf = match &e.kind {
+        ExprKind::Number(_) => e.clone(),
         ExprKind::Time => {
             if r.constant_only {
                 return Err(ExprError::new("'time' in a parameter expression"));
             }
-            Ok(e.clone())
+            e.clone()
         }
         ExprKind::Name(name) => {
             if let Some(v) = r.param.as_ref().and_then(|p| p(name)) {
-                return Ok(number(v));
+                return Ok(Some(number(v)));
             }
             if name == "time" {
                 if r.constant_only {
                     return Err(ExprError::new("'time' in a parameter expression"));
                 }
-                return Ok(node(ExprKind::Time, Vec::new()));
+                return Ok(Some(node(ExprKind::Time, Vec::new())));
             }
             if name == "pi" {
-                return Ok(number(std::f64::consts::PI));
+                return Ok(Some(number(std::f64::consts::PI)));
             }
             if name == "temper" {
-                return Ok(number(27.0));
+                return Ok(Some(number(27.0)));
             }
-            Err(ExprError::new(format!("unknown name '{name}'")))
+            return Err(ExprError::new(format!("unknown name '{name}'")));
         }
         ExprKind::Voltage { name, name2 } => {
             if r.constant_only {
@@ -164,7 +211,7 @@ pub fn resolve(e: &ExprPtr, r: &Resolver<'_>) -> Result<ExprPtr, ExprError> {
                 },
                 None => e.kind.clone(),
             };
-            Ok(node(kind, Vec::new()))
+            node(kind, Vec::new())
         }
         ExprKind::Current(name) => {
             if r.constant_only {
@@ -176,7 +223,7 @@ pub fn resolve(e: &ExprPtr, r: &Resolver<'_>) -> Result<ExprPtr, ExprError> {
                 Some(f) => ExprKind::Current(f(name.as_str())),
                 None => e.kind.clone(),
             };
-            Ok(node(kind, Vec::new()))
+            node(kind, Vec::new())
         }
         ExprKind::Call(name) => {
             let f = find_func(name)
@@ -188,19 +235,38 @@ pub fn resolve(e: &ExprPtr, r: &Resolver<'_>) -> Result<ExprPtr, ExprError> {
                     e.args.len()
                 )));
             }
-            resolve_args(e, r)
+            return Ok(None);
         }
-        ExprKind::Unary(_) | ExprKind::Binary(_) | ExprKind::Ternary => resolve_args(e, r),
-    }
+        ExprKind::Unary(_) | ExprKind::Binary(_) | ExprKind::Ternary => return Ok(None),
+    };
+    Ok(Some(leaf))
 }
 
-fn resolve_args(e: &ExprPtr, r: &Resolver<'_>) -> Result<ExprPtr, ExprError> {
-    let args = e
-        .args
-        .iter()
-        .map(|a| resolve(a, r))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(with_args(e, args))
+/// Remove and return the last `n` values of `out`, in order.
+fn split_last(out: &mut Vec<ExprPtr>, n: usize) -> Result<Vec<ExprPtr>, ExprError> {
+    let at = out
+        .len()
+        .checked_sub(n)
+        .ok_or_else(|| ExprError::new("internal: expression stack"))?;
+    Ok(out.split_off(at))
+}
+
+/// Structural equality. Iterative: the derived implementation recurses over the tree.
+impl PartialEq for ExprNode {
+    fn eq(&self, other: &Self) -> bool {
+        if self.kind != other.kind || self.args.len() != other.args.len() {
+            return false;
+        }
+        let mut pairs: Vec<(&ExprPtr, &ExprPtr)> =
+            self.args.iter().zip(other.args.iter()).collect();
+        while let Some((a, b)) = pairs.pop() {
+            if a.kind != b.kind || a.args.len() != b.args.len() {
+                return false;
+            }
+            pairs.extend(a.args.iter().zip(b.args.iter()));
+        }
+        true
+    }
 }
 
 /// Opcode of a unary or binary operator node. Unary `+` has no opcode (dropped by fold).
@@ -237,12 +303,51 @@ pub(crate) fn op_of(e: &ExprNode) -> Option<OpCode> {
 /// ```
 ///
 /// # Errors
-/// Only for trees that were not resolved (unknown function).
+/// Only for trees that were not resolved: unknown function, or a wrong argument count
+/// (the same checks as [`resolve`], so that folding never evaluates a short argument list).
 pub fn fold(e: &ExprPtr) -> Result<ExprPtr, ExprError> {
-    if e.args.is_empty() {
-        return Ok(e.clone());
+    /// Work of the iterative walk: fold a node, or rebuild it from its folded operands.
+    enum Task<'a> {
+        Visit(&'a ExprPtr),
+        Build(&'a ExprPtr),
     }
-    let args = e.args.iter().map(fold).collect::<Result<Vec<_>, _>>()?;
+    let mut tasks = vec![Task::Visit(e)];
+    let mut out: Vec<ExprPtr> = Vec::new();
+    while let Some(task) = tasks.pop() {
+        match task {
+            Task::Visit(n) => {
+                if let ExprKind::Call(name) = &n.kind {
+                    let f = find_func(name)
+                        .ok_or_else(|| ExprError::new(format!("unknown function '{name}'")))?;
+                    if n.args.len() != f.arity {
+                        return Err(ExprError::new(format!(
+                            "function '{name}' expects {} argument(s), got {}",
+                            f.arity,
+                            n.args.len()
+                        )));
+                    }
+                }
+                if n.args.is_empty() {
+                    out.push(n.clone());
+                } else {
+                    tasks.push(Task::Build(n));
+                    for a in n.args.iter().rev() {
+                        tasks.push(Task::Visit(a));
+                    }
+                }
+            }
+            Task::Build(n) => {
+                let args = split_last(&mut out, n.args.len())?;
+                out.push(fold_node(n, args)?);
+            }
+        }
+    }
+    out.pop()
+        .ok_or_else(|| ExprError::new("internal: fold stack"))
+}
+
+/// Fold of a node whose operands have been folded to `args`.
+fn fold_node(e: &ExprPtr, args: Vec<ExprPtr>) -> Result<ExprPtr, ExprError> {
     let all_const = args.iter().all(|a| matches!(a.kind, ExprKind::Number(_)));
     if let (ExprKind::Ternary, ExprKind::Number(c)) = (&e.kind, &args[0].kind) {
         return Ok(if *c != 0.0 {
@@ -304,28 +409,87 @@ pub fn evaluate_constant(e: &ExprPtr) -> Result<f64, ExprError> {
 /// assert_eq!(to_string(&e), "(v(pi,n) * v(0))");
 /// ```
 pub fn to_string(e: &ExprPtr) -> String {
-    match &e.kind {
-        ExprKind::Number(v) => super::format::fmt_g17(*v),
-        ExprKind::Name(n) => n.clone(),
-        ExprKind::Time => "time".to_owned(),
-        ExprKind::Voltage { name, name2 } => match name2 {
-            Some(n2) => format!("v({name},{n2})"),
-            None => format!("v({name})"),
-        },
-        ExprKind::Current(n) => format!("i({n})"),
-        ExprKind::Unary(op) => format!("({op}{})", to_string(&e.args[0])),
-        ExprKind::Binary(op) => {
-            format!("({} {op} {})", to_string(&e.args[0]), to_string(&e.args[1]))
-        }
-        ExprKind::Ternary => format!(
-            "({} ? {} : {})",
-            to_string(&e.args[0]),
-            to_string(&e.args[1]),
-            to_string(&e.args[2])
-        ),
-        ExprKind::Call(name) => {
-            let parts: Vec<String> = e.args.iter().map(to_string).collect();
-            format!("{name}({})", parts.join(", "))
-        }
+    /// Pending output: a node, or fixed text between the operands.
+    enum Item<'a> {
+        Node(&'a ExprPtr),
+        Text(&'a str),
     }
+    let mut out = String::new();
+    let mut todo = vec![Item::Node(e)];
+    while let Some(item) = todo.pop() {
+        let n = match item {
+            Item::Text(s) => {
+                out.push_str(s);
+                continue;
+            }
+            Item::Node(n) => n,
+        };
+        let parts: Vec<Item<'_>> = match &n.kind {
+            ExprKind::Number(v) => {
+                out.push_str(&super::format::fmt_g17(*v));
+                continue;
+            }
+            ExprKind::Name(s) => {
+                out.push_str(s);
+                continue;
+            }
+            ExprKind::Time => {
+                out.push_str("time");
+                continue;
+            }
+            ExprKind::Voltage { name, name2 } => {
+                out.push_str("v(");
+                out.push_str(name);
+                if let Some(n2) = name2 {
+                    out.push(',');
+                    out.push_str(n2);
+                }
+                out.push(')');
+                continue;
+            }
+            ExprKind::Current(s) => {
+                out.push_str("i(");
+                out.push_str(s);
+                out.push(')');
+                continue;
+            }
+            ExprKind::Unary(op) => vec![
+                Item::Text("("),
+                Item::Text(op),
+                Item::Node(&n.args[0]),
+                Item::Text(")"),
+            ],
+            ExprKind::Binary(op) => vec![
+                Item::Text("("),
+                Item::Node(&n.args[0]),
+                Item::Text(" "),
+                Item::Text(op),
+                Item::Text(" "),
+                Item::Node(&n.args[1]),
+                Item::Text(")"),
+            ],
+            ExprKind::Ternary => vec![
+                Item::Text("("),
+                Item::Node(&n.args[0]),
+                Item::Text(" ? "),
+                Item::Node(&n.args[1]),
+                Item::Text(" : "),
+                Item::Node(&n.args[2]),
+                Item::Text(")"),
+            ],
+            ExprKind::Call(name) => {
+                let mut parts = vec![Item::Text(name.as_str()), Item::Text("(")];
+                for (k, a) in n.args.iter().enumerate() {
+                    if k > 0 {
+                        parts.push(Item::Text(", "));
+                    }
+                    parts.push(Item::Node(a));
+                }
+                parts.push(Item::Text(")"));
+                parts
+            }
+        };
+        todo.extend(parts.into_iter().rev());
+    }
+    out
 }

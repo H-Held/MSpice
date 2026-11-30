@@ -1,0 +1,29 @@
+format_version = "0.1"
+[part]
+id = "generic_x"
+name = "x"
+version = "0.1.0"
+category = "passive/resistor"
+description = "d"
+author = "a"
+license = "CC-BY-4.0"
+quality = "draft"
+[part.source]
+kind = "estimate"
+title = "t"
+[[pins]]
+name = "p"
+role = "power"
+[model]
+kind = "primitive"
+element = "R"
+nodes = ["p", "p"]
+[model.params]
+r = "1 kOhm"
+[[curves]]
+name = "c"
+file = "data/bad.csv"
+x = "time"
+y = "current"
+x_unit = "s"
+y_unit = "A"

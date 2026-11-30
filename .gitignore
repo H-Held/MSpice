@@ -9,6 +9,7 @@
 *.lib
 !library/**/*.lib
 !engine/tests/**/*.lib
+!crates/*/tests/**/*.lib
 .vscode/
 .idea/
 .cache/

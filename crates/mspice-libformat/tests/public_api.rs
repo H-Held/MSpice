@@ -1125,3 +1125,31 @@ fn vt_names_and_matches_negative() {
 fn quantity_error_kind_none_for_plain_number() {
     assert_eq!(parse_quantity("2").kind(), QuantityError::None);
 }
+
+#[test]
+fn deep_expressions_parse_without_stack_overflow() {
+    // C++ libcheck accepts 3000 nested parentheses and crashes at 10000; the parser keeps
+    // its nesting on an explicit stack, so both parse on the 1 MiB default stack.
+    std::thread::Builder::new()
+        .stack_size(1 << 20)
+        .spawn(|| {
+            let n = 10_000;
+            let parens = format!("{}V(inp, inn){}", "(".repeat(n), ")".repeat(n));
+            let r = parse_expression(&parens);
+            assert!(r.ok, "10000 parentheses: {}", r.error);
+            // Two node names and the call of V().
+            assert_eq!(r.uses.len(), 3);
+            let calls = format!("{}V(inp){}", "abs(".repeat(5_000), ")".repeat(5_000));
+            let r = parse_expression(&calls);
+            assert!(r.ok, "5000 nested calls: {}", r.error);
+            // Negative: the error of a deep expression is still reported at its position.
+            let bad = format!("{}1 +", "(".repeat(n));
+            let r = parse_expression(&bad);
+            assert!(!r.ok);
+            assert_eq!(r.err_pos, bad.len());
+            assert_eq!(r.error, "expression ends too early");
+        })
+        .expect("thread starts")
+        .join()
+        .expect("no stack overflow or panic");
+}

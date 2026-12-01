@@ -1,0 +1,7 @@
+t
+V1 a 0 sin(0 1 1k)
+R1 a 0 1k
+.tran 1u 1m
+V2 b 0 ac 1
+R2 b 0 1k
+.end

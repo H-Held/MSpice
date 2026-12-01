@@ -1,0 +1,6 @@
+basic.cir:34: error: placeholder @inc@: placeholder without a value (ReadOptions::path_vars)
+basic.cir:34: error: .include @INC@/part.inc: file not found: @INC@\part.inc
+basic.cir:25: error: k1: coupled inductors are not supported
+basic.cir:28: error: j1: element type not supported
+basic.cir:29: error: xc: not declared in .subckt stage
+basic.cir:30: error: xd: m is not declared as a parameter of plain

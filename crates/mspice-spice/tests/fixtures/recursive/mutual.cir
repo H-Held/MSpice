@@ -1,0 +1,8 @@
+* mutual recursion
+.subckt A a
+X1 a B
+.ends
+.subckt B a
+X2 a A
+.ends
+X0 q A

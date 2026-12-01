@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! mspice-spice: SPICE netlist lexer, reader, flattener and expressions (port of the C++
+//! `io` layer, see docs/RUST_MIGRATION.md).
+pub mod expr;
+pub mod import;
+pub mod lexer;
+pub mod netlist;

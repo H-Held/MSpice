@@ -1,0 +1,7 @@
+* models for section selection
+.lib typ
+R1 x 0 1k
+.endl
+.lib worst
+R1 x 0 2k
+.endl

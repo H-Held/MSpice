@@ -11,7 +11,7 @@ validator, generic parts, load models and guides.
 | [parts/](parts/) | Generic standard parts (`generic_*`) |
 | [parts/loads/](parts/loads/) | Consumers: addressable LED, 1-Wire sensor, fan, motors, LED strip, template |
 | [parts/noise/](parts/noise/) | Interference sources |
-| [tools/libcheck/](tools/libcheck/) | Validator `mspice-libcheck` (C++20, standalone) |
+| [../crates/mspice-libcheck/](../crates/mspice-libcheck/) | Validator `mspice-libcheck` (Rust; format and validation in [../crates/mspice-libformat/](../crates/mspice-libformat/)) |
 | [tests/](tests/) | Positive (`valid/`), negative (`invalid/`) and merge tests of the validator |
 | [docs/GUIDE_CREATE_PART.md](docs/GUIDE_CREATE_PART.md) | Writing a part by hand |
 | [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md) | Step-by-step guide for AI agents |
@@ -20,18 +20,19 @@ validator, generic parts, load models and guides.
 
 ## Build and run the validator
 
-From the repository root (CMake 3.21+, Ninja, a C++20 compiler):
+From the repository root (a stable Rust toolchain, see [crates/README.md](../crates/README.md)):
 
 ```sh
-cmake -S library/tools/libcheck -B build/libcheck -G Ninja
-cmake --build build/libcheck
-ctest --test-dir build/libcheck --output-on-failure
+cargo build --release -p mspice-libcheck
+cargo test -p mspice-libformat -p mspice-libcheck
 
-build/libcheck/mspice-libcheck check library/
-build/libcheck/mspice-libcheck explain E0004
-build/libcheck/mspice-libcheck check --format=json library/parts/generic_resistor.toml
-build/libcheck/mspice-libcheck merge -o out/ library other-library
+target/release/mspice-libcheck check library/
+target/release/mspice-libcheck explain E0004
+target/release/mspice-libcheck check --format=json library/parts/generic_resistor.toml
+target/release/mspice-libcheck merge -o out/ library other-library
 ```
+
+`cargo run --release -p mspice-libcheck -- check library/` builds and runs it in one step.
 
 | Command | Purpose |
 |---|---|
@@ -74,8 +75,8 @@ yet (roadmap stage 2); reference tests are checked for structure only.
 
 - Part data (`parts/`, `tests/` fixtures, `library.toml`): CC BY 4.0, see
   [LICENSE](LICENSE), unless a file states otherwise.
-- Validator code (`tools/`): Apache-2.0 with Commons Clause, see the
-  repository [LICENSE](../LICENSE).
+- Validator code (`crates/mspice-libformat`, `crates/mspice-libcheck`):
+  Apache-2.0 with Commons Clause, see the repository [LICENSE](../LICENSE).
 - Third-party code: see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 Product names in `compatible` fields are trademarks of their owners and are

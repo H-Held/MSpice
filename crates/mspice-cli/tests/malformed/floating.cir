@@ -1,0 +1,5 @@
+t
+I1 x 0 1m
+R2 x y 1k
+.tran 1u 1m
+.end

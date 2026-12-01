@@ -42,14 +42,13 @@ SPICE-like Newton profile (iteration limit, step cut, predictor) in
 
 ## Priority: Rust migration first
 
-The engine and the library validator are being rewritten in Rust before any
-other task is started (decision of the maintainers, 2026-11-27). The phases are
+The engine and the library validator were rewritten in Rust before any other
+task was started (decision of the maintainers, 2026-11-27). The phases are
 described in [RUST_MIGRATION.md](RUST_MIGRATION.md) and tracked here as
-`RST-01` to `RST-05`. Tickets: MSpice#001 (RST-01 to RST-04) and MSpice#002
-(takeover into `dev` and `main`). Exceptions allowed before the takeover:
-[product plan](PRODUCT_PLAN.md#order). All tasks below are implemented in Rust once `RST-04` is
-done; until then the C++ code only receives fixes that are needed to produce
-the reference data of `RST-03`.
+`RST-01` to `RST-05`. `RST-01` to `RST-04` are done (2026-11-30): the C++ code
+is removed, and all tasks below are implemented in Rust (`RST-05`). Tickets:
+MSpice#001 (RST-01 to RST-04) and MSpice#002 (takeover into `dev` and `main`).
+Order: [product plan](PRODUCT_PLAN.md#order).
 
 ## Repository split
 
@@ -119,10 +118,10 @@ need no task. V28c was replaced by V39.
 
 | ID | Title | Stage | Status | Depends on | Origin |
 |---|---|---|---|---|---|
-| RST-01 | Cargo workspace, CI, licence check of dependencies (phase R0) | 0 | open | - | Rust plan |
-| RST-02 | Library validator in Rust, byte-identical output (phase R1) | 0 | open | RST-01 | Rust plan |
-| RST-03 | Golden reference data from the C++ engine (phase R2) | 0 | open | RST-01 | Rust plan |
-| RST-04 | Engine, SPICE import and CLI in Rust, same results and speed (phase R3), C++ removed (phase R4) | 0 | open | RST-02, RST-03 | Rust plan |
+| RST-01 | Cargo workspace, CI, licence check of dependencies (phase R0) | 0 | done | - | Rust plan |
+| RST-02 | Library validator in Rust, byte-identical output (phase R1) | 0 | done | RST-01 | Rust plan |
+| RST-03 | Golden reference data from the C++ engine (phase R2) | 0 | done | RST-01 | Rust plan |
+| RST-04 | Engine, SPICE import and CLI in Rust, same results and speed (phase R3), C++ removed (phase R4) | 0 | done | RST-02, RST-03 | Rust plan |
 | RST-05 | Continue with the tasks below in Rust (phase R5) | 0 | open | RST-04 | Rust plan |
 | LIB-01 | Engine instantiates library parts and runs their reference tests | 2 | open | - | roadmap |
 | LIB-02 | Loads, state machines and noise sources in the engine | 2 | open | LIB-01 | roadmap |

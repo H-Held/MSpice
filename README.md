@@ -5,16 +5,17 @@ electronics. It runs from the command line on Windows and Linux and comes
 with an open part library format that people and language models can extend.
 
 > Status: early. The engine was taken over from an internal research project
-> in C++ and is being rewritten in Rust ([plan](docs/RUST_MIGRATION.md)).
+> in C++ and has been rewritten in Rust ([migration](docs/RUST_MIGRATION.md)).
 > Interfaces and file formats will change before version 1.0.
 
 ## What is in this repository
 
 | Folder | Content |
 |---|---|
-| [engine/](engine/) | Simulator core and the `mspice` command line tool |
-| [library/](library/) | Part library format, validator, generic parts, load models, guides |
-| [docs/](docs/) | Design notes, [roadmap](docs/ROADMAP.md), [tasks](docs/TASKS.md), [open questions](docs/OPEN_QUESTIONS.md), [versioning](docs/VERSIONING.md), [product plan](docs/PRODUCT_PLAN.md), [workflow](docs/WORKFLOW.md), [testing](docs/TESTING.md) |
+| [crates/](crates/) | Rust workspace: simulator core, SPICE front end, the `mspice` command line tool and the library validator `mspice-libcheck` |
+| [library/](library/) | Part library format, generic parts, load models, guides |
+| [engine-golden/](engine-golden/) | Reference outputs of the former C++ engine and the benchmark comparison |
+| [docs/](docs/) | Design notes, [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [tasks](docs/TASKS.md), [open questions](docs/OPEN_QUESTIONS.md), [versioning](docs/VERSIONING.md), [product plan](docs/PRODUCT_PLAN.md), [workflow](docs/WORKFLOW.md), [testing](docs/TESTING.md) |
 | [tickets/](tickets/) | Ticket board and tickets. Valid only on `dev` |
 | [decisions/](decisions/) | Open and closed decisions. Valid only on `dev` |
 
@@ -23,16 +24,18 @@ Related repositories: [mspice-studio](https://github.com/H-Held/mspice-studio) (
 
 ## Building
 
-Current C++ reference build. Requirements: CMake 3.21 or newer, Ninja, a C++20 compiler (GCC 12+, Clang 15+
-or MSVC 2022).
+Requirements: a stable Rust toolchain (1.80 or newer, from [rustup](https://rustup.rs/))
+on Windows or Linux (macOS should work but is not tested in CI).
 
 ```sh
-cmake -S engine -B build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/engine
-ctest --test-dir build/engine --output-on-failure
+cargo build --release
+cargo test --workspace
+target/release/mspice run circuit.cir -o circuit.csv
+target/release/mspice-libcheck check library/
 ```
 
-Details, including Windows with MSYS2, are in [engine/README.md](engine/README.md).
+Details, the command line usage and the supported netlist subset are in
+[crates/README.md](crates/README.md).
 
 ## Contributing
 

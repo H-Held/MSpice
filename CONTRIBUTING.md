@@ -28,6 +28,18 @@ Thanks for taking the time. Issues, ideas and pull requests are all welcome.
    the first line.
 6. **Caveman style** for new texts: short, complete, no filler. Exceptions:
    [docs/WORKFLOW.md](docs/WORKFLOW.md#caveman-style).
+7. **Checks.** Before every commit, run from the repository root:
+
+   ```sh
+   cargo fmt --check
+   cargo clippy --workspace --all-targets -- -D warnings
+   cargo test --workspace
+   cargo deny check
+   ```
+
+   `cargo deny` is installed with `cargo install --locked cargo-deny`. New
+   dependencies need a licence allowed in `deny.toml` and an entry in
+   [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Developer Certificate of Origin (DCO)
 

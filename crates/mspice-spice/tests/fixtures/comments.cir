@@ -1,0 +1,7 @@
+* continuation and comments
+R1 a 0 $ trailing comment
++ 1k ; comment
+C1 a 0 10p
+* whole line comment
+
+R2 b 0 2k

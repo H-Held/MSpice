@@ -1,0 +1,6 @@
+t
+V1 a 0 1
+R1 a 0 1k
+B1 a 0 v=i(V1)
+.tran 1u 1m
+.end

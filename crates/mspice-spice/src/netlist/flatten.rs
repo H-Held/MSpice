@@ -1,0 +1,866 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! Flattening: `.param` scopes (ngspice numparam rules), models, subcircuit expansion with
+//! ngspice names, expressions and the report of unsupported items. Port of the flattening
+//! part of `engine/src/io/spice_netlist.cpp`.
+//!
+//! Parameter scopes: global `.param` -> subcircuit defaults -> instance values (evaluated in
+//! the caller's scope) -> `.param` inside the subcircuit, in order. Lookup walks the
+//! instance stack outwards (dynamic scope). Each level is an entry of an arena
+//! (`Flattener::params`, index 0 is global).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
+
+use super::definitions::{collect_definitions, first_assignment, skip_words, words, Definitions};
+use super::model::{
+    Deck, Directive, FlatElement, FlatModel, FlatNetlist, FlattenOptions, ReportItem, ReportKind,
+};
+use crate::expr::{
+    evaluate_parameter_expression, fmt_g17, fold, parse_expression, resolve, ExprError, Resolver,
+};
+use crate::lexer::{split_assignments, tokenize_line, trim, Line, SourceLoc};
+
+/// Values of one parameter level.
+struct ParamFrame {
+    parent: Option<usize>,
+    values: BTreeMap<String, f64>,
+}
+
+/// Value of `name` in level `level` or in an outer level.
+fn lookup(params: &[ParamFrame], level: usize, name: &str) -> Option<f64> {
+    let mut cur = Some(level);
+    while let Some(i) = cur {
+        let f = &params[i];
+        if let Some(v) = f.values.get(name) {
+            return Some(*v);
+        }
+        cur = f.parent;
+    }
+    None
+}
+
+/// One instance level while expanding.
+struct Frame {
+    /// Scope of the definitions.
+    scope: usize,
+    /// Instance path, empty at top level.
+    path: String,
+    /// Port name -> connected net (already flattened).
+    ports: BTreeMap<String, String>,
+    /// Parameter level (index into the parameter arena).
+    params: usize,
+    /// Calling instance level.
+    caller: Option<Rc<Frame>>,
+    /// Nesting depth (top level is 0).
+    depth: usize,
+}
+
+/// Flattened node name of local node `n` in frame `f`.
+fn node_name(f: &Frame, n: &str) -> String {
+    if n == "0" {
+        return n.to_owned();
+    }
+    if let Some(p) = f.ports.get(n) {
+        return p.clone();
+    }
+    if f.path.is_empty() {
+        n.to_owned()
+    } else {
+        format!("{}.{n}", f.path)
+    }
+}
+
+/// Flattened device name (ngspice form `r.xk6.r01`) of local device `n` in frame `f`.
+fn device_name(f: &Frame, n: &str) -> String {
+    match n.chars().next() {
+        Some(first) if !f.path.is_empty() => format!("{first}.{}.{n}", f.path),
+        _ => n.to_owned(),
+    }
+}
+
+/// Model types the import supports.
+fn model_type_supported(t: &str) -> bool {
+    matches!(t, "d" | "npn" | "pnp" | "nmos" | "pmos" | "vdmos" | "sw")
+}
+
+/// Directives that the import evaluates or passes on.
+fn directive_known(d: &str) -> bool {
+    matches!(
+        d,
+        ".tran"
+            | ".options"
+            | ".option"
+            | ".opt"
+            | ".ic"
+            | ".save"
+            | ".print"
+            | ".plot"
+            | ".temp"
+            | ".nodeset"
+            | ".op"
+            | ".meas"
+            | ".measure"
+            | ".probe"
+            | ".width"
+            | ".title"
+    )
+}
+
+/// `key = expr` after `offset` in `text`: key and expression text.
+fn keyed_expression(text: &str, offset: usize) -> Option<(String, String)> {
+    let b = text.as_bytes();
+    let mut i = offset;
+    while i < b.len() && b[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    let mut j = i;
+    while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'_') {
+        j += 1;
+    }
+    let key = text[i..j].to_owned();
+    while j < b.len() && b[j].is_ascii_whitespace() {
+        j += 1;
+    }
+    if key.is_empty() || j >= b.len() || b[j] != b'=' {
+        return None;
+    }
+    let expr = trim(&text[j + 1..]);
+    if expr.is_empty() {
+        return None;
+    }
+    Some((key, expr.to_owned()))
+}
+
+/// Flattening state.
+struct Flattener {
+    opt: FlattenOptions,
+    out: FlatNetlist,
+    defs: Rc<Definitions>,
+    params: Vec<ParamFrame>,
+    names: BTreeSet<String>,
+    reported_models: BTreeSet<String>,
+}
+
+impl Flattener {
+    fn note(
+        &mut self,
+        loc: &SourceLoc,
+        element: &str,
+        feature: String,
+        kind: ReportKind,
+        reason: String,
+    ) {
+        self.out.report.push(ReportItem {
+            file: loc.file.clone(),
+            line: loc.line,
+            element: element.to_owned(),
+            feature,
+            kind,
+            reason,
+        });
+    }
+
+    /// Value of expression `text` in parameter level `level`.
+    fn eval(&self, text: &str, level: usize) -> Result<f64, ExprError> {
+        evaluate_parameter_expression(text, |n| lookup(&self.params, level, n))
+    }
+
+    /// Evaluate `.param` assignments into level `into`, repeated until no more progress so
+    /// that a parameter may be used before its definition. Failures are reported.
+    fn eval_params(
+        &mut self,
+        ps: &[(String, String)],
+        locs: &[SourceLoc],
+        into: usize,
+        element: &str,
+    ) {
+        let mut done = vec![false; ps.len()];
+        let mut err = vec![String::new(); ps.len()];
+        let mut progress = true;
+        while progress {
+            progress = false;
+            for k in 0..ps.len() {
+                if done[k] {
+                    continue;
+                }
+                match self.eval(&ps[k].1, into) {
+                    Ok(v) => {
+                        self.params[into].values.insert(ps[k].0.clone(), v);
+                        done[k] = true;
+                        progress = true;
+                    }
+                    Err(e) => err[k] = e.message().to_owned(),
+                }
+            }
+        }
+        for k in 0..ps.len() {
+            if !done[k] {
+                self.note(
+                    &locs[k],
+                    element,
+                    format!(".param {}", ps[k].0),
+                    ReportKind::Unsupported,
+                    err[k].clone(),
+                );
+            }
+        }
+    }
+
+    /// Value token: `{...}` and `'...'` are evaluated (formatted with 17 digits), other
+    /// tokens are kept. A failed expression is reported and kept as written.
+    fn value_token(&mut self, f: &Frame, tok: &str, loc: &SourceLoc, element: &str) -> String {
+        if !(tok.starts_with('{') || tok.starts_with('\'')) {
+            return tok.to_owned();
+        }
+        match self.eval(tok, f.params) {
+            Ok(v) => fmt_g17(v),
+            Err(e) => {
+                self.note(
+                    loc,
+                    element,
+                    format!("parameter expression {tok}"),
+                    ReportKind::Unsupported,
+                    e.message().to_owned(),
+                );
+                tok.to_owned()
+            }
+        }
+    }
+
+    /// Subcircuit definition visible from scope `scope` (lexical lookup).
+    fn find_subckt(&self, scope: usize, name: &str) -> Option<usize> {
+        let mut s = Some(scope);
+        while let Some(i) = s {
+            if let Some(&id) = self.defs.scopes[i].subckts.get(name) {
+                return Some(id);
+            }
+            s = self.defs.scopes[i].parent;
+        }
+        None
+    }
+
+    /// True when a model `name` is visible from frame `f`.
+    fn model_visible(&self, f: &Frame, name: &str) -> bool {
+        let mut s = Some(f.scope);
+        while let Some(i) = s {
+            if self.defs.scopes[i].models.contains_key(name) {
+                return true;
+            }
+            s = self.defs.scopes[i].parent;
+        }
+        false
+    }
+
+    /// Flattened key of model `name` as seen from frame `f`. The model is evaluated once
+    /// per instance of its defining scope. Returns an empty key when it is not defined.
+    fn model_ref(&mut self, f: &Rc<Frame>, name: &str, loc: &SourceLoc, element: &str) -> String {
+        let defs = Rc::clone(&self.defs);
+        let mut owner = None;
+        let mut s = Some(f.scope);
+        while let Some(i) = s {
+            if defs.scopes[i].models.contains_key(name) {
+                owner = Some(i);
+                break;
+            }
+            s = defs.scopes[i].parent;
+        }
+        let Some(owner) = owner else {
+            self.note(
+                loc,
+                element,
+                format!("model {name}"),
+                ReportKind::Unsupported,
+                "model not defined".to_owned(),
+            );
+            return String::new();
+        };
+        // Frame of the defining scope on the caller chain.
+        let mut def: Option<Rc<Frame>> = Some(Rc::clone(f));
+        while let Some(d) = &def {
+            if d.scope == owner {
+                break;
+            }
+            def = d.caller.clone();
+        }
+        let level = def.as_ref().map_or(0, |d| d.params);
+        let key = match &def {
+            Some(d) if !d.path.is_empty() => format!("{}:{name}", d.path),
+            _ => name.to_owned(),
+        };
+        if !self.out.models.contains_key(&key) {
+            let md = &defs.scopes[owner].models[name];
+            let mut fm = FlatModel {
+                name: key.clone(),
+                model_type: md.model_type.clone(),
+                params: Vec::new(),
+                loc: md.loc.clone(),
+            };
+            for (pk, pv) in &md.params {
+                match self.eval(pv, level) {
+                    Ok(v) => fm.params.push((pk.clone(), v)),
+                    Err(e) => self.note(
+                        &md.loc,
+                        &key,
+                        format!("model parameter {pk}"),
+                        ReportKind::Unsupported,
+                        e.message().to_owned(),
+                    ),
+                }
+            }
+            self.out.models.insert(key.clone(), fm);
+        }
+        let mtype = self.out.models[&key].model_type.clone();
+        if !model_type_supported(&mtype) && self.reported_models.insert(key.clone()) {
+            self.note(
+                loc,
+                element,
+                format!("model type {mtype}"),
+                ReportKind::Unsupported,
+                format!("model type not supported (model {key})"),
+            );
+        }
+        key
+    }
+
+    /// Parse and fold the expression `text` of element `e` (flattened names). Errors are
+    /// reported and leave `e.expr` empty.
+    fn expression(&mut self, f: &Rc<Frame>, e: &mut FlatElement, text: &str, loc: &SourceLoc) {
+        e.expr_text = text.to_owned();
+        let res = {
+            let params = &self.params;
+            let r = Resolver {
+                param: Some(Box::new(move |n: &str| lookup(params, f.params, n))),
+                node: Some(Box::new(move |n: &str| node_name(f, n))),
+                device: Some(Box::new(move |n: &str| device_name(f, n))),
+                constant_only: false,
+            };
+            parse_expression(text)
+                .and_then(|x| resolve(&x, &r))
+                .and_then(|x| fold(&x))
+        };
+        match res {
+            Ok(x) => e.expr = Some(x),
+            Err(err) => {
+                let msg = err.message().to_owned();
+                let mut feature = "expression".to_owned();
+                if let Some(q) = msg.find("unknown function '") {
+                    let a = q + "unknown function '".len();
+                    let end = msg[a..].find('\'').map_or(msg.len(), |rel| a + rel);
+                    feature = format!("function {}", &msg[a..end]);
+                }
+                let name = e.name.clone();
+                self.note(loc, &name, feature, ReportKind::Unsupported, msg);
+            }
+        }
+    }
+
+    /// Replace braces in the trailing tokens and store them as arguments.
+    fn store_args(
+        &mut self,
+        f: &Rc<Frame>,
+        e: &mut FlatElement,
+        tok: &[&str],
+        from: usize,
+        loc: &SourceLoc,
+    ) {
+        for t in tok.iter().skip(from) {
+            let name = e.name.clone();
+            let v = self.value_token(f, t, loc, &name);
+            e.args.push(v);
+        }
+    }
+
+    /// Node names of tokens 1..=n (report when there are too few).
+    fn nodes(
+        &mut self,
+        f: &Rc<Frame>,
+        e: &mut FlatElement,
+        tok: &[&str],
+        n: usize,
+        loc: &SourceLoc,
+    ) {
+        for t in tok.iter().skip(1).take(n) {
+            e.nodes.push(node_name(f, t));
+        }
+        if tok.len() <= n {
+            let name = e.name.clone();
+            self.note(
+                loc,
+                &name,
+                "nodes".to_owned(),
+                ReportKind::Unsupported,
+                format!("too few nodes ({n} expected)"),
+            );
+        }
+    }
+
+    /// `key=expr` value of an element after `skip` words.
+    fn keyed(
+        &mut self,
+        f: &Rc<Frame>,
+        e: &mut FlatElement,
+        text: &str,
+        skip: usize,
+        loc: &SourceLoc,
+    ) {
+        match keyed_expression(text, skip_words(text, skip)) {
+            None => {
+                let name = e.name.clone();
+                self.note(
+                    loc,
+                    &name,
+                    "value".to_owned(),
+                    ReportKind::Unsupported,
+                    "expression of the form key=... expected".to_owned(),
+                );
+            }
+            Some((key, ex)) => {
+                e.expr_key = key;
+                self.expression(f, e, &ex, loc);
+            }
+        }
+    }
+
+    /// Flatten one element line (not an `X` instance).
+    fn element(&mut self, f: &Rc<Frame>, l: &Line) {
+        let text = tokenize_line(&l.text);
+        let tok: Vec<&str> = text.iter().map(String::as_str).collect();
+        let Some(&local) = tok.first() else {
+            return;
+        };
+        let kind = local.chars().next().unwrap_or(' ');
+        if kind == 'x' {
+            self.instance(f, l, &tok);
+            return;
+        }
+        let mut e = FlatElement {
+            kind,
+            name: device_name(f, local),
+            path: f.path.clone(),
+            local_name: local.to_owned(),
+            nodes: Vec::new(),
+            model: String::new(),
+            refs: Vec::new(),
+            args: Vec::new(),
+            expr_key: String::new(),
+            expr_text: String::new(),
+            expr: None,
+            loc: l.loc.clone(),
+        };
+        if !self.names.insert(e.name.clone()) {
+            let name = e.name.clone();
+            self.note(
+                &l.loc,
+                &name,
+                "name".to_owned(),
+                ReportKind::Unsupported,
+                "duplicate element name after flattening".to_owned(),
+            );
+        }
+        let loc = &l.loc;
+        match kind {
+            'r' | 'c' | 'l' | 'v' | 'i' => {
+                self.nodes(f, &mut e, &tok, 2, loc);
+                self.store_args(f, &mut e, &tok, 3, loc);
+            }
+            'b' => {
+                self.nodes(f, &mut e, &tok, 2, loc);
+                self.keyed(f, &mut e, &l.text, 3, loc);
+            }
+            'e' | 'g' => {
+                let kw = tok.get(3).copied().unwrap_or("");
+                if matches!(kw, "value" | "vol" | "cur") {
+                    self.nodes(f, &mut e, &tok, 2, loc);
+                    self.keyed(f, &mut e, &l.text, 3, loc);
+                } else if matches!(kw, "poly" | "table" | "laplace" | "freq") {
+                    self.nodes(f, &mut e, &tok, 2, loc);
+                    self.store_args(f, &mut e, &tok, 3, loc);
+                    let name = e.name.clone();
+                    self.note(
+                        loc,
+                        &name,
+                        format!("{kind} {kw}"),
+                        ReportKind::Unsupported,
+                        "form not supported".to_owned(),
+                    );
+                } else {
+                    self.nodes(f, &mut e, &tok, 4, loc);
+                    self.store_args(f, &mut e, &tok, 5, loc);
+                }
+            }
+            'f' | 'h' => {
+                self.nodes(f, &mut e, &tok, 2, loc);
+                if tok.get(3) == Some(&"poly") {
+                    self.store_args(f, &mut e, &tok, 3, loc);
+                    let name = e.name.clone();
+                    self.note(
+                        loc,
+                        &name,
+                        format!("{kind} poly"),
+                        ReportKind::Unsupported,
+                        "form not supported".to_owned(),
+                    );
+                } else if let Some(d) = tok.get(3) {
+                    e.refs.push(device_name(f, d));
+                    self.store_args(f, &mut e, &tok, 4, loc);
+                }
+            }
+            'd' => {
+                self.nodes(f, &mut e, &tok, 2, loc);
+                if let Some(m) = tok.get(3) {
+                    let name = e.name.clone();
+                    e.model = self.model_ref(f, m, loc, &name);
+                }
+                self.store_args(f, &mut e, &tok, 4, loc);
+            }
+            'q' | 'm' => {
+                // Node count from the position of the model name (Q: 3-4, M: 3 (VDMOS) or 4).
+                let mut mi = 0;
+                for k in 4..=5 {
+                    if let Some(t) = tok.get(k) {
+                        if self.model_visible(f, t) {
+                            mi = k;
+                            break;
+                        }
+                    }
+                }
+                if mi == 0 {
+                    let guess = if kind == 'q' { 4 } else { 5 };
+                    self.nodes(f, &mut e, &tok, guess - 1, loc);
+                    let name = e.name.clone();
+                    self.note(
+                        loc,
+                        &name,
+                        "model".to_owned(),
+                        ReportKind::Unsupported,
+                        "no defined model found at position 4 or 5".to_owned(),
+                    );
+                    self.store_args(f, &mut e, &tok, guess, loc);
+                } else {
+                    self.nodes(f, &mut e, &tok, mi - 1, loc);
+                    let name = e.name.clone();
+                    e.model = self.model_ref(f, tok[mi], loc, &name);
+                    self.store_args(f, &mut e, &tok, mi + 1, loc);
+                }
+            }
+            's' => {
+                self.nodes(f, &mut e, &tok, 4, loc);
+                if let Some(m) = tok.get(5) {
+                    let name = e.name.clone();
+                    e.model = self.model_ref(f, m, loc, &name);
+                }
+                self.store_args(f, &mut e, &tok, 6, loc);
+            }
+            'w' => {
+                self.nodes(f, &mut e, &tok, 2, loc);
+                if let Some(d) = tok.get(3) {
+                    e.refs.push(device_name(f, d));
+                }
+                if let Some(m) = tok.get(4) {
+                    let name = e.name.clone();
+                    e.model = self.model_ref(f, m, loc, &name);
+                }
+                self.store_args(f, &mut e, &tok, 5, loc);
+                let name = e.name.clone();
+                self.note(
+                    loc,
+                    &name,
+                    "W".to_owned(),
+                    ReportKind::Unsupported,
+                    "current-controlled switch is not supported".to_owned(),
+                );
+            }
+            'k' => {
+                for t in tok.iter().skip(1).take(2) {
+                    e.refs.push(device_name(f, t));
+                }
+                self.store_args(f, &mut e, &tok, 3, loc);
+                let name = e.name.clone();
+                self.note(
+                    loc,
+                    &name,
+                    "K".to_owned(),
+                    ReportKind::Unsupported,
+                    "coupled inductors are not supported".to_owned(),
+                );
+            }
+            _ => {
+                // J 3, T 4, O 4, U 3, Z 3 nodes; others unknown.
+                let count = match kind {
+                    'j' | 'u' | 'z' => Some(3),
+                    't' | 'o' => Some(4),
+                    _ => None,
+                };
+                match count {
+                    Some(n) => {
+                        self.nodes(f, &mut e, &tok, n, loc);
+                        self.store_args(f, &mut e, &tok, n + 1, loc);
+                    }
+                    None => self.store_args(f, &mut e, &tok, 1, loc),
+                }
+                let name = e.name.clone();
+                self.note(
+                    loc,
+                    &name,
+                    kind.to_ascii_uppercase().to_string(),
+                    ReportKind::Unsupported,
+                    "element type not supported".to_owned(),
+                );
+            }
+        }
+        self.out.elements.push(e);
+    }
+
+    /// Expand a subcircuit instance `X`.
+    fn instance(&mut self, f: &Rc<Frame>, l: &Line, tok: &[&str]) {
+        let local = tok[0];
+        let iname = if f.path.is_empty() {
+            local.to_owned()
+        } else {
+            format!("{}.{local}", f.path)
+        };
+        let a = first_assignment(&l.text);
+        let head = &l.text[..a.unwrap_or(l.text.len())];
+        let tail = a.map_or("", |a| &l.text[a..]);
+        let tail = tail.strip_prefix("params:").unwrap_or(tail);
+        let w = words(head);
+        if w.len() < 2 {
+            self.note(
+                &l.loc,
+                &iname,
+                "X".to_owned(),
+                ReportKind::Unsupported,
+                "subcircuit name missing".to_owned(),
+            );
+            return;
+        }
+        let sub = w[w.len() - 1];
+        let Some(def_id) = self.find_subckt(f.scope, sub) else {
+            self.note(
+                &l.loc,
+                &iname,
+                format!("subcircuit {sub}"),
+                ReportKind::Unsupported,
+                "subcircuit not defined".to_owned(),
+            );
+            return;
+        };
+        let defs = Rc::clone(&self.defs);
+        let def = &defs.subckts[def_id];
+        let nconn = w.len() - 2;
+        if nconn != def.ports.len() {
+            self.note(
+                &l.loc,
+                &iname,
+                format!("subcircuit {sub}"),
+                ReportKind::Unsupported,
+                format!("connection count {nconn} instead of {}", def.ports.len()),
+            );
+            return;
+        }
+        if f.depth + 1 > self.opt.max_depth {
+            self.note(
+                &l.loc,
+                &iname,
+                format!("subcircuit {sub}"),
+                ReportKind::Unsupported,
+                "nesting depth exceeded".to_owned(),
+            );
+            return;
+        }
+        if !self.names.insert(format!("x:{iname}")) {
+            self.note(
+                &l.loc,
+                &iname,
+                "name".to_owned(),
+                ReportKind::Unsupported,
+                "duplicate instance name after flattening".to_owned(),
+            );
+        }
+        let mut ports = BTreeMap::new();
+        for (k, p) in def.ports.iter().enumerate() {
+            ports.insert(p.clone(), node_name(f, w[k + 1]));
+        }
+        let nf = Rc::new(Frame {
+            scope: def.body,
+            path: iname.clone(),
+            ports,
+            params: self.params.len(),
+            caller: Some(Rc::clone(f)),
+            depth: f.depth + 1,
+        });
+        self.params.push(ParamFrame {
+            parent: Some(f.params),
+            values: BTreeMap::new(),
+        });
+        let (inst, ok) = split_assignments(tail);
+        if !ok {
+            self.note(
+                &l.loc,
+                &iname,
+                "instance parameters".to_owned(),
+                ReportKind::Unsupported,
+                format!("unreadable parameter list: {tail}"),
+            );
+        }
+        // With duplicate keys the first assignment wins (std::map construction).
+        let mut given: BTreeMap<&str, &str> = BTreeMap::new();
+        for (k, v) in &inst {
+            given.entry(k.as_str()).or_insert(v.as_str());
+        }
+        let level = nf.params;
+        for (key, default) in &def.defaults {
+            let res = match given.get(key.as_str()) {
+                Some(v) => self.eval(v, f.params),
+                None => self.eval(default, level),
+            };
+            match res {
+                Ok(v) => {
+                    self.params[level].values.insert(key.clone(), v);
+                }
+                Err(e) => self.note(
+                    &l.loc,
+                    &iname,
+                    format!("parameter {key}"),
+                    ReportKind::Unsupported,
+                    e.message().to_owned(),
+                ),
+            }
+        }
+        for (key, _) in &inst {
+            let declared = def.defaults.iter().any(|(d, _)| d == key);
+            if declared {
+                continue;
+            }
+            if key == "m" {
+                self.note(
+                    &l.loc,
+                    &iname,
+                    "instance multiplier m".to_owned(),
+                    ReportKind::Unsupported,
+                    format!("m is not declared as a parameter of {sub}"),
+                );
+            } else {
+                self.note(
+                    &l.loc,
+                    &iname,
+                    format!("parameter {key}"),
+                    ReportKind::Unsupported,
+                    format!("not declared in .subckt {sub}"),
+                );
+            }
+        }
+        let body = &defs.scopes[def.body];
+        self.eval_params(&body.params, &body.param_locs, level, &iname);
+        self.expand(&nf);
+    }
+
+    /// Expand all elements of frame `f`.
+    fn expand(&mut self, f: &Rc<Frame>) {
+        let defs = Rc::clone(&self.defs);
+        let scope = &defs.scopes[f.scope];
+        if f.scope != 0 {
+            for l in &scope.directives {
+                let first = words(&l.text).first().copied().unwrap_or("").to_owned();
+                self.note(
+                    &l.loc,
+                    &f.path,
+                    format!("directive {first} in .subckt"),
+                    ReportKind::Unsupported,
+                    "directives inside subcircuits are not evaluated".to_owned(),
+                );
+            }
+        }
+        for l in &scope.elements {
+            self.element(f, l);
+        }
+    }
+
+    /// Store a top-level directive (braces evaluated with the global parameters).
+    fn directive(&mut self, l: &Line, top: &Rc<Frame>) {
+        let mut tokens = tokenize_line(&l.text);
+        let name = tokens.first().cloned().unwrap_or_default();
+        for t in tokens.iter_mut().skip(1) {
+            let v = self.value_token(top, t.as_str(), &l.loc, &name);
+            *t = v;
+        }
+        if !directive_known(&name) {
+            self.note(
+                &l.loc,
+                &name,
+                format!("directive {name}"),
+                ReportKind::Unsupported,
+                "directive not supported".to_owned(),
+            );
+        }
+        self.out.directives.push(Directive {
+            name,
+            tokens,
+            text: l.text.clone(),
+            loc: l.loc.clone(),
+        });
+    }
+}
+
+/// Collect the definitions of a deck and flatten it: evaluate parameters, expand
+/// subcircuits, parse expressions. Every problem is listed in [`FlatNetlist::report`].
+///
+/// ```
+/// use mspice_spice::netlist::{flatten, read_spice_text, FlattenOptions, ReadOptions};
+/// let deck = read_spice_text("t\n.param r=1k\nR1 a 0 {2*r}\n", ".", "x.cir", &ReadOptions::default());
+/// let net = flatten(&deck, &FlattenOptions::default());
+/// assert_eq!(net.elements[0].args, vec!["2000"]);
+/// ```
+pub fn flatten(deck: &Deck, opt: &FlattenOptions) -> FlatNetlist {
+    let mut out = FlatNetlist {
+        title: deck.title.clone(),
+        files: deck.files.clone(),
+        control: deck.control.clone(),
+        report: deck.report.clone(),
+        ..FlatNetlist::default()
+    };
+    let defs = Rc::new(collect_definitions(deck, &mut out.report));
+    let mut fl = Flattener {
+        opt: *opt,
+        out,
+        defs: Rc::clone(&defs),
+        params: vec![ParamFrame {
+            parent: None,
+            values: BTreeMap::new(),
+        }],
+        names: BTreeSet::new(),
+        reported_models: BTreeSet::new(),
+    };
+    let top_scope = &defs.scopes[0];
+    fl.eval_params(&top_scope.params, &top_scope.param_locs, 0, "");
+    fl.out.global_params = fl.params[0].values.clone();
+    let top = Rc::new(Frame {
+        scope: 0,
+        path: String::new(),
+        ports: BTreeMap::new(),
+        params: 0,
+        caller: None,
+        depth: 0,
+    });
+    fl.expand(&top);
+    for l in &top_scope.directives {
+        fl.directive(l, &top);
+    }
+    fl.out
+}
+
+/// Read and flatten a file in one call.
+///
+/// ```no_run
+/// use mspice_spice::netlist::{load_spice_file, FlattenOptions, ReadOptions};
+/// let net = load_spice_file("basic.cir", &ReadOptions::default(), &FlattenOptions::default());
+/// println!("{} elements", net.elements.len());
+/// ```
+pub fn load_spice_file(
+    path: &str,
+    ropt: &crate::netlist::ReadOptions,
+    fopt: &FlattenOptions,
+) -> FlatNetlist {
+    flatten(&super::read::read_spice_file(path, ropt), fopt)
+}

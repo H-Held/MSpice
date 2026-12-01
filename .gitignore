@@ -8,6 +8,7 @@
 *.a
 *.lib
 !library/**/*.lib
+!crates/*/tests/**/*.lib
 .vscode/
 .idea/
 .cache/
@@ -16,3 +17,4 @@ compile_commands.json
 
 # Internal handoff notes (not published)
 /handoff/
+/target/

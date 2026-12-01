@@ -1,13 +1,13 @@
 # Ticket board
 
-Last updated: 2026-11-29. Rules: [README.md](README.md). Only the state on `dev`
+Last updated: 2026-12-01. Rules: [README.md](README.md). Only the state on `dev`
 counts.
 
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
 |---|---|---|---|---|---|---|
 | 001 | [Rust rewrite R0 to R4](001-rust-rewrite/rd.md) | blocked | expert | - | rust | none |
-| 002 | [Rust takeover](002-rust-takeover/rd.md) | blocked | hard | - | main via dev | 001: R4 done on `rust` |
-| 003 | [Missing test pairs](003-test-pairs/rd.md) | blocked | medium | - | dev | 002: Rust code on `dev` |
+| 002 | [Rust takeover](002-rust-takeover/rd.md) | blocked | hard | - | main via dev | 001: R4 accepted |
+| 003 | [Missing test pairs](003-test-pairs/rd.md) | blocked | medium | - | dev | 002: accepted Rust code on `dev` |
 | 004 | [SIL-00 part 1: protocol draft](004-protocol-draft/rd.md) | ready | hard | - | dev | none |
 
 ## Can start now
@@ -16,9 +16,11 @@ counts.
 
 ## Waiting (and why)
 
-- 001: handled by teammate, claim pending. No one else starts it.
-- 002: needs R4 from 001 on `rust`.
-- 003: needs the Rust code from 002 on `dev`.
+- 001: code is done, acceptance is not. Golden test fails on Linux, decision
+  open. Handled by teammate, claim pending. No one else starts it.
+- 002: code is already on `dev` and `main`. Needs the acceptance of 001 and a
+  decision.
+- 003: needs the accepted Rust code from 002 on `dev`.
 
 New feature tickets get `Needs: MSpice#002`. Exceptions:
 [product plan](../docs/PRODUCT_PLAN.md#order).
@@ -29,8 +31,11 @@ None.
 
 ## Open decisions
 
-None.
+- 001: [golden data on Linux](../decisions/open/2026-12-01-001-golden-linux.md)
+- 002: [takeover before the release](../decisions/open/2026-12-01-002-early-takeover.md)
 
 ## Test changes
 
-None. Entries stay after archiving.
+Entries stay after archiving.
+
+- 001: TC-001-1, CLI golden test, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)

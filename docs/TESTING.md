@@ -3,41 +3,44 @@
 Rules and time classes: [WORKFLOW.md](WORKFLOW.md#tests). Run commands from the
 repository root.
 
-## C++ (until R4)
-
-```sh
-cmake -S engine -B build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/engine
-cmake -S library/tools/libcheck -B build/libcheck -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/libcheck
-```
+## Commands
 
 | Scope | Command |
 |---|---|
-| All, engine | `ctest --test-dir build/engine --output-on-failure` |
-| All, libcheck | `ctest --test-dir build/libcheck --output-on-failure` |
-| Fast, engine | `ctest --test-dir build/engine -LE "medium\|slow" --output-on-failure` |
-| Fast, libcheck | `ctest --test-dir build/libcheck -LE "medium\|slow" --output-on-failure` |
-| Library data | `build/libcheck/mspice-libcheck check --deny-warnings library/` |
+| Format | `cargo fmt --all --check` |
+| Lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
+| Licences | `cargo deny check` |
+| All tests | `cargo test --workspace --release --locked --no-fail-fast` |
+| Fast tests | `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow` |
+| Library data | `cargo run --release --locked -p mspice-libcheck -- check --deny-warnings library/` |
 
-In the table, `\|` is Markdown escaping. In the shell: `-LE "medium|slow"`.
+4 tests are `#[ignore]`. The tests that compare with C++ binaries are described
+in [RUST_MIGRATION.md](RUST_MIGRATION.md#using-the-c-reference-after-r4).
 
-All tests are `fast` on 2026-11-29: engine 43, libcheck 105. No labels needed.
+## Windows GNU: linker
 
-## Rust (once a Cargo workspace exists)
+Only for the target `x86_64-pc-windows-gnu`. Rust uses the first
+`x86_64-w64-mingw32-gcc` in `PATH`. The one from Strawberry Perl (GCC 13.2)
+links its own `exp`, `log` and `pow`. Then 2 golden cases fail. Use MSYS2 UCRT64
+instead. PowerShell, default MSYS2 folder:
 
-```sh
-cargo fmt --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --release --locked
-cargo deny check
+```powershell
+$env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
+$env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = "C:\msys64\ucrt64\bin\x86_64-w64-mingw32-gcc.exe"
 ```
 
-Fast: `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow`
+Both lines were set in the passing test run. Afterwards, do not reuse binaries
+that were linked with another linker: run `cargo clean` or use a new
+`CARGO_TARGET_DIR`.
+
+## State on 2026-12-01
+
+- Windows GNU, MSYS2 linker: 617 passed, 0 failed, 4 ignored. This was before
+  the 3 helper tests of TC-001-1. Current numbers: `SUMMARY.md` of the ticket.
+- Linux: 4 golden cases fail, see [engine-golden](../engine-golden/README.md#platform).
 
 ## Set a time class
 
-- **CTest:** `set_tests_properties(<name> PROPERTIES LABELS medium)` or `slow`.
-- **Rust:** put the test into a module `speed_medium` or `speed_slow`.
+- Put the test into a module `speed_medium` or `speed_slow`.
 - Measure first: release build, median of 3 runs. Note the times in
   `PROGRESS.md`. A wrong class is test manipulation.

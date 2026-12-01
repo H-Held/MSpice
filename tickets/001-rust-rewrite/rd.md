@@ -10,7 +10,7 @@
 - Merge into: rust
 - Needs: none
 - Related: MSpice#002
-- Decision: none
+- Decision: decisions/open/2026-12-01-001-golden-linux.md
 - Version impact: X
 
 ## Goal
@@ -56,6 +56,11 @@ acceptance".
 ## Decisions and assumptions
 
 - 2026-11-29: one ticket for R0 to R4, because one teammate already works on it.
+- 2026-12-01: the code is on `rust`, `dev` and `main` (`49d1984`). Acceptance is
+  open. CI on Linux is red. On Henry's order, his AI looked for the cause
+  without a lock and fixed the CLI test on local `dev` (`218f4d0`, TC-001-1).
+  There is no ticket branch, so this entry replaces `PROGRESS.md`. Copy it to
+  `SUMMARY.md`. Evidence: [engine-golden](../../engine-golden/README.md#platform).
 - 2026-11-29: `X`, because engine and tools are completely new. Before 1.0 Henry
   decides the actual version number.
 - 2026-11-29: protected files may change here, see

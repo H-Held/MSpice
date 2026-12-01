@@ -11,7 +11,7 @@ simulates different microcontrollers. Together they are the product.
 
 | Part | Job | Language | Connection | Licence |
 |---|---|---|---|---|
-| MSpice | Computes circuits, is the time master. Contains library and CLI | Rust (after R4) | - | Apache-2.0 + Commons Clause |
+| MSpice | Computes circuits, is the time master. Contains library and CLI | Rust | - | Apache-2.0 + Commons Clause |
 | mspice-studio | GUI for circuit simulation, oscilloscope, parts, tests, firmware | Rust, `egui`/`eframe` with `wgpu` | MSpice as crate. Long or remote runs by JSON-RPC. emu as its own process | like MSpice |
 | mspice-emu | Runs firmware for ESP32 (QEMU), AVR (simavr), STM32 (Renode) | Rust for bridge and CLI. Emulator adapters in the emulator's language. QEMU devices: C, with Rust through a C ABI | Only the SIL-00 protocol over a socket | GPL, depends on the folder |
 | mspice-eda | Optional KiCad fork | C++ | IPC with `mspice-kicad` | GPLv3 |
@@ -40,8 +40,8 @@ D numbers: [open questions](https://github.com/H-Held/MSpice/blob/dev/docs/OPEN_
 ## Order
 
 1. Base: rules, emu and Studio Rust workspaces, unmodified fork.
-2. Rust takeover: `rust` becomes the new `dev` and `main` by normal merges
-   (MSpice#002).
+2. Rust takeover (MSpice#002): code on `dev` and `main` since 2026-11-30.
+   Acceptance is still open.
 3. Studio S1, and the protocol (SIL-00/E0).
 4. Engine: ENG-09, ENG-11, SIL-01.
 5. emu: AVR (E1), ESP32 (E2), STM32 (E3).
@@ -49,9 +49,8 @@ D numbers: [open questions](https://github.com/H-Held/MSpice/blob/dev/docs/OPEN_
 7. Joint release.
 
 - Until MSpice#002 is done, new feature tickets have `Needs: MSpice#002`.
-- **Allowed before:** Rust rewrite, necessary C++ fixes for golden data (base
-  and target `rust`), rules and docs, the three bases, eda#001, the protocol
-  draft (MSpice#004, no code).
+- **Allowed before:** fixes for MSpice#001 and MSpice#002, rules and docs, the
+  three bases, eda#001, the protocol draft (MSpice#004, no code).
 - Studio S2 to S5 and all other stages: in the `PLAN.md` files and in
   [TASKS.md](https://github.com/H-Held/MSpice/blob/dev/docs/TASKS.md). Only real
   dependencies block. This order alone does not.

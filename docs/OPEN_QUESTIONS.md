@@ -23,7 +23,7 @@ document. Ticket questions to Henry go to [decisions/](../decisions/README.md).
 | D3 | Repository and licence of `mspice-kicad` (language decided: Rust) | own repository under the MSpice licence (protobuf with `prost`, transport with an `nng` binding, both permissively licensed) | INT-10 |
 | D4 | Company prefix for library ids | `<company>_*` next to `generic_*` | library SPEC, VERSIONING |
 | D7 | Default AI provider and model in the chat, cost limits per session | no default; user chooses; configurable token/cost limit with warning | KICAD_FORK.md section 9 |
-| D8 | First release: when to tag v0.1.0 and what it contains | after RST-02 (validator in Rust) with the C++ engine still as reference | VERSIONING |
+| D8 | First release: when to tag v0.1.0 and what it contains | old proposal (after RST-02, with the C++ engine as reference) is outdated: the C++ engine is removed. New proposal needed | VERSIONING |
 | D9 | Documentation hosting (GitHub Pages or only Markdown in the repository) | Markdown first, Pages once the API exists | - |
 | D10 | Status of the old internal tickets (013 superseded, tickets in review) | close or mark superseded | internal repository |
 
@@ -37,7 +37,6 @@ document. Ticket questions to Henry go to [decisions/](../decisions/README.md).
 | Event format of the activity stream (complete list of kinds and fields) | INT-11 |
 | MCP tool definitions (names, arguments, results, permission level) | INT-10, INT-15 |
 | Mapping of library parts to KiCad `Sim.*` symbol fields | INT-01 |
-| Golden reference data set for the Rust migration (which circuits, which machine) | RST-03 |
 | Thermal coupling between parts (LED and driver on one heat sink) | not planned yet; candidate for a new LIB/ENG task |
 | Profiles shipped with the library (solar day, wind, drive cycle): source data must be under an open licence | LIB-08 |
 
@@ -45,7 +44,7 @@ document. Ticket questions to Henry go to [decisions/](../decisions/README.md).
 
 | Item | How to verify |
 |---|---|
-| CI on GitHub (workflow `rust`: Linux and Windows) | look at the Actions tab, fix failures |
+| CI on GitHub: `49d1984` failed on Linux, passed on Windows. CLI test fixed (TC-001-1). 4 golden cases still fail | [decision](../decisions/open/2026-12-01-001-golden-linux.md), then check the Actions tab |
 | Build on macOS | run `cargo test --workspace` on a Mac, or add `macos-latest` to the CI matrix |
 | Values of all 24 library parts (all `draft`) | compare against cited datasheets, then raise `quality` |
 | Whether KiCad would accept an upstream event-subscription API | ask on the KiCad developer list before writing the patch |

@@ -24,6 +24,8 @@ Details and exceptions: WORKFLOW.md.
   `--no-ff`. Ticket fields `Base`, `Branch`, `Merge into` win.
 - **`main` and tags:** only Henry, or his AI on his explicit order. Never
   force-push or delete permanent branches (`main`, `dev`, `rust`).
+- **`rust` takes no new work.** It was merged into `dev` and `main` on
+  2026-11-30. Start from `dev`.
 - **Progress:** `PROGRESS.md` on the ticket branch. Push at least every 30
   minutes of active work. Short `SUMMARY.md` at merge.
 - **Assume, record, continue.** Ask Henry only for important decisions, in
@@ -58,7 +60,8 @@ line. State what was not verified (for example: Linux build only in CI).
 The project was ported from C++ to Rust ([docs/RUST_MIGRATION.md](docs/RUST_MIGRATION.md));
 the C++ code was removed in phase R4. The golden data in `engine-golden/` stays the
 reference for engine results: never regenerate it from the Rust engine to make a test
-pass.
+pass. It was made on Windows (UCRT); 4 cases differ on Linux, also with the C++ engine
+([decision](decisions/open/2026-12-01-001-golden-linux.md)).
 
 Workspace layout:
 
@@ -72,8 +75,8 @@ Workspace layout:
 
 Rules:
 
-- Before every commit: `cargo fmt --check`, `cargo clippy --all-targets --
-  -D warnings`, `cargo test --workspace`, `cargo deny check`.
+- Before every commit: all commands in [docs/TESTING.md](docs/TESTING.md). On
+  Windows GNU, read the linker note there first.
 - No `unsafe` outside clearly marked modules (solver kernels, C ABI); each
   `unsafe` block has a `// SAFETY:` comment.
 - No panics on user input: parsers return errors with the stable diagnostic
@@ -83,7 +86,7 @@ Rules:
 - Numerics: no change of floating-point evaluation order in hot paths without
   comparing against the golden data; tolerances come from the original tests.
 - Performance claims need a benchmark (median of at least 5 runs, release
-  build, same machine as the reference) recorded in the pull request.
+  build, same machine as the reference) recorded in `SUMMARY.md`.
 - Public API: documented with rustdoc examples that run as doc tests; the C
   ABI and JSON-RPC API follow [docs/VERSIONING.md](docs/VERSIONING.md).
 - Dependencies: only licences allowed in `deny.toml`; each new crate is added

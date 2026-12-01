@@ -62,6 +62,7 @@ them as dependencies in a project's `library.toml`:
 - Branches: `main` (stable, tags), `dev` (integration), `ticket/NNN-slug`; see
   [WORKFLOW.md](WORKFLOW.md#branches). mspice-eda: `mspice-eda/10.0` (like
   `main`), `mspice-eda/10.0-dev` (like `dev`).
+- `rust` takes no new work. It was merged into `dev` and `main` on 2026-11-30.
 - Only Henry, or his AI on his explicit order, updates `main` and sets tags.
 - A release is an annotated tag on `main` with a changelog entry (`CHANGELOG.md`, Keep a
   Changelog style), built and tested by CI on Windows and Linux; binaries are

@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/003-test-pairs
 - Merge into: dev
-- Needs: MSpice#002 (Rust code on `dev`)
+- Needs: MSpice#002 (accepted Rust code on `dev`)
 - Related: none
 - Decision: none
 - Version impact: Z

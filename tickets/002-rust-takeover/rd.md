@@ -8,9 +8,9 @@
 - Base: rust
 - Branch: ticket/002-rust-takeover
 - Merge into: main (through dev)
-- Needs: MSpice#001 (R4 done on `rust`)
+- Needs: MSpice#001 (R4 accepted)
 - Related: MSpice#003
-- Decision: none
+- Decision: decisions/open/2026-12-01-002-early-takeover.md
 - Version impact: X
 
 ## Goal
@@ -55,6 +55,11 @@ Steps, in this order:
 
 ## Decisions and assumptions
 
+- 2026-12-01: on GitHub all three branches already point to `49d1984`. R1 to R4
+  did not happen in the planned order. R2 is not fulfilled (Linux is red). The
+  documents for R6 are updated on local `dev`. After the push of `dev`, `rust`
+  differs from `dev` (R5). Update the checks after Henry's decision. Do not
+  remove any check before that.
 - 2026-11-29: normal merges instead of renaming, so history and clones stay
   valid.
 - 2026-11-29: the documents for R6 change before the test run in R2, so all

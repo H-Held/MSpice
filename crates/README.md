@@ -43,7 +43,8 @@ cargo build --release
 The binaries are `target/release/mspice` and `target/release/mspice-libcheck` (`.exe` on
 Windows). On Windows both the MSVC toolchain (`x86_64-pc-windows-msvc`, needs the Visual
 Studio C++ build tools) and the GNU toolchain (`x86_64-pc-windows-gnu`, needs no Visual
-Studio) work.
+Studio) work. For the GNU toolchain, read the
+[linker note](../docs/TESTING.md#windows-gnu-linker) before running the tests.
 
 ## Running the tests
 

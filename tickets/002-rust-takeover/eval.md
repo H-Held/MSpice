@@ -14,8 +14,8 @@
 | C4 | R2 | negative | temporary copy: change one golden value by more than its tolerance, run the comparison | comparison fails, names file and value |
 | C5 | R3 | positive | `git log -1 --format=%P <merge commit on dev>` | two parents, second is the tested `rust` commit |
 | C6 | R3 | negative | temporary bare repository: push an outdated `dev` | push rejected as non-fast-forward, remote unchanged |
-| C7 | R4 | positive | compare Henry's written release with the push to `main` | release is older than the push and names `main` |
-| C8 | R4 | negative | before the release: `git rev-parse origin/main` | unchanged since the start of the ticket |
+| C7 | R4 | positive | compare Henry's written release with the next push to `main` after `49d1984` ([decision](../../decisions/closed/2026-12-01-002-early-takeover.md)) | release is older than the push and names `main` |
+| C8 | R4 | negative | before that release: `git rev-parse origin/main` | still `49d1984` |
 | C9 | R5 | positive | `git diff --stat origin/rust origin/dev -- . ":(exclude)tickets" ":(exclude)decisions"`, same for `origin/main` | both empty |
 | C10 | R5 | negative | `git merge-base --is-ancestor <old tip> <new tip>` for all three branches; `git tag` | all exit 0 (no force-push), no new tag |
 | C11 | R6 | positive | `git grep -n "takes no new work" -- AGENTS.md docs/WORKFLOW.md docs/VERSIONING.md` | hit for `rust` in each file |

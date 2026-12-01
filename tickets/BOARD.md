@@ -32,7 +32,6 @@ None.
 ## Open decisions
 
 - 001: [golden data on Linux](../decisions/open/2026-12-01-001-golden-linux.md)
-- 002: [takeover before the release](../decisions/open/2026-12-01-002-early-takeover.md)
 
 ## Test changes
 

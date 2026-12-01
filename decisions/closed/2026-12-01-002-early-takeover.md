@@ -2,7 +2,7 @@
 
 - Ticket: 002
 - Asked: 2026-12-01, H-Held
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -39,4 +39,8 @@ Local work on `dev`.
 
 ## Answer
 
-Only Henry's explicit answer, with date. Filled in by Henry's AI.
+2026-12-01, Henry: option A. Henry's words (German): "2A ja das war meine
+Anweisung" (2A yes, that was my instruction).
+
+Still open: Henry's review of the protected files, and Henry's release of the next
+push to `main`.

@@ -9,9 +9,12 @@ counts.
 | 002 | [Rust takeover](002-rust-takeover/rd.md) | blocked | hard | - | main via dev | 001: R4 accepted |
 | 003 | [Missing test pairs](003-test-pairs/rd.md) | blocked | medium | - | dev | 002: accepted Rust code on `dev` |
 | 004 | [SIL-00 part 1: protocol draft](004-protocol-draft/rd.md) | ready | hard | - | dev | none |
+| 005 | [Own maths library](005-math-library/rd.md) | ready | expert | - | dev | none |
 
 ## Can start now
 
+- 005: one of the first (Henry, 2026-12-01). Its merge waits until the golden
+  test is green on Linux, see 001.
 - 004
 
 ## Waiting (and why)
@@ -23,7 +26,8 @@ counts.
 - 003: needs the accepted Rust code from 002 on `dev`.
 
 New feature tickets get `Needs: MSpice#002`. Exceptions:
-[product plan](../docs/PRODUCT_PLAN.md#order).
+[product plan](../docs/PRODUCT_PLAN.md#order), and 005 (Henry's order,
+2026-12-01).
 
 ## Stale locks
 

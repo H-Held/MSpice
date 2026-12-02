@@ -87,7 +87,7 @@ Rust 1.100.0; the C++ engine was built from commit `759ab38`:
 
 Cases that differ on Linux: `correctness_led_ladder1`, `correctness_led_ladder6`,
 `solver_bjt_no_charge_params`, `solver_bjt_params_inverter`. Open question to Henry:
-[decision](../decisions/open/2026-12-01-001-golden-linux.md). Linker setup:
+[decision](../decisions/closed/2026-12-01-001-golden-linux.md). Linker setup:
 [docs/TESTING.md](../docs/TESTING.md#windows-gnu-linker).
 
 ## Tolerance for comparison

@@ -1,6 +1,6 @@
 # 002 - Rust takeover
 
-- Status: blocked
+- Status: done
 - Difficulty: hard (three permanent branches, `main` needs Henry)
 - Task: RST-04
 - Requested by: Henry
@@ -55,15 +55,19 @@ Steps, in this order:
 
 ## Decisions and assumptions
 
+- 2026-12-02: Henry accepted the changes to protected files (R2), accepted the
+  red Linux golden test (see MSpice#001), ordered `rust` to be the new `main` and
+  `dev` by a merge of `dev` into `rust` (exception from R6 for this one merge),
+  and released the push of `dev`, `rust` and `main` (R4). No tag.
 - 2026-12-01: on GitHub all three branches already point to `49d1984`. R1 to R4
   did not happen in the planned order. R2 is not fulfilled (Linux is red). The
   documents for R6 are updated on local `dev`. After the push of `dev`, `rust`
   differs from `dev` (R5). Henry accepted this state of `main` on 2026-12-01:
-  [decision](../../decisions/closed/2026-12-01-002-early-takeover.md). C7 and C8
+  [decision](../../../decisions/closed/2026-12-01-002-early-takeover.md). C7 and C8
   now apply to the next push to `main`. Review of protected files still open.
 - 2026-11-29: normal merges instead of renaming, so history and clones stay
   valid.
 - 2026-11-29: the documents for R6 change before the test run in R2, so all
   three branches get the same text (assumed).
 - 2026-11-29: archive, board and lock removal follow on `dev` after R4, see
-  [WORKFLOW.md](../../docs/WORKFLOW.md#merge).
+  [WORKFLOW.md](../../../docs/WORKFLOW.md#merge).

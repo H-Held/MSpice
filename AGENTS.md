@@ -61,7 +61,7 @@ The project was ported from C++ to Rust ([docs/RUST_MIGRATION.md](docs/RUST_MIGR
 the C++ code was removed in phase R4. The golden data in `engine-golden/` stays the
 reference for engine results: never regenerate it from the Rust engine to make a test
 pass. It was made on Windows (UCRT); 4 cases differ on Linux, also with the C++ engine
-([decision](decisions/open/2026-12-01-001-golden-linux.md)).
+([decision](decisions/closed/2026-12-01-001-golden-linux.md)).
 
 Workspace layout:
 

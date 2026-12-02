@@ -1,16 +1,16 @@
 # 001 - Rust rewrite R0 to R4
 
-- Status: blocked
+- Status: done
 - Difficulty: expert (numerics, byte-identical output, speed limit)
 - Task: RST-01, RST-02, RST-03, RST-04
 - Requested by: Henry
-- Locked by: none (handled by teammate, claim pending)
+- Locked by: none
 - Base: rust
 - Branch: ticket/001-rust-rewrite
 - Merge into: rust
 - Needs: none
 - Related: MSpice#002
-- Decision: decisions/open/2026-12-01-001-golden-linux.md
+- Decision: decisions/closed/2026-12-01-001-golden-linux.md
 - Version impact: X
 
 ## Goal
@@ -24,7 +24,7 @@ tickets by anyone else.
 
 ## Requirements
 
-Binding text: [RUST_MIGRATION.md](../../docs/RUST_MIGRATION.md), "Phases and
+Binding text: [RUST_MIGRATION.md](../../../docs/RUST_MIGRATION.md), "Phases and
 acceptance".
 
 - R1: Phase R0 accepted (RST-01).
@@ -55,14 +55,17 @@ acceptance".
 
 ## Decisions and assumptions
 
+- 2026-12-02: Henry overrides the claim of the teammate and accepts 001
+  himself. Linux golden test still red (4 cases): accepted exception, fixed by
+  option C ([decision](../../../decisions/closed/2026-12-01-001-golden-linux.md)).
 - 2026-11-29: one ticket for R0 to R4, because one teammate already works on it.
 - 2026-12-01: the code is on `rust`, `dev` and `main` (`49d1984`). Acceptance is
   open. CI on Linux is red. On Henry's order, his AI looked for the cause
   without a lock and fixed the CLI test on local `dev` (`218f4d0`, TC-001-1).
   There is no ticket branch, so this entry replaces `PROGRESS.md`. Copy it to
-  `SUMMARY.md`. Evidence: [engine-golden](../../engine-golden/README.md#platform).
+  `SUMMARY.md`. Evidence: [engine-golden](../../../engine-golden/README.md#platform).
 - 2026-11-29: `X`, because engine and tools are completely new. Before 1.0 Henry
   decides the actual version number.
 - 2026-11-29: protected files may change here, see
-  [WORKFLOW.md](../../docs/WORKFLOW.md#protected-files). Henry's AI shows him
+  [WORKFLOW.md](../../../docs/WORKFLOW.md#protected-files). Henry's AI shows him
   these changes before MSpice#002.

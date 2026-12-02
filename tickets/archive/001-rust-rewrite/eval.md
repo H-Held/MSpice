@@ -3,7 +3,7 @@
 ## Setup
 
 Build the C++ reference from the last commit before its removal, see
-[TESTING.md](../../docs/TESTING.md). Install `cargo-deny`.
+[TESTING.md](../../../docs/TESTING.md). Install `cargo-deny`.
 
 ## Checks
 

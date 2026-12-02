@@ -85,6 +85,12 @@ The functions never panic. Invalid input gives NaN, no error code.
 
 ## Decisions and assumptions
 
+- 2026-12-02: Henry chose option C
+  ([decision](../../decisions/closed/2026-12-01-001-golden-linux.md)). So this
+  ticket does not merge alone: the engine ticket starts from
+  `ticket/005-math-library` and both go to `dev` together. R8 and C15 apply to
+  the commits of this ticket only. New golden data are released for the engine
+  ticket; source is the C++ engine (`759ab38`) with the same maths functions.
 - 2026-12-01: Henry ordered this ticket as one of the first. So it has no
   `Needs: MSpice#002`. It also prepares a fix for MSpice#001.
 - 2026-12-01: engine switch is not part of this ticket, so the open decision on

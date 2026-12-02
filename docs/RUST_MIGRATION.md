@@ -6,7 +6,7 @@ speed, then continue with [TASKS.md](TASKS.md) in Rust.
 
 Status: the work of phases R0 to R4 is on `dev` and `main`; R5 has started.
 Acceptance (MSpice#001) is open: the golden test fails on Linux, see the
-[decision](../decisions/open/2026-12-01-001-golden-linux.md). The last commit that contains
+[decision](../decisions/closed/2026-12-01-001-golden-linux.md). The last commit that contains
 the C++ code is `759ab38`.
 
 ## Why

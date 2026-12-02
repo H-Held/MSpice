@@ -1,6 +1,6 @@
 # 003 - Find and add missing positive or negative tests
 
-- Status: blocked
+- Status: ready
 - Difficulty: medium (many tests, clear rule)
 - Task: none
 - Requested by: Henry

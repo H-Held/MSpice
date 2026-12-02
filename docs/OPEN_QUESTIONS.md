@@ -44,7 +44,7 @@ document. Ticket questions to Henry go to [decisions/](../decisions/README.md).
 
 | Item | How to verify |
 |---|---|
-| CI on GitHub: `49d1984` failed on Linux, passed on Windows. CLI test fixed (TC-001-1). 4 golden cases still fail | [decision](../decisions/open/2026-12-01-001-golden-linux.md), then check the Actions tab |
+| CI on GitHub: `49d1984` failed on Linux, passed on Windows. CLI test fixed (TC-001-1). 4 golden cases still fail | [decision](../decisions/closed/2026-12-01-001-golden-linux.md), then check the Actions tab |
 | Build on macOS | run `cargo test --workspace` on a Mac, or add `macos-latest` to the CI matrix |
 | Values of all 24 library parts (all `draft`) | compare against cited datasheets, then raise `quality` |
 | Whether KiCad would accept an upstream event-subscription API | ask on the KiCad developer list before writing the patch |

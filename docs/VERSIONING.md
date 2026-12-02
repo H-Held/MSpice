@@ -11,19 +11,25 @@ clearly why not.
 | MSpice | engine, CLI, library format and generic parts, protocol and API specifications | Apache-2.0 + Commons Clause; parts CC BY 4.0 |
 | mspice-studio | standalone GUI (Rust) | Apache-2.0 + Commons Clause |
 | mspice-emu | emulator endpoints (ESP32, AVR, STM32) | GPL-2.0-or-later (simavr/ GPL-3.0-or-later) |
-| KiCad fork + mspice-kicad | editor integration, API/MCP server, AI chat | fork GPLv3; mspice-kicad under the MSpice licence |
+| mspice-eda | optional KiCad fork (C++), base KiCad 10.0.8 | GPLv3 |
+| mspice-kicad (does not exist yet) | connects KiCad and MSpice, API/MCP server, AI chat (Rust) | proposal: like MSpice (D3) |
 
 ## What carries a version
 
 | Item | Scheme | Where it is declared | Breaking change means |
 |---|---|---|---|
-| Each repository release | SemVer `MAJOR.MINOR.PATCH` | git tag `vX.Y.Z`, `Cargo.toml` | removed or changed public behaviour |
+| Each repository release | SemVer `MAJOR.MINOR.PATCH` | annotated git tag `vX.Y.Z` (mspice-eda: `mspice-eda-vX.Y.Z`), `Cargo.toml` | removed or changed public behaviour |
 | Library format | `format_version = "MAJOR.MINOR"` | every `library.toml` and part file | old files no longer valid |
 | Co-simulation protocol | integer `protocol = N` | handshake message | old endpoints cannot talk |
 | Engine API (C ABI, JSON-RPC) | `api = "MAJOR.MINOR"` | every response, `mspice --version --json` | removed method or changed meaning |
 | A library (collection of parts) | SemVer | its `library.toml` | part removed, pin changed |
 
 Before 1.0, a MINOR increase may break; this is stated in the changelog.
+
+Repository releases: X = completely new or fundamentally changed, Y = new
+feature, Z = bug fix or docs. Highest impact since the last tag counts,
+positions to its right become 0. Henry decides the first tag (D8) and 1.0.0.
+Full rule: [WORKFLOW.md](WORKFLOW.md#versions).
 
 ## Compatibility rules
 
@@ -53,9 +59,12 @@ them as dependencies in a project's `library.toml`:
 
 ## Releases
 
-- Branches: `main` (released), `dev` (integration), feature branches; see
-  AGENTS.md.
-- A release is a tag on `main` with a changelog entry (`CHANGELOG.md`, Keep a
+- Branches: `main` (stable, tags), `dev` (integration), `ticket/NNN-slug`; see
+  [WORKFLOW.md](WORKFLOW.md#branches). mspice-eda: `mspice-eda/10.0` (like
+  `main`), `mspice-eda/10.0-dev` (like `dev`).
+- `rust` takes no new work. It was merged into `dev` and `main` on 2026-11-30.
+- Only Henry, or his AI on his explicit order, updates `main` and sets tags.
+- A release is an annotated tag on `main` with a changelog entry (`CHANGELOG.md`, Keep a
   Changelog style), built and tested by CI on Windows and Linux; binaries are
   attached to the GitHub release.
 - Cross-repository changes (for example a new protocol message) are released

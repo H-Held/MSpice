@@ -74,9 +74,25 @@ non-zero exit code has no CSV content.
   the C++ tool printed); a Linux run prints `@INC@/part.inc`. The Rust comparison on Windows
   must match the Windows text.
 
+## Platform
+
+The data depends on the maths library (`exp`, `log`, `pow`). Checked on 2026-12-01 with
+Rust 1.100.0; the C++ engine was built from commit `759ab38`:
+
+| Platform | Rust | C++ |
+|---|---|---|
+| Windows GNU, MSYS2 UCRT64 linker | 73 of 73, error 0 | all 146 files identical |
+| Windows GNU, linker from Strawberry Perl (GCC 13.2) | 71 of 73 | not tested |
+| Linux, Debian 12, glibc 2.36 | 69 of 73 | same 4 cases differ; same value as Rust at the first differing sample of each; all `.stats.csv` files identical |
+
+Cases that differ on Linux: `correctness_led_ladder1`, `correctness_led_ladder6`,
+`solver_bjt_no_charge_params`, `solver_bjt_params_inverter`. Open question to Henry:
+[decision](../decisions/closed/2026-12-01-001-golden-linux.md). Linker setup:
+[docs/TESTING.md](../docs/TESTING.md#windows-gnu-linker).
+
 ## Tolerance for comparison
 
 The Rust test compares each value with relative error 1e-9 (absolute 1e-12 for values that are
 exactly zero in the reference); counts must be equal. Golden files are never regenerated to
 make a Rust test pass. Since the C++ engine is gone, a reference value changes only through a
-deliberate, documented change of the engine behaviour in its own pull request.
+deliberate, documented change of the engine behaviour and with Henry's decision.

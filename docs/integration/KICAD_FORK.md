@@ -1,9 +1,11 @@
 # MSpice in a KiCad-based editor: GUI, API, MCP and AI chat
 
 Planning document for the KiCad fork with native simulation and AI
-integration. The fork itself lives in its own repository under GPLv3 (like
-KiCad); MSpice provides the engine, the part library and the interfaces
-described here. Related tasks: INT-01 to INT-08, SIL-00 in [TASKS.md](../TASKS.md).
+integration. The fork is called **mspice-eda**. Base: KiCad 10.0.8, C++. It
+lives in its own repository under GPLv3 (like KiCad); MSpice provides the engine, the part library and the interfaces
+described here. The fork is optional. It contains no MSpice source code, no
+submodule and no MSpice binaries, and it runs without MSpice. Overall plan:
+[PRODUCT_PLAN.md](../PRODUCT_PLAN.md). Related tasks: INT-01 to INT-08, SIL-00 in [TASKS.md](../TASKS.md).
 
 ## 1. Goals
 
@@ -33,14 +35,14 @@ Most features do not need to live inside KiCad's code:
   missing IPC API calls.
 - Rules for the fork:
   - Keep the patch set small and grouped by feature (one commit series per
-    feature), rebased onto each KiCad release tag.
+    feature). Moving it to a new KiCad release needs a ticket ordered by Henry.
   - Every new IPC call is written so that it can be offered upstream; once
     accepted upstream, the fork drops its copy.
   - CI builds the fork against the latest release tag and against KiCad's
     nightly branch, so breaking upstream changes are seen early.
   - No KiCad file format changes. Everything MSpice needs is stored either in
     standard symbol fields or in the sidecar file.
-- Result: a new KiCad version usually means rebasing a few patches; the
+- Result: a new KiCad version usually means moving a few patches; the
   external process keeps working as long as the IPC API is compatible.
 
 ### IPC coverage for schematic and PCB, and rendering images
@@ -65,7 +67,7 @@ Plan, so that a model can see both the schematic and the routing:
    into PNG inside `mspice-kicad` (`resvg`, permissive licence). The user's
    files are never written.
 2. **Fork on KiCad 10:** cherry-pick the upstream schematic commands and the
-   export jobs from KiCad's development branch into `mspice/10.0`. Then the
+   export jobs from KiCad's development branch into `mspice-eda/10.0-dev`. Then the
    live, unsaved schematic and board can be read and rendered through IPC.
    These patches disappear again when the fork moves to KiCad 11, because
    they are upstream code.
@@ -80,15 +82,15 @@ zoom)`, each returning an image plus the KiCad version and path used.
 
 | Part | How it is kept up to date |
 |---|---|
-| Fork | One branch per KiCad major version: `mspice/10.0` is based on the tag `10.0.x`. For 11: create `mspice/11.0` with `git rebase --onto 11.0.0 10.0.<last> mspice/10.0`, fix conflicts, run CI. |
-| Own code in the fork | Lives in its own directory (`mspice/`) with its own CMake subdirectory; it only uses public KiCad classes. |
-| Hooks into KiCad code | Kept to a few touch points (panel registration, menu entries, missing IPC calls), each listed in `PATCHES.md` with file, reason and upstream status. Only these can conflict. |
+| Fork | Two branches per KiCad major version, both started at tag `10.0.8`: `mspice-eda/10.0` (like `main`) and `mspice-eda/10.0-dev` (like `dev`). Moving to another KiCad version needs a ticket ordered by Henry. For 11: create new branches `mspice-eda/11.0` and `mspice-eda/11.0-dev` and move the own commits from the old base tag to `11.0.0` there, fix conflicts, run CI. Never rewrite the 10.0 branches. |
+| Own code in the fork | Lives in its own directory (`mspice-eda/`) with its own CMake subdirectory; it only uses public KiCad classes. |
+| Hooks into KiCad code | Kept to a few touch points (panel registration, menu entries, missing IPC calls), each listed in `mspice-eda/PATCHES.md` with file, reason and upstream status. Only these can conflict. |
 | `mspice-kicad` | Talks to KiCad through the IPC API only. A thin adapter per KiCad major version (`kicad_ipc::v10`, `v11`) and a capability check at start-up; unknown versions get a clear message instead of wrong behaviour. |
 | Stored data | Unaffected: MSpice never writes KiCad files; symbol fields `Sim.*` and the sidecar file are independent of the KiCad file format version. |
 | Early warning | CI builds the fork against KiCad's development branch every night, so changes for the next major version show up months before its release (KiCad publishes release candidates first). |
 | Support policy | The current KiCad major version and the one before it. |
 
-Expected effort per major version: rebasing the hook commits and adapting the
+Expected effort per major version: moving the hook commits and adapting the
 IPC adapter, typically days rather than weeks, provided the hook list stays
 short and missing IPC calls are contributed upstream.
 
@@ -116,7 +118,14 @@ short and missing IPC calls are contributed upstream.
 ```
 
 Licence boundary: `mspice-kicad` talks to KiCad only over the IPC API, so it
-can stay under the MSpice licence; code compiled into KiCad is GPLv3.
+can stay under the MSpice licence (proposal, D3); code compiled into KiCad is
+GPLv3. MSpice and Studio code (Commons Clause) must not be built into or linked
+with KiCad, not even as a DLL. The fork starts mspice-studio as a separate
+program, or shows data in its own thin panel. This is our assessment, not legal
+advice.
+
+Language: KiCad core stays C++. Own logic goes to `mspice-kicad` (Rust, own
+process). The fork keeps only the panel, menu entries and missing IPC calls.
 
 ## 4. Where data is stored
 

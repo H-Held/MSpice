@@ -28,12 +28,13 @@ results, less copying.
 - R1: Results stay bit-identical: checksum (last field of the output line) of
   all 5 cases of `bench_circuits` equal to Base; golden test and CLI golden
   test pass as on Base.
-- R2: Instruction share (callgrind, setup in `eval.md`) of `__memcpy*` plus
-  `__memmove*` at most 5 % in every case of `bench_circuits`.
-- R3: Instruction share of `malloc`, `free`, `realloc` and `_int_*` together at
-  most 3 % in every case of `bench_circuits`.
-- R4: Total instructions at most 85 % of Base for `bench_rc_ladder_100` and
-  `bench_mos_bank_32`, at most 100 % for the other cases.
+- R2: Instructions (callgrind, setup in `eval.md`, absolute counts, not
+  shares) in `__memcpy*` plus `__memmove*` at most 25 % of Base in
+  `bench_rc_ladder_100` and `bench_mos_bank_32`, at most 100 % in the others.
+- R3: Instructions in `malloc`, `free`, `realloc` and `_int_*` together at most
+  50 % of Base in every case of `bench_circuits`.
+- R4: Total instructions at most 100 % of Base in every case of
+  `bench_circuits`.
 - R5: Public API of `mspice-core` unchanged: no existing `pub` item removed or
   changed in its signature. Existing test files unchanged.
 
@@ -63,6 +64,9 @@ results, less copying.
 
 - 2026-12-02: ready at once, exception from `Needs: MSpice#002` like 005.
   Henry's choice.
+- 2026-12-02: limits as absolute counts against Base, not as shares. A
+  faster solver (MSpice#006) makes the total smaller, so a share limit would
+  get harder without any change here (Henry's remark).
 - 2026-12-02: limits of R2 to R4 (assumed), from the profile above.
 - 2026-12-02: public API stays as it is, internal variants may be added
   (assumed).

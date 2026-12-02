@@ -28,9 +28,10 @@ dependencies, as default for larger matrices.
   pattern. Numeric refactor reuses it while the pattern stays the same. Partial
   or threshold pivoting. Bad pivot: new analysis, then dense LU as last
   fallback.
-- R2: `LinearBackend::Auto` (default) uses the sparse LU for `n >= N_MIN`,
-  dense LU below. `N_MIN` chosen by measurement, one constant, documented in
-  code comment and `docs/`. `LinearBackend::Dense` and `LinearBackend::Plan`
+- R2: `LinearBackend::Auto` (default) uses the sparse LU only when it pays
+  off: `n >= N_MIN` and density (stamped entries / `n^2`) `<= D_MAX`, else
+  dense LU. `N_MIN` and `D_MAX` chosen by measurement, constants, documented
+  in code comment and `docs/`. `LinearBackend::Dense` and `LinearBackend::Plan`
   keep their behaviour.
 - R3: Accuracy: unit test against dense LU on at least 200 random sparse
   matrices, `n` from 5 to 500, also with zero diagonal entries that need
@@ -39,8 +40,9 @@ dependencies, as default for larger matrices.
   linker. Golden data and limits unchanged.
 - R5: Speed, counted in instructions (callgrind, Linux, setup in `eval.md`),
   compared with Base on the same machine: `bench_rc_ladder_100` at most 70 %,
-  `bench_mos_bank_32` at most 80 %, no other case of `bench_circuits` above
-  105 %.
+  `bench_mos_bank_32` at most 80 %. These limits hold only for these fixed
+  inputs. For every other input the rule is "not slower": no case of
+  `bench_circuits` and no case of the golden test above 102 % of Base.
 - R6: Stats: `backend` is `sparse-LU` when the sparse LU factored the
   matrices. `sparse_symbolic_analyses` and `sparse_fallbacks` count analyses
   and fallbacks to dense LU (today always 0).
@@ -78,6 +80,9 @@ dependencies, as default for larger matrices.
 - 2026-12-02: ready at once, exception from `Needs: MSpice#002` like 005.
   Henry's choice. Merge only when the golden test is green for Base on the
   build system, see 001.
+- 2026-12-02: the gain depends on the input (size, density). Fixed speed
+  limits only for two reference cases, else "not slower" through `N_MIN` and
+  `D_MAX` (Henry's remark).
 - 2026-12-02: speed limits of R5 and the 1e-12 limit of R3 (assumed). Dense
   LU is `O(n^3)`, an MNA ladder is close to `O(n)`, so R5 should be easy to
   reach.

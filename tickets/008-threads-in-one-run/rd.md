@@ -22,10 +22,12 @@ Automatic by default, user can set the number.
 
 ## Requirements
 
-- R1: `Settings` gets `threads: usize`. `0` = automatic (default): number from
-  `std::thread::available_parallelism()`, but 1 thread for matrices with
-  `n < N_PAR`. `N_PAR` chosen by measurement, one constant, documented in code
-  comment and `docs/`. A value above the available cores is reduced to it.
+- R1: `Settings` gets `threads: usize`. The value is an upper limit, never a
+  must. `0` = automatic (default): limit from
+  `std::thread::available_parallelism()`. A value above the available cores is
+  reduced to it. For every value: 1 thread when the run is too small to gain
+  (`n < N_PAR`, single-core path without thread pool). `N_PAR` chosen by
+  measurement, one constant, documented in code comment and `docs/`.
 - R2: CLI `mspice run --threads <N|auto>`. `N` is an integer `>= 1`. Without
   the option: `auto`. `mspice --help` lists the option.
 - R3: Work split inside one run: device evaluation and stamping in blocks, and
@@ -37,8 +39,9 @@ Automatic by default, user can set the number.
 - R5: Speed (wall time, median of 7, machine with at least 8 cores): new
   benchmark cases `bench_rc_ladder_2000` and `bench_mos_bank_512` in
   `bench_circuits.rs` are with `threads = 0` at least 1.5 times faster than
-  with `threads = 1`. The 5 existing cases with `threads = 0` at most 5 %
-  slower than with `threads = 1`.
+  with `threads = 1`. Small runs take the single-core path, so they lose
+  nothing: the 5 existing cases with `threads = 0` need at most 1 % more
+  instructions (callgrind) than with `threads = 1`.
 - R6: Stats get `threads`: the number of threads really used.
 
 ## Edge cases and errors
@@ -79,5 +82,8 @@ Automatic by default, user can set the number.
   005. Henry's choice.
 - 2026-12-02: bit-identical results for every thread count (R4), so golden data
   stays valid and runs are reproducible (assumed).
+- 2026-12-02: thread number is an upper limit, small runs fall back to one
+  core, also with an explicit number (Henry's remark). Small cases measured in
+  instructions, not time, because time varies by several percent between runs.
 - 2026-12-02: speed limits of R5, new case sizes and the error text of a
   panicking worker (assumed).

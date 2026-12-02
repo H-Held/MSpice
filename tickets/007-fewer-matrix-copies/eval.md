@@ -22,7 +22,7 @@ for c in bench_rc_ladder_10 bench_rc_ladder_100 bench_diode_chain_20 bench_mos_b
 done
 ```
 
-Share of a function group = sum of its lines in `self.<case>.txt` / `PROGRAM TOTALS`.
+Count of a function group = sum of its lines in `self.<case>.txt`. Ratio = branch / Base.
 "Temporary copy": copy of the branch outside the checkout. Delete it after the
 check.
 
@@ -33,12 +33,12 @@ check.
 | C1 | R1 | positive | checksums on Base and branch, Windows and Linux | all 5 equal per system |
 | C2 | R1 | negative | temporary copy: swap the order of two additions in the stamp of one resistor, checksums | at least one checksum differs from Base |
 | C3 | R1 | positive | `cargo test --release --locked -p mspice-core --test golden`; `cargo test --release --locked -p mspice-cli` | same pass/fail per case as Base |
-| C4 | R2 | positive | instruction count | `__memcpy*` + `__memmove*` `<= 5 %` in every case |
-| C5 | R2 | negative | temporary copy: add `let _c = self.mna_a.clone();` once per Newton step, instruction count | share `> 5 %` in `bench_rc_ladder_100` |
-| C6 | R3 | positive | instruction count | `malloc` + `free` + `realloc` + `_int_*` `<= 3 %` in every case |
-| C7 | R3 | negative | temporary copy: add `let _v = vec![0.0f64; n];` once per Newton step, instruction count | share `> 3 %` in at least one case |
-| C8 | R4 | positive | instruction count on Base and branch | ratio `<= 0.85` for `bench_rc_ladder_100` and `bench_mos_bank_32`, `<= 1.00` for the others |
-| C9 | R4 | negative | instruction count of Base against itself | ratio `> 0.85`, so C8 does not pass without a change |
+| C4 | R2 | positive | instruction count on Base and branch | `__memcpy*` + `__memmove*` ratio `<= 0.25` for `bench_rc_ladder_100` and `bench_mos_bank_32`, `<= 1.00` for the others |
+| C5 | R2 | negative | instruction count of Base against itself | ratio `1.00`, so C4 does not pass without a change |
+| C6 | R3 | positive | instruction count on Base and branch | `malloc` + `free` + `realloc` + `_int_*` ratio `<= 0.50` in every case |
+| C7 | R3 | negative | temporary copy: add `let _v = vec![0.0f64; n];` once per Newton step, instruction count | ratio `> 0.50` in at least one case |
+| C8 | R4 | positive | instruction count on Base and branch | total ratio `<= 1.00` in every case |
+| C9 | R4 | negative | temporary copy: add `let _c = self.mna_a.clone();` once per Newton step, instruction count | total ratio `> 1.00` in `bench_rc_ladder_100` |
 | C10 | R5 | positive | `git diff --stat <base>..HEAD -- crates/*/tests` and diff of all `pub fn`, `pub struct`, `pub enum` lines | no test file changed, no `pub` line removed or changed |
 | C11 | R5 | negative | unit test: plan backend fails in `solve` (inaccurate factors), compare with dense result | same bits as Base, no panic |
 | C12 | R1 | negative | singular matrix, wrong RHS size | texts `MNA singular or ill-conditioned matrix` and `incorrect RHS size`, `matches` false after the failing factor |

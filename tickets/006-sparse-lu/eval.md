@@ -30,12 +30,13 @@ check.
 | C1 | R1 | positive | `cargo tree --locked -p mspice-core -e normal,build` on Base and branch | same output |
 | C2 | R1 | negative | unit test with a pattern change after the first factor (new entry stamped) | new symbolic analysis counted, result residual `<= 1e-12`, no stale reuse |
 | C3 | R2 | positive | run `bench_rc_ladder_100` with default `Settings`, read stats | `backend` is `sparse-LU` |
-| C4 | R2 | negative | same with `linear_backend: LinearBackend::Dense`; and a circuit with `n < N_MIN` with default settings | both `backend` `dense-LU` |
+| C4 | R2 | negative | same with `linear_backend: LinearBackend::Dense`; a circuit with `n < N_MIN`; a circuit with density `> D_MAX`, each with default settings | all three `backend` `dense-LU` |
 | C5 | R3 | positive | `cargo test --release --locked -p mspice-core sparse_lu` | exit 0, at least 200 matrices, every residual `<= 1e-12` |
 | C6 | R3 | negative | temporary copy: change one value of `L` after factor, run C5 | exit not 0, the test names the matrix and the residual |
 | C7 | R4 | positive | `cargo test --release --locked -p mspice-core --test golden` on Base and branch | every case that passes on Base passes on the branch |
 | C8 | R4 | negative | temporary copy: drop pivoting in the sparse LU, run the golden test | exit not 0 |
-| C9 | R5 | positive | instruction count from Setup | ratios: `bench_rc_ladder_100 <= 0.70`, `bench_mos_bank_32 <= 0.80`, others `<= 1.05` |
+| C9 | R5 | positive | instruction count from Setup | ratios: `bench_rc_ladder_100 <= 0.70`, `bench_mos_bank_32 <= 0.80`, others `<= 1.02` |
+| C9b | R5 | positive | instruction count of `cargo test --release --locked -p mspice-core --test golden -- --test-threads=1` per case (callgrind `--toggle-collect` on the case function, or one test binary run per case) | no golden case `> 1.02` |
 | C10 | R5 | negative | temporary copy: map `Auto` to dense LU, instruction count | `bench_rc_ladder_100` ratio `> 0.95`, so C9 fails |
 | C11 | R6 | positive | unit test that forces one bad pivot | `sparse_fallbacks` and `sparse_symbolic_analyses` each count up by the expected value |
 | C12 | R6 | negative | singular matrix (two equal rows) with default backend | `Error::Solver`, text `MNA singular or ill-conditioned matrix`, `matches` false |

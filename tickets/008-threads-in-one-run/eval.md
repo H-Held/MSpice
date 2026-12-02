@@ -1,0 +1,40 @@
+# 008 - Several CPU cores inside one simulation - Eval
+
+## Setup
+
+Machine with at least 8 cores. Windows GNU: linker as in
+[TESTING.md](../../docs/TESTING.md). New `CARGO_TARGET_DIR`.
+`cargo build --release --locked -p mspice-cli -p mspice-core --example bench_circuits`.
+Times: `bench_circuits -- <case> 7` gives the median in ms (third field) and the
+checksum (last field). The thread count is set as the branch documents it in
+`bench_circuits.rs`.
+"Temporary copy": copy of the branch outside the checkout. Delete it after the
+check.
+
+## Checks
+
+| # | Req | Kind | Step | Pass when |
+|---|---|---|---|---|
+| C1 | R1, R6 | positive | unit test: `Settings::default().threads`; run of `bench_mos_bank_512` with `threads = 0`, read stats | `0`; stats `threads` equals `available_parallelism()` |
+| C2 | R1, R6 | negative | run of `bench_rc_ladder_10` (`n < N_PAR`) with `threads = 0`; run with `threads = 1000` | stats `threads` `1`; stats `threads` equals the available cores |
+| C3 | R2 | positive | `mspice run --threads 2 -o out.csv <golden netlist>`; `mspice --help` | exit 0, `out.csv` equal to Base output; help lists `--threads` |
+| C4 | R2 | negative | `mspice run --threads 0 x.cir`, then `-1`, `abc` and no value | each exit 2, stderr exactly `mspice: error: option --threads needs a positive integer or 'auto'` and `Run 'mspice --help' for usage.`, no output file |
+| C5 | R3 | positive | `bench_mos_bank_512` with `threads = 4` while watching CPU load | at least 3 cores busy during the run |
+| C6 | R3 | negative | temporary copy: give one block a wrong index range, run the golden test | exit not 0 |
+| C7 | R4 | positive | checksums of all 7 cases with `threads` 1, 2, 4, 0; golden and CLI golden test with `threads` 4 | all checksums of a case equal and equal to Base for the 5 old cases; tests pass as on Base |
+| C8 | R4 | negative | temporary copy: sum the per-thread parts in finish order, checksums with `threads` 4, 10 runs | at least one checksum differs |
+| C9 | R5 | positive | medians of the 2 new cases, `threads` 0 and 1 | `t(1) / t(0) >= 1.5` for both |
+| C10 | R5 | positive | medians of the 5 old cases, `threads` 0 and 1 | `t(0) <= 1.05 * t(1)` for each |
+| C11 | R5 | negative | temporary copy: force `N_PAR = 1`, medians of `bench_rc_ladder_10` | `t(0) > 1.05 * t(1)`, so C10 detects small cases being slowed down |
+| C12 | R3 | negative | unit test: worker panics on purpose | `Error::Solver` with `worker thread failed` within 10 s, process still alive |
+
+## Required tests
+
+- `cargo test --release --locked -p mspice-core --test golden`
+- `cargo test --release --locked -p mspice-cli`
+- `cargo clippy --workspace --all-targets --locked -- -D warnings`
+
+## Done when
+
+- All checks and required tests pass on Windows and Linux. Only files of
+  "Affected areas" changed. Times and checksums in `PROGRESS.md`.

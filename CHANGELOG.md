@@ -1,0 +1,19 @@
+# Changelog
+
+Style: Keep a Changelog. Every entry ends with its version impact: `(X)`, `(Y)`
+or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
+
+## [Unreleased]
+
+### Changed
+
+- Engine, SPICE import, CLI and library validator rewritten in Rust. The C++
+  engine and validator are removed. (X)
+
+### Fixed
+
+- CLI golden test expects the platform path separator (TC-001-1). (Z)
+
+### Added
+
+- Shared agent workflow, product plan, ticket and decision system. (Z)

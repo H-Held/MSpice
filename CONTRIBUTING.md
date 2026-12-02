@@ -7,11 +7,15 @@ Thanks for taking the time. Issues, ideas and pull requests are all welcome.
 - For larger changes, open an issue first so we can agree on the approach.
 - Read the [design notes](docs/design/2026-11-27-mspice-design.md) and the
   [roadmap](docs/ROADMAP.md).
+- Outside contributors: pull request into `dev`. Team members with write access
+  and their AIs: tickets and direct merge into `dev`, see
+  [docs/WORKFLOW.md](docs/WORKFLOW.md). Only Henry updates `main`.
 
 ## Rules for every change
 
 1. **Tests.** Every feature or fix comes with a positive test (valid input,
    expected result) and a negative test (invalid input, exact expected error).
+   Commands: [docs/TESTING.md](docs/TESTING.md). Test manipulation is forbidden.
 2. **No foreign material we may not redistribute.** Do not add vendor SPICE
    models, copied datasheet text or figures, or code under GPL or other
    copyleft licences. If you are unsure, ask in the issue.
@@ -22,7 +26,9 @@ Thanks for taking the time. Issues, ideas and pull requests are all welcome.
 5. **Commit messages** follow `area: short summary` (for example
    `engine: add tolerance sweep`), imperative mood, at most 72 characters in
    the first line.
-6. **Checks.** Before every commit, run from the repository root:
+6. **Caveman style** for new texts: short, complete, no filler. Exceptions:
+   [docs/WORKFLOW.md](docs/WORKFLOW.md#caveman-style).
+7. **Checks.** Before every commit, run from the repository root:
 
    ```sh
    cargo fmt --check

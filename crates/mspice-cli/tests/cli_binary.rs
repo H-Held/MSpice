@@ -99,6 +99,47 @@ fn golden_dir(name: &str) -> &'static str {
     }
 }
 
+/// Expected standard error of a golden case for a platform with path separator `separator`.
+///
+/// Test-Change TC-001-1: the golden files were written on Windows. `engine-golden/README.md`
+/// ("Known issues") states that the include message contains the platform separator. Only this
+/// one message in `basic` is adapted; every other byte must match.
+fn golden_stderr(name: &str, golden: &str, separator: char) -> String {
+    const WINDOWS: &str = r"file not found: @INC@\part.inc";
+    if name != "basic" {
+        return golden.to_owned();
+    }
+    assert_eq!(
+        golden.matches(WINDOWS).count(),
+        1,
+        "include message in basic.stderr"
+    );
+    golden.replace(
+        WINDOWS,
+        &format!("file not found: @INC@{separator}part.inc"),
+    )
+}
+
+#[test]
+fn golden_stderr_adapts_the_include_separator() {
+    let golden = concat!(r"a\b", "\n", r"x: file not found: @INC@\part.inc", "\n");
+    let unix = concat!(r"a\b", "\n", "x: file not found: @INC@/part.inc", "\n");
+    assert_eq!(golden_stderr("basic", golden, '/'), unix);
+    assert_eq!(golden_stderr("basic", golden, '\x5c'), golden);
+}
+
+#[test]
+fn golden_stderr_keeps_other_cases_unchanged() {
+    let golden = r"x: file not found: @INC@\part.inc";
+    assert_eq!(golden_stderr("other", golden, '/'), golden);
+}
+
+#[test]
+#[should_panic(expected = "include message in basic.stderr")]
+fn golden_stderr_rejects_a_missing_include_message() {
+    golden_stderr("basic", "x: file not found: @INC@-part.inc", '/');
+}
+
 #[test]
 fn every_cli_golden_case_matches_byte_for_byte() {
     let mut cases = 0;
@@ -124,7 +165,11 @@ fn every_cli_golden_case_matches_byte_for_byte() {
             .parse()
             .expect("exit code");
         let want_csv = golden("csv");
-        let want_err = golden("stderr");
+        let want_err = golden_stderr(
+            &name,
+            &String::from_utf8(golden("stderr")).expect("stderr file"),
+            std::path::MAIN_SEPARATOR,
+        );
         let netlist = format!("{name}.cir");
         let dir = golden_dir(&name);
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_mspice"))
@@ -140,7 +185,7 @@ fn every_cli_golden_case_matches_byte_for_byte() {
         if out.stdout != want_csv {
             failures.push(format!("{name}: stdout differs from {name}.csv"));
         }
-        if out.stderr != want_err {
+        if out.stderr != want_err.as_bytes() {
             failures.push(format!("{name}: stderr differs from {name}.stderr"));
         }
     }

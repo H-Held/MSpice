@@ -15,9 +15,11 @@ This is the open work list of MSpice. It refines the stages of the
   It is only kept so that older commit messages can be traced.
 - **Status.** One of `open`, `in progress`, `done`, `deferred`, `dropped`,
   `moved` (tracked in another repository, see "Repository split").
-  Change the status in the overview table in the same pull request that
+  Change the status in the overview table in the same merge that
   changes the work. A task is `done` only when every acceptance criterion
   passes in CI and the tests named under "Tests" exist.
+- **Tickets.** This file stays the backlog. Work runs through
+  [tickets](../tickets/README.md), linked by `Task: <ID>`.
 - **Issues.** Each section is written so that it can be copied into a GitHub
   issue unchanged. When an issue exists, add its number after the title in
   the section heading, for example `ENG-01 Newton robustness (#12)`.
@@ -44,7 +46,9 @@ The engine and the library validator were rewritten in Rust before any other
 task was started (decision of the maintainers, 2026-11-27). The phases are
 described in [RUST_MIGRATION.md](RUST_MIGRATION.md) and tracked here as
 `RST-01` to `RST-05`. `RST-01` to `RST-04` are done (2026-11-30): the C++ code
-is removed, and all tasks below are implemented in Rust (`RST-05`).
+is removed, and all tasks below are implemented in Rust (`RST-05`). Tickets:
+MSpice#001 (RST-01 to RST-04) and MSpice#002 (takeover into `dev` and `main`).
+Order: [product plan](PRODUCT_PLAN.md#order).
 
 ## Repository split
 
@@ -57,10 +61,10 @@ elsewhere.
 | MSpice | RST-01..05, LIB-01..08, ENG-01..20, INT-01..09 (computation and file reading), INT-14, SIL-00, SIL-01 (engine side) | V13, V15, V16, V17b, V18, V19, V20, V20a, V21, V24, V26, V27-3/4, V28a/b, V29, V30a, V30b (computation), V31, V33, V34, V35, V36, V37, V38, V39, V40, L1e/f, P2 |
 | mspice-emu | EMU-01..04 (formerly MCU-01..04), emulator side of SIL-01, stages E0-E6 | V22 (emulator side), tickets 004-007 |
 | mspice-studio | Display and editing of the results above: limit violations and traffic light (V30b), parasitics switch (V28, V40), progress and sweeps (V23), test runner (INT-09) | - |
-| KiCad fork / mspice-kicad | INT-10, INT-11 (event channel patch), INT-12, INT-13, INT-15; in KiCad: choosing part limits as symbol fields (V30a), parasitics switch per net (V28), dock panel, AI chat | - |
+| mspice-eda (KiCad fork) / mspice-kicad | INT-10, INT-11 (event channel patch), INT-12, INT-13, INT-15; in KiCad: choosing part limits as symbol fields (V30a), parasitics switch per net (V28), dock panel, AI chat | - |
 
 `mspice-kicad` (the separate process with API and MCP server, see
-[KICAD_FORK.md](integration/KICAD_FORK.md)) gets its own repository under the
+[KICAD_FORK.md](integration/KICAD_FORK.md)) is planned in Rust. Proposal (D3): its own repository under the
 MSpice licence once INT-10 starts; until then INT-10 is tracked here.
 
 ## Earlier labels and where they went

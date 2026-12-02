@@ -6,7 +6,11 @@ Machine with at least 8 cores. Windows GNU: linker as in
 [TESTING.md](../../docs/TESTING.md). New `CARGO_TARGET_DIR`.
 `cargo build --release --locked -p mspice-cli -p mspice-core --example bench_circuits`.
 Times: `bench_circuits -- <case> 7` gives the median in ms (third field) and the
-checksum (last field). The thread count is set as the branch documents it in
+checksum (last field).
+Wall time reacts strongly to other programs (2026-12-02: factor 2 to 6 with
+32 busy loops). Times only on an otherwise idle machine. Measure `threads` 0
+and 1 alternately, 3 rounds; a round counts only when max / min of its 7 runs
+is `<= 1.2`. Use the median of the valid rounds. The thread count is set as the branch documents it in
 `bench_circuits.rs`.
 "Temporary copy": copy of the branch outside the checkout. Delete it after the
 check.

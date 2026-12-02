@@ -20,6 +20,13 @@ done
 
 Run once on Base (`dev` commit the branch starts from) and once on the branch,
 same machine and container. Ratio = branch / Base.
+Noise: instruction counts do not depend on other programs. Measured 2026-12-02
+on `dev`: same binary idle and with 32 busy loops differs by at most 0.002 %,
+wall time by a factor of 2 to 6. So no repeat runs are needed, but Base and
+branch must use the same toolchain and build flags.
+Reachable: the existing `SparsePlan` as default already gives the ratios
+`bench_rc_ladder_100` 0.38 and `bench_mos_bank_32` 0.56, but 1.01 for
+`bench_mos_bank_4` (2026-12-02, `dev`).
 "Temporary copy": copy of the branch outside the checkout. Delete it after the
 check.
 

@@ -36,11 +36,19 @@ dependencies, as default for larger matrices.
 - R3: Accuracy: unit test against dense LU on at least 200 random sparse
   matrices, `n` from 5 to 500, also with zero diagonal entries that need
   pivoting. Relative residual `|Ax-b| / (|A| |x|) <= 1e-12` for every matrix.
-- R4: Golden test: no case fails that passes on Base on the same machine and
-  linker. Golden data and limits unchanged.
+- R4: Golden test stays the check against the C++ engine: every golden case
+  that uses `Auto` today sets `linear_backend: LinearBackend::Dense`
+  explicitly. Golden data and limits (1e-9) unchanged. No case fails that
+  passes on Base on the same machine and linker. This edit of `golden.rs` is
+  test change `TC-006-1` (row in `docs/TEST_CHANGES.md`, commit trailer
+  `Test-Change: TC-006-1`), approved by Henry 2026-12-02.
+- R4b: New test: every golden circuit with default `Settings` (sparse LU
+  where `Auto` chooses it) against the same circuit with `Dense`. Equal
+  `samples`, `accepted`, `rejected`, `newton_iterations`, `matrix_reuses`.
+  Every value: relative error `<= 1e-6` or absolute error `<= 1e-12`.
 - R5: Speed, counted in instructions (callgrind, Linux, setup in `eval.md`),
-  compared with Base on the same machine: `bench_rc_ladder_100` at most 70 %,
-  `bench_mos_bank_32` at most 80 %. These limits hold only for these fixed
+  compared with Base on the same machine: `bench_rc_ladder_100` at most 40 %,
+  `bench_mos_bank_32` at most 60 %. These limits hold only for these fixed
   inputs. For every other input the rule is "not slower": no case of
   `bench_circuits` and no case of the golden test above 102 % of Base.
 - R6: Stats: `backend` is `sparse-LU` when the sparse LU factored the
@@ -65,11 +73,15 @@ dependencies, as default for larger matrices.
 - New file(s) in `crates/mspice-core/src/sim/` for the sparse LU.
 - `crates/mspice-core/src/sim/circuit/mod.rs`: stats fields (R6).
 - `docs/`: `N_MIN` and backend description.
+- `crates/mspice-core/tests/golden.rs`: `Dense` pinned (TC-006-1), new test
+  of R4b (may also be its own test file).
+- `docs/TEST_CHANGES.md` and `tickets/BOARD.md`: row `TC-006-1`.
 
 ## Out of scope
 
 - `SparsePlan` and `BatchedPlan`: unchanged.
-- Golden data, golden limits, test files of other tickets.
+- Golden data, golden limits, test files of other tickets. In `golden.rs`
+  only the backend pin of R4 and the new test of R4b.
 - Multithreading (MSpice#008), fewer copies (MSpice#007).
 - C++ generator in `engine-golden/gen/`.
 
@@ -83,7 +95,16 @@ dependencies, as default for larger matrices.
 - 2026-12-02: the gain depends on the input (size, density). Fixed speed
   limits only for two reference cases, else "not slower" through `N_MIN` and
   `D_MAX` (Henry's remark).
-- 2026-12-02: speed limits of R5 and the 1e-12 limit of R3 (assumed). Dense
+- 2026-12-02: limits of R5 near `SparsePlan` as default (measured on `dev`:
+  0.38 and 0.56). Own sparse LU must be at least about as good. Henry's
+  choice.
+- 2026-12-02: golden pinned to `Dense`, own test sparse against dense. Henry's
+  choice. Reason, measured with `SparsePlan` as default (Windows, MSYS2):
+  golden 0/73, because `backend` is compared exactly; without the name all
+  step and iteration counts equal; waveforms 66/73 within 1e-9, all 73 within
+  "rel 1e-6 or abs 1e-12" (largest absolute error 4.9e-8 V, largest relative
+  errors on values near 1e-11).
+- 2026-12-02: the 1e-12 limit of R3 (assumed). Dense
   LU is `O(n^3)`, an MNA ladder is close to `O(n)`, so R5 should be easy to
   reach.
 - 2026-12-02: instructions instead of time as measure, because two builds of

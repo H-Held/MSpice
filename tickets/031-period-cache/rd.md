@@ -48,5 +48,7 @@ Codes E0370-E0379 reserved (assumed).
 
 ## Decisions and assumptions
 
+- 2026-12-03: Henry confirmed: cache results within tolerance, not
+  bit-identical.
 - 2026-12-03: `skipped_periods` added to the cache object (assumed).
 - 2026-12-03: guard share default 0.05 (assumed).

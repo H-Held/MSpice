@@ -120,6 +120,9 @@ No new codes; existing validator and engine codes (E0033, E0050, E0060, E0202 fr
 
 ## Decisions and assumptions
 
+- 2026-12-03: Henry confirmed: AC symmetric = 3-phase induction motor,
+  asymmetric = single-phase induction motor with unequal main and auxiliary
+  winding and capacitor.
 - 2026-12-03: "symmetric AC motor" = 3-phase induction motor with symmetric windings; "asymmetric" = single-phase induction motor with unequal main and auxiliary winding (capacitor-run/start) (assumed; Henry did not define it, confirm).
 - 2026-12-03: induction machines only; synchronous AC motors are not asked for (assumed). PMSM stays in LIB-05 backlog.
 - 2026-12-03: test machine values are round textbook-style numbers chosen here, not from a datasheet.

@@ -92,6 +92,8 @@ Automatic by default, user can set the number.
 
 ## Decisions and assumptions
 
+- 2026-12-03: Henry confirmed the sidecar key `[simulation] threads` in
+  `<netlist stem>.mspice.toml` (R7).
 - 2026-12-03: Henry: default uses all cores, but only the sensible number;
   small runs and runs with dependencies fall back to 1 core without error
   (R1, R1b). Limit by CLI, API and per project (R7).

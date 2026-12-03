@@ -46,7 +46,7 @@ own ticket: that step changes golden results and needs Henry's decision.
 - R6: Speed, release build, default target CPU, same machine for Windows and
   Linux, median of at least 5 program runs per system:
   - every function on each system: at most 1.15 times the time of `std`
-  - every function: time on the slower system at most 1.15 times the time on the
+  - every function: time on the slower system at most 1.35 times the time on the
     faster system
 - R7: The crate builds with Rust 1.80.
 - R8: Engine and golden files stay unchanged. Golden result is the same as
@@ -85,6 +85,10 @@ The functions never panic. Invalid input gives NaN, no error code.
 
 ## Decisions and assumptions
 
+- 2026-12-03: Henry set the Windows against Linux factor of R6 to 1.35, so
+  measurement noise does not fail it. Test version: `exp` 1.30, `cbrt` 1.23.
+  Whole circuits: at most 1.02 times Base in instructions, checked in
+  [MSpice#009](../009-math-engine-switch/rd.md) R9.
 - 2026-12-03: Henry set R5 and R6 to 1.15 (was 1.05 against `std`, 1.10
   Windows against Linux). Reason: profiling of 2026-12-02 shows maths is at most
   5.4 % of the instructions (`bench_diode_chain_20`). So 15 % slower maths costs

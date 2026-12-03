@@ -81,6 +81,8 @@ or fork code.
 
 ## Decisions and assumptions
 
+- 2026-12-03: Henry confirmed: `mspice-kicad` lives as crate
+  `crates/mspice-kicad/` in MSpice until its own repository exists (D3).
 - 2026-12-03: MCP over stdio and HTTP as in TASKS INT-10. Rust crate for MCP:
   choose a permissively licensed one; record the choice and its licence in
   `PROGRESS.md` and `THIRD_PARTY.md`.

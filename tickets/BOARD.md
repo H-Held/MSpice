@@ -1,29 +1,68 @@
 # Ticket board
 
-Last updated: 2026-12-02. Rules: [README.md](README.md). Only the state on `dev`
+Last updated: 2026-12-03. Rules: [README.md](README.md). Only the state on `dev`
 counts.
 
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
 |---|---|---|---|---|---|---|
-| 003 | [Missing test pairs](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
+| 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
 | 004 | [SIL-00 part 1: protocol draft](004-protocol-draft/rd.md) | ready | hard | - | dev | none |
-| 005 | [Own maths library](005-math-library/rd.md) | ready | expert | - | dev | none |
+| 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | ready | expert | - | dev | none |
 | 006 | [Own sparse LU as default solver](006-sparse-lu/rd.md) | ready | expert | - | dev | none |
-| 007 | [Fewer matrix copies and allocations](007-fewer-matrix-copies/rd.md) | ready | medium | - | dev | none |
-| 008 | [Several CPU cores inside one run](008-threads-in-one-run/rd.md) | blocked | expert | - | dev | 006: own sparse LU on `dev` |
+| 007 | [Fewer matrix copies and allocations per step](007-fewer-matrix-copies/rd.md) | ready | medium | - | dev | none |
+| 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | blocked | expert | - | dev | 006: own sparse LU on `dev` |
+| 009 | [Engine uses own maths library, new golden data from C++ with the same maths](009-math-engine-switch/rd.md) | blocked | expert | - | ticket/005-math-library | 005 |
+| 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | ready | expert | - | dev | none |
+| 011 | [Loads, state machines and noise sources in the engine](011-loads-state-machines-noise/rd.md) | blocked | expert | - | dev | 010 |
+| 012 | [Stimulus modes for driving quantities and measurement files](012-stimulus-modes-measurements/rd.md) | blocked | hard | - | dev | 011 |
+| 013 | [Fit unknown part parameters to measurements (`mspice fit`)](013-parameter-fit/rd.md) | blocked | expert | - | dev | 012 |
+| 014 | [Motors: DC, AC (symmetric and asymmetric), stepper](014-motors-dc-ac-stepper/rd.md) | blocked | hard | - | dev | 011, 012 |
+| 015 | [Servo, relay, lamps, LED, push button, potentiometer](015-servo-relay-lamp-controls/rd.md) | blocked | hard | - | dev | 011, 012 |
+| 016 | [Sources and storage: lab supply, batteries, solar panel, wind turbine](016-sources-lab-battery-solar-wind/rd.md) | blocked | expert | - | dev | 011, 012 |
+| 017 | [Motors as generators: DC, BLDC, e-scooter hub motor with regenerative braking](017-motor-generator-mode/rd.md) | blocked | expert | - | dev | 014, 016 |
+| 018 | [Steady-state and recurring-pattern detection](018-steady-state-detection/rd.md) | ready | hard | - | dev | none |
+| 019 | [Progress output `--progress=json` with pattern and cache info](019-progress-json-patterns/rd.md) | blocked | medium | - | dev | 018 |
+| 020 | [MSpice version and API version for compatibility checks](020-version-api/rd.md) | ready | medium | - | dev | none |
+| 021 | [mspice-kicad core: MCP server, KiCad connection, security, version check](021-kicad-mcp-core/rd.md) | blocked | expert | - | dev | 020 |
+| 022 | [MCP tools: edit the PCB](022-mcp-pcb-edit/rd.md) | blocked | hard | - | dev | 021 |
+| 023 | [MCP tools: images of schematic sheets and PCB areas](023-mcp-render/rd.md) | blocked | hard | - | dev | 021 |
+| 024 | [MCP tools: run KiCad DRC and ERC](024-mcp-checks/rd.md) | blocked | medium | - | dev | 021 |
+| 025 | [MCP tools: run MSpice simulation and simulation tests](025-mcp-simulation/rd.md) | blocked | hard | - | dev | 021, INT-01, INT-09 |
+| 026 | [Live event stream for humans and AI, activity log](026-event-listener-log/rd.md) | blocked | hard | - | dev | 021, eda#004 |
+| 027 | [AI step log with trace, undo and removal of single steps](027-step-log-undo/rd.md) | blocked | expert | - | dev | 022, 026 |
+| 028 | [MCP tools: edit the schematic](028-mcp-sch-edit/rd.md) | blocked | hard | - | dev | 021, eda#002 |
+| 029 | [Stepwise engine: `advance_to`, snapshot, restore](029-stepwise-engine/rd.md) | ready | hard | - | dev | none |
+| 030 | [Periodic steady state by shooting](030-periodic-steady-state-shooting/rd.md) | blocked | expert | - | dev | 029 |
+| 031 | [Period cache](031-period-cache/rd.md) | blocked | expert | - | dev | 029, 030, 018, 019 |
 
 ## Can start now
 
-- 005: one of the first (Henry, 2026-12-01). Option C chosen (2026-12-02): merges
-  together with the engine ticket that switches to it, see its `rd.md`.
+- **007 first, then 006** (Henry, 2026-12-03): both change `linear_solver.rs`.
+  Merge 007 early, then start or rebase 006 on it.
+- 005: one of the first (Henry, 2026-12-01). Option C: does not merge alone,
+  merges together with 009 (see 009 `rd.md`).
 - 003, 004
-- 006, 007: merge early, both change `linear_solver.rs`.
+- 010: library parts in the engine. Start of the part chain 011 to 017.
+- 018: pattern detection. Start of 019 and the cache chain.
+- 020: version info. Needed by 021, eda#006, studio#007.
+- 029: stepwise engine. Start of 030 and 031.
 
 ## Waiting (and why)
 
-- 008: needs the own sparse LU from 006 on `dev`.
+- 008: needs own sparse LU of 006 on `dev`.
+- 009: needs 005 (`mspice-math` meets R1 to R7) on `ticket/005-math-library`.
+- 011: needs 010. 012: needs 011. 013: needs 012.
+- 014, 015, 016: need 011 and 012. 017: needs 014 and 016.
+- 019: needs 018.
+- 021: needs 020. 022, 023, 024: need 021.
+- 025: needs 021, and INT-01 and INT-09 on `dev` (no tickets yet).
+- 026: needs 021 and eda#004. 027: needs 022 and 026. 028: needs 021 and
+  eda#002.
+- 030: needs 029. 031: needs 029, 030, 018 and 019. 031 may end deferred by its
+  own hit-rate measurement (R1).
 
-MSpice#002 is done (2026-12-02). New feature tickets need no `Needs: MSpice#002`.
+Same files, no `Needs`: 007, 008, 011, 018, 029 change the transient loop or
+`linear_solver.rs`. Merge early, coordinate through `PROGRESS.md`.
 
 ## Stale locks
 

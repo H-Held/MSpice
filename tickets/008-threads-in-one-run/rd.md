@@ -28,6 +28,11 @@ Automatic by default, user can set the number.
   reduced to it. For every value: 1 thread when the run is too small to gain
   (`n < N_PAR`, single-core path without thread pool). `N_PAR` chosen by
   measurement, one constant, documented in code comment and `docs/`.
+- R1b: Only the sensible number of threads. The run also takes 1 thread, with
+  no error and no warning, when its work has no independent blocks: for example
+  the elimination tree of the sparse LU is one chain, or device evaluation
+  depends on the result of another device in the same step. Fewer independent
+  blocks than threads: threads = number of blocks. Results stay as in R4.
 - R2: CLI `mspice run --threads <N|auto>`. `N` is an integer `>= 1`. Without
   the option: `auto`. `mspice --help` lists the option.
 - R3: Work split inside one run: device evaluation and stamping in blocks, and
@@ -43,6 +48,12 @@ Automatic by default, user can set the number.
   nothing: the 5 existing cases with `threads = 0` need at most 1 % more
   instructions (callgrind) than with `threads = 1`.
 - R6: Stats get `threads`: the number of threads really used.
+- R7: Project limit. `mspice run` reads `threads` (integer `>= 1` or `"auto"`)
+  from section `[simulation]` of the project sidecar file
+  `<netlist stem>.mspice.toml` in the folder of the netlist, if the file
+  exists. Order: `--threads` > sidecar > `auto`. API users set
+  `Settings::threads`; the sidecar is a CLI feature. mspice-studio stores its
+  own per-project value and always passes `--threads` (studio#006).
 
 ## Edge cases and errors
 
@@ -53,6 +64,10 @@ Automatic by default, user can set the number.
 - `--threads 1000` on a machine with fewer cores: runs, stats `threads` equals
   the available cores.
 - `available_parallelism()` fails: 1 thread, no error.
+- Sidecar `threads = 0`, `-3` or `"abc"`: exit code 2, stderr
+  `mspice: error: <file>:<line>: threads needs a positive integer or 'auto'`.
+  No output file written. Sidecar without `[simulation]` or without `threads`:
+  `auto`, no error.
 - A worker thread panics: the run returns `Error::Solver` instead of hanging
   or aborting the process (assumed text: `worker thread failed`).
 
@@ -63,7 +78,7 @@ Automatic by default, user can set the number.
   evaluation and stamping.
 - Sparse LU of MSpice#006: parallel numeric factor.
 - `crates/mspice-core/src/sim/circuit/mod.rs`: stats `threads`.
-- `crates/mspice-cli/src/lib.rs`: option, help text.
+- `crates/mspice-cli/src/lib.rs`: option, help text, sidecar key `threads`.
 - `crates/mspice-core/examples/bench_circuits.rs`: 2 new cases, option for the
   thread count.
 - `docs/`: `N_PAR`, option.
@@ -77,6 +92,12 @@ Automatic by default, user can set the number.
 
 ## Decisions and assumptions
 
+- 2026-12-03: Henry: default uses all cores, but only the sensible number;
+  small runs and runs with dependencies fall back to 1 core without error
+  (R1, R1b). Limit by CLI, API and per project (R7).
+- 2026-12-03: sidecar `<netlist stem>.mspice.toml`, section `[simulation]`, key
+  `threads` (assumed). Full sidecar format is INT-09 and still open
+  (`docs/OPEN_QUESTIONS.md`); INT-09 keeps this key. Only this key is read here.
 - 2026-12-02: parallel inside one run, like LTspice. Henry's choice.
 - 2026-12-02: ready apart from `Needs`, exception from `Needs: MSpice#002` like
   005. Henry's choice.

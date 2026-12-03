@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none
 - Related: MSpice#001 (golden data on Linux)
-- Decision: none
+- Decision: [2026-12-01-001](../../decisions/closed/2026-12-01-001-golden-linux.md); R6 limits: Henry, 2026-12-03
 - Version impact: Y
 
 ## Goal
@@ -42,11 +42,11 @@ own ticket: that step changes golden results and needs Henry's decision.
   `THIRD_PARTY.md`.
 - R5: Example `math_bench` measures every function against `std`. Output per
   function: name, `std` ns, library ns, factor. It exits with 1 and prints
-  `too slow: <function> <factor>` if a factor is over 1.05.
+  `too slow: <function> <factor>` if a factor is over 1.15.
 - R6: Speed, release build, default target CPU, same machine for Windows and
   Linux, median of at least 5 program runs per system:
-  - every function on each system: at most 1.05 times the time of `std`
-  - every function: time on the slower system at most 1.10 times the time on the
+  - every function on each system: at most 1.15 times the time of `std`
+  - every function: time on the slower system at most 1.15 times the time on the
     faster system
 - R7: The crate builds with Rust 1.80.
 - R8: Engine and golden files stay unchanged. Golden result is the same as
@@ -79,12 +79,18 @@ The functions never panic. Invalid input gives NaN, no error code.
 ## Out of scope
 
 - Use of the library in `mspice-core` or `mspice-spice`, and a CI check against
-  direct `std` maths. Own ticket after the decision on golden data.
+  direct `std` maths: [MSpice#009](../009-math-engine-switch/rd.md).
 - Golden files, golden limits, `deny.toml`, `.github/`.
 - Other platforms (macOS, ARM, MSVC). Do not claim them without a test.
 
 ## Decisions and assumptions
 
+- 2026-12-03: Henry set R5 and R6 to 1.15 (was 1.05 against `std`, 1.10
+  Windows against Linux). Reason: profiling of 2026-12-02 shows maths is at most
+  5.4 % of the instructions (`bench_diode_chain_20`). So 15 % slower maths costs
+  at most about 0.8 % of a whole run. Older entries with 1.05 and 1.10 are
+  history.
+- 2026-12-03: engine ticket is [MSpice#009](../009-math-engine-switch/rd.md).
 - 2026-12-02: Henry chose option C
   ([decision](../../decisions/closed/2026-12-01-001-golden-linux.md)). So this
   ticket does not merge alone: the engine ticket starts from

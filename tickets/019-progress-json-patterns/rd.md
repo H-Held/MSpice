@@ -1,0 +1,77 @@
+# 019 - Progress output `--progress=json` with pattern and cache info
+
+- Status: blocked
+- Difficulty: medium (new output channel, schema, monotonic and valid lines; hook into the transient loop)
+- Task: ENG-18 (progress part only; sweeps, Monte Carlo and fault injection stay open)
+- Requested by: Henry
+- Locked by: none
+- Base: dev
+- Branch: ticket/019-progress-json-patterns
+- Merge into: dev
+- Needs: MSpice#018: pattern detection (`PatternReport`) on `dev`
+- Related: MSpice#008 (threads, same loop), MSpice#031 period cache (fills the `cache` fields later), mspice-studio (reads the lines)
+- Decision: none
+- Version impact: Y
+
+## Goal
+
+`mspice-studio` shows run progress. `--progress=json` does not exist in
+`mspice-cli` yet (checked: no `--progress` in `crates/mspice-cli/src`). This
+ticket adds it with progress fields from ENG-18 and the detected pattern
+information from MSpice#018. It also fixes the schema for cache hits of the
+future period cache (ENG-14): fields exist now, values stay zero and
+`enabled` false until ENG-14.
+
+## Requirements
+
+- R1: `mspice run --progress=json` writes one JSON object per line to
+  stderr (CSV on stdout/file unchanged). `--progress=none` (default) writes nothing. Other
+  values: usage error. `--progress-interval <seconds>` (wall time, default 0.5, > 0).
+- R2: Line `progress`: `{"schema":1,"event":"progress","wall_s":..,"t":..,"t_stop":..,
+  "fraction":..,"steps":..,"rejected":..,"newton_iters":..,"eta_s":..,"patterns":{..}}`.
+  `fraction = t/t_stop`; `eta_s` = `wall_s*(1-fraction)/fraction` after `fraction` >= 0.01 and
+  `wall_s` >= 1, else `null`.
+- R3: Lines are valid JSON (parsed in tests with `serde_json`), `t`, `steps`, `rejected`,
+  `newton_iters`, `wall_s` never decrease from line to line; `fraction` in [0, 1].
+- R4: First line (`"event":"start"`) with `t_stop`, circuit counts (nodes, elements) and the version;
+  last line `"event":"done"` with `status` (`ok` or `error`), totals, and the final `patterns`. On error
+  the last line has `"status":"error"` and `"code"`, `"message"`.
+- R5: `patterns` object: `{"enabled":bool,"probe":str|null,"status":"off"|"searching"|"settled"|"not_settled"|"no_pattern",
+  "period_s":num|null,"settled_at_s":num|null,"edges_seen":int,"cycles_compared":int,
+  "cache":{"enabled":false,"hits":0,"misses":0,"recomputed":0,"dropped":0}}`. `enabled` is true when `--steady`
+  (MSpice#018) is given; then the detector state is reported live (`searching` until it has enough edges). Without
+  `--steady`, `patterns.enabled` is false, `status` is `off` and the other fields are `null` or 0.
+- R6: Progress output never changes the result: CSV bit-identical with and without `--progress=json`; cost below
+  1 % of run time on `bench_rc_ladder_100` (median of 5, release).
+- R7: Schema documented in new file `docs/integration/PROGRESS_JSON.md` (fields, units, types, stability rule:
+  fields are only added; `schema` rises on breaking change).
+
+## Edge cases and errors
+
+Codes E0340-E0349 reserved (assumed).
+
+- E0340 `--progress: unknown mode '<m>' (use none or json)` (exit 2, usage).
+- E0341 `--progress-interval must be > 0` (exit 2).
+- Closed stderr (broken pipe): the run continues, no panic, no error exit.
+- Very short run (< interval): at least `start` and `done` lines.
+- Simulation error mid-run: `done` with `status` `error`, exit code as without the option.
+- `t_stop` unknown/0: `fraction` null, `eta_s` null.
+
+## Affected areas
+
+- `crates/mspice-cli/src/lib.rs`: options, writer; `crates/mspice-core/`: counters (steps, rejected, Newton iterations) exposed read-only.
+- `docs/integration/PROGRESS_JSON.md` (new), `docs/TASKS.md` row ENG-18 (note "progress done"), `CHANGELOG.md`, explain texts E0340, E0341.
+
+## Out of scope
+
+- Sweeps, Monte Carlo, fault injection, worker report (rest of ENG-18).
+- The period cache itself and its numbers (ENG-14): fields stay 0.
+- Studio display (other repository).
+- Waveform streaming.
+
+## Decisions and assumptions
+
+- 2026-12-03: stderr as channel, JSON lines (assumed; stdout is the CSV).
+- 2026-12-03: `schema` 1; field names above are the contract for mspice-studio (assumed, to be confirmed by Henry when studio reads it).
+- 2026-12-03: ETA by linear extrapolation of wall time over simulated time (assumed).
+- 2026-12-03: the `cache` fields get real values with MSpice#031 (`enabled` true, hits, misses, recomputed, dropped, plus `skipped_periods`); until then they stay 0.

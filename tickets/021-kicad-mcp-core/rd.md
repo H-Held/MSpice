@@ -1,0 +1,89 @@
+# 021 - mspice-kicad core: MCP server, KiCad connection, security, version check
+
+- Status: blocked
+- Difficulty: expert (new process, MCP and IPC protocols, security, several repositories)
+- Task: INT-10, INT-15
+- Requested by: Henry
+- Locked by: none
+- Base: dev
+- Branch: ticket/021-kicad-mcp-core
+- Merge into: dev
+- Needs: MSpice#020: version and API version of MSpice (`mspice --version --json`, `check_compat`)
+- Related: eda#005, eda#004, studio#007, emu#003, MSpice#022
+- Decision: none
+- Version impact: Y
+
+## Goal
+
+The base of `mspice-kicad`: one local process that connects KiCad (IPC API),
+MSpice and AI clients over MCP. All later MCP tickets (022 to 028) add tools to
+it. Security (INT-15) and version checks are built in from the first release,
+not added later. See [KICAD_FORK.md](../../docs/integration/KICAD_FORK.md)
+sections 3, 10 and 12.
+
+The repository `mspice-kicad` does not exist yet (D3). Until INT-10 starts, the
+code lives in this repository as crate `crates/mspice-kicad/` and moves later.
+(assumed; moving a crate is cheap, a licence decision stays with Henry, D3)
+`mspice-kicad` talks to KiCad only over the IPC socket. It never links KiCad
+or fork code.
+
+## Requirements
+
+- R1: Binary `mspice-kicad serve --stdio` and `mspice-kicad serve --http
+  127.0.0.1:<port>`. Both speak MCP (`initialize`, `tools/list`, `tools/call`).
+- R2: KiCad connection: find the IPC socket of the running KiCad, `Ping`,
+  `GetVersion`. Supported KiCad: `10.x` (assumed, verify with the API version).
+- R3: Tool `get_status` returns: KiCad version, fork or plain KiCad, available
+  features (for example `schematic_edit`, `events`), MSpice version and API
+  version, `mspice-kicad` version, and every compatibility problem.
+- R4: Security, HTTP: binds to `127.0.0.1` only (any other address is refused at
+  start). Random session token. Every request needs `Authorization: Bearer
+  <token>`. The token is written only to a file readable by the current user,
+  its path is printed. It is never printed to the log and never sent to a
+  client automatically.
+- R5: Security, Origin: any HTTP request that has an `Origin` header (browser
+  pages always send one, native clients do not) is refused with HTTP 403 and
+  body `forbidden origin`. stdio mode needs no token
+  (the parent process owns it).
+- R6: Security, permission levels `read`, `simulate`, `edit`, `git`. A client
+  gets the levels the user gave at start (`--allow read,simulate`). Default:
+  `read`. A tool above the level of the client gives MCP error `permission
+  denied: tool <tool> needs level <level>, session has <levels>`.
+- R7: Version checks on connect, each with an understandable result in
+  `get_status`: MSpice (`mspice --version --json`, `check_compat` from
+  MSpice#020), fork (`GetMspiceEdaInfo` when eda#005 exists, else unmodified
+  KiCad), and later studio and emu (`studio#007`, `emu#003`). A
+  mismatch gives the text of MSpice#020 `CompatError` and the tools of the
+  affected part answer `component incompatible: <text>`. Other tools stay usable.
+- R8: Every MCP error has a stable code and the exact text. Invalid tool
+  arguments name the argument.
+
+## Edge cases and errors
+
+- KiCad not running: tools that need it answer `KiCad is not running or its API
+  is disabled`. `get_status` still works.
+- `mspice` not found: `MSpice not found: install it or set MSPICE_BIN`. Tools
+  that need MSpice answer with it. Others work.
+- KiCad closes during a call: `KiCad closed during the request`. No retry
+  loop, no hang (time limit 30 s per call).
+- Unsupported KiCad API version: `unsupported KiCad API version <v>`,
+  supported range named.
+
+## Affected areas
+
+- `crates/mspice-kicad/` (new), `Cargo.toml` workspace member, `docs/api/`
+  (tool list), `README.md` compatibility table.
+
+## Out of scope
+
+- Concrete tools (MSpice#022 to 028). Git tools (INT-12). AI chat. Confirmation
+  of edits (MSpice#022). Moving to its own repository.
+
+## Decisions and assumptions
+
+- 2026-12-03: MCP over stdio and HTTP as in TASKS INT-10. Rust crate for MCP:
+  choose a permissively licensed one; record the choice and its licence in
+  `PROGRESS.md` and `THIRD_PARTY.md`.
+- 2026-12-03: INT-10 lists INT-01 and RST-04 as dependencies. This ticket
+  needs neither: it has no netlist and no project model. Tools that need INT-01
+  are in MSpice#025.

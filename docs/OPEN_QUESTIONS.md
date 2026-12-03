@@ -9,7 +9,7 @@ document. Ticket questions to Henry go to [decisions/](../decisions/README.md).
 
 | # | Decision | Still open |
 |---|---|---|
-| D1 | Fork name: `mspice-eda` | owner, remote (below) |
+| D1 | Fork name: `mspice-eda`. Owner H-Held, remote: GitHub fork of the KiCad mirror, [H-Held/MSpice-kicad-source-mirror](https://github.com/H-Held/MSpice-kicad-source-mirror), branches `mspice-eda/10.0-dev` and `mspice-eda/10.0` (2026-12-03) | GitLab fork only for upstream merge requests, when needed |
 | D2 | Base: KiCad 10.0.8 | - |
 | D3 | `mspice-kicad` in Rust | own repository, licence (below) |
 | D5 | `egui`/`eframe` with `wgpu` | - |
@@ -19,7 +19,6 @@ document. Ticket questions to Henry go to [decisions/](../decisions/README.md).
 
 | # | Question | Proposal | Affects |
 |---|---|---|---|
-| D1 | Who owns `mspice-eda` (professor or H-Held), and which remote | fork of the GitHub mirror under the account that does most of the work; GitLab fork only for upstream merge requests | KICAD_FORK.md |
 | D3 | Repository and licence of `mspice-kicad` (language decided: Rust) | own repository under the MSpice licence (protobuf with `prost`, transport with an `nng` binding, both permissively licensed) | INT-10 |
 | D4 | Company prefix for library ids | `<company>_*` next to `generic_*` | library SPEC, VERSIONING |
 | D7 | Default AI provider and model in the chat, cost limits per session | no default; user chooses; configurable token/cost limit with warning | KICAD_FORK.md section 9 |

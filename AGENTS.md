@@ -28,6 +28,9 @@ Details and exceptions: WORKFLOW.md.
   2026-11-30. Start from `dev`.
 - **Progress:** `PROGRESS.md` on the ticket branch. Push at least every 30
   minutes of active work. Short `SUMMARY.md` at merge.
+- **Cleanup ticket every 5 merged tickets:** review, refactor, clean up code
+  and tests, no behaviour change. Whoever merges the 5th ticket creates it from
+  `tickets/_template/cleanup/`. Details: WORKFLOW.md, "Cleanup ticket".
 - **Assume, record, continue.** Ask Henry only for important decisions, in
   `decisions/open/` on `dev`.
 - **Protected files** (this file too): change only with Henry's order or a

@@ -13,6 +13,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 ### Fixed
 
 - CLI golden test expects the platform path separator (TC-001-1). (Z)
+- `DoubleDouble::pow` of a negative base with an integer exponent gives the
+  signed power like `f64::powf`, not NaN. (Z)
+- LTE statistics output in English: `LTE-limit`. (Z)
+- CI builds clippy, tests and the library check with `--locked`. (Z)
 
 ### Added
 

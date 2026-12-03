@@ -375,8 +375,14 @@ impl Scalar for DoubleDouble {
             };
         }
         if self.hi < 0.0 {
-            // Non-integer powers of negative bases are NaN, as for f64::powf.
-            return Self::from(f64::NAN);
+            // As for f64::powf: integer powers keep the sign rule,
+            // non-integer powers of negative bases are NaN.
+            if !y.hi.is_finite() || y.floor() != y {
+                return Self::from(f64::NAN);
+            }
+            let r = (y * (-self).ln_dd()).exp_dd();
+            let half = y * 0.5;
+            return if half.floor() == half { r } else { -r };
         }
         (y * self.ln_dd()).exp_dd()
     }
@@ -701,6 +707,29 @@ mod tests {
         assert_eq!(round64(third.to_double_double()), third.to_double_double());
         assert_eq!((third.to_double_double().lo / q).fract(), 0.0);
         assert_eq!(LongDouble::from(2.0).sqrt().to_f64(), 2f64.sqrt());
+    }
+
+    #[test]
+    fn pow_of_negative_base_with_integer_exponent() {
+        let base = DoubleDouble::from(-2.0);
+        let close =
+            |v: DoubleDouble, want: f64| (v - DoubleDouble::from(want)).to_f64().abs() < 1e-28;
+        assert!(close(base.pow(DoubleDouble::from(3.0)), -8.0));
+        assert!(close(base.pow(DoubleDouble::from(2.0)), 4.0));
+        assert!(close(base.pow(DoubleDouble::from(-1.0)), -0.5));
+        assert!(close(base.powf(3.0), -8.0));
+        // Same signs as f64::powf.
+        assert_eq!((-2.0f64).powf(3.0), -8.0);
+    }
+
+    #[test]
+    fn pow_of_negative_base_with_fractional_exponent_is_nan() {
+        let base = DoubleDouble::from(-2.0);
+        assert!(base.pow(DoubleDouble::from(0.5)).hi.is_nan());
+        assert!(base.powf(0.5).hi.is_nan());
+        // Integer hi part with fractional lo part is not an integer.
+        assert!(base.pow(DoubleDouble::new(3.0, 1e-20)).hi.is_nan());
+        assert!((-2.0f64).powf(0.5).is_nan());
     }
 
     #[test]

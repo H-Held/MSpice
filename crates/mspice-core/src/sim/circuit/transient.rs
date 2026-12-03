@@ -1204,7 +1204,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
             } else {
                 "(Zweigstrom)"
             };
-            eprintln!("LTE-Grenze {:6}  {}", engine.lte_hits[i], name);
+            eprintln!("LTE-limit {:6}  {}", engine.lte_hits[i], name);
         }
     }
     result.matrix_reuses = engine.reused;

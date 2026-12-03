@@ -31,12 +31,12 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Test
-        run: cargo test --workspace --release
+        run: cargo test --workspace --release --locked
       - name: Validate the part library
         shell: bash
-        run: cargo run --release -p mspice-libcheck -- check --deny-warnings library/
+        run: cargo run --release --locked -p mspice-libcheck -- check --deny-warnings library/
 
   deny:
     name: cargo deny

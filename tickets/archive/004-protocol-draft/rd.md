@@ -1,10 +1,10 @@
 # 004 - SIL-00 part 1: protocol draft
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (interface for several repositories, time model)
 - Task: SIL-00
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/004-protocol-draft
 - Merge into: dev
@@ -21,7 +21,7 @@ suite, fake endpoint and final review follow later.
 
 ## Requirements
 
-Source: SIL-00 in [TASKS.md](../../docs/TASKS.md) and the draft message set in
+Source: SIL-00 in [TASKS.md](../../../docs/TASKS.md) and the draft message set in
 [mspice-emu `docs/PLAN.md`](https://github.com/H-Held/mspice-emu/blob/dev/docs/PLAN.md).
 
 - R1: `docs/protocol/DRAFT.md` defines transport (TCP on localhost, Unix socket,
@@ -29,7 +29,7 @@ Source: SIL-00 in [TASKS.md](../../docs/TASKS.md) and the draft message set in
   debugging): byte order, maximum frame size, timeouts.
 - R2: It defines the handshake with version, capabilities and list of available
   targets. No common version: the error names both ranges, as in
-  [VERSIONING.md](../../docs/VERSIONING.md).
+  [VERSIONING.md](../../../docs/VERSIONING.md).
 - R3: It defines the pin map and the time model: integer time unit, horizon from
   `advance`, early stop at the first event. The endpoint never goes back in
   time, except by `restore`. The engine rolls back to its own snapshots.
@@ -60,4 +60,4 @@ Source: SIL-00 in [TASKS.md](../../docs/TASKS.md) and the draft message set in
 - 2026-11-29: the draft may still change. So it breaks no public protocol and
   needs no decision by Henry. Before it becomes final, Henry decides.
 - 2026-11-29: target list in the handshake, because Studio reads the available
-  targets from emu ([product plan](../../docs/PRODUCT_PLAN.md#rules)).
+  targets from emu ([product plan](../../../docs/PRODUCT_PLAN.md#rules)).

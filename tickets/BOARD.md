@@ -1,12 +1,11 @@
 # Ticket board
 
-Last updated: 2026-12-03. Rules: [README.md](README.md). Only the state on `dev`
+Last updated: 2026-12-07. Rules: [README.md](README.md). Only the state on `dev`
 counts.
 
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
 |---|---|---|---|---|---|---|
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
-| 004 | [SIL-00 part 1: protocol draft](004-protocol-draft/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
 | 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | ready | expert | - | dev | none |
 | 006 | [Own sparse LU as default solver](006-sparse-lu/rd.md) | ready | expert | - | dev | none |
 | 007 | [Fewer matrix copies and allocations per step](007-fewer-matrix-copies/rd.md) | ready | medium | - | dev | none |

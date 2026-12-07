@@ -20,4 +20,7 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Co-simulation protocol draft (version 0) in `docs/protocol/DRAFT.md`:
+  transport, framing, handshake, time model, 13 messages, error codes. Draft
+  only, may still change. (Z)
 - Shared agent workflow, product plan, ticket and decision system. (Z)

@@ -6,7 +6,7 @@ counts.
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
 |---|---|---|---|---|---|---|
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
-| 004 | [SIL-00 part 1: protocol draft](004-protocol-draft/rd.md) | ready | hard | - | dev | none |
+| 004 | [SIL-00 part 1: protocol draft](004-protocol-draft/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
 | 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | ready | expert | - | dev | none |
 | 006 | [Own sparse LU as default solver](006-sparse-lu/rd.md) | ready | expert | - | dev | none |
 | 007 | [Fewer matrix copies and allocations per step](007-fewer-matrix-copies/rd.md) | ready | medium | - | dev | none |
@@ -41,7 +41,7 @@ counts.
   Merge 007 early, then start or rebase 006 on it.
 - 005: one of the first (Henry, 2026-12-01). Option C: does not merge alone,
   merges together with 009 (see 009 `rd.md`).
-- 003, 004
+- 003
 - 010: library parts in the engine. Start of the part chain 011 to 017.
 - 018: pattern detection. Start of 019 and the cache chain.
 - 020: version info. Needed by 021, eda#006, studio#007.

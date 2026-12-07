@@ -1,10 +1,10 @@
 # 004 - SIL-00 part 1: protocol draft
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (interface for several repositories, time model)
 - Task: SIL-00
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/004-protocol-draft
 - Merge into: dev

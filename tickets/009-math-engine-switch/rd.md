@@ -1,10 +1,10 @@
 # 009 - Engine uses own maths library, new golden data from C++ with the same maths
 
-- Status: ready
+- Status: in-progress
 - Difficulty: expert (golden data, C++ build of an old commit, bit equality on Windows and Linux)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: ticket/005-math-library
 - Branch: ticket/009-math-engine-switch
 - Merge into: ticket/005-math-library

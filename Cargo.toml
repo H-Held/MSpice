@@ -8,6 +8,7 @@ members = [
     "crates/mspice-cli",
     "crates/mspice-libformat",
     "crates/mspice-libcheck",
+    "crates/mspice-math",
 ]
 
 [workspace.package]

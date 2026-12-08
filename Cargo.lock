@@ -65,6 +65,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mspice-math"
+version = "0.1.0"
+
+[[package]]
 name = "mspice-spice"
 version = "0.1.0"
 dependencies = [

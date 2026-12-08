@@ -20,6 +20,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- New crate `mspice-math`: `exp`, `ln`, `ln_1p`, `powf`, `sin`, `cos`,
+  `atan`, `tanh`, `sinh`, `cosh`, `cbrt` with the same result bits on every
+  system and CPU (no FMA, no runtime path). Not used by the engine yet
+  (MSpice#009). (Y)
 - Co-simulation protocol draft (version 0) in `docs/protocol/DRAFT.md`:
   transport, framing, handshake, time model, 13 messages, error codes. Draft
   only, may still change. (Z)

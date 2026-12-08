@@ -44,7 +44,7 @@ counts.
 | 045 | [Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats](045-trace-log/rd.md) | ready | medium | - | dev | none |
 | 046 | [Current flow on the board as vector field, interactive viewer](046-current-field-viewer/rd.md) | blocked | hard | - | dev | 036 |
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046, 049 |
-| 048 | [Cleanup after 001 to 007](048-cleanup/rd.md) | ready | medium | - | dev | none |
+| 048 | [Cleanup after 001 to 007](048-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 049 | [PEEC: high-frequency current distribution on the board (R + jωL)](049-peec-hf-current/rd.md) | blocked | expert | - | dev | 036 |
 
 ## Can start now

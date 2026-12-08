@@ -7,7 +7,7 @@ counts.
 |---|---|---|---|---|---|---|
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
 | 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | ready | expert | - | dev | none |
-| 006 | [Own sparse LU as default solver](006-sparse-lu/rd.md) | ready | expert | - | dev | none |
+| 006 | [Own sparse LU as default solver](006-sparse-lu/rd.md) | in-progress | expert | DennisPockrandt | dev | none |
 | 007 | [Fewer matrix copies and allocations per step](007-fewer-matrix-copies/rd.md) | paused | medium | - | dev | none |
 | 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | blocked | expert | - | dev | 006: own sparse LU on `dev` |
 | 009 | [Engine uses own maths library, new golden data from C++ with the same maths](009-math-engine-switch/rd.md) | blocked | expert | - | ticket/005-math-library | 005 |

@@ -1,6 +1,6 @@
 # 006 - Own sparse LU as default solver
 
-- Status: ready
+- Status: paused
 - Difficulty: expert (numerics, pivoting, fill-in, speed limits)
 - Task: none
 - Requested by: Henry

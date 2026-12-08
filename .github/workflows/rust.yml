@@ -8,12 +8,21 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # Weekly run: new security advisories show up without a push.
+  schedule:
+    - cron: "17 5 * * 1"
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.100.0"
+  CARGO_DENY_VERSION: "0.22.2"
 
 jobs:
   check:
@@ -23,11 +32,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - name: Install Rust
         shell: bash
-        run: rustup toolchain install stable --profile minimal -c rustfmt,clippy && rustup default stable
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal -c rustfmt,clippy && rustup default "$RUST_VERSION"
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -41,9 +51,12 @@ jobs:
   deny:
     name: cargo deny
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Install Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
       - name: Install cargo-deny
-        run: cargo install --locked cargo-deny
+        run: cargo install cargo-deny --version "$CARGO_DENY_VERSION" --locked
       - name: Check
-        run: cargo deny check
+        run: cargo deny --locked check

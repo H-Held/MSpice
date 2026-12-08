@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/021-kicad-mcp-core
 - Merge into: dev
-- Needs: MSpice#020: version and API version of MSpice (`mspice --version --json`, `check_compat`)
+- Needs: MSpice#020: version and API version of MSpice (`mspice --version --json`, `check_compat`); MSpice#045: crate `mspice-trace`
 - Related: eda#005, eda#004, studio#007, emu#003, MSpice#022
 - Decision: none
 - Version impact: Y
@@ -58,6 +58,11 @@ or fork code.
 - R8: Every MCP error has a stable code and the exact text. Invalid tool
   arguments name the argument.
 
+- R9: Trace (MSpice#045): `serve --trace <dir>` or `MSPICE_TRACE` records
+  every MCP call (tool, redacted args, answer bytes, token estimate, time,
+  error). Off by default. Tools with large answers follow MSpice#045 R7
+  (`detail`, paging on request, never cut silently). No hard answer size
+  limit (Henry, 2026-12-08).
 ## Edge cases and errors
 
 - KiCad not running: tools that need it answer `KiCad is not running or its API

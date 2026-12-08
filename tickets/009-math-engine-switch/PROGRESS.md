@@ -6,12 +6,12 @@ Updated: 2026-12-08 (UTC evening)
 
 R1 to R5, R7 (Linux), R8, R10 done on the branch. Golden data new from the
 C++ engine with `mspice-math`, byte-identical on Debian 12, Arch and MinGW
-under Wine. Open: R6 on real Windows (MSYS2 UCRT64, Henry), R7 on Windows
-(CI), R9 (callgrind).
+under Wine. R9 done (all cases faster than Base). Open: R6 on real Windows (MSYS2
+UCRT64, Henry), R7 on Windows (CI).
 
 ## Next step
 
-C14/C15 callgrind (Base `dev` vs branch, 5 cases). Then Henry: generator on
+Henry: generator on
 MSYS2 UCRT64 (commands in `engine-golden/README.md`), compare with the
 committed files (C8). Then `SUMMARY.md`, merge into
 `ticket/005-math-library`, 005 into `dev`.
@@ -54,9 +54,13 @@ committed files (C8). Then `SUMMARY.md`, merge into
 | C6 | Linux pass (Debian 12 and Arch): exit 0, check file equal to `mspice-math` (Rust test 3 passed); Windows: MinGW under Wine pass, real MSYS2: Henry |
 | C7 | pass: `pow` override removed: exit 1, `maths mismatch: pow 0.5 3fe6a09e667f3bcd cff10f210fb7cb3c (not routed)`, no case file; same for each of the 11 functions |
 | C8 | Debian 12 = Arch = Wine: `cases/`, `maths_check.csv`, `cli/` identical (except `cli/basic.stderr` path separator, TC-001-1, Windows text kept); real Windows: Henry |
+| C9 | pass: Linux output, `sim_rc_fixed.csv` line 6 one value +1 ulp: `git diff --no-index` names the file and `@@ -6 +6 @@` |
 | C10 | Linux pass: golden 73/73, max relative error 0; CLI golden pass; Windows: CI |
 | C11 | pass as whole: Rust engine with `std` maths (`a4c05ef`) against new data: 71/73, `solver_bjt_no_charge_params` and `solver_bjt_params_inverter` rel 4.73e-9. Single functions (`exp`, `sin`, `tanh`, `ln_1p`) back to `std` stay below 1e-9 on Linux (glibc `exp` is the same routine; 1 ulp does not grow over 1e-9); under Wine `exp` also equal (Wine CRT = musl) |
 | C12 | pass: `golden.rs` equal to the state before MSpice#044 apart from the TC-009-1 `formula_ma` and the TC-009-2 comment; limit 1e-9 |
+| C13 | pass: limit set to 1e-6 in a copy: `git diff a4c05ef` shows `+ if e.is_nan() \|\| e > 1e-6 {` |
+| C14 | pass: callgrind, Base `dev` `49e17f5`, branch `5fb4ad7`, Docker `rust:1.100-slim-bookworm`: rc_ladder_10 0.989, rc_ladder_100 0.993, diode_chain_20 0.981, mos_bank_4 0.994, mos_bank_32 0.996; output checksums equal. Callgrind counts are deterministic, so one run each (median = value) |
+| C15 | pass: copy with 10^4 `mspice_math::exp` per accepted step (10^6 would run for hours under callgrind): 34.1, 4.72, 5.09, 5.19, 1.83 |
 
 ## Decisions and assumptions
 
@@ -91,4 +95,3 @@ committed files (C8). Then `SUMMARY.md`, merge into
 ## Open problems
 
 - R6/C6/C8 on real Windows (MSYS2 UCRT64): Henry.
-- R9 not measured yet.

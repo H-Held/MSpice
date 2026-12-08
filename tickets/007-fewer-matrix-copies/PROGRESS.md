@@ -103,7 +103,7 @@ beyond the instruction counts.
 | `cargo test --release --locked -p mspice-cli` | 14 passed, 0 failed |
 | `cargo test --release --locked -p mspice-core --lib linear_solver` | 6 passed (new) |
 | `cargo clippy -p mspice-core -p mspice-cli -p mspice-spice --all-targets --locked -- -D warnings` | pass, also `--target x86_64-pc-windows-gnu` for `mspice-core` |
-| `cargo clippy --workspace --all-targets --locked -- -D warnings` | fails on Base and branch: `manual_range_contains` in `crates/mspice-libformat/src/part/params.rs:308` (clippy 1.97, untouched file) |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` (local clippy 1.97) | Base fails: 4 `needless_range_loop` in `transient.rs` (lines 280, 387, 389, 1083). Branch fixes them (same float order). Branch still fails on `manual_range_contains` in `crates/mspice-libformat/src/part/params.rs:308`, untouched file |
 | `cargo fmt --all --check` | pass |
 
 The 1 failure is `all_golden_cases_match_cpp_engine`, the 4 known Linux cases

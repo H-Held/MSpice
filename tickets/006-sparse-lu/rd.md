@@ -1,10 +1,10 @@
 # 006 - Own sparse LU as default solver
 
-- Status: in-progress
+- Status: paused
 - Difficulty: expert (numerics, pivoting, fill-in, speed limits)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/006-sparse-lu
 - Merge into: dev

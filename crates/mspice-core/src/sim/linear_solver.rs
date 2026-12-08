@@ -68,17 +68,16 @@ impl PlanState {
     }
 
     /// Solve with iterative refinement against the exact pattern values, accepted when every
-    /// component is within about 1e-10 relative (four sweeps at most). `b` holds the solution
-    /// on success.
+    /// component is within about 1e-10 relative (four sweeps at most). `b` holds `rhs` on
+    /// entry and the solution on success.
     // The NaN-sensitive negation is intended: a NaN residual must count as not converged.
     #[allow(clippy::neg_cmp_op_on_partial_ord)]
-    fn solve(&mut self, b: &mut [f64]) -> bool {
+    fn solve(&mut self, rhs: &[f64], b: &mut [f64]) -> bool {
         let Some(plan) = &self.plan else { return false };
-        let rhs = b.to_vec();
         plan.solve(&self.vals, b);
         self.residual.resize(b.len(), 0.0);
         for _ in 0..4 {
-            self.residual.copy_from_slice(&rhs);
+            self.residual.copy_from_slice(rhs);
             let mut scale = 0.0_f64;
             for x in b.iter() {
                 scale = max_f(scale, x.abs());
@@ -114,7 +113,15 @@ impl PlanState {
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct LinearSolver {
-    original: Vec<f64>,
+    /// The factored matrix, sparse: ascending positions and their values. Every position not
+    /// listed holds `+0.0`. No second `n x n` copy per factorization; a dense rebuild has the
+    /// exact bits (`-0.0` included).
+    original_index: Vec<usize>,
+    original_value: Vec<f64>,
+    /// `original_*` describe the matrix of the last successful factorization.
+    has_original: bool,
+    /// Right-hand side kept for the plan retries in [`solve`](Self::solve).
+    rhs: Vec<f64>,
     lu: Vec<f64>,
     pivots: Vec<usize>,
     size: usize,
@@ -126,6 +133,11 @@ pub struct LinearSolver {
 /// result is the same as `iter().all(f64::is_finite)`.
 fn all_finite(v: &[f64]) -> bool {
     v.iter().fold(true, |ok, x| ok & x.is_finite())
+}
+
+/// Whether every entry `== 0.0`. A fold without early exit, so the loop vectorises.
+fn all_zero(v: &[f64]) -> bool {
+    v.iter().fold(true, |ok, &x| ok & (x == 0.0))
 }
 
 /// `std::max(a, b)` for non-NaN values.
@@ -160,6 +172,31 @@ impl LinearSolver {
         stamped: &[bool],
         backend: LinearBackend,
     ) -> Result<()> {
+        self.factor_impl(matrix, n, stamped, backend, None)
+    }
+
+    /// As [`factor`](Self::factor) for a matrix whose entries are `+0.0` everywhere except
+    /// at the ascending positions `nonzero`. Costs `O(nnz)` instead of an `n x n` scan for
+    /// the stored copy.
+    pub(crate) fn factor_sparse(
+        &mut self,
+        matrix: &[f64],
+        n: usize,
+        stamped: &[bool],
+        backend: LinearBackend,
+        nonzero: &[usize],
+    ) -> Result<()> {
+        self.factor_impl(matrix, n, stamped, backend, Some(nonzero))
+    }
+
+    fn factor_impl(
+        &mut self,
+        matrix: &[f64],
+        n: usize,
+        stamped: &[bool],
+        backend: LinearBackend,
+        nonzero: Option<&[usize]>,
+    ) -> Result<()> {
         if n == 0 || matrix.len() != n * n || stamped.len() != matrix.len() {
             return invalid("invalid MNA matrix dimensions");
         }
@@ -168,22 +205,23 @@ impl LinearSolver {
         }
         // Forget the old matrix first: a throwing factorization must never leave `matches`
         // true for a matrix whose LU was not completed.
-        self.original.clear();
+        self.has_original = false;
         self.size = 0;
         self.plan_active = false;
         if backend == LinearBackend::Plan {
             if self.plan_factor(matrix, n, stamped) {
                 self.plan_active = true;
-                self.original.clear();
-                self.original.extend_from_slice(matrix);
+                self.capture_original(matrix, nonzero);
+                self.has_original = true;
                 self.size = n;
                 return Ok(());
             }
             self.plan.fallbacks += 1;
         }
-        self.dense_factor(matrix, n)?;
-        self.original.clear();
-        self.original.extend_from_slice(matrix);
+        self.capture_original(matrix, nonzero);
+        self.restore_lu(n);
+        self.dense_factor(n)?;
+        self.has_original = true;
         self.size = n;
         Ok(())
     }
@@ -208,11 +246,47 @@ impl LinearSolver {
         self.factor(matrix, n, stamped, backend)
     }
 
-    /// Partial-pivot dense LU into `self.lu` and `self.pivots`.
-    fn dense_factor(&mut self, matrix: &[f64], n: usize) -> Result<()> {
-        // Reuse the buffer, as the C++ `lu_ = matrix` assignment does.
-        self.lu.clear();
-        self.lu.extend_from_slice(matrix);
+    /// Store `matrix` sparsely as the factored matrix: the positions `nonzero` if given
+    /// (every other entry is `+0.0`), else every entry whose bits are not `+0.0`.
+    fn capture_original(&mut self, matrix: &[f64], nonzero: Option<&[usize]>) {
+        self.original_index.clear();
+        self.original_value.clear();
+        if let Some(nonzero) = nonzero {
+            debug_assert!(nonzero.windows(2).all(|w| w[0] < w[1]));
+            self.original_index.extend_from_slice(nonzero);
+            self.original_value
+                .extend(nonzero.iter().map(|&i| matrix[i]));
+            return;
+        }
+        for (i, &v) in matrix.iter().enumerate() {
+            if v.to_bits() != 0 {
+                self.original_index.push(i);
+                self.original_value.push(v);
+            }
+        }
+    }
+
+    /// `lu` = the stored matrix, bit for bit (as the C++ `lu_ = matrix`).
+    fn restore_lu(&mut self, n: usize) {
+        if self.lu.len() == n * n {
+            // Write only entries that are not `+0.0` yet: an MNA LU is mostly empty, so most
+            // cache lines are only read.
+            for x in &mut self.lu {
+                if x.to_bits() != 0 {
+                    *x = 0.0;
+                }
+            }
+        } else {
+            self.lu.clear();
+            self.lu.resize(n * n, 0.0);
+        }
+        for (&i, &v) in self.original_index.iter().zip(&self.original_value) {
+            self.lu[i] = v;
+        }
+    }
+
+    /// Partial-pivot dense LU of `self.lu` in place, pivots into `self.pivots`.
+    fn dense_factor(&mut self, n: usize) -> Result<()> {
         self.pivots.clear();
         self.pivots.resize(n, 0);
         let lu = &mut self.lu;
@@ -293,29 +367,39 @@ impl LinearSolver {
     /// [`Error::InvalidArgument`] when the right-hand side has the wrong length,
     /// [`Error::Solver`] when the result is not finite.
     pub fn solve(&mut self, b: Vec<f64>) -> Result<Vec<f64>> {
+        let mut b = b;
+        self.solve_in_place(&mut b)?;
+        Ok(b)
+    }
+
+    /// As [`solve`](Self::solve), but `b` is overwritten with the solution: no allocation.
+    /// On error `b` holds no valid result.
+    pub(crate) fn solve_in_place(&mut self, b: &mut [f64]) -> Result<()> {
         if b.len() != self.size {
             return invalid("incorrect RHS size");
         }
-        let mut b = b;
         if self.plan_active {
-            let mut x = b.clone();
-            if self.plan.solve(&mut x) {
-                return Ok(x);
+            self.rhs.clear();
+            self.rhs.extend_from_slice(b);
+            if self.plan.solve(&self.rhs, b) {
+                return Ok(());
             }
             // Inaccurate plan factors: re-order once on this matrix, else go dense.
             if self.plan.build() && self.plan.refactor() {
-                x = b.clone();
-                if self.plan.solve(&mut x) {
-                    return Ok(x);
+                b.copy_from_slice(&self.rhs);
+                if self.plan.solve(&self.rhs, b) {
+                    return Ok(());
                 }
             }
+            b.copy_from_slice(&self.rhs);
             self.plan.fallbacks += 1;
             self.plan_active = false;
-            let matrix = std::mem::take(&mut self.original);
             let n = self.size;
             self.size = 0;
-            self.dense_factor(&matrix, n)?;
-            self.original = matrix;
+            self.has_original = false;
+            self.restore_lu(n);
+            self.dense_factor(n)?;
+            self.has_original = true;
             self.size = n;
         }
         let n = self.size;
@@ -328,24 +412,53 @@ impl LinearSolver {
                 b[r] -= self.lu[r * n + k] * b[k];
             }
         }
-        let mut x = vec![0.0_f64; n];
+        // Back substitution in place: x[c] for c > r is already in b[c].
         for r in (0..n).rev() {
-            let mut v = b[r];
-            for c in r + 1..n {
-                v -= self.lu[r * n + c] * x[c];
+            let row = &self.lu[r * n..(r + 1) * n];
+            let (head, tail) = b.split_at_mut(r + 1);
+            let mut v = head[r];
+            for (&l, &x) in row[r + 1..].iter().zip(tail.iter()) {
+                v -= l * x;
             }
-            x[r] = v / self.lu[r * n + r];
-            if !x[r].is_finite() {
+            b[r] = v / row[r];
+            if !b[r].is_finite() {
                 return Err(Error::Solver("non-finite MNA result".into()));
             }
         }
-        Ok(x)
+        Ok(())
     }
 
     /// Whether the current factors were computed for exactly this matrix.
     #[must_use]
     pub fn matches(&self, matrix: &[f64], n: usize) -> bool {
-        n == self.size && !self.original.is_empty() && matrix == self.original.as_slice()
+        if n != self.size || !self.has_original || matrix.len() != n * n {
+            return false;
+        }
+        // Same as `matrix == original` element by element: stored entries compare with `==`,
+        // all others must be zero (`-0.0 == 0.0`, NaN never matches).
+        let mut start = 0;
+        for (&i, &v) in self.original_index.iter().zip(&self.original_value) {
+            if !all_zero(&matrix[start..i]) || matrix[i] != v {
+                return false;
+            }
+            start = i + 1;
+        }
+        all_zero(&matrix[start..])
+    }
+
+    /// As [`matches`](Self::matches) for a matrix that is `+0.0` outside the ascending
+    /// positions `nonzero`: `O(nnz)` when they are the stored positions.
+    pub(crate) fn matches_sparse(&self, matrix: &[f64], n: usize, nonzero: &[usize]) -> bool {
+        if n != self.size || !self.has_original || matrix.len() != n * n {
+            return false;
+        }
+        if nonzero != self.original_index.as_slice() {
+            return self.matches(matrix, n);
+        }
+        nonzero
+            .iter()
+            .zip(&self.original_value)
+            .fold(true, |ok, (&i, &v)| ok & (matrix[i] == v))
     }
 
     /// Symbolic sparse analyses (always 0: KLU is not ported).
@@ -382,5 +495,172 @@ impl LinearSolver {
     #[must_use]
     pub fn plan_fallbacks(&self) -> u32 {
         self.plan.fallbacks
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// 4 x 4 MNA-like matrix with an empty entry, a `-0.0` entry and a row swap.
+    fn matrix() -> (Vec<f64>, Vec<bool>, Vec<usize>) {
+        #[rustfmt::skip]
+        let a: Vec<f64> = vec![
+            1e-3, 2.0, 0.0, -0.0,
+            3.0, 1.0, -1.0, 0.0,
+            0.0, -1.0, 4.0, 1.0,
+            0.0, 0.0, 1.0, 2.5,
+        ];
+        let stamped: Vec<bool> = a.iter().map(|v| v.to_bits() != 0).collect();
+        let nonzero = (0..a.len()).filter(|&i| stamped[i]).collect();
+        (a, stamped, nonzero)
+    }
+
+    fn bits(v: &[f64]) -> Vec<u64> {
+        v.iter().map(|x| x.to_bits()).collect()
+    }
+
+    const RHS: [f64; 4] = [1.0, -2.0, 0.5, 3.0];
+
+    fn dense_solution() -> Vec<f64> {
+        let (a, stamped, _) = matrix();
+        let mut s = LinearSolver::new();
+        s.factor(&a, 4, &stamped, LinearBackend::Dense).unwrap();
+        s.solve(RHS.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn solve_in_place_equals_solve() {
+        let (a, stamped, _) = matrix();
+        let mut s = LinearSolver::new();
+        s.factor(&a, 4, &stamped, LinearBackend::Dense).unwrap();
+        let mut b = RHS.to_vec();
+        s.solve_in_place(&mut b).unwrap();
+        assert_eq!(bits(&b), bits(&dense_solution()));
+    }
+
+    #[test]
+    fn factor_sparse_equals_factor() {
+        let (a, stamped, nonzero) = matrix();
+        let mut s = LinearSolver::new();
+        // A previous, denser LU must not leak into the next factorization.
+        s.factor(&[1.0; 16], 4, &[true; 16], LinearBackend::Dense)
+            .unwrap_err();
+        s.factor(
+            &[
+                2.0, 1.0, 0.5, 0.25, 1.0, 3.0, 1.0, 0.5, 0.5, 1.0, 4.0, 1.0, 0.25, 0.5, 1.0, 5.0,
+            ],
+            4,
+            &[true; 16],
+            LinearBackend::Dense,
+        )
+        .unwrap();
+        s.factor_sparse(&a, 4, &stamped, LinearBackend::Dense, &nonzero)
+            .unwrap();
+        assert_eq!(
+            bits(&s.solve(RHS.to_vec()).unwrap()),
+            bits(&dense_solution())
+        );
+        assert!(s.matches(&a, 4));
+        assert!(s.matches_sparse(&a, 4, &nonzero));
+    }
+
+    #[test]
+    fn matches_sparse_agrees_with_dense_compare() {
+        let (a, stamped, nonzero) = matrix();
+        let mut s = LinearSolver::new();
+        s.factor_sparse(&a, 4, &stamped, LinearBackend::Dense, &nonzero)
+            .unwrap();
+        // `-0.0 == 0.0`, as the dense slice compare of Base.
+        let mut signed = a.clone();
+        signed[3] = 0.0;
+        assert!(s.matches(&signed, 4));
+        assert!(s.matches_sparse(&signed, 4, &nonzero));
+        // Changed value at a stored position.
+        let mut changed = a.clone();
+        changed[5] = 1.5;
+        assert!(!s.matches(&changed, 4));
+        assert!(!s.matches_sparse(&changed, 4, &nonzero));
+        // New position (list grew): zero there still matches, a value does not.
+        let mut grown: Vec<usize> = nonzero.clone();
+        grown.push(2);
+        grown.sort_unstable();
+        assert!(s.matches_sparse(&a, 4, &grown));
+        let mut extra = a.clone();
+        extra[2] = 1.0;
+        assert!(!s.matches(&extra, 4));
+        assert!(!s.matches_sparse(&extra, 4, &grown));
+        // NaN never matches.
+        let mut nan = a.clone();
+        nan[0] = f64::NAN;
+        assert!(!s.matches_sparse(&nan, 4, &nonzero));
+        // Wrong size never matches.
+        assert!(!s.matches_sparse(&a[..9], 3, &nonzero));
+    }
+
+    #[test]
+    fn plan_failure_in_solve_falls_back_to_dense_bits() {
+        let (a, stamped, nonzero) = matrix();
+        let mut s = LinearSolver::new();
+        s.factor_sparse(&a, 4, &stamped, LinearBackend::Plan, &nonzero)
+            .unwrap();
+        assert!(s.using_plan());
+        let fallbacks = s.plan_fallbacks();
+        // Inaccurate plan: refinement cannot converge and a rebuild fails (non-finite values).
+        s.plan.gathered.iter_mut().for_each(|v| *v = f64::NAN);
+        let x = s.solve(RHS.to_vec()).unwrap();
+        assert_eq!(bits(&x), bits(&dense_solution()));
+        assert!(!s.using_plan());
+        assert_eq!(s.plan_fallbacks(), fallbacks + 1);
+        assert!(s.matches_sparse(&a, 4, &nonzero));
+    }
+
+    #[test]
+    fn failing_sparse_factor_reports_and_does_not_match() {
+        let singular = vec![1.0, 1.0, 1.0, 1.0];
+        let all = [0, 1, 2, 3];
+        let mut s = LinearSolver::new();
+        s.factor_sparse(
+            &[2.0, 0.0, 0.0, 2.0],
+            2,
+            &[true; 4],
+            LinearBackend::Dense,
+            &[0, 3],
+        )
+        .unwrap();
+        let err = s
+            .factor_sparse(&singular, 2, &[true; 4], LinearBackend::Dense, &all)
+            .unwrap_err();
+        assert_eq!(err.message(), "MNA singular or ill-conditioned matrix");
+        assert!(!s.matches_sparse(&singular, 2, &all));
+        assert!(!s.matches_sparse(&[2.0, 0.0, 0.0, 2.0], 2, &[0, 3]));
+        let mut b = vec![1.0, 2.0];
+        let err = s.solve_in_place(&mut b).unwrap_err();
+        assert_eq!(err.message(), "incorrect RHS size");
+        assert_eq!(b, vec![1.0, 2.0]);
+        let err = s
+            .factor_sparse(
+                &[1.0, f64::NAN, 0.0, 1.0],
+                2,
+                &[true; 4],
+                LinearBackend::Dense,
+                &all,
+            )
+            .unwrap_err();
+        assert_eq!(err.message(), "MNA has NaN or infinite coefficients");
+    }
+
+    #[test]
+    fn wrong_rhs_size_in_place_is_rejected() {
+        let (a, stamped, nonzero) = matrix();
+        let mut s = LinearSolver::new();
+        s.factor_sparse(&a, 4, &stamped, LinearBackend::Dense, &nonzero)
+            .unwrap();
+        let mut b = vec![1.0; 3];
+        let err = s.solve_in_place(&mut b).unwrap_err();
+        assert_eq!(err.message(), "incorrect RHS size");
+        assert_eq!(b, vec![1.0; 3]);
+        assert!(s.matches(&a, 4));
     }
 }

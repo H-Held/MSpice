@@ -22,6 +22,7 @@ use mspice_core::sim::linear_solver::LinearBackend;
 // the own sparse LU for large sparse matrices. `sparse_lu_matches_dense_on_golden_circuits`
 // checks the default backend against dense LU.
 
+use std::cell::Cell;
 use std::fs;
 use std::path::PathBuf;
 
@@ -67,8 +68,20 @@ fn dc(v: f64) -> Waveform {
     }
 }
 
+thread_local! {
+    /// Backend for all cases of this thread instead of the pinned one (R4b test only).
+    static BACKEND: Cell<Option<LinearBackend>> = const { Cell::new(None) };
+}
+
 fn run(c: &Circuit, s: &Settings) -> SimResult {
-    c.run(s).expect("golden case must run")
+    match BACKEND.with(Cell::get) {
+        Some(backend) => c.run(&Settings {
+            linear_backend: backend,
+            ..s.clone()
+        }),
+        None => c.run(s),
+    }
+    .expect("golden case must run")
 }
 
 // ---- sim_test.cpp ----------------------------------------------------------------------------
@@ -1313,4 +1326,59 @@ fn golden_case_list_matches_generator_files() {
         .collect();
     expected.sort();
     assert_eq!(files, expected);
+}
+
+/// MSpice#006 R4b: every golden circuit with the default backend (own sparse LU where `Auto`
+/// picks it) against dense LU. Counts equal; every value within relative 1e-6 or absolute
+/// 1e-12.
+#[test]
+fn sparse_lu_matches_dense_on_golden_circuits() {
+    let mut failures = Vec::new();
+    let mut sparse_cases = 0;
+    for name in CASES {
+        let dense = case(name).unwrap_or_else(|| panic!("unknown case {name}"));
+        BACKEND.with(|b| b.set(Some(LinearBackend::default())));
+        let auto = case(name);
+        BACKEND.with(|b| b.set(None));
+        let auto = auto.unwrap_or_else(|| panic!("unknown case {name}"));
+        if auto.backend == "sparse-LU" {
+            sparse_cases += 1;
+        }
+        let counts = [
+            ("samples", dense.samples.len(), auto.samples.len()),
+            ("accepted", dense.accepted as usize, auto.accepted as usize),
+            ("rejected", dense.rejected as usize, auto.rejected as usize),
+            (
+                "newton_iterations",
+                dense.newton_iterations as usize,
+                auto.newton_iterations as usize,
+            ),
+            (
+                "matrix_reuses",
+                dense.matrix_reuses as usize,
+                auto.matrix_reuses as usize,
+            ),
+        ];
+        if let Some((key, d, a)) = counts.iter().find(|(_, d, a)| d != a) {
+            failures.push(format!("{name}: {key} sparse {a}, dense {d}"));
+            continue;
+        }
+        'samples: for (i, (sd, sa)) in dense.samples.iter().zip(&auto.samples).enumerate() {
+            for (k, (&d, &a)) in flatten(sd).iter().zip(&flatten(sa)).enumerate() {
+                let abs = (a - d).abs();
+                if !(abs <= 1e-12 || abs <= 1e-6 * d.abs()) {
+                    failures.push(format!(
+                        "{name}: sample {i} value {k} sparse {a:e}, dense {d:e} (abs {abs:e})"
+                    ));
+                    break 'samples;
+                }
+            }
+        }
+    }
+    println!(
+        "sparse vs dense: {} circuits, {sparse_cases} with sparse-LU",
+        CASES.len()
+    );
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(sparse_cases > 0, "no golden circuit uses sparse-LU");
 }

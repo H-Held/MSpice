@@ -16,6 +16,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   and density `<= 0.2` (`LinearBackend::Auto`), dense LU otherwise and as
   fallback; `Klu` always uses it. 40 to 68 % fewer instructions for larger
   circuits (MSpice#006). (Y)
+- Engine and SPICE expressions compute `exp`, `ln`, `ln_1p`, `powf`, `powi`,
+  `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`, `cbrt` with `mspice-math`:
+  same result bits on Windows and Linux. Results can differ from before in
+  the last bits. New golden data from the C++ engine (`759ab38`) with the same
+  maths; the golden test passes all 73 cases on Linux again and the Linux list
+  of MSpice#044 is removed. `clippy.toml` forbids the `std` functions
+  (MSpice#009, TC-009-1, TC-009-2). (Y)
 
 ### Fixed
 
@@ -35,8 +42,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 - New crate `mspice-math`: `exp`, `ln`, `ln_1p`, `powf`, `sin`, `cos`,
   `atan`, `tanh`, `sinh`, `cosh`, `cbrt` with the same result bits on every
-  system and CPU (no FMA, no runtime path). Not used by the engine yet
-  (MSpice#009). (Y)
+  system and CPU (no FMA, no runtime path). Used by the engine since
+  MSpice#009. (Y)
 - Co-simulation protocol draft (version 0) in `docs/protocol/DRAFT.md`:
   transport, framing, handshake, time model, 13 messages, error codes. Draft
   only, may still change. (Z)

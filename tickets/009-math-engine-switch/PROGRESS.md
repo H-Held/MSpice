@@ -1,0 +1,94 @@
+# 009 - Progress
+
+Updated: 2026-12-08 (UTC evening)
+
+## State
+
+R1 to R5, R7 (Linux), R8, R10 done on the branch. Golden data new from the
+C++ engine with `mspice-math`, byte-identical on Debian 12, Arch and MinGW
+under Wine. Open: R6 on real Windows (MSYS2 UCRT64, Henry), R7 on Windows
+(CI), R9 (callgrind).
+
+## Next step
+
+C14/C15 callgrind (Base `dev` vs branch, 5 cases). Then Henry: generator on
+MSYS2 UCRT64 (commands in `engine-golden/README.md`), compare with the
+committed files (C8). Then `SUMMARY.md`, merge into
+`ticket/005-math-library`, 005 into `dev`.
+
+## Design
+
+- R1/R3: calls rewritten to `mspice_math::<fn>(x)`; `clippy.toml`
+  `disallowed-methods` for the 11 functions plus `powi`. Tests and test
+  modules that need `std` for reference values allow it locally with a
+  comment.
+- R2: `powi` moved to `mspice-math` (binary powering, `1/product` for
+  `n < 0`). Reason: `f64::powi` on Windows GNU (libgcc `__powidf2`) gave hash
+  `0x69d17dc2117d31e2` under Wine, Linux `0xfae5b658876e013a`.
+  `tests/powi_bits.rs`: hashes over 200000 results, powers of two exact for
+  `|n| <= 1023`.
+- R4: `engine-golden/gen/mathlib` (own workspace, `staticlib`, C ABI
+  `mspice_math_<name>`); `gen/math_override.cpp` defines `exp`, `log`,
+  `log1p`, `pow`, `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`, `cbrt`
+  (link-time override of libm/UCRT); `-fno-builtin-<name>` in
+  `gen/CMakeLists.txt`. Also linked into the C++ `mspice` for the CLI
+  goldens. Engine sources of `759ab38` unchanged.
+- R5: `golden_gen` first runs a routing probe (overrides return a marker
+  value while `mspice_math_route_probe` is set), then 1000 inputs per
+  function (splitmix64, mix of engine range, small, raw bits, tiny) against
+  `mspice_math_<name>`; writes `engine-golden/maths_check.csv`.
+  `crates/mspice-math/tests/maths_check.rs` recomputes all 11000 lines.
+  Probe needed: glibc uses the same ARM routines for `exp`, `log`, `pow`;
+  they differ from `mspice-math` in only 0.6, 0.005, 0.7 of 1000 random
+  inputs, so the bit list alone does not show a missing routing on Linux.
+
+## Eval checks
+
+| # | Result |
+|---|---|
+| C1 | pass (local clippy 1.97 with `-A clippy::needless_range_loop -A clippy::manual_range_contains`, old dev findings; CI 1.100) |
+| C2 | pass: `error: use of a disallowed method f64::exp`, note `use mspice-math, see MSpice#009`, exit 101 |
+| C3 | pass: hits only in comments, `DoubleDouble`/`LongDouble` methods, and test modules with `#![allow(clippy::disallowed_methods)] // MSpice#009 R3: ...` |
+| C4 | Linux pass (hash test); Windows: CI |
+| C5 | pass: `powi` result for `n = -3` times `1 + eps`: `2^-3` and hash assertion fail |
+| C6 | Linux pass (Debian 12 and Arch): exit 0, check file equal to `mspice-math` (Rust test 3 passed); Windows: MinGW under Wine pass, real MSYS2: Henry |
+| C7 | pass: `pow` override removed: exit 1, `maths mismatch: pow 0.5 3fe6a09e667f3bcd cff10f210fb7cb3c (not routed)`, no case file; same for each of the 11 functions |
+| C8 | Debian 12 = Arch = Wine: `cases/`, `maths_check.csv`, `cli/` identical (except `cli/basic.stderr` path separator, TC-001-1, Windows text kept); real Windows: Henry |
+| C10 | Linux pass: golden 73/73, max relative error 0; CLI golden pass; Windows: CI |
+| C11 | pass as whole: Rust engine with `std` maths (`a4c05ef`) against new data: 71/73, `solver_bjt_no_charge_params` and `solver_bjt_params_inverter` rel 4.73e-9. Single functions (`exp`, `sin`, `tanh`, `ln_1p`) back to `std` stay below 1e-9 on Linux (glibc `exp` is the same routine; 1 ulp does not grow over 1e-9); under Wine `exp` also equal (Wine CRT = musl) |
+| C12 | pass: `golden.rs` equal to the state before MSpice#044 apart from the TC-009-1 `formula_ma` and the TC-009-2 comment; limit 1e-9 |
+
+## Decisions and assumptions
+
+- 2026-12-08: `powi` into `mspice-math` (R2 second way), see Design.
+- 2026-12-08: routing probe added to R5 (see Design); the check file stays as
+  R5 says.
+- 2026-12-08: golden data committed on the branch after Linux and Wine runs,
+  so Henry can compare his MSYS2 output with them; merge waits for his run
+  (R6).
+- 2026-12-08: CLI goldens unchanged: the routed C++ `mspice` gives the same
+  files; `basic.stderr` keeps the Windows path separator (TC-001-1).
+
+## Rejected approaches
+
+- Bit list alone as proof of routing (see Design).
+- Wine as proof for Windows: Wine CRT maths is musl (`exp`, `pow` equal to
+  glibc and `mspice-math`).
+
+## Tests
+
+| Command | Result |
+|---|---|
+| `cargo test --workspace --release --locked` (Linux) | 666 passed, 0 failed |
+| `cargo test --release --locked -p mspice-core --test golden` | 73/73 cases match, max relative error 0 |
+| `cargo test --release -p mspice-math --test maths_check` | 3 passed |
+
+## Test changes
+
+- TC-009-1: `formula_ma` and `Scalar` test use `mspice_math` (commit `9c0fd82`).
+- TC-009-2: new golden data, Linux list of TC-044-1 removed.
+
+## Open problems
+
+- R6/C6/C8 on real Windows (MSYS2 UCRT64): Henry.
+- R9 not measured yet.

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+# Copyright 2026 The MSpice Authors
+# C ABI static library of mspice-math for the golden generator (MSpice#009 R4).
+# Own workspace: only the generator build uses it, not the product.
+[package]
+name = "mspice-math-capi"
+version = "0.0.0"
+edition = "2021"
+license = "LicenseRef-Apache-2.0-with-Commons-Clause"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+mspice-math = { path = "../../../crates/mspice-math" }
+
+[profile.release]
+panic = "abort"
+
+[workspace]

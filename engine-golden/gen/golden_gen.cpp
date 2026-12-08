@@ -9,11 +9,17 @@
 //                     so the doubles round-trip exactly.
 //   <name>.stats.csv  key,value lines: step and iteration counts and solver statistics of
 //                     Result. A failing run is recorded as error,<message> instead.
+// Before the cases (MSpice#009 R5) it writes <output-dir>/../maths_check.csv: 1000 inputs per
+// maths function and the result of the routed C function (`std::exp` ...), which must equal
+// mspice-math (`mspice_math_exp` ...) bit for bit. On a mismatch it prints
+// `maths mismatch: <function> <input> <cpp bits> <rust bits>`, exits 1 and writes no case.
 // Usage: golden_gen <output-dir> [case-name-filter]
 #include <mspice/sim/circuit.hpp>
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <exception>
 #include <functional>
 #include <iostream>
@@ -23,6 +29,145 @@
 #include <vector>
 
 using namespace mspice::sim;
+
+extern "C" {
+double mspice_math_exp(double);
+double mspice_math_log(double);
+double mspice_math_log1p(double);
+double mspice_math_pow(double, double);
+double mspice_math_sin(double);
+double mspice_math_cos(double);
+double mspice_math_atan(double);
+double mspice_math_tanh(double);
+double mspice_math_sinh(double);
+double mspice_math_cosh(double);
+double mspice_math_cbrt(double);
+extern int mspice_math_route_probe;
+extern const double mspice_math_probe_value;
+}
+
+namespace {
+
+/** @brief Fixed pseudo random numbers (splitmix64) for the maths check. */
+struct CheckRng {
+    std::uint64_t s;
+    std::uint64_t next() {
+        s += 0x9e3779b97f4a7c15ULL;
+        std::uint64_t z = s;
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+        return z ^ (z >> 31);
+    }
+    double unit() { return static_cast<double>(next() >> 11) / 9007199254740992.0; }
+    /** Mix of engine-like, small, extreme and raw bit pattern inputs. */
+    double input(double lo, double hi) {
+        switch (next() % 4) {
+        case 0: return lo + (hi - lo) * unit();
+        case 1: return (lo + (hi - lo) * unit()) * 1e-3;
+        case 2: {
+            const std::uint64_t b = next();
+            double d;
+            std::memcpy(&d, &b, sizeof d);
+            return d;
+        }
+        default: return (2.0 * unit() - 1.0) * 1e-12;
+        }
+    }
+};
+
+std::uint64_t bits_of(double d) {
+    if (d != d)
+        return 0x7ff8000000000000ULL; // every NaN counts as one value
+    std::uint64_t b;
+    std::memcpy(&b, &d, sizeof b);
+    return b;
+}
+
+/** @brief R5: routed C maths against mspice-math, 1000 inputs per function. */
+bool write_maths_check(const std::string &path) {
+    using F1 = double (*)(double);
+    struct One {
+        const char *name;
+        F1 cpp, rust;
+        double lo, hi;
+    };
+    // Lambdas call the routed functions through std:: as the engine does.
+    const One ones[] = {
+        {"exp", [](double x) { return std::exp(x); }, mspice_math_exp, -750.0, 750.0},
+        {"log", [](double x) { return std::log(x); }, mspice_math_log, 0.0, 1e6},
+        {"log1p", [](double x) { return std::log1p(x); }, mspice_math_log1p, -1.0, 1e3},
+        {"sin", [](double x) { return std::sin(x); }, mspice_math_sin, -1e3, 1e3},
+        {"cos", [](double x) { return std::cos(x); }, mspice_math_cos, -1e3, 1e3},
+        {"atan", [](double x) { return std::atan(x); }, mspice_math_atan, -1e3, 1e3},
+        {"tanh", [](double x) { return std::tanh(x); }, mspice_math_tanh, -20.0, 20.0},
+        {"sinh", [](double x) { return std::sinh(x); }, mspice_math_sinh, -720.0, 720.0},
+        {"cosh", [](double x) { return std::cosh(x); }, mspice_math_cosh, -720.0, 720.0},
+        {"cbrt", [](double x) { return std::cbrt(x); }, mspice_math_cbrt, -1e6, 1e6},
+    };
+    // Routing probe: a std:: function that is not routed returns its own result here.
+    {
+        volatile double a = 0.5;
+        mspice_math_route_probe = 1;
+        const double got[] = {std::exp(a), std::log(a),  std::log1p(a), std::sin(a),
+                              std::cos(a), std::atan(a), std::tanh(a),  std::sinh(a),
+                              std::cosh(a), std::cbrt(a), std::pow(a, a)};
+        mspice_math_route_probe = 0;
+        const char *names[] = {"exp",  "log",  "log1p", "sin",  "cos", "atan",
+                               "tanh", "sinh", "cosh",  "cbrt", "pow"};
+        const std::uint64_t want = bits_of(mspice_math_probe_value);
+        for (int i = 0; i < 11; ++i) {
+            if (bits_of(got[i]) != want) {
+                std::fprintf(stderr, "maths mismatch: %s 0.5 %016llx %016llx (not routed)\n",
+                             names[i], static_cast<unsigned long long>(bits_of(got[i])),
+                             static_cast<unsigned long long>(want));
+                return false;
+            }
+        }
+    }
+    std::string out = "function,x,y,result\n";
+    char line[128];
+    CheckRng rng{0x5eed0009ULL};
+    auto mismatch = [](const char *f, double x, std::uint64_t c, std::uint64_t r) {
+        std::fprintf(stderr, "maths mismatch: %s %.17g %016llx %016llx\n", f, x,
+                     static_cast<unsigned long long>(c), static_cast<unsigned long long>(r));
+    };
+    for (const auto &o : ones) {
+        for (int i = 0; i < 1000; ++i) {
+            const double x = rng.input(o.lo, o.hi);
+            const std::uint64_t c = bits_of(o.cpp(x)), r = bits_of(o.rust(x));
+            if (c != r) {
+                mismatch(o.name, x, c, r);
+                return false;
+            }
+            std::snprintf(line, sizeof line, "%s,%016llx,,%016llx\n", o.name,
+                          static_cast<unsigned long long>(bits_of(x)),
+                          static_cast<unsigned long long>(c));
+            out += line;
+        }
+    }
+    for (int i = 0; i < 1000; ++i) {
+        const double x = rng.input(0.0, 1e3), y = rng.input(-8.0, 8.0);
+        const std::uint64_t c = bits_of(std::pow(x, y)), r = bits_of(mspice_math_pow(x, y));
+        if (c != r) {
+            mismatch("pow", x, c, r);
+            return false;
+        }
+        std::snprintf(line, sizeof line, "pow,%016llx,%016llx,%016llx\n",
+                      static_cast<unsigned long long>(bits_of(x)),
+                      static_cast<unsigned long long>(bits_of(y)), static_cast<unsigned long long>(c));
+        out += line;
+    }
+    FILE *f = std::fopen(path.c_str(), "wb");
+    if (!f) {
+        std::fprintf(stderr, "cannot write %s\n", path.c_str());
+        return false;
+    }
+    std::fwrite(out.data(), 1, out.size(), f);
+    std::fclose(f);
+    return true;
+}
+
+} // namespace
 
 namespace {
 
@@ -812,6 +957,8 @@ int main(int argc, char **argv) {
     }
     const std::string dir = argv[1];
     const std::string filter = argc > 2 ? argv[2] : "";
+    if (!write_maths_check(dir + "/../maths_check.csv"))
+        return 1;
     int failures = 0, written = 0;
     for (const auto &c : cases()) {
         if (!filter.empty() && c.name.find(filter) == std::string::npos)

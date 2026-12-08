@@ -6,10 +6,10 @@ counts.
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
 |---|---|---|---|---|---|---|
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
-| 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | ready | expert | - | dev | none |
+| 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | blocked | expert | - | dev | none |
 | 006 | [Own sparse LU as default solver](006-sparse-lu/rd.md) | in-progress | expert | DennisPockrandt | dev | none |
 | 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | blocked | expert | - | dev | 006: own sparse LU on `dev` |
-| 009 | [Engine uses own maths library, new golden data from C++ with the same maths](009-math-engine-switch/rd.md) | blocked | expert | - | ticket/005-math-library | 005 |
+| 009 | [Engine uses own maths library, new golden data from C++ with the same maths](009-math-engine-switch/rd.md) | ready | expert | - | ticket/005-math-library | 005 |
 | 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | ready | expert | - | dev | none |
 | 011 | [Loads, state machines and noise sources in the engine](011-loads-state-machines-noise/rd.md) | blocked | expert | - | dev | 010 |
 | 012 | [Stimulus modes for driving quantities and measurement files](012-stimulus-modes-measurements/rd.md) | blocked | hard | - | dev | 011 |
@@ -46,24 +46,33 @@ counts.
 | 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
 | 044 | [Golden test on Linux: strict list of the 4 known deviations until MSpice#009](044-golden-linux-expected/rd.md) | blocked | easy | - | dev | none |
 | 045 | [Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats](045-trace-log/rd.md) | ready | medium | - | dev | none |
+| 046 | [Current flow on the board as vector field, interactive viewer](046-current-field-viewer/rd.md) | blocked | hard | - | dev | 036 |
+| 047 | [EMC: high-frequency return current paths and near field in the viewer (draft)](047-hf-return-current-emc/rd.md) | draft | expert | - | dev | 046, INT-04 ticket |
 
 ## Can start now
 
+- 009: 005 meets R1 to R7 on `ticket/005-math-library` (2026-12-08). Base and
+  `Merge into` are that branch.
 - **007 first, then 006** (Henry, 2026-12-03): both change `linear_solver.rs`.
   Merge 007 early, then start or rebase 006 on it.
   007 merged 2026-12-08.
   006 is paused: code done on `ticket/006-sparse-lu`, can merge now (007 on
   `dev`): merge `dev`, measure again.
-  005 ready: decision 2026-12-08-005 closed (1.70 for every function);
-  Windows checks C1 to C6 pass (2026-12-08); merges with 009.
+  005 done on `ticket/005-math-library` (`cd8b1bd`, limit 1.70, C1 to C17
+  pass); waits for 009 to merge together.
 - 005: one of the first (Henry, 2026-12-01). Option C: does not merge alone,
   merges together with 009 (see 009 `rd.md`).
+- **005 and 009 earlier where possible** (Henry, 2026-12-08): they remove the
+  Linux golden list of 044 and make Linux and Windows equal. Suggestion: right
+  after 007/006, before new feature tickets.
 - 003
 - 010: library parts in the engine. Start of the part chain 011 to 017.
 - 018: pattern detection. Start of 019 and the cache chain.
 - 020: version info. Needed by 021, eda#006, studio#007.
 - 029: stepwise engine. Start of 030 and 031.
 - 032: layout analysis core (CLI on the board file). Start of 033 to 036, 040, 042.
+  Board physics early (Henry, 2026-12-08): 032 -> 036 -> 046 (current field
+  viewer) -> 037 (thermal, same viewer). 047 (HF/EMC) later, needs PEEC (INT-04).
 - 041: timing tolerance per protocol. Used later by SIL-01.
 - 044 first (easy): makes Linux CI green again.
 - 045 early (Henry, 2026-12-08): trace of tool calls; 021 needs it.
@@ -74,7 +83,7 @@ counts.
 - 044: code done on `ticket/044-golden-linux-expected`. BJT cases are above
   their ceiling 6e-9 (largest error 3.392e-6); waits for decision 2026-12-08-044.
 - 008: needs own sparse LU of 006 on `dev`.
-- 009: needs 005 (`mspice-math` meets R1 to R7) on `ticket/005-math-library`.
+- 005: done on its branch; merges into `dev` together with 009 (option C).
 - 011: needs 010. 012: needs 011. 013: needs 012.
 - 014, 015, 016: need 011 and 012. 017: needs 014 and 016.
 - 019: needs 018.
@@ -85,6 +94,7 @@ counts.
 - 033, 035, 036: need 032. 034: needs 033. 037: needs 036. 038: needs 011.
   039: needs 037 and 038. 042: needs 021 and 032.
 - 040: draft (late, Henry 2026-12-08). Open points in its `rd.md`.
+- 046: needs 036. 047: draft; needs 046 and a ticket for INT-04 (PEEC).
 - 030: needs 029. 031: needs 029, 030, 018 and 019. 031 may end deferred by its
   own hit-rate measurement (R1).
 
@@ -97,8 +107,7 @@ None.
 
 ## Open decisions
 
-- [2026-12-08-044](../decisions/open/2026-12-08-044-bjt-ceiling.md):
-  ceiling of the two BJT cases in the Linux golden list.
+None.
 
 ## Test changes
 

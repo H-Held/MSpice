@@ -1,6 +1,6 @@
 # 005 - Own maths library, same bits and equally fast on Windows and Linux
 
-- Status: ready
+- Status: blocked
 - Difficulty: expert (numerics, bit equality on every CPU, speed limits)
 - Task: none
 - Requested by: Henry

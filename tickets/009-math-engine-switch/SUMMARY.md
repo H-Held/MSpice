@@ -1,19 +1,16 @@
-# 009 - Progress
+# 009 - Summary
 
-Updated: 2026-12-08 (UTC evening)
-
-## State
-
-R1 to R5, R7 (Linux), R8, R10 done on the branch. Golden data new from the
-C++ engine with `mspice-math`, byte-identical on Debian 12, Arch and MinGW
-under Wine. R9 done (all cases faster than Base). R7 on Windows green in CI. R6 done
-on real Windows (MSYS2 UCRT64, Henry, 2026-12-08): all files byte-identical, after
-adding `dbghelp synchronization` to the Windows link libraries of `gen/`.
-
-## Next step
-
-Dennis: `SUMMARY.md`, merge into
-`ticket/005-math-library`, 005 into `dev`.
+- Result: done. The Rust engine and SPICE expressions compute `exp`, `ln`,
+  `ln_1p`, `powf`, `powi`, `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`,
+  `cbrt` with `mspice-math`; `clippy.toml` forbids the `std` functions. New
+  golden data from the C++ engine `759ab38` with the same maths (link-time
+  routing in `engine-golden/gen/`), byte-identical on Debian 12, Arch, MinGW
+  under Wine and MSYS2 UCRT64 (Henry). Golden test 73/73 at 1e-9 on Linux and
+  Windows; Linux list of MSpice#044 removed.
+- Merged into: `ticket/005-math-library` (goes to `dev` with 005)
+- Version impact: Y
+- Last complete progress: `PROGRESS.md` on the ticket branch (`916cc99`),
+  replaced by this summary.
 
 ## Design
 
@@ -41,6 +38,18 @@ Dennis: `SUMMARY.md`, merge into
   they differ from `mspice-math` in only 0.6, 0.005, 0.7 of 1000 random
   inputs, so the bit list alone does not show a missing routing on Linux.
 
+## Decisions
+
+| When | What | Why |
+|---|---|---|
+| 2026-12-08 | `powi` into `mspice-math` (R2 second way) | `f64::powi` on Windows GNU (libgcc `__powidf2`) gave other bits (hash `0x69d17dc2117d31e2` vs `0xfae5b658876e013a`) |
+| 2026-12-08 | Routing probe in `golden_gen` in addition to the R5 check file | glibc and the Wine CRT use the same ARM routines for `exp`, `log`, `pow` as `mspice-math`; the bit list alone did not show a missing routing (C7) |
+| 2026-12-08 | Golden data committed on the branch before the Windows run; merge waited for R6 | Henry needed the files to compare |
+| 2026-12-08 | CLI goldens unchanged; `cli/basic.stderr` keeps the Windows path separator | routed C++ `mspice` gives the same files; TC-001-1 |
+| 2026-12-08 | Henry (R6): `dbghelp synchronization` added to the Windows link libraries of `gen/` | MSYS2 link failed on `WaitOnAddress` / `WakeByAddress*` from Rust `std`; Wine did not show it |
+| 2026-12-08 | C11 read as a whole (engine with all `std` maths) | one function back to `std` stays below 1e-9 on Linux |
+| 2026-12-08 | C15 with 10^4 instead of 10^6 calls per step | 10^6 runs for hours under callgrind; 10^4 already gives 1.8 to 34 times |
+
 ## Eval checks
 
 | # | Result |
@@ -61,24 +70,24 @@ Dennis: `SUMMARY.md`, merge into
 | C14 | pass: callgrind, Base `dev` `49e17f5`, branch `5fb4ad7`, Docker `rust:1.100-slim-bookworm`: rc_ladder_10 0.989, rc_ladder_100 0.993, diode_chain_20 0.981, mos_bank_4 0.994, mos_bank_32 0.996; output checksums equal. Callgrind counts are deterministic, so one run each (median = value) |
 | C15 | pass: copy with 10^4 `mspice_math::exp` per accepted step (10^6 would run for hours under callgrind): 34.1, 4.72, 5.09, 5.19, 1.83 |
 
-## Decisions and assumptions
+## Tests
 
-- 2026-12-08: `powi` into `mspice-math` (R2 second way), see Design.
-- 2026-12-08: routing probe added to R5 (see Design); the check file stays as
-  R5 says.
-- 2026-12-08: golden data committed on the branch after Linux and Wine runs,
-  so Henry can compare his MSYS2 output with them; merge waits for his run
-  (R6).
-- 2026-12-08 (Henry, R6): first MSYS2 UCRT64 run failed at link time
-  (`undefined reference to WaitOnAddress`, `WakeByAddressSingle`,
-  `WakeByAddressAll` from Rust `std`). `cargo rustc -- --print
-  native-static-libs` names `-lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp
-  -lsynchronization`; `dbghelp` and `synchronization` added to
-  `MSPICE_MATH_NATIVE` (WIN32) in `gen/CMakeLists.txt`. Wine did not show it.
-  Then all goldens byte-identical. Toolchain: `g++` 16.2.0 (Rev6, MSYS2),
-  `cmake` 4.4.4, `ninja` 1.13.2, `cargo`/`rustc` 1.100.0.
-- 2026-12-08: CLI goldens unchanged: the routed C++ `mspice` gives the same
-  files; `basic.stderr` keeps the Windows path separator (TC-001-1).
+| Command | Result (summary line) |
+|---|---|
+| `cargo test --workspace --release --locked --no-fail-fast` (Linux, `916cc99`) | 666 passed, 0 failed, 4 ignored |
+| `cargo test --release --locked -p mspice-core --test golden` (Linux, `916cc99`) | `golden: 73/73 cases match, max relative error 0e0`; 3 passed |
+| `cargo fmt --all --check`; clippy workspace `--all-targets -D warnings` (local 1.97 with the 2 old allows) | pass |
+| CI run 48083947624 (`085f2ef`) | all jobs success: ubuntu-latest, windows-latest (golden, CLI golden, `maths_check`, `powi_bits`), cargo deny |
+| `golden_gen` MinGW cross build with `916cc99` CMake, under Wine | `written 73 cases`, `cases/` and `maths_check.csv` identical |
+| `golden_gen` MSYS2 UCRT64 (Henry, `916cc99`) | `written 73 cases, 0 with exception`; `git status --short engine-golden` empty |
+
+## Test changes
+
+- TC-009-1: `formula_ma` in `golden.rs` and the `Scalar` test in `dual.rs`
+  use `mspice_math` (commit `9c0fd82`).
+- TC-009-2: new golden data, Linux list of TC-044-1 removed (commit
+  `5fb4ad7`). Comment at `all_golden_cases_match_cpp_engine`.
+- Both in `docs/TEST_CHANGES.md` and the board.
 
 ## Rejected approaches
 
@@ -86,19 +95,17 @@ Dennis: `SUMMARY.md`, merge into
 - Wine as proof for Windows: Wine CRT maths is musl (`exp`, `pow` equal to
   glibc and `mspice-math`).
 
-## Tests
+## Needed text for protected `AGENTS.md` (Henry's order needed)
 
-| Command | Result |
-|---|---|
-| `cargo test --workspace --release --locked` (Linux) | 666 passed, 0 failed |
-| `cargo test --release --locked -p mspice-core --test golden` | 73/73 cases match, max relative error 0 |
-| `cargo test --release -p mspice-math --test maths_check` | 3 passed |
+- Crate table: new row
+  `| \`mspice-math\` | own f64 maths (exp, ln, pow, sin, ...), same bits on every system |`.
+- Paragraph on the golden data, replace "It was made on Windows (UCRT); 4
+  cases differ on Linux, also with the C++ engine ([decision](...))." with:
+  "Since MSpice#009 it is made by the C++ engine with `mspice-math` (same
+  maths as the Rust engine); all cases pass on Windows and Linux."
 
-## Test changes
+## Not verified, open points
 
-- TC-009-1: `formula_ma` and `Scalar` test use `mspice_math` (commit `9c0fd82`).
-- TC-009-2: new golden data, Linux list of TC-044-1 removed.
-
-## Open problems
-
-- None. R6/C6/C8 closed on real Windows (see Decisions).
+- macOS, ARM, MSVC: out of scope.
+- Idea from decision 2026-12-08-044 (absolute floor per signal on steep
+  edges): not needed any more, not decided.

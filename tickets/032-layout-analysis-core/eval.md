@@ -20,6 +20,8 @@ hand once in `tests/fixtures/README.md`.
 | C8 | R5 | negative | temporary copy: write floats without fixed format | C7 test fails (shows the test catches unstable output) |
 | C9 | R6 | positive | `--save-baseline`, move one footprint by 1 mm in a fixture copy, `--compare` | `trend` per value present; moved value has `delta` not 0; warning `board changed since baseline (sha256 differs)` |
 | C10 | R6 | negative | `--compare` without baseline file | exit 2, `error E0704: no baseline at '<path>'; run with --save-baseline first` |
+| C12 | R8 | positive | `info --detail summary` on a board with 30 findings | 10 entries, `truncated: true`, hint `use --detail full` |
+| C13 | R8 | negative | same with `--detail full` | all 30 entries, `truncated: false` |
 | C11 | R7 | negative | missing board file | exit 1, `error E0700: cannot read board '<path>': ...` |
 
 ## Required tests

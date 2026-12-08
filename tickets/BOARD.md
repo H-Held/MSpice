@@ -43,7 +43,7 @@ counts.
 | 041 | [Timing tolerance per communication protocol (UART, I2C, SPI, CAN, LIN, USB)](041-comm-timing-tolerance/rd.md) | ready | hard | - | dev | none |
 | 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 |
 | 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
-| 044 | [Golden test on Linux: strict list of the 4 known deviations until MSpice#009](044-golden-linux-expected/rd.md) | blocked | easy | - | dev | none |
+| 044 | [Golden test on Linux: strict list of the 4 known deviations until MSpice#009](044-golden-linux-expected/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 045 | [Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats](045-trace-log/rd.md) | ready | medium | - | dev | none |
 | 046 | [Current flow on the board as vector field, interactive viewer](046-current-field-viewer/rd.md) | blocked | hard | - | dev | 036 |
 | 047 | [EMC: high-frequency return current paths and near field in the viewer (draft)](047-hf-return-current-emc/rd.md) | draft | expert | - | dev | 046, INT-04 ticket |

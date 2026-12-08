@@ -8,7 +8,6 @@ counts.
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
 | 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | ready | expert | - | dev | none |
 | 006 | [Own sparse LU as default solver](006-sparse-lu/rd.md) | in-progress | expert | DennisPockrandt | dev | none |
-| 007 | [Fewer matrix copies and allocations per step](007-fewer-matrix-copies/rd.md) | paused | medium | - | dev | none |
 | 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | blocked | expert | - | dev | 006: own sparse LU on `dev` |
 | 009 | [Engine uses own maths library, new golden data from C++ with the same maths](009-math-engine-switch/rd.md) | blocked | expert | - | ticket/005-math-library | 005 |
 | 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | ready | expert | - | dev | none |
@@ -22,7 +21,7 @@ counts.
 | 018 | [Steady-state and recurring-pattern detection](018-steady-state-detection/rd.md) | ready | hard | - | dev | none |
 | 019 | [Progress output `--progress=json` with pattern and cache info](019-progress-json-patterns/rd.md) | blocked | medium | - | dev | 018 |
 | 020 | [MSpice version and API version for compatibility checks](020-version-api/rd.md) | ready | medium | - | dev | none |
-| 021 | [mspice-kicad core: MCP server, KiCad connection, security, version check](021-kicad-mcp-core/rd.md) | blocked | expert | - | dev | 020 |
+| 021 | [mspice-kicad core: MCP server, KiCad connection, security, version check](021-kicad-mcp-core/rd.md) | blocked | expert | - | dev | 020, 045 |
 | 022 | [MCP tools: edit the PCB](022-mcp-pcb-edit/rd.md) | blocked | hard | - | dev | 021 |
 | 023 | [MCP tools: images of schematic sheets and PCB areas](023-mcp-render/rd.md) | blocked | hard | - | dev | 021 |
 | 024 | [MCP tools: run KiCad DRC and ERC](024-mcp-checks/rd.md) | blocked | medium | - | dev | 021 |
@@ -33,12 +32,30 @@ counts.
 | 029 | [Stepwise engine: `advance_to`, snapshot, restore](029-stepwise-engine/rd.md) | ready | hard | - | dev | none |
 | 030 | [Periodic steady state by shooting](030-periodic-steady-state-shooting/rd.md) | blocked | expert | - | dev | 029 |
 | 031 | [Period cache](031-period-cache/rd.md) | blocked | expert | - | dev | 029, 030, 018, 019 |
+| 032 | [Layout analysis core: read `.kicad_pcb`, config file, baseline compare](032-layout-analysis-core/rd.md) | ready | hard | - | dev | none |
+| 033 | [Layout tool: current loops (area, length, estimated inductance)](033-layout-loops/rd.md) | blocked | hard | - | dev | 032 |
+| 034 | [Layout tool: decoupling capacitors (distance and loop to their IC)](034-layout-decoupling/rd.md) | blocked | medium | - | dev | 033 |
+| 035 | [Layout tool: "Mikado" crossings of straight connections](035-layout-crossings/rd.md) | blocked | medium | - | dev | 032 |
+| 036 | [PCB copper: DC current distribution and voltage drop](036-pcb-dc-current/rd.md) | blocked | expert | - | dev | 032 |
+| 037 | [PCB thermal: heat spread and electro-thermal coupling over time](037-pcb-thermal/rd.md) | blocked | expert | - | dev | 036 |
+| 038 | [Fuse parts: blade, glass, SMD; time-current curve, heat, blowing](038-fuse-parts/rd.md) | blocked | hard | - | dev | 011 |
+| 039 | [Test scenario: 200 A by screw into 10 fuses of 24 A, cascade](039-fuse-cascade-scenario/rd.md) | blocked | expert | - | dev | 037, 038 |
+| 040 | [PCB bending from screws and connector force (late, draft)](040-pcb-bending/rd.md) | draft | expert | - | dev | 032 |
+| 041 | [Timing tolerance per communication protocol (UART, I2C, SPI, CAN, LIN, USB)](041-comm-timing-tolerance/rd.md) | ready | hard | - | dev | none |
+| 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 |
+| 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
+| 044 | [Golden test on Linux: strict list of the 4 known deviations until MSpice#009](044-golden-linux-expected/rd.md) | blocked | easy | - | dev | none |
+| 045 | [Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats](045-trace-log/rd.md) | ready | medium | - | dev | none |
 
 ## Can start now
 
 - **007 first, then 006** (Henry, 2026-12-03): both change `linear_solver.rs`.
   Merge 007 early, then start or rebase 006 on it.
-  007 is paused: code done, merge waits for decision 2026-12-08-007.
+  007 merged 2026-12-08.
+  006 is paused: code done on `ticket/006-sparse-lu`, can merge now (007 on
+  `dev`): merge `dev`, measure again.
+  005 ready: decision 2026-12-08-005 closed (1.70 for every function);
+  Windows checks C1 to C6 pass (2026-12-08); merges with 009.
 - 005: one of the first (Henry, 2026-12-01). Option C: does not merge alone,
   merges together with 009 (see 009 `rd.md`).
 - 003
@@ -46,18 +63,28 @@ counts.
 - 018: pattern detection. Start of 019 and the cache chain.
 - 020: version info. Needed by 021, eda#006, studio#007.
 - 029: stepwise engine. Start of 030 and 031.
+- 032: layout analysis core (CLI on the board file). Start of 033 to 036, 040, 042.
+- 041: timing tolerance per protocol. Used later by SIL-01.
+- 044 first (easy): makes Linux CI green again.
+- 045 early (Henry, 2026-12-08): trace of tool calls; 021 needs it.
+- 043: protocol draft code for emulator errors. Start of emu#010.
 
 ## Waiting (and why)
 
+- 044: code done on `ticket/044-golden-linux-expected`. BJT cases are above
+  their ceiling 6e-9 (largest error 3.392e-6); waits for decision 2026-12-08-044.
 - 008: needs own sparse LU of 006 on `dev`.
 - 009: needs 005 (`mspice-math` meets R1 to R7) on `ticket/005-math-library`.
 - 011: needs 010. 012: needs 011. 013: needs 012.
 - 014, 015, 016: need 011 and 012. 017: needs 014 and 016.
 - 019: needs 018.
-- 021: needs 020. 022, 023, 024: need 021.
+- 021: needs 020 and 045. 022, 023, 024: need 021.
 - 025: needs 021, and INT-01 and INT-09 on `dev` (no tickets yet).
 - 026: needs 021 and eda#004. 027: needs 022 and 026. 028: needs 021 and
   eda#002.
+- 033, 035, 036: need 032. 034: needs 033. 037: needs 036. 038: needs 011.
+  039: needs 037 and 038. 042: needs 021 and 032.
+- 040: draft (late, Henry 2026-12-08). Open points in its `rd.md`.
 - 030: needs 029. 031: needs 029, 030, 018 and 019. 031 may end deferred by its
   own hit-rate measurement (R1).
 
@@ -70,11 +97,12 @@ None.
 
 ## Open decisions
 
-- [2026-12-08-007](../decisions/open/2026-12-08-007-negative-checks-c7-c9.md):
-  negative checks C7, C9 of 007. 007 code done on its branch, merge waits.
+- [2026-12-08-044](../decisions/open/2026-12-08-044-bjt-ceiling.md):
+  ceiling of the two BJT cases in the Linux golden list.
 
 ## Test changes
 
 Entries stay after archiving.
 
 - 001: TC-001-1, CLI golden test, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
+- 044: TC-044-1 (on `ticket/044-golden-linux-expected`), Linux list in the golden test

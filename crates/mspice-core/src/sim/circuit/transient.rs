@@ -91,6 +91,27 @@ struct State {
     junction_current: Vec<f64>,
 }
 
+impl State {
+    /// `*self = src.clone()` without allocation once the vectors have their size.
+    fn assign(&mut self, src: &State) {
+        self.t = src.t;
+        self.previous_h = src.previous_h;
+        self.steps = src.steps;
+        self.x.clone_from(&src.x);
+        self.x2.clone_from(&src.x2);
+        self.cap_current.clone_from(&src.cap_current);
+        self.restart = src.restart;
+        self.on.clone_from(&src.on);
+        self.sensed.clone_from(&src.sensed);
+        self.pending_level.clone_from(&src.pending_level);
+        self.pending.clone_from(&src.pending);
+        self.x3.clone_from(&src.x3);
+        self.previous_h2 = src.previous_h2;
+        self.smooth = src.smooth;
+        self.junction_current.clone_from(&src.junction_current);
+    }
+}
+
 /// Behavioural control values and the matrix column of a control term.
 struct Controls<'a> {
     branch: &'a [usize],
@@ -122,7 +143,7 @@ struct Mna<'a> {
     a: &'a mut [f64],
     stamped: &'a mut [bool],
     touched: &'a mut Vec<usize>,
-    rhs: Vec<f64>,
+    rhs: &'a mut [f64],
 }
 
 impl Mna<'_> {
@@ -234,6 +255,16 @@ struct Scratch {
     grad: Vec<f64>,
 }
 
+/// Newton buffers of [`Engine::step`], reused across steps.
+#[derive(Default)]
+struct StepBuffers {
+    guess: Vec<f64>,
+    /// Right-hand side, then the solution of the same iteration.
+    solved: Vec<f64>,
+    q_prev: Vec<f64>,
+    q_prev2: Vec<f64>,
+}
+
 /// The transient engine: circuit description plus solver state shared by all steps.
 struct Engine<'a> {
     circuit: &'a Circuit,
@@ -249,8 +280,11 @@ struct Engine<'a> {
     mna_a: Vec<f64>,
     mna_stamped: Vec<bool>,
     mna_touched: Vec<usize>,
+    /// `mna_touched` ascending, rebuilt only when it grows.
+    mna_nonzero: Vec<usize>,
     steplog: Option<File>,
     scratch: Scratch,
+    buffers: StepBuffers,
     /// Behavioural current/voltage source with exact gradients present.
     newton_max_default: usize,
     newton_cut: f64,
@@ -260,13 +294,35 @@ struct Engine<'a> {
 }
 
 impl<'a> Engine<'a> {
-    /// One implicit integration step from `input` over `h` (C++ `step`).
-    fn step(&mut self, input: &State, h: f64, iterations: &mut u32) -> Result<State> {
+    /// One implicit integration step from `input` over `h` (C++ `step`), result in `out`.
+    /// On error `out` holds no valid state.
+    fn step(&mut self, input: &State, h: f64, iterations: &mut u32, out: &mut State) -> Result<()> {
+        let mut buffers = std::mem::take(&mut self.buffers);
+        let result = self.step_with(input, h, iterations, out, &mut buffers);
+        self.buffers = buffers;
+        result
+    }
+
+    /// [`step`](Self::step) with its Newton buffers.
+    fn step_with(
+        &mut self,
+        input: &State,
+        h: f64,
+        iterations: &mut u32,
+        out: &mut State,
+        buffers: &mut StepBuffers,
+    ) -> Result<()> {
         let n = self.n;
         let c = self.circuit;
-        let mut out = input.clone();
+        out.assign(input);
         let ts = self.frozen.unwrap_or(input.t + h);
-        let mut guess = input.x.clone();
+        let StepBuffers {
+            guess,
+            solved,
+            q_prev,
+            q_prev2,
+        } = buffers;
+        guess.clone_from(&input.x);
         let first = input.steps == 0;
         let iterations_at_start = *iterations;
         // Linear extrapolation of the previous two points as Newton start (MODEINITPRED).
@@ -277,8 +333,8 @@ impl<'a> Engine<'a> {
             && self.frozen.is_none()
         {
             let f = h / input.previous_h;
-            for i in 0..n {
-                guess[i] = input.x[i] + f * (input.x[i] - input.x2[i]);
+            for ((g, &x), &x2) in guess.iter_mut().zip(&input.x).zip(&input.x2) {
+                *g = x + f * (x - x2);
             }
         }
         // BE after a source edge damps the trapezoid ringing of the old cap current.
@@ -301,8 +357,10 @@ impl<'a> Engine<'a> {
         }
         // Junction charges at the two previous time points.
         let junctions: &[Junction] = &c.junctions;
-        let mut q_prev = vec![0.0; junctions.len()];
-        let mut q_prev2 = vec![0.0; junctions.len()];
+        q_prev.clear();
+        q_prev.resize(junctions.len(), 0.0);
+        q_prev2.clear();
+        q_prev2.resize(junctions.len(), 0.0);
         for (ji, j) in junctions.iter().enumerate() {
             q_prev[ji] = junction_charge(j, v_at(&input.x, j.a) - v_at(&input.x, j.b)).0;
             q_prev2[ji] = junction_charge(j, v_at(&input.x2, j.a) - v_at(&input.x2, j.b)).0;
@@ -325,12 +383,14 @@ impl<'a> Engine<'a> {
             for &idx in self.mna_touched.iter() {
                 self.mna_a[idx] = 0.0;
             }
+            solved.clear();
+            solved.resize(n, 0.0);
             let mut mna = Mna {
                 n,
                 a: &mut self.mna_a,
                 stamped: &mut self.mna_stamped,
                 touched: &mut self.mna_touched,
-                rhs: vec![0.0; n],
+                rhs: solved,
             };
             for (pi, d) in c.devices.iter().enumerate() {
                 let vp = v_at(&input.x, d.a) - v_at(&input.x, d.b);
@@ -342,7 +402,7 @@ impl<'a> Engine<'a> {
                     pi,
                     &self.branch,
                     input,
-                    &guess,
+                    guess,
                     h,
                     ts,
                     scheme,
@@ -356,7 +416,7 @@ impl<'a> Engine<'a> {
             }
             // Junction charges: companion model of i = dq/dt linearised at the guess.
             for (ji, j) in junctions.iter().enumerate() {
-                let vg = v_at(&guess, j.a) - v_at(&guess, j.b);
+                let vg = v_at(guess, j.a) - v_at(guess, j.b);
                 let (q, cap) = junction_charge(j, vg);
                 let (g, i0) = if scheme == Method::Trapezoid {
                     (
@@ -378,40 +438,47 @@ impl<'a> Engine<'a> {
                     mna.conduct(k, 0, 1e-12);
                 }
             }
-            let rhs = std::mem::take(&mut mna.rhs);
+            if self.mna_nonzero.len() != self.mna_touched.len() {
+                self.mna_nonzero.clone_from(&self.mna_touched);
+                self.mna_nonzero.sort_unstable();
+            }
             let reuse_lu = self.cfg.reuse_jacobian && !refactor;
-            let mut rhs = rhs;
-            let mut solved: Vec<f64>;
+            // `solved` holds the right-hand side here; the solve overwrites it.
             if reuse_lu {
                 // Residual form with the old factors: x = guess + LU_old^-1 (rhs - A guess).
-                for i in 0..n {
-                    let mut r = rhs[i];
-                    for j in 0..n {
-                        r -= self.mna_a[i * n + j] * guess[j];
+                for (r, row) in solved.iter_mut().zip(self.mna_a.chunks_exact(n)) {
+                    for (&a, &g) in row.iter().zip(guess.iter()) {
+                        *r -= a * g;
                     }
-                    rhs[i] = r;
                 }
-                solved = self.cache.solve(rhs)?;
+                self.cache.solve_in_place(solved)?;
                 for i in 0..n {
                     solved[i] += guess[i];
                 }
                 lu_reuses += 1;
             } else {
-                if !self.cfg.reuse_matrix || !self.cache.matches(&self.mna_a, n) {
-                    self.cache
-                        .factor(&self.mna_a, n, &self.mna_stamped, self.backend)?;
+                if !self.cfg.reuse_matrix
+                    || !self.cache.matches_sparse(&self.mna_a, n, &self.mna_nonzero)
+                {
+                    self.cache.factor_sparse(
+                        &self.mna_a,
+                        n,
+                        &self.mna_stamped,
+                        self.backend,
+                        &self.mna_nonzero,
+                    )?;
                 } else {
                     self.reused += 1;
                 }
-                solved = self.cache.solve(rhs)?;
+                self.cache.solve_in_place(solved)?;
                 lu_reuses = 0;
             }
             // Damped Newton: scale the whole update so no PN junction moves more than the limit.
             if !self.linear {
                 let mut biggest = 0.0_f64;
                 let limit = |anode: usize, cathode: usize, biggest: &mut f64| {
-                    let before = v_at(&guess, anode) - v_at(&guess, cathode);
-                    let after = v_at(&solved, anode) - v_at(&solved, cathode);
+                    let before = v_at(guess, anode) - v_at(guess, cathode);
+                    let after = v_at(solved, anode) - v_at(solved, cathode);
                     // Bound steps both into and out of forward conduction.
                     if smax(before, after) > 0.4 {
                         *biggest = smax(*biggest, (after - before).abs());
@@ -423,8 +490,8 @@ impl<'a> Engine<'a> {
                             limit(j.a, j.b, &mut biggest);
                             if j.r > 0.0 {
                                 // Breakdown junction: anode and cathode swapped, shifted by bv_eff.
-                                let before = v_at(&guess, j.b) - v_at(&guess, j.a) - j.r;
-                                let after = v_at(&solved, j.b) - v_at(&solved, j.a) - j.r;
+                                let before = v_at(guess, j.b) - v_at(guess, j.a) - j.r;
+                                let after = v_at(solved, j.b) - v_at(solved, j.a) - j.r;
                                 if smax(before, after) > 0.4 {
                                     biggest = smax(biggest, (after - before).abs());
                                 }
@@ -465,11 +532,11 @@ impl<'a> Engine<'a> {
                 previous_worst = worst;
                 if reuse_lu && (REUSED_ACCEPT..1.0).contains(&worst) {
                     refactor = true;
-                    guess = solved;
+                    std::mem::swap(guess, solved);
                     continue;
                 }
             }
-            guess = solved;
+            std::mem::swap(guess, solved);
             // As ngspice NIiter: never accept the first nonlinear iteration.
             if self.linear || (it > 0 && worst < 1.0) {
                 out.t = input.t + h;
@@ -477,15 +544,15 @@ impl<'a> Engine<'a> {
                 out.steps += 1;
                 out.restart = false;
                 out.previous_h2 = input.previous_h;
-                out.x3 = std::mem::take(&mut out.x2);
-                out.x2 = input.x.clone();
+                std::mem::swap(&mut out.x3, &mut out.x2);
+                out.x2.clone_from(&input.x);
                 // A BE start or restart step begins a new smooth segment.
                 out.smooth = if scheme == Method::Trapezoid && !first && !input.restart {
                     (input.smooth + 1).min(3)
                 } else {
                     2
                 };
-                out.x = std::mem::take(&mut guess);
+                std::mem::swap(&mut out.x, guess);
                 // Floating-point ill-conditioning must fail loudly.
                 for vs in c.devices.iter().filter(|d| d.kind() == Kind::V) {
                     let expected = vs.wave.at(ts);
@@ -523,7 +590,7 @@ impl<'a> Engine<'a> {
                     };
                 }
                 self.log_step(input.t, h, scheme, *iterations - iterations_at_start, true);
-                return Ok(out);
+                return Ok(());
             }
         }
         self.log_step(input.t, h, scheme, *iterations - iterations_at_start, false);
@@ -876,8 +943,10 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
         mna_a: vec![0.0; n * n],
         mna_stamped: vec![false; n * n],
         mna_touched: Vec::new(),
+        mna_nonzero: Vec::new(),
         steplog,
         scratch: Scratch::default(),
+        buffers: StepBuffers::default(),
         newton_max_default: cfg.newton_max.max(2) as usize,
         newton_cut: cfg.newton_cut.max(1.5),
         predict_guess: cfg.predict_guess,
@@ -904,13 +973,14 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
         // Pseudo-transient continuation at frozen t = 0: backward-Euler steps with growing h.
         engine.frozen = Some(0.0);
         let mut op = state.clone();
+        let mut next = state.clone();
         let mut ok = true;
         let mut hk = 1e-9_f64;
         while hk <= 1e6 * 1.0001 {
             op.restart = true;
             op.steps = 0;
-            match engine.step(&op, hk, &mut result.newton_iterations) {
-                Ok(next) => op = next,
+            match engine.step(&op, hk, &mut result.newton_iterations, &mut next) {
+                Ok(()) => std::mem::swap(&mut op, &mut next),
                 Err(Error::Solver(_)) => {
                     ok = false;
                     break;
@@ -922,8 +992,8 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
         }
         engine.frozen = None;
         if ok {
-            state.x = op.x.clone();
-            state.x2 = op.x;
+            state.x.clone_from(&op.x);
+            state.x2.clone_from(&op.x);
             state.cap_current.iter_mut().for_each(|v| *v = 0.0);
             state.junction_current.iter_mut().for_each(|v| *v = 0.0);
             state.restart = true;
@@ -933,6 +1003,11 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
         }
     }
     record(c, &branch, &state, &mut result);
+    // Step results; a state is swapped in on acceptance, never cloned.
+    let mut next = state.clone();
+    let mut half = state.clone();
+    let mut half2 = state.clone();
+    let mut middle = state.clone();
     let mut h = cfg.max_step;
     let mut count = 0_u64;
     while state.t < cfg.stop - 1e-14 {
@@ -980,9 +1055,9 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
             && state.previous_h > 0.0
             && state.previous_h2 > 0.0;
         if predict {
-            let previous = state.clone();
-            let corrected = match engine.step(&state, dt, &mut result.newton_iterations) {
-                Ok(s) => s,
+            // `next` is the corrected solution; `state` stays the previous point until accepted.
+            match engine.step(&state, dt, &mut result.newton_iterations, &mut next) {
+                Ok(()) => {}
                 Err(Error::Solver(message)) => {
                     if dt < cfg.max_step * 1e-6 {
                         return Err(Error::Solver(format!(
@@ -996,7 +1071,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                     continue;
                 }
                 Err(e) => return Err(e),
-            };
+            }
             // Quadratic Lagrange extrapolation through t_n, t_{n-1}, t_{n-2} to t_n + dt; the
             // predictor error scales to the corrector LTE (Milne's device, as ngspice CKTterr).
             let h1 = state.previous_h;
@@ -1013,11 +1088,8 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                     continue;
                 }
                 let xp = l0 * state.x[i] + l1 * state.x2[i] + l2 * state.x3[i];
-                let norm = smax(
-                    cfg.abs_tol + cfg.rel_tol * corrected.x[i].abs(),
-                    lte_floor[i],
-                );
-                let r = (corrected.x[i] - xp).abs() * scale / norm;
+                let norm = smax(cfg.abs_tol + cfg.rel_tol * next.x[i].abs(), lte_floor[i]);
+                let r = (next.x[i] - xp).abs() * scale / norm;
                 if r > ratio {
                     ratio = r;
                     worst_i = Some(i);
@@ -1034,15 +1106,13 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 h = dt * (0.9 / ratio.cbrt()).clamp(0.2, 0.8);
                 continue;
             }
-            let tsw = switch_crossing(c, &previous, &corrected);
-            if tsw < corrected.t
-                && corrected.t - tsw > 1e-3 * dt
-                && tsw - previous.t > cfg.max_step * 1e-6
-            {
-                h = (tsw - previous.t) * (1.0 + 1e-6);
+            let tsw = switch_crossing(c, &state, &next);
+            if tsw < next.t && next.t - tsw > 1e-3 * dt && tsw - state.t > cfg.max_step * 1e-6 {
+                h = (tsw - state.t) * (1.0 + 1e-6);
                 continue;
             }
-            state = corrected;
+            // `next` now holds the previous point.
+            std::mem::swap(&mut state, &mut next);
             state.restart = hits_event;
             h = if ratio > 1.0 {
                 smin(cfg.max_step, 2.0 * dt)
@@ -1052,18 +1122,19 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                     dt * (0.9 / smax(ratio, 1e-6).cbrt()).clamp(0.2, 2.0),
                 )
             };
-            settle(c, &previous, &mut state, &mut result);
+            settle(c, &next, &mut state, &mut result);
         } else if cfg.adaptive {
-            let previous = state.clone();
+            // `next` = one full step, `half2` = two half steps; `state` stays the previous point.
             let attempt = engine
-                .step(&state, dt, &mut result.newton_iterations)
-                .and_then(|full| {
-                    let h1 = engine.step(&state, dt / 2.0, &mut result.newton_iterations)?;
-                    let h2 = engine.step(&h1, dt / 2.0, &mut result.newton_iterations)?;
-                    Ok((full, h2))
+                .step(&state, dt, &mut result.newton_iterations, &mut next)
+                .and_then(|()| {
+                    engine.step(&state, dt / 2.0, &mut result.newton_iterations, &mut half)
+                })
+                .and_then(|()| {
+                    engine.step(&half, dt / 2.0, &mut result.newton_iterations, &mut half2)
                 });
-            let (full, half2) = match attempt {
-                Ok(pair) => pair,
+            match attempt {
+                Ok(()) => {}
                 Err(Error::Solver(message)) => {
                     if dt < cfg.max_step * 1e-6 {
                         return Err(Error::Solver(format!(
@@ -1077,15 +1148,12 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                     continue;
                 }
                 Err(e) => return Err(e),
-            };
+            }
             // Local error only on node potentials and inductor currents.
             let mut worst = 0.0_f64;
-            for i in 0..n {
-                if !lte_unknown[i] {
-                    continue;
-                }
-                let norm = cfg.abs_tol + cfg.rel_tol * smax(full.x[i].abs(), half2.x[i].abs());
-                worst = smax(worst, (full.x[i] - half2.x[i]).abs() / norm);
+            for i in (0..n).filter(|&i| lte_unknown[i]) {
+                let norm = cfg.abs_tol + cfg.rel_tol * smax(next.x[i].abs(), half2.x[i].abs());
+                worst = smax(worst, (next.x[i] - half2.x[i]).abs() / norm);
             }
             worst /= cfg.trtol;
             if worst > 1.0 && dt > cfg.max_step * 1e-6 {
@@ -1093,13 +1161,13 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 h = dt * (0.85 / worst.sqrt()).clamp(0.2, 0.8);
                 continue;
             }
-            let tsw = switch_crossing(c, &previous, &half2);
-            if tsw < half2.t && half2.t - tsw > 1e-3 * dt && tsw - previous.t > cfg.max_step * 1e-6
-            {
-                h = (tsw - previous.t) * (1.0 + 1e-6);
+            let tsw = switch_crossing(c, &state, &half2);
+            if tsw < half2.t && half2.t - tsw > 1e-3 * dt && tsw - state.t > cfg.max_step * 1e-6 {
+                h = (tsw - state.t) * (1.0 + 1e-6);
                 continue;
             }
-            state = half2;
+            // `half2` now holds the previous point.
+            std::mem::swap(&mut state, &mut half2);
             state.restart = hits_event;
             h = if worst > 1.0 {
                 smin(cfg.max_step, 2.0 * dt)
@@ -1109,19 +1177,19 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                     dt * (0.85 / smax(worst, 1e-6).sqrt()).clamp(0.6, 2.0),
                 )
             };
-            settle(c, &previous, &mut state, &mut result);
+            settle(c, &half2, &mut state, &mut result);
         } else {
             // Nonlinear algebraic outputs can bend sharply even under a linear input ramp.
-            let before = state.clone();
+            // `state` stays the point before the step until the candidate `next` is accepted.
             loop {
-                let candidate = engine.step(&before, dt, &mut result.newton_iterations)?;
+                engine.step(&state, dt, &mut result.newton_iterations, &mut next)?;
                 // The initial zero state is not a solved algebraic operating point.
                 let mut ramp = false;
-                if !engine.linear && before.steps > 0 {
+                if !engine.linear && state.steps > 0 {
                     for part in c.devices.iter() {
                         if (part.kind() == Kind::V || (part.kind() == Kind::I && part.shaped))
-                            && part.wave.at(before.t + dt * 0.25)
-                                != part.wave.at(before.t + dt * 0.75)
+                            && part.wave.at(state.t + dt * 0.25)
+                                != part.wave.at(state.t + dt * 0.75)
                         {
                             ramp = true;
                         }
@@ -1129,28 +1197,26 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 }
                 let mut worst = 0.0_f64;
                 if ramp {
-                    let middle = engine.step(&before, dt / 2.0, &mut result.newton_iterations)?;
+                    engine.step(&state, dt / 2.0, &mut result.newton_iterations, &mut middle)?;
                     for i in 0..nodes {
-                        let interpolated = (before.x[i] + candidate.x[i]) / 2.0;
+                        let interpolated = (state.x[i] + next.x[i]) / 2.0;
                         let scale = cfg.abs_tol
                             + cfg.rel_tol
-                                * before.x[i]
-                                    .abs()
-                                    .max(candidate.x[i].abs())
-                                    .max(middle.x[i].abs());
+                                * state.x[i].abs().max(next.x[i].abs()).max(middle.x[i].abs());
                         worst = smax(worst, (middle.x[i] - interpolated).abs() / scale);
                     }
                 }
                 if worst <= 1.0 {
-                    let tsw = switch_crossing(c, &before, &candidate);
-                    if tsw < candidate.t
-                        && candidate.t - tsw > 1e-3 * dt
-                        && tsw - before.t > cfg.max_step * 1e-9
+                    let tsw = switch_crossing(c, &state, &next);
+                    if tsw < next.t
+                        && next.t - tsw > 1e-3 * dt
+                        && tsw - state.t > cfg.max_step * 1e-9
                     {
-                        dt = (tsw - before.t) * (1.0 + 1e-6);
+                        dt = (tsw - state.t) * (1.0 + 1e-6);
                         continue;
                     }
-                    state = candidate;
+                    // `next` now holds the point before the step.
+                    std::mem::swap(&mut state, &mut next);
                     break;
                 }
                 if dt <= cfg.max_step * 1e-9 {
@@ -1162,7 +1228,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 result.rejected += 1;
             }
             state.restart = hits_event && (dt - limit).abs() <= dt * 1e-9;
-            settle(c, &before, &mut state, &mut result);
+            settle(c, &next, &mut state, &mut result);
         }
         result.accepted += 1;
         record(c, &branch, &state, &mut result);
@@ -1171,10 +1237,10 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
             // nodes after a vanishing BE step, so the right-hand limit appears at the switch.
             let tiny = smax(1e-15, 1e-9 * cfg.max_step);
             state.restart = true;
-            match engine.step(&state, tiny, &mut result.newton_iterations) {
-                Ok(mut after) => {
-                    after.restart = true;
-                    state = after;
+            match engine.step(&state, tiny, &mut result.newton_iterations, &mut next) {
+                Ok(()) => {
+                    next.restart = true;
+                    std::mem::swap(&mut state, &mut next);
                     result.accepted += 1;
                     record(c, &branch, &state, &mut result);
                 }

@@ -2,7 +2,7 @@
 
 ## Setup
 
-Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
+Windows GNU: linker as in [TESTING.md](../../../docs/TESTING.md). New
 `CARGO_TARGET_DIR`.
 
 Checksums: `cargo run --release --locked -p mspice-core --example bench_circuits -- <case> 1`
@@ -36,9 +36,9 @@ check.
 | C4 | R2 | positive | instruction count on Base and branch | `__memcpy*` + `__memmove*` ratio `<= 0.25` for `bench_rc_ladder_100` and `bench_mos_bank_32`, `<= 1.00` for the others |
 | C5 | R2 | negative | instruction count of Base against itself | ratio `1.00`, so C4 does not pass without a change |
 | C6 | R3 | positive | instruction count on Base and branch | `malloc` + `free` + `realloc` + `_int_*` ratio `<= 0.50` in every case |
-| C7 | R3 | negative | temporary copy: add `let _v = vec![0.0f64; n];` once per Newton step, instruction count | ratio `> 0.50` in at least one case |
+| C7 | R3 | negative | temporary copy: add `let _v = vec![0.0f64; n];` once per Newton step, allocation count against the branch | alloc ratio copy/branch `> 1.30` in every case |
 | C8 | R4 | positive | instruction count on Base and branch | total ratio `<= 1.00` in every case |
-| C9 | R4 | negative | temporary copy: add `let _c = self.mna_a.clone();` once per Newton step, instruction count | total ratio `> 1.00` in `bench_rc_ladder_100` |
+| C9 | R4 | negative | temporary copy: add `let _c = self.mna_a.clone();` once per Newton step, instruction count against the branch | total ratio copy/branch `> 1.10` in `bench_rc_ladder_100` |
 | C10 | R5 | positive | `git diff --stat <base>..HEAD -- crates/*/tests` and diff of all `pub fn`, `pub struct`, `pub enum` lines | no test file changed, no `pub` line removed or changed |
 | C11 | R5 | negative | unit test: plan backend fails in `solve` (inaccurate factors), compare with dense result | same bits as Base, no panic |
 | C12 | R1 | negative | singular matrix, wrong RHS size | texts `MNA singular or ill-conditioned matrix` and `incorrect RHS size`, `matches` false after the failing factor |

@@ -38,7 +38,8 @@ API and skip the netlist layer; most tests do this.
 |---|---|---|
 | mspice-core | `version` | Version string. |
 | mspice-core | `sim::circuit` | Device stamps, transient solver, result, netlist export as JSON (`describe_json`). |
-| mspice-core | `sim::linear_solver` | Factor and solve the MNA matrix: dense LU or `SparsePlan`. |
+| mspice-core | `sim::linear_solver` | Factor and solve the MNA matrix: dense LU, own sparse LU or `SparsePlan`. |
+| mspice-core | `sim::sparse_lu` | Own sparse LU: minimum-degree order, left-looking LU with threshold pivoting, refactor with fixed pivots. |
 | mspice-core | `sim::sparse_plan` | Fixed-structure sparse LU compiled to an operation list. |
 | mspice-core | `sim::batched_plan` | The same operation list applied to many matrices at once (structure-of-arrays, SIMD); used by the batch benchmark. |
 | mspice-core | `sim::plan_kernel` | Inner kernels of the two plans (unchecked indexing, SSE2 lanes). `unsafe` is limited to this module and its callers in `sparse_plan` and `batched_plan`; every block has a `// SAFETY:` comment. |
@@ -85,9 +86,23 @@ voltage source, inductor and behavioural voltage source) and integrates it in ti
 `LinearSolver` hides the backend behind `factor()` and `solve()`. `Settings::linear_backend`
 selects it:
 
-- `Auto` (default) and `Dense`: partial-pivot LU on the full matrix. `Klu` is accepted for
-  compatibility with the former C++ settings and behaves like `Auto`; SuiteSparse KLU is
-  not used.
+- `Dense`: partial-pivot LU on the full matrix.
+- `Auto` (default): own sparse LU (`SparseLu`) when `n >= SPARSE_N_MIN` (8) and the stamped
+  density is at most `SPARSE_DENSITY_MAX` (0.2), else dense LU. `Settings::prefer_sparse =
+  false` forces dense LU.
+- `Klu`: always the own sparse LU (dense LU only as fallback). SuiteSparse KLU is not used.
+- Sparse LU: minimum-degree column order on `A + A^T`, once per pattern. The first matrix of a
+  pattern is factored with threshold partial pivoting (diagonal kept while at least 0.1 times
+  the largest candidate); this fixes pivot order and structure. Later matrices reuse both
+  (refactor, no graph search). A pivot below 0.01 times the largest candidate of its column is
+  bad: new analysis on the current matrix; if that fails too, dense LU factors this matrix.
+  Stats: `sparse_symbolic_analyses`, `sparse_fallbacks`, `backend` `sparse-LU`.
+- Thresholds, measured 2026-12-08 (Linux, MSpice#006): in the engine the sparse LU needed
+  0.35 to 0.61 of the instructions of dense LU for the golden circuits with `n >= 23` and
+  0.72 to 0.80 for `n` 8 to 12. On random patterns (strong diagonal, refactor plus solve,
+  wall time) sparse LU was 0.5 to 0.96 of dense up to density 0.2 and `n <= 32`, and 1.2 to
+  4.2 times slower for denser patterns or for `n >= 48` at density 0.12 to 0.15: random
+  patterns fill in, MNA rows have few entries. Hence a fixed density limit of 0.2.
 - `Plan`: `SparsePlan`. On the first matrix it chooses a pivot order, computes the fill-in
   and records the elimination as a flat list of multiply-subtract operations. Later matrices
   with the same pattern are factored by replaying that list without any search. If a pivot

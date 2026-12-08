@@ -15,12 +15,14 @@ use crate::error::{invalid, Error, Result};
 use crate::sim::sparse_lu::SparseLu;
 use crate::sim::sparse_plan::{pattern_from_stamped, Pattern, SparsePlan};
 
-/// [`LinearBackend::Auto`] uses [`SparseLu`] from this dimension on. Measured (MSpice#006,
-/// callgrind, `docs/LINEAR_SOLVER.md`).
-pub const SPARSE_N_MIN: usize = 30;
+/// [`LinearBackend::Auto`] uses [`SparseLu`] from this dimension on. Measured 2026-12-08
+/// (MSpice#006, `docs/ARCHITECTURE.md`, "Linear solvers"): below 8 the gain is under 0.2 us
+/// per factor, and the golden BJT circuits (n = 6) move by 4.6e-6 relative against dense LU.
+pub const SPARSE_N_MIN: usize = 8;
 
 /// [`LinearBackend::Auto`] uses [`SparseLu`] only up to this density (stamped entries /
-/// `n^2`). Measured (MSpice#006, `docs/LINEAR_SOLVER.md`).
+/// `n^2`). Measured 2026-12-08 on random patterns: up to 0.2 sparse is at most as slow as
+/// dense LU for n up to 32; denser patterns fill in and lose (factor 1.4 to 4).
 pub const SPARSE_DENSITY_MAX: f64 = 0.2;
 
 /// Linear-solver backend selection.

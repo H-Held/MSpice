@@ -49,7 +49,8 @@ pub struct Settings {
     pub reuse_matrix: bool,
     /// Simplified Newton: reuse the LU of an earlier iteration while the update contracts.
     pub reuse_jacobian: bool,
-    /// Kept for the C++ API; without KLU only the dense and plan backends exist.
+    /// With `false`, `LinearBackend::Auto` always uses dense LU; with `true` it may pick the
+    /// own sparse LU (see `LinearBackend::Auto`).
     pub prefer_sparse: bool,
     /// Linear-solver backend.
     pub linear_backend: LinearBackend,

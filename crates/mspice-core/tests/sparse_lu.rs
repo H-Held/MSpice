@@ -5,7 +5,12 @@
 
 #![allow(clippy::unwrap_used, clippy::float_cmp, clippy::needless_range_loop)]
 
-use mspice_core::sim::linear_solver::{LinearBackend, LinearSolver, SPARSE_N_MIN};
+use mspice_core::sim::linear_solver::{
+    LinearBackend, LinearSolver, SPARSE_DENSITY_MAX, SPARSE_N_MIN,
+};
+
+/// Chain size used for the `Auto` tests: tridiagonal density below `SPARSE_DENSITY_MAX`.
+const N: usize = 30;
 use mspice_core::sim::sparse_lu::SparseLu;
 
 /// xorshift64*: deterministic, no dependency.
@@ -170,7 +175,7 @@ fn sparse_lu_random_matrices_meet_residual_limit() {
     assert!(checked >= 200, "only {checked} matrices checked");
 }
 
-/// 3 x 3 tridiagonal pattern, n padded to the sparse threshold with a diagonal tail.
+/// Tridiagonal `n x n` matrix with diagonal `d` and off-diagonals -1.
 fn chain(n: usize, d: f64) -> (Vec<f64>, Vec<bool>) {
     let mut a = vec![0.0; n * n];
     let mut s = vec![false; n * n];
@@ -189,8 +194,10 @@ fn chain(n: usize, d: f64) -> (Vec<f64>, Vec<bool>) {
 
 #[test]
 fn auto_uses_sparse_for_large_sparse_matrices() {
-    let n = SPARSE_N_MIN;
+    let n = N;
     let (a, s) = chain(n, 4.0);
+    let stamped = s.iter().filter(|&&v| v).count() as f64;
+    assert!(stamped <= SPARSE_DENSITY_MAX * (n * n) as f64);
     let mut lu = LinearSolver::new();
     lu.factor(&a, n, &s, LinearBackend::Auto).unwrap();
     assert!(lu.using_sparse());
@@ -207,12 +214,13 @@ fn auto_uses_sparse_for_large_sparse_matrices() {
 
 #[test]
 fn auto_uses_dense_below_n_min_dense_backend_and_dense_pattern() {
+    // Below `SPARSE_N_MIN` even a sparse pattern uses dense LU.
     let (a, s) = chain(SPARSE_N_MIN - 1, 4.0);
     let mut lu = LinearSolver::new();
     lu.factor(&a, SPARSE_N_MIN - 1, &s, LinearBackend::Auto)
         .unwrap();
     assert!(!lu.using_sparse());
-    let n = SPARSE_N_MIN;
+    let n = N;
     let (a, s) = chain(n, 4.0);
     lu.factor(&a, n, &s, LinearBackend::Dense).unwrap();
     assert!(!lu.using_sparse());
@@ -230,7 +238,7 @@ fn auto_uses_dense_below_n_min_dense_backend_and_dense_pattern() {
 /// C2: a new stamped entry after the first factor gives a new analysis, no stale reuse.
 #[test]
 fn pattern_change_triggers_new_analysis() {
-    let n = SPARSE_N_MIN + 5;
+    let n = N + 5;
     let (a, s) = chain(n, 4.0);
     let mut lu = LinearSolver::new();
     lu.factor(&a, n, &s, LinearBackend::Klu).unwrap();
@@ -250,7 +258,7 @@ fn pattern_change_triggers_new_analysis() {
 /// fallback to dense LU.
 #[test]
 fn bad_pivot_counts_analysis_and_fallback() {
-    let n = SPARSE_N_MIN;
+    let n = N;
     let (a, s) = chain(n, 4.0);
     let mut lu = LinearSolver::new();
     lu.factor(&a, n, &s, LinearBackend::Klu).unwrap();
@@ -280,7 +288,7 @@ fn bad_pivot_counts_analysis_and_fallback() {
 /// C12: two equal rows with the default backend.
 #[test]
 fn singular_matrix_with_default_backend() {
-    let n = SPARSE_N_MIN;
+    let n = N;
     let (mut a, mut s) = chain(n, 4.0);
     for c in 0..n {
         a[n + c] = a[c];
@@ -295,7 +303,7 @@ fn singular_matrix_with_default_backend() {
 /// C13: NaN and wrong sizes.
 #[test]
 fn nan_and_wrong_size_report_the_messages() {
-    let n = SPARSE_N_MIN;
+    let n = N;
     let (mut a, s) = chain(n, 4.0);
     let mut lu = LinearSolver::new();
     let err = lu.factor(&a[1..], n, &s, LinearBackend::Auto).unwrap_err();

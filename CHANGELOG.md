@@ -9,6 +9,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 - Engine, SPICE import, CLI and library validator rewritten in Rust. The C++
   engine and validator are removed. (X)
+- Engine: no `n x n` matrix copies and no allocations per time step in the
+  linear solver and the transient loop; results bit-identical, 2 to 25 % fewer
+  instructions (MSpice#007). (Z)
 
 ### Fixed
 

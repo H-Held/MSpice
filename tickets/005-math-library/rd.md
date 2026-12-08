@@ -1,16 +1,16 @@
 # 005 - Own maths library, same bits and equally fast on Windows and Linux
 
-- Status: in-progress
+- Status: paused
 - Difficulty: expert (numerics, bit equality on every CPU, speed limits)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/005-math-library
 - Merge into: dev
 - Needs: none
 - Related: MSpice#001 (golden data on Linux)
-- Decision: [2026-12-01-001](../../decisions/closed/2026-12-01-001-golden-linux.md); R6 limits: Henry, 2026-12-03
+- Decision: [2026-12-01-001](../../decisions/closed/2026-12-01-001-golden-linux.md); R6 limits: Henry, 2026-12-03; open: [2026-12-08-005](../../decisions/open/2026-12-08-005-speed-ln-powf.md)
 - Version impact: Y
 
 ## Goal

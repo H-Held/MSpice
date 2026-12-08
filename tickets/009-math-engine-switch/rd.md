@@ -1,6 +1,6 @@
 # 009 - Engine uses own maths library, new golden data from C++ with the same maths
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (golden data, C++ build of an old commit, bit equality on Windows and Linux)
 - Task: none
 - Requested by: Henry

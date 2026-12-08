@@ -26,15 +26,17 @@ use std::cell::Cell;
 use std::fs;
 use std::path::PathBuf;
 
-/// Formula of the fitted LED strand in mA (golden_gen.cpp `formula_ma`).
+/// Formula of the fitted LED strand in mA (golden_gen.cpp `formula_ma`). It sets a source
+/// voltage of the circuit, so it uses the same maths as the engine and the generator
+/// (`mspice-math`, MSpice#009, TC-009-1).
 fn formula_ma(u: f64, t: f64, u0: f64, s: f64, k: f64, p: f64) -> f64 {
     let x = (u - u0 + 0.012 * (t - 20.0)) / s;
     let soft = if x > 30.0 {
-        x + (-x).exp().ln_1p()
+        x + mspice_math::ln_1p(mspice_math::exp(-x))
     } else {
-        x.exp().ln_1p()
+        mspice_math::ln_1p(mspice_math::exp(x))
     };
-    k * (s * soft).powf(p)
+    k * mspice_math::powf(s * soft, p)
 }
 
 fn pulse(low: f64, high: f64, delay: f64, rise: f64, fall: f64, on: f64, period: f64) -> Waveform {

@@ -711,10 +711,12 @@ mod operation_tests {
     }
 
     #[test]
-    fn f64_scalar_implementation_matches_std() {
+    fn f64_scalar_implementation_matches_mspice_math() {
+        // TC-009-1: the `f64` maths of `Scalar` is `mspice-math` since MSpice#009 R1 (was
+        // `std`, test `f64_scalar_implementation_matches_std`).
         let x: f64 = 0.5;
         assert_eq!(Scalar::value(&x), 0.5);
-        assert_eq!(Scalar::exp(x), 0.5f64.exp());
+        assert_eq!(Scalar::exp(x), mspice_math::exp(0.5));
         assert_eq!(Scalar::pow(x, 2.0), 0.25);
         assert_eq!(Scalar::min(x, 1.0), 0.5);
         assert_eq!(Scalar::max(x, 1.0), 1.0);

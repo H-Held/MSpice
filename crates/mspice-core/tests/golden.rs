@@ -15,6 +15,12 @@ use mspice_core::sim::circuit::{
     BjtParams, Circuit, DiodeParams, GateDriver, LedCurve, Method, Sample, Settings, SimResult,
     WavePoint, Waveform, TIME_CONTROL,
 };
+use mspice_core::sim::linear_solver::LinearBackend;
+
+// TC-006-1 (MSpice#006, approved by Henry 2026-12-02): every case pins
+// `linear_backend: LinearBackend::Dense`. The C++ reference used dense LU; `Auto` now picks
+// the own sparse LU for large sparse matrices. `sparse_lu_matches_dense_on_golden_circuits`
+// checks the default backend against dense LU.
 
 use std::fs;
 use std::path::PathBuf;
@@ -78,6 +84,7 @@ fn sim_rc(adaptive: bool, reuse: bool, method: Method, stop: f64) -> SimResult {
         method,
         adaptive,
         reuse_matrix: reuse,
+        linear_backend: LinearBackend::Dense,
         ..Settings::default()
     };
     run(&c, &s)
@@ -94,6 +101,7 @@ fn sim_rlc() -> SimResult {
         &Settings {
             stop: 0.005,
             max_step: 1e-5,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -109,6 +117,7 @@ fn sim_diode() -> SimResult {
         &Settings {
             stop: 0.001,
             max_step: 1e-5,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -125,6 +134,7 @@ fn sim_mos() -> SimResult {
         &Settings {
             stop: 0.001,
             max_step: 1e-5,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -142,6 +152,7 @@ fn corr_gnd() -> SimResult {
         &Settings {
             stop: 1e-5,
             max_step: 1e-6,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -159,6 +170,7 @@ fn corr_bdf2() -> SimResult {
             stop: 100e-6,
             max_step: 10e-6,
             method: Method::BDF2,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -177,6 +189,7 @@ fn corr_nmos() -> SimResult {
             stop: 70e-6,
             max_step: 10e-9,
             method: Method::BackwardEuler,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -191,6 +204,7 @@ fn corr_led_dc() -> SimResult {
         &Settings {
             stop: 2e-8,
             max_step: 2e-8,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -222,6 +236,7 @@ fn corr_led_ladder(channels: usize) -> SimResult {
             stop: 7e-6,
             max_step: 20e-9,
             method: Method::BackwardEuler,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -250,6 +265,7 @@ fn models_pmos(p_type: bool) -> SimResult {
             stop: 200e-6,
             max_step: 1e-7,
             method: Method::BackwardEuler,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -273,6 +289,7 @@ fn models_switch() -> SimResult {
         &Settings {
             stop: 200e-6,
             max_step: 1e-7,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -313,6 +330,7 @@ fn models_switch_threshold(initially_on: bool, hysteresis: f64) -> SimResult {
         &Settings {
             stop: 100e-6,
             max_step: 1e-7,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -324,6 +342,7 @@ fn models_gate_driver(variant: usize) -> SimResult {
         stop: 10e-6,
         max_step: 1e-9,
         method: Method::BackwardEuler,
+        linear_backend: LinearBackend::Dense,
         ..Settings::default()
     };
     let mut c = Circuit::new();
@@ -372,6 +391,7 @@ fn models_led_curve(u0: f64, s_fit: f64, k: f64, p: f64, du: f64) -> SimResult {
         &Settings {
             stop: 1e-6,
             max_step: 1e-7,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -392,6 +412,7 @@ fn models_switch_timing(adaptive: bool) -> SimResult {
             stop: 1e-3,
             max_step: 10e-6,
             adaptive,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -419,6 +440,7 @@ fn models_time_breakpoint(with_bp: bool) -> SimResult {
         adaptive: true,
         rel_tol: 1e-4,
         abs_tol: 1e-9,
+        linear_backend: LinearBackend::Dense,
         ..Settings::default()
     };
     run(&c, &s)
@@ -444,6 +466,7 @@ fn models_operating_point(op: bool) -> SimResult {
             max_step: 1e-6,
             adaptive: true,
             operating_point: op,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -470,6 +493,7 @@ fn models_bjt(npn: bool, vin: f64) -> SimResult {
             max_step: 1e-5,
             adaptive: true,
             abs_tol: 1e-9,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -488,6 +512,7 @@ fn sf_npn() -> SimResult {
         &Settings {
             stop: 1e-5,
             max_step: 1e-6,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -505,6 +530,7 @@ fn sf_gmin() -> SimResult {
         &Settings {
             stop: 1e-6,
             max_step: 1e-7,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -522,6 +548,7 @@ fn sf_trap_restart() -> SimResult {
             stop: 3e-6,
             max_step: 1e-7,
             method: Method::Trapezoid,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -537,6 +564,7 @@ fn sf_current_pwl() -> SimResult {
         &Settings {
             stop: 2e-3,
             max_step: 1e-4,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -553,6 +581,7 @@ fn sf_pulse_count(cycles: i64) -> SimResult {
         &Settings {
             stop: 4e-3,
             max_step: 1e-4,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -584,6 +613,7 @@ fn sf_sine() -> SimResult {
         &Settings {
             stop: 2e-3,
             max_step: 1e-5,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -599,6 +629,7 @@ fn sf_zener(m: &DiodeParams, supply: f64, r: f64) -> SimResult {
         &Settings {
             stop: 1e-5,
             max_step: 1e-6,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -624,6 +655,7 @@ fn sf_breakdown(breakdown: bool, supply: f64) -> SimResult {
         &Settings {
             stop: 1e-5,
             max_step: 1e-6,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -639,6 +671,7 @@ fn sf_bjt_vt(vt: f64) -> SimResult {
         &Settings {
             stop: 1e-5,
             max_step: 1e-6,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -654,6 +687,7 @@ fn sf_rl_probe() -> SimResult {
         &Settings {
             stop: 1e-3,
             max_step: 1e-6,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -670,6 +704,7 @@ fn sf_ammeter_probe() -> SimResult {
         &Settings {
             stop: 1e-3,
             max_step: 1e-6,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -686,6 +721,7 @@ fn sf_initial_voltage() -> SimResult {
             stop: 1e-3,
             max_step: 1e-5,
             adaptive: false,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -717,6 +753,7 @@ fn sf_cjo(method: Method, peak: f64) -> SimResult {
             stop: 5e-6,
             max_step: 5e-9,
             method,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -744,6 +781,7 @@ fn sf_tt_recovery() -> SimResult {
             stop: 400e-9,
             max_step: 0.5e-9,
             operating_point: true,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -779,6 +817,7 @@ fn sf_bjt_inverter(with_params: bool) -> SimResult {
             stop: 5e-6,
             max_step: 5e-9,
             adaptive: true,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -819,6 +858,7 @@ fn sf_bjt_junction_charge(npn: bool) -> SimResult {
         &Settings {
             stop: 3e-6,
             max_step: 5e-9,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -848,6 +888,7 @@ fn trace_driver() -> SimResult {
             stop: 0.001,
             max_step: 1e-5,
             adaptive: false,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -870,6 +911,7 @@ fn bench_rc_ladder(n: usize) -> SimResult {
         &Settings {
             stop: 1e-3,
             max_step: 2e-6,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -890,6 +932,7 @@ fn bench_diode_chain(n: usize) -> SimResult {
             stop: 1e-4,
             max_step: 1e-6,
             adaptive: true,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )
@@ -916,6 +959,7 @@ fn bench_mos_bank(n: usize) -> SimResult {
             stop: 70e-6,
             max_step: 1e-7,
             method: Method::BackwardEuler,
+            linear_backend: LinearBackend::Dense,
             ..Settings::default()
         },
     )

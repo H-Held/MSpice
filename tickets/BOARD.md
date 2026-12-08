@@ -6,9 +6,9 @@ counts.
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
 |---|---|---|---|---|---|---|
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
-| 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | paused | expert | - | dev | none |
+| 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | ready | expert | - | dev | none |
 | 006 | [Own sparse LU as default solver](006-sparse-lu/rd.md) | paused | expert | - | dev | none |
-| 007 | [Fewer matrix copies and allocations per step](007-fewer-matrix-copies/rd.md) | paused | medium | - | dev | none |
+| 007 | [Fewer matrix copies and allocations per step](007-fewer-matrix-copies/rd.md) | ready | medium | - | dev | none |
 | 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | blocked | expert | - | dev | 006: own sparse LU on `dev` |
 | 009 | [Engine uses own maths library, new golden data from C++ with the same maths](009-math-engine-switch/rd.md) | blocked | expert | - | ticket/005-math-library | 005 |
 | 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | ready | expert | - | dev | none |
@@ -44,15 +44,17 @@ counts.
 | 040 | [PCB bending from screws and connector force (late, draft)](040-pcb-bending/rd.md) | draft | expert | - | dev | 032 |
 | 041 | [Timing tolerance per communication protocol (UART, I2C, SPI, CAN, LIN, USB)](041-comm-timing-tolerance/rd.md) | ready | hard | - | dev | none |
 | 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 |
+| 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
+| 044 | [Golden test on Linux: strict list of the 4 known deviations until MSpice#009](044-golden-linux-expected/rd.md) | ready | easy | - | dev | none |
 
 ## Can start now
 
 - **007 first, then 006** (Henry, 2026-12-03): both change `linear_solver.rs`.
   Merge 007 early, then start or rebase 006 on it.
-  007 is paused: code done, merge waits for decision 2026-12-08-007.
+  007 ready: decision 2026-12-08-007 closed (A: C7, C9 against the branch).
   006 is paused: code done on `ticket/006-sparse-lu`, merges after 007.
-  005 is paused: code done on `ticket/005-math-library` (Linux), waits for
-  decision 2026-12-08-005 and Windows checks; merges with 009.
+  005 ready: decision 2026-12-08-005 closed (1.70 for every function);
+  Windows checks C1 to C6 pass (2026-12-08); merges with 009.
 - 005: one of the first (Henry, 2026-12-01). Option C: does not merge alone,
   merges together with 009 (see 009 `rd.md`).
 - 003
@@ -62,6 +64,8 @@ counts.
 - 029: stepwise engine. Start of 030 and 031.
 - 032: layout analysis core (CLI on the board file). Start of 033 to 036, 040, 042.
 - 041: timing tolerance per protocol. Used later by SIL-01.
+- 044 first (easy): makes Linux CI green again.
+- 043: protocol draft code for emulator errors. Start of emu#010.
 
 ## Waiting (and why)
 
@@ -89,11 +93,7 @@ None.
 
 ## Open decisions
 
-- [2026-12-08-007](../decisions/open/2026-12-08-007-negative-checks-c7-c9.md):
-  negative checks C7, C9 of 007. 007 code done on its branch, merge waits.
-- [2026-12-08-005](../decisions/open/2026-12-08-005-speed-ln-powf.md):
-  speed limit R6 for `ln` and `powf` of 005 (FMA in glibc). 005 code done on
-  its branch.
+None.
 
 ## Test changes
 

@@ -1,6 +1,6 @@
 # 005 - Own maths library, same bits and equally fast on Windows and Linux
 
-- Status: paused
+- Status: ready
 - Difficulty: expert (numerics, bit equality on every CPU, speed limits)
 - Task: none
 - Requested by: Henry
@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none
 - Related: MSpice#001 (golden data on Linux)
-- Decision: [2026-12-01-001](../../decisions/closed/2026-12-01-001-golden-linux.md); R6 limits: Henry, 2026-12-03; open: [2026-12-08-005](../../decisions/open/2026-12-08-005-speed-ln-powf.md)
+- Decision: [2026-12-01-001](../../decisions/closed/2026-12-01-001-golden-linux.md); R6 limits: Henry, 2026-12-03; R5/R6 1.70: [2026-12-08-005](../../decisions/closed/2026-12-08-005-speed-ln-powf.md)
 - Version impact: Y
 
 ## Goal
@@ -42,10 +42,10 @@ own ticket: that step changes golden results and needs Henry's decision.
   `THIRD_PARTY.md`.
 - R5: Example `math_bench` measures every function against `std`. Output per
   function: name, `std` ns, library ns, factor. It exits with 1 and prints
-  `too slow: <function> <factor>` if a factor is over 1.15.
+  `too slow: <function> <factor>` if a factor is over 1.70.
 - R6: Speed, release build, default target CPU, same machine for Windows and
   Linux, median of at least 5 program runs per system:
-  - every function on each system: at most 1.15 times the time of `std`
+  - every function on each system: at most 1.70 times the time of `std`
   - every function: time on the slower system at most 1.35 times the time on the
     faster system
 - R7: The crate builds with Rust 1.80.
@@ -85,6 +85,11 @@ The functions never panic. Invalid input gives NaN, no error code.
 
 ## Decisions and assumptions
 
+- 2026-12-08: Henry set R5 and R6 to 1.70 for every function (decision
+  2026-12-08-005). Reason: FMA-free code; on Windows (Ryzen 5 5600) `sin`
+  1.567, `cos` 1.500, `ln_1p` 1.223; on Linux (i7-9850H) `powf` 1.529. Maths
+  is at most 5.4 % of a run; MSpice#009 R9 (at most 1.02 for whole circuits)
+  stays the hard guard. Windows checks C1 to C6 pass (2026-12-08).
 - 2026-12-03: Henry set the Windows against Linux factor of R6 to 1.35, so
   measurement noise does not fail it. Test version: `exp` 1.30, `cbrt` 1.23.
   Whole circuits: at most 1.02 times Base in instructions, checked in

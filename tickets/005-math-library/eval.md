@@ -28,7 +28,7 @@ Run C1 to C6 on Windows and on Linux.
 | C8 | R4 | negative | temporary copy: add a GPL-3.0-only crate as dependency, run `cargo deny check licenses` | exit not 0, error `rejected`, names the crate |
 | C9 | R5 | positive | run `math_bench` on both systems | exit 0, one line per function of R1 with name, two times and factor |
 | C10 | R5 | negative | temporary copy: make `exp` at least 2 times slower than `std`, run `math_bench` | exit 1, output contains `too slow: exp` and the factor |
-| C11 | R6 | positive | median of the factor and of the library time per function, at least 5 runs per system | every factor at most 1.15; slower system at most 1.35 times the faster system; all values in `SUMMARY.md` |
+| C11 | R6 | positive | median of the factor and of the library time per function, at least 5 runs per system | every factor at most 1.70; slower system at most 1.35 times the faster system; all values in `SUMMARY.md` |
 | C12 | R6 | negative | same evaluation with the library time of `exp` on one system multiplied by 1.5 | the evaluation reports `exp` as over the 1.35 limit |
 | C13 | R7 | positive | `cargo +1.80.0 build --release -p mspice-math`, in a temporary workspace with only this crate | exit 0 |
 | C14 | R7 | negative | there: add `pub const X: f64 = f64::from_bits(0);`, build again with 1.80.0 | exit not 0, the error names `from_bits` |

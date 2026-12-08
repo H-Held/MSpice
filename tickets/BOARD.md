@@ -33,6 +33,17 @@ counts.
 | 029 | [Stepwise engine: `advance_to`, snapshot, restore](029-stepwise-engine/rd.md) | ready | hard | - | dev | none |
 | 030 | [Periodic steady state by shooting](030-periodic-steady-state-shooting/rd.md) | blocked | expert | - | dev | 029 |
 | 031 | [Period cache](031-period-cache/rd.md) | blocked | expert | - | dev | 029, 030, 018, 019 |
+| 032 | [Layout analysis core: read `.kicad_pcb`, config file, baseline compare](032-layout-analysis-core/rd.md) | ready | hard | - | dev | none |
+| 033 | [Layout tool: current loops (area, length, estimated inductance)](033-layout-loops/rd.md) | blocked | hard | - | dev | 032 |
+| 034 | [Layout tool: decoupling capacitors (distance and loop to their IC)](034-layout-decoupling/rd.md) | blocked | medium | - | dev | 033 |
+| 035 | [Layout tool: "Mikado" crossings of straight connections](035-layout-crossings/rd.md) | blocked | medium | - | dev | 032 |
+| 036 | [PCB copper: DC current distribution and voltage drop](036-pcb-dc-current/rd.md) | blocked | expert | - | dev | 032 |
+| 037 | [PCB thermal: heat spread and electro-thermal coupling over time](037-pcb-thermal/rd.md) | blocked | expert | - | dev | 036 |
+| 038 | [Fuse parts: blade, glass, SMD; time-current curve, heat, blowing](038-fuse-parts/rd.md) | blocked | hard | - | dev | 011 |
+| 039 | [Test scenario: 200 A by screw into 10 fuses of 24 A, cascade](039-fuse-cascade-scenario/rd.md) | blocked | expert | - | dev | 037, 038 |
+| 040 | [PCB bending from screws and connector force (late, draft)](040-pcb-bending/rd.md) | draft | expert | - | dev | 032 |
+| 041 | [Timing tolerance per communication protocol (UART, I2C, SPI, CAN, LIN, USB)](041-comm-timing-tolerance/rd.md) | ready | hard | - | dev | none |
+| 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 |
 
 ## Can start now
 
@@ -49,6 +60,8 @@ counts.
 - 018: pattern detection. Start of 019 and the cache chain.
 - 020: version info. Needed by 021, eda#006, studio#007.
 - 029: stepwise engine. Start of 030 and 031.
+- 032: layout analysis core (CLI on the board file). Start of 033 to 036, 040, 042.
+- 041: timing tolerance per protocol. Used later by SIL-01.
 
 ## Waiting (and why)
 
@@ -61,6 +74,9 @@ counts.
 - 025: needs 021, and INT-01 and INT-09 on `dev` (no tickets yet).
 - 026: needs 021 and eda#004. 027: needs 022 and 026. 028: needs 021 and
   eda#002.
+- 033, 035, 036: need 032. 034: needs 033. 037: needs 036. 038: needs 011.
+  039: needs 037 and 038. 042: needs 021 and 032.
+- 040: draft (late, Henry 2026-12-08). Open points in its `rd.md`.
 - 030: needs 029. 031: needs 029, 030, 018 and 019. 031 may end deferred by its
   own hit-rate measurement (R1).
 

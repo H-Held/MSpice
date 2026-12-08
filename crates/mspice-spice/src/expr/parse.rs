@@ -8,6 +8,7 @@
 
 use super::number::{mantissa_length, scaled_value};
 use super::tree::{node, number, ExprError, ExprKind, ExprPtr};
+use crate::lexer::{lower, trim};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tok {
@@ -28,15 +29,6 @@ struct Token {
     text: String,
     value: f64,
     pos: usize,
-}
-
-fn lower(s: &str) -> String {
-    s.to_ascii_lowercase()
-}
-
-/// Trim C `isspace` characters from both ends.
-pub(crate) fn trim_c(s: &str) -> &str {
-    s.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c'))
 }
 
 /// Parser over a token list produced by the lexer. The grammar is evaluated with an
@@ -254,7 +246,7 @@ impl<'s> Parser<'s> {
                 b'+' | b'-' | b'*' | b'/' | b'^' | b'<' | b'>' | b'!' => t.kind = Tok::Op,
                 _ => {
                     p.at = p.toks.len();
-                    p.toks.push(t.clone());
+                    p.toks.push(t);
                     return p.fail(&format!(
                         "unknown character '{}'",
                         String::from_utf8_lossy(&s[i..i + 1])
@@ -499,14 +491,14 @@ impl<'s> Parser<'s> {
             if comma.is_some() {
                 return self.fail("i() with two names is not supported");
             }
-            let name = trim_c(inner).to_owned();
+            let name = trim(inner).to_owned();
             if name.is_empty() {
                 return self.fail(&format!("empty name in {text}"));
             }
             return Ok(node(ExprKind::Current(name), Vec::new()));
         }
-        let name = trim_c(comma.map_or(inner, |c| &inner[..c])).to_owned();
-        let name2 = comma.map(|c| trim_c(&inner[c + 1..]).to_owned());
+        let name = trim(comma.map_or(inner, |c| &inner[..c])).to_owned();
+        let name2 = comma.map(|c| trim(&inner[c + 1..]).to_owned());
         if let Some(n2) = &name2 {
             if n2.contains(',') {
                 return self.fail("v() with more than two nodes");
@@ -551,7 +543,7 @@ fn op_static(op: &str) -> &'static str {
 /// # Errors
 /// Empty text, syntax errors (with position), unknown characters.
 pub fn parse_expression(text: &str) -> Result<ExprPtr, ExprError> {
-    let t = trim_c(text);
+    let t = trim(text);
     if t.is_empty() {
         return Err(ExprError::new("empty expression"));
     }

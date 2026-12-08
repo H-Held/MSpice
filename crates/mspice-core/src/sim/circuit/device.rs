@@ -83,7 +83,8 @@ pub type BehaviourRef = Box<dyn Fn(&[LongDouble]) -> LongDouble>;
 /// - `V`: `a`, `b`; `wave`.
 /// - `I`: `a`, `b`; `v` = amperes, or `wave` when `shaped`.
 /// - `D`: `a` anode, `b` cathode; `v` = IS, `p` = VT, `r` = breakdown knee (0 none),
-///   `s` = breakdown slope (NBV*VT).
+///   `s` = breakdown slope (NBV*VT), `t` = BV and `u` = IBV as given, `q` = NBV
+///   (`diode_model`).
 /// - `Nmos`/`Pmos`: `a` drain, `b` source, `c` gate; `v` = k, `p` = VTO, `q` = lambda.
 /// - `Npn`/`Pnp`: `a` collector, `b` emitter, `c` base; `v` = IS, `p` = BF, `q` = BR,
 ///   `s` = VT.

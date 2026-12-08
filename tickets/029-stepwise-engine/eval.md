@@ -2,7 +2,7 @@
 
 ## Setup
 
-Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New `CARGO_TARGET_DIR`. Checksums and instruction counts as in [ticket 007](../007-fewer-matrix-copies/eval.md).
+Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New `CARGO_TARGET_DIR`. Checksums and instruction counts as in [ticket 007](../archive/007-fewer-matrix-copies/eval.md).
 
 ## Checks
 

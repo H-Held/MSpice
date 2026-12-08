@@ -130,7 +130,8 @@ pub fn check_expected_args(expected: &str, args: &[&str]) {
     );
 }
 
-/// Negative test of an `.expected` file for `check <target>`.
+/// Negative test of an `.expected` file; `args` are the command line arguments (for example
+/// `check <target>`).
 pub fn check_expected(expected: &str, args: &[&str]) {
     check_expected_args(expected, args);
 }

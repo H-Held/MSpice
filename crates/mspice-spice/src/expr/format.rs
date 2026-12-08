@@ -38,9 +38,9 @@ pub fn fmt_g17(v: f64) -> String {
 }
 
 /// Remove trailing zeros after a decimal point, and the point itself if nothing follows.
-fn strip_zeros(s: &str) -> String {
+fn strip_zeros(s: &str) -> &str {
     if !s.contains('.') {
-        return s.to_owned();
+        return s;
     }
-    s.trim_end_matches('0').trim_end_matches('.').to_owned()
+    s.trim_end_matches('0').trim_end_matches('.')
 }

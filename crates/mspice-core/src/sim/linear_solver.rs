@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 The MSpice Authors
 //! Port of `sim/linear_solver.hpp` and `src/sim/linear_solver.cpp`: factor and solve the MNA
-//! matrix with partial-pivot dense LU or the fixed-structure [`SparsePlan`].
+//! matrix with partial-pivot dense LU, the own sparse LU ([`SparseLu`]) or the fixed-structure
+//! [`SparsePlan`].
 //!
 //! The optional SuiteSparse KLU backend of the C++ engine is not ported. Instead
 //! [`LinearBackend::Auto`] uses the own [`SparseLu`] when it pays off ([`SPARSE_N_MIN`],
@@ -12,7 +13,7 @@
 #![allow(clippy::needless_range_loop)] // index loops mirror the C++ loops over several arrays
 
 use crate::error::{invalid, Error, Result};
-use crate::sim::sparse_lu::SparseLu;
+use crate::sim::sparse_lu::{singular, SparseLu, PIVOT_MIN};
 use crate::sim::sparse_plan::{pattern_from_stamped, Pattern, SparsePlan};
 
 /// [`LinearBackend::Auto`] uses [`SparseLu`] from this dimension on. Measured 2026-12-08
@@ -113,7 +114,7 @@ impl PlanState {
     }
 }
 
-/// Factored linear-system solver (dense LU or SparsePlan).
+/// Factored linear-system solver (dense LU, `SparseLu` or `SparsePlan`).
 ///
 /// ```
 /// use mspice_core::sim::linear_solver::{LinearBackend, LinearSolver};
@@ -190,8 +191,9 @@ impl LinearSolver {
 
     /// Factor the row-major `n x n` matrix with the given backend.
     ///
-    /// `stamped` is the structural mask (`true` = the entry may be nonzero); it is only used
-    /// by [`LinearBackend::Plan`].
+    /// `stamped` is the structural mask (`true` = the entry may be nonzero): it decides
+    /// [`LinearBackend::Auto`] and is the pattern of `SparseLu` and `SparsePlan`; the sparse
+    /// backends ignore entries outside it.
     ///
     /// # Errors
     /// [`Error::InvalidArgument`] for inconsistent sizes, [`Error::Solver`] for non-finite
@@ -340,10 +342,8 @@ impl LinearSolver {
                     pivot = r;
                 }
             }
-            if !lu[pivot * n + k].is_finite() || lu[pivot * n + k].abs() < 1e-20 {
-                return Err(Error::Solver(
-                    "MNA singular or ill-conditioned matrix".into(),
-                ));
+            if !lu[pivot * n + k].is_finite() || lu[pivot * n + k].abs() < PIVOT_MIN {
+                return singular();
             }
             self.pivots[k] = pivot;
             if pivot != k {
@@ -446,6 +446,7 @@ impl LinearSolver {
         if b.len() != self.size {
             return invalid("incorrect RHS size");
         }
+        // `active` is set only after a successful sparse factorization, so `lu` is `Some`.
         if self.sparse.active {
             if let Some(lu) = self.sparse.lu.as_mut() {
                 lu.solve(b);

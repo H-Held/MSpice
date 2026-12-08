@@ -2,10 +2,11 @@
 // Copyright 2026 The MSpice Authors
 //! Build script of mspice-libcheck.
 //!
-//! 1. Embeds library/docs/errors/<CODE>.md into the binary (the Rust
-//!    counterpart of the C++ cmake/embed_docs.cmake).
-//! 2. Generates one integration test per fixture of library/tests, with the
-//!    same discovery rules as the CMake globs of library/tools/libcheck.
+//! 1. Embeds library/docs/errors/<CODE>.md into the binary (formerly done by
+//!    the CMake build of the C++ tool).
+//! 2. Generates one integration test per fixture of library/tests: every
+//!    `.toml` file and directory (except `data`) in `valid/`, every
+//!    `<name>.expected` in `invalid/` (rules of the former CMake globs).
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

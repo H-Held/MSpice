@@ -5,7 +5,7 @@
 #![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for independent reference values, not for engine input
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
-use mspice_core::sim::circuit::{Circuit, Method, Settings, Waveform};
+use mspice_core::sim::circuit::{Circuit, LteMethod, Method, Settings, Waveform};
 
 fn dc(v: f64) -> Waveform {
     Waveform {
@@ -135,4 +135,92 @@ fn empty_circuit_is_an_error() {
     let c = Circuit::new();
     let err = c.run(&Settings::default()).unwrap_err();
     assert_eq!(err.message(), "empty circuit");
+}
+
+/// Diode clamping a capacitor charged through a resistor: Newton works on every step.
+fn diode_rc() -> Circuit {
+    let mut c = Circuit::new();
+    c.voltage("P", "0", dc(5.0), "").unwrap();
+    c.resistor("P", "Q", 1000.0).unwrap();
+    c.capacitor("Q", "0", 1e-7).unwrap();
+    c.diode("Q", "0", 1e-12, 0.02585).unwrap();
+    c
+}
+
+/// MSpice#048: `reuse_jacobian` (simplified Newton, reworked by MSpice#007) had no test. It
+/// must take the reused-LU path (other iteration count) and keep the waveform.
+#[test]
+fn reuse_jacobian_keeps_the_waveform() {
+    let c = diode_rc();
+    let s = Settings {
+        stop: 0.001,
+        max_step: 1e-5,
+        ..Settings::default()
+    };
+    let full = c.run(&s).unwrap();
+    let simplified = c
+        .run(&Settings {
+            reuse_jacobian: true,
+            ..s.clone()
+        })
+        .unwrap();
+    assert_ne!(
+        full.newton_iterations, simplified.newton_iterations,
+        "reused-LU path not taken"
+    );
+    assert_eq!(full.samples.len(), simplified.samples.len());
+    // Both stop Newton once the update is below abs_tol + rel_tol * |v|.
+    for (a, b) in full.samples.iter().zip(&simplified.samples) {
+        let limit = s.abs_tol + s.rel_tol * a.volts[2].abs();
+        assert!(
+            (a.volts[2] - b.volts[2]).abs() <= limit,
+            "t {}: {} vs {}",
+            a.time,
+            a.volts[2],
+            b.volts[2]
+        );
+    }
+}
+
+/// MSpice#048: `lte_chgtol` had no test. With the predictor LTE it sets a floor
+/// `chgtol / C` on the error norm of small-capacitance nodes: a large value needs fewer
+/// steps; a node above `lte_chgtol_cmax` or a tiny value keeps the plain control.
+#[test]
+fn lte_chgtol_floor_applies_to_small_capacitance_nodes_only() {
+    let c = diode_rc();
+    let run = |chgtol: f64, cmax: f64| {
+        c.run(&Settings {
+            stop: 0.001,
+            max_step: 1e-4,
+            adaptive: true,
+            lte_method: LteMethod::Predictor,
+            lte_chgtol: chgtol,
+            lte_chgtol_cmax: cmax,
+            ..Settings::default()
+        })
+        .unwrap()
+    };
+    let plain = run(0.0, 1e-6);
+    let loose = run(1e-9, 1e-6);
+    assert!(
+        loose.accepted < plain.accepted,
+        "floor 0.01 V: {} accepted, plain {}",
+        loose.accepted,
+        plain.accepted
+    );
+    let v = loose.samples.last().unwrap().volts[2];
+    assert!(
+        (v - plain.samples.last().unwrap().volts[2]).abs() < 0.01,
+        "{v}"
+    );
+    // Node capacitance 1e-7 F above cmax: no floor, same run as without chgtol.
+    let excluded = run(1e-9, 1e-8);
+    assert_eq!(excluded.accepted, plain.accepted);
+    assert_eq!(
+        excluded.samples.last().unwrap().volts[2],
+        plain.samples.last().unwrap().volts[2]
+    );
+    // Floor 1e-5 V below the plain norm: no effect.
+    let tiny = run(1e-12, 1e-6);
+    assert_eq!(tiny.accepted, plain.accepted);
 }

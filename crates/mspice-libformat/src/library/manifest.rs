@@ -36,7 +36,7 @@ impl LibrarySet {
             dir,
             ..Library::default()
         });
-        self.by_key.insert(key.clone(), idx);
+        self.by_key.insert(key, idx);
         let dir_display = parent_display(display);
 
         let bytes = std::fs::read(Path::new(manifest_path)).ok();

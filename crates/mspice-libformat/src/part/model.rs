@@ -520,7 +520,7 @@ impl PartChecker<'_> {
                 return;
             };
             let mut r = PartRef {
-                element: name.clone(),
+                element: name,
                 target: pn.as_str().unwrap_or_default().to_string(),
                 loc: self.ctx.at(pn),
                 len: self.ctx.value_len(pn),

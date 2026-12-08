@@ -1,10 +1,10 @@
 # 007 - Fewer matrix copies and allocations per step
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (several files in solver and transient loop, result bits must stay equal)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/007-fewer-matrix-copies
 - Merge into: dev

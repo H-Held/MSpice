@@ -8,4 +8,5 @@ pub mod circuit;
 pub mod linear_exact;
 pub mod linear_solver;
 pub(crate) mod plan_kernel;
+pub mod sparse_lu;
 pub mod sparse_plan;

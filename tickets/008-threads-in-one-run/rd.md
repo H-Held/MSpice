@@ -1,6 +1,6 @@
 # 008 - Several CPU cores inside one simulation, automatic or chosen by the user
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (concurrency, bit-identical results for every thread count, speed limits)
 - Task: none
 - Requested by: Henry

@@ -7,8 +7,7 @@ counts.
 |---|---|---|---|---|---|---|
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
 | 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | blocked | expert | - | dev | none |
-| 006 | [Own sparse LU as default solver](006-sparse-lu/rd.md) | in-progress | expert | DennisPockrandt | dev | none |
-| 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | blocked | expert | - | dev | 006: own sparse LU on `dev` |
+| 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | ready | expert | - | dev | 006: own sparse LU on `dev` |
 | 009 | [Engine uses own maths library, new golden data from C++ with the same maths](009-math-engine-switch/rd.md) | ready | expert | - | ticket/005-math-library | 005 |
 | 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | ready | expert | - | dev | none |
 | 011 | [Loads, state machines and noise sources in the engine](011-loads-state-machines-noise/rd.md) | blocked | expert | - | dev | 010 |
@@ -51,14 +50,11 @@ counts.
 
 ## Can start now
 
+- 008: own sparse LU of 006 on `dev` since 2026-12-08.
 - 009: 005 meets R1 to R7 on `ticket/005-math-library` (2026-12-08). Base and
   `Merge into` are that branch.
-- **007 first, then 006** (Henry, 2026-12-03): both change `linear_solver.rs`.
-  Merge 007 early, then start or rebase 006 on it.
-  007 merged 2026-12-08.
-  006 is paused: code done on `ticket/006-sparse-lu`, can merge now (007 on
-  `dev`): merge `dev`, measure again.
-  005 done on `ticket/005-math-library` (`cd8b1bd`, limit 1.70, C1 to C17
+- 007 and 006 merged 2026-12-08 (own sparse LU on `dev`).
+- 005 done on `ticket/005-math-library` (`cd8b1bd`, limit 1.70, C1 to C17
   pass); waits for 009 to merge together.
 - 005: one of the first (Henry, 2026-12-01). Option C: does not merge alone,
   merges together with 009 (see 009 `rd.md`).
@@ -82,7 +78,6 @@ counts.
 
 - 044: code done on `ticket/044-golden-linux-expected`. BJT cases are above
   their ceiling 6e-9 (largest error 3.392e-6); waits for decision 2026-12-08-044.
-- 008: needs own sparse LU of 006 on `dev`.
 - 005: done on its branch; merges into `dev` together with 009 (option C).
 - 011: needs 010. 012: needs 011. 013: needs 012.
 - 014, 015, 016: need 011 and 012. 017: needs 014 and 016.
@@ -114,4 +109,5 @@ None.
 Entries stay after archiving.
 
 - 001: TC-001-1, CLI golden test, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
+- 006: TC-006-1, golden cases pin `LinearBackend::Dense` (archived)
 - 044: TC-044-1 (on `ticket/044-golden-linux-expected`), Linux list in the golden test

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 The MSpice Authors
-//! The remaining ctests of library/tools/libcheck/CMakeLists.txt that are
-//! not fixtures: library_parts, codes_listed, every_code_has_negative_test
-//! (cmake/check_coverage.cmake) and the merge checks.
+//! The tests of the former C++ CTest list that are not fixtures:
+//! library_parts, codes_listed, every_code_has_negative_test and the merge
+//! checks. Kept as a 1:1 mirror of that list.
 
 mod common;
 

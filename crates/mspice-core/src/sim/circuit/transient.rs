@@ -21,7 +21,8 @@ use std::io::Write;
 
 /// Newton iteration limit of the DC operating point (not configurable, as in C++).
 const OP_NEWTON_MAX: usize = 200;
-/// Operating-point acceptance: a reused-LU iteration is kept only well inside the tolerance.
+/// Simplified-Newton acceptance (`Settings::reuse_jacobian`): a reused-LU iteration is kept
+/// only well inside the tolerance.
 const REUSED_ACCEPT: f64 = 0.1;
 /// Reused LU factors allowed before a refactorization.
 const MAX_LU_REUSES: u32 = 4;
@@ -204,6 +205,39 @@ fn eval_with_gradient(
     }
 }
 
+/// Partial derivative of `function` by terminal `k` at `scratch.values` (value `f0`): the
+/// exact gradient if present, else a forward difference with step `1e-6 * max(1, |v_k|)`.
+fn partial(
+    scratch: &mut Scratch,
+    exact: bool,
+    k: usize,
+    function: &dyn Fn(&[f64]) -> f64,
+    f0: f64,
+) -> f64 {
+    if exact {
+        scratch.grad[k]
+    } else {
+        let eps = 1e-6 * smax(1.0, scratch.values[k].abs());
+        let keep = scratch.values[k];
+        scratch.values[k] += eps;
+        let g = (function(&scratch.values) - f0) / eps;
+        scratch.values[k] = keep;
+        g
+    }
+}
+
+/// Function of a behavioural source (`Bi`, `Bv`); 0 if none is set (not reached: the
+/// builders always set one).
+fn behaviour(d: &Device) -> &dyn Fn(&[f64]) -> f64 {
+    fn zero(_: &[f64]) -> f64 {
+        0.0
+    }
+    match d.fn_.as_ref() {
+        Some(f) => f.as_ref(),
+        None => &zero,
+    }
+}
+
 /// Linearise a nonlinear current `function(terms)` from `p` to `m` (C++ `nlcurrent`).
 #[allow(clippy::too_many_arguments)]
 fn nlcurrent(
@@ -230,16 +264,7 @@ fn nlcurrent(
         if col < 0 {
             continue; // ground or time: no Jacobian entry
         }
-        let g = if exact {
-            scratch.grad[k]
-        } else {
-            let eps = 1e-6 * smax(1.0, scratch.values[k].abs());
-            let keep = scratch.values[k];
-            scratch.values[k] += eps;
-            let g = (function(&scratch.values) - i0) / eps;
-            scratch.values[k] = keep;
-            g
-        };
+        let g = partial(scratch, exact, k, function, i0);
         let vk = scratch.values[k];
         mna.mat(row(p), col, g);
         mna.mat(row(m), col, -g);
@@ -285,7 +310,7 @@ struct Engine<'a> {
     steplog: Option<File>,
     scratch: Scratch,
     buffers: StepBuffers,
-    /// Behavioural current/voltage source with exact gradients present.
+    /// Newton iteration limit of a transient step (`Settings::newton_max`, at least 2).
     newton_max_default: usize,
     newton_cut: f64,
     predict_guess: bool,
@@ -365,7 +390,6 @@ impl<'a> Engine<'a> {
             q_prev[ji] = junction_charge(j, v_at(&input.x, j.a) - v_at(&input.x, j.b)).0;
             q_prev2[ji] = junction_charge(j, v_at(&input.x2, j.a) - v_at(&input.x2, j.b)).0;
         }
-        let max_lu_reuses = MAX_LU_REUSES;
         let mut refactor = true;
         let mut lu_reuses = 0_u32;
         let mut previous_worst = HUGE;
@@ -528,7 +552,7 @@ impl<'a> Engine<'a> {
                     refactor = true;
                     continue;
                 }
-                refactor = !contracting || lu_reuses >= max_lu_reuses;
+                refactor = !contracting || lu_reuses >= MAX_LU_REUSES;
                 previous_worst = worst;
                 if reuse_lu && (REUSED_ACCEPT..1.0).contains(&worst) {
                     refactor = true;
@@ -698,7 +722,7 @@ fn stamp_device(
             mna.conduct(d.a, d.b, GMIN);
         }
         Kind::Npn | Kind::Pnp => {
-            // Ebers-Moll transport model; v = {collector, emitter, base}-terminal values.
+            // Ebers-Moll transport model; v = {collector, base, emitter}-terminal values.
             // The PNP is the mirror: junction voltages and terminal currents change sign.
             let sgn = if d.kind() == Kind::Npn { 1.0 } else { -1.0 };
             let terms = [Term::Node(d.a), Term::Node(d.c), Term::Node(d.b)];
@@ -740,11 +764,7 @@ fn stamp_device(
             mna.inject(d.a, d.b, g * u - d.led.amps(u));
         }
         Kind::Bi => {
-            let fallback = |_: &[f64]| 0.0;
-            let function: &dyn Fn(&[f64]) -> f64 = match d.fn_.as_ref() {
-                Some(f) => f.as_ref(),
-                None => &fallback,
-            };
+            let function = behaviour(d);
             nlcurrent(
                 mna,
                 ctl,
@@ -767,11 +787,7 @@ fn stamp_device(
             for &term in &d.terms {
                 scratch.values.push(ctl.value(guess, term, ts));
             }
-            let fallback = |_: &[f64]| 0.0;
-            let function: &dyn Fn(&[f64]) -> f64 = match d.fn_.as_ref() {
-                Some(f) => f.as_ref(),
-                None => &fallback,
-            };
+            let function = behaviour(d);
             let f0 = eval_with_gradient(
                 &mut scratch.values,
                 function,
@@ -785,16 +801,7 @@ fn stamp_device(
                 if col < 0 {
                     continue;
                 }
-                let g = if exact {
-                    scratch.grad[k]
-                } else {
-                    let eps = 1e-6 * smax(1.0, scratch.values[k].abs());
-                    let keep = scratch.values[k];
-                    scratch.values[k] += eps;
-                    let g = (function(&scratch.values) - f0) / eps;
-                    scratch.values[k] = keep;
-                    g
-                };
+                let g = partial(scratch, exact, k, function, f0);
                 mna.mat(br as isize, col, -g);
                 known -= g * scratch.values[k];
             }
@@ -1397,9 +1404,4 @@ fn switch_crossing(c: &Circuit, before: &State, after: &State) -> f64 {
         }
     }
     first
-}
-
-#[allow(dead_code)]
-fn _term_is_copy(t: Term) -> Term {
-    t
 }

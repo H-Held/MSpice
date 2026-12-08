@@ -376,10 +376,7 @@ fn zener_breakdown_and_normal_region() {
     }
     // Negative: zero breakdown current and invalid knee-related parameters.
     let mut c = Circuit::new();
-    let bad = DiodeParams {
-        ibv: 0.0,
-        ..m.clone()
-    };
+    let bad = DiodeParams { ibv: 0.0, ..m };
     let err = c.diode_model("A", "0", &bad).unwrap_err();
     assert!(matches!(err, Error::InvalidArgument(_)));
     assert_eq!(err.message(), "invalid diode breakdown parameters");

@@ -44,7 +44,6 @@ counts.
 | 045 | [Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats](045-trace-log/rd.md) | ready | medium | - | dev | none |
 | 046 | [Current flow on the board as vector field, interactive viewer](046-current-field-viewer/rd.md) | blocked | hard | - | dev | 036 |
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046, 049 |
-| 048 | [Cleanup after 001 to 007](048-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 049 | [PEEC: high-frequency current distribution on the board (R + jωL)](049-peec-hf-current/rd.md) | blocked | expert | - | dev | 036 |
 | 050 | [Reject non-finite NMOS, diode and LED parameters](050-finite-device-parameters/rd.md) | ready | easy | - | dev | none |
 | 051 | [Probed behavioural current source without function keeps current columns aligned](051-probed-bi-without-function/rd.md) | ready | easy | - | dev | none |
@@ -52,8 +51,8 @@ counts.
 
 ## Can start now
 
-- 048: cleanup after 5 merged tickets (001, 002, 004, 006, 007). Goes before
-  new feature tickets (WORKFLOW "Cleanup ticket").
+- 050, 051, 052: bugs found by cleanup 048 (input checks, probe columns,
+  sparse refactor NaN).
 - 008: own sparse LU of 006 on `dev` since 2026-12-08.
 - 007 and 006 merged 2026-12-08 (own sparse LU on `dev`).
 - 003
@@ -66,6 +65,7 @@ counts.
   viewer) -> 037 (thermal, same viewer). 047 (HF/EMC) after 046 and 049 (PEEC).
 - 041: timing tolerance per protocol. Used later by SIL-01.
 - 044 merged 2026-12-08: Linux CI green again.
+- 048 merged 2026-12-08: cleanup, 23 findings fixed, no behaviour change.
 - 005 and 009 merged 2026-12-08: engine uses `mspice-math`, golden data
   from C++ with the same maths; golden 73/73 on Linux and Windows, Linux
   list of 044 removed.

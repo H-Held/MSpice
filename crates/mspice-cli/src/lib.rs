@@ -42,25 +42,22 @@ Options of run:
 Exit codes: 0 success, 1 netlist or simulation error, 2 invalid command line.
 ";
 
+/// Banner and usage text on `out` (no arguments, `--help`, `-h`).
+fn usage(out: &mut dyn Write, version: &str) -> i32 {
+    let _ = write!(
+        out,
+        "MSpice {version} - transient circuit simulator\n\n{USAGE_TEXT}"
+    );
+    EXIT_OK
+}
+
 /// Run the command line tool on `args` (without the program name). Standard output goes to
 /// `out`, diagnostics to `err`; returns the exit code.
 pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let version = mspice_core::version::version();
     match args {
-        [] => {
-            let _ = write!(
-                out,
-                "MSpice {version} - transient circuit simulator\n\n{USAGE_TEXT}"
-            );
-            EXIT_OK
-        }
-        [a] if a == "--help" || a == "-h" => {
-            let _ = write!(
-                out,
-                "MSpice {version} - transient circuit simulator\n\n{USAGE_TEXT}"
-            );
-            EXIT_OK
-        }
+        [] => usage(out, version),
+        [a] if a == "--help" || a == "-h" => usage(out, version),
         [a] if a == "--version" => {
             let _ = writeln!(out, "MSpice {version}");
             EXIT_OK

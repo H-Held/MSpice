@@ -4,8 +4,8 @@
 //!
 //! Pipeline: [`parse_expression`] -> [`resolve`] (parameters, node and device names) ->
 //! [`fold`] -> [`compile`] -> [`evaluate`] for `f64`, `DoubleDouble` (reference values)
-//! or `Dual<N>` (exact gradients). Semantics follow ngspice B sources; see the C++
-//! reference `engine/include/mspice/io/spice_expr.hpp` for the details.
+//! or `Dual<N>` (exact gradients). Semantics follow ngspice B sources (port of the former
+//! C++ `spice_expr`; details in the module docs and tests of this crate).
 
 mod eval;
 mod format;
@@ -41,7 +41,7 @@ pub fn evaluate_parameter_expression(
     text: &str,
     param: impl Fn(&str) -> Option<f64>,
 ) -> Result<f64, ExprError> {
-    if let Some(v) = parse_spice_number(parse::trim_c(text)) {
+    if let Some(v) = parse_spice_number(crate::lexer::trim(text)) {
         return Ok(v);
     }
     let r = Resolver {

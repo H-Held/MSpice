@@ -68,7 +68,8 @@ pub struct Settings {
     pub newton_cut: f64,
     /// Start Newton from a linear extrapolation of the last two points.
     pub predict_guess: bool,
-    /// SPICE CHGTOL in coulomb (0 keeps the voltage-only norm).
+    /// SPICE CHGTOL in coulomb (0 keeps the voltage-only norm). Used only by
+    /// [`LteMethod::Predictor`].
     pub lte_chgtol: f64,
     /// `lte_chgtol` applies only to nodes whose total capacitance is at most this value.
     pub lte_chgtol_cmax: f64,

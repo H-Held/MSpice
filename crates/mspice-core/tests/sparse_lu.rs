@@ -3,9 +3,9 @@
 //! Own sparse LU (MSpice#006): accuracy on random sparse matrices against dense LU, pattern
 //! changes, bad pivots, fallbacks and error texts.
 
-// `!(x <= limit)` on purpose: a NaN residual must fail.
-#![allow(clippy::disallowed_methods)]
 // MSpice#009 R3: std maths only for test inputs and references of this helper, not for engine maths
+#![allow(clippy::disallowed_methods)]
+// `!(x <= limit)` on purpose: a NaN residual must fail.
 #![allow(
     clippy::unwrap_used,
     clippy::float_cmp,
@@ -16,10 +16,10 @@
 use mspice_core::sim::linear_solver::{
     LinearBackend, LinearSolver, SPARSE_DENSITY_MAX, SPARSE_N_MIN,
 };
+use mspice_core::sim::sparse_lu::SparseLu;
 
 /// Chain size used for the `Auto` tests: tridiagonal density below `SPARSE_DENSITY_MAX`.
 const N: usize = 30;
-use mspice_core::sim::sparse_lu::SparseLu;
 
 /// xorshift64*: deterministic, no dependency.
 struct Rng(u64);
@@ -322,4 +322,49 @@ fn nan_and_wrong_size_report_the_messages() {
     assert!(!lu.matches(&a, n));
     let err = SparseLu::new(n, &s[1..]).unwrap_err();
     assert_eq!(err.message(), "invalid MNA matrix dimensions");
+}
+
+/// MSpice#048: direct `SparseLu` paths that were only covered through `LinearSolver`:
+/// refactor before analysis, `bad pivot`, `solve` without valid factors, state flags after a
+/// failed refactor, and a correct refactor after a failed one.
+#[test]
+fn sparse_lu_states_and_errors_directly() {
+    let stamped = [true; 4];
+    let mut lu = SparseLu::new(2, &stamped).unwrap();
+    let err = lu.refactor(&[4.0, 1.0, 1.0, 3.0]).unwrap_err().to_string();
+    assert!(err.contains("sparse LU refactor without analysis"), "{err}");
+    assert!(!lu.analyzed() && !lu.ready());
+    let mut b = [1.0, 2.0];
+    lu.solve(&mut b);
+    assert_eq!(b, [1.0, 2.0], "solve without factors changed b");
+
+    // Diagonal pivots: 4 x + y = 1, x + 3 y = 2 -> x = 1/11, y = 7/11.
+    lu.analyze(&[4.0, 1.0, 1.0, 3.0]).unwrap();
+    assert!(lu.analyzed() && lu.ready());
+    lu.solve(&mut b);
+    assert!(
+        (b[0] - 1.0 / 11.0).abs() < 1e-15 && (b[1] - 7.0 / 11.0).abs() < 1e-15,
+        "{b:?}"
+    );
+
+    // Same structure, diagonal now tiny against the off-diagonal: the kept order fails.
+    let err = lu
+        .refactor(&[1e-30, 1.0, 1.0, 1e-30])
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("bad pivot"), "{err}");
+    assert!(lu.analyzed() && !lu.ready());
+    let mut c = [5.0, 6.0];
+    lu.solve(&mut c);
+    assert_eq!(c, [5.0, 6.0], "solve after a failed refactor changed b");
+
+    // A good matrix refactors correctly after the failure: 2 x + y = 1, x + 3 y = 2.
+    lu.refactor(&[2.0, 1.0, 1.0, 3.0]).unwrap();
+    assert!(lu.ready());
+    let mut d = [1.0, 2.0];
+    lu.solve(&mut d);
+    assert!(
+        (d[0] - 0.2).abs() < 1e-15 && (d[1] - 0.6).abs() < 1e-15,
+        "{d:?}"
+    );
 }

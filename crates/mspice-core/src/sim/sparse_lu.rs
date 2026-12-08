@@ -211,8 +211,7 @@ impl SparseLu {
                 best = j;
             }
             let pivot = self.x[best];
-            // Same limit as the dense LU.
-            if pivot.abs() < 1e-20 {
+            if pivot.abs() < PIVOT_MIN {
                 return singular();
             }
             self.pinv[best] = k;
@@ -316,8 +315,9 @@ impl SparseLu {
                 amax = amax.max(self.x[self.l_row[p]].abs());
             }
             #[allow(clippy::neg_cmp_op_on_partial_ord)] // NaN must count as bad
-            let bad =
-                !(pivot.abs() >= REFACTOR_TOL * amax) || pivot.abs() < 1e-20 || !amax.is_finite();
+            let bad = !(pivot.abs() >= REFACTOR_TOL * amax)
+                || pivot.abs() < PIVOT_MIN
+                || !amax.is_finite();
             for p in self.l_ptr[k]..self.l_ptr[k + 1] {
                 let r = self.l_row[p];
                 self.l_val[p] = self.x[r] / pivot;
@@ -377,7 +377,11 @@ impl SparseLu {
     }
 }
 
-fn singular() -> Result<()> {
+/// Smallest pivot magnitude accepted by the dense and the sparse LU.
+pub(crate) const PIVOT_MIN: f64 = 1e-20;
+
+/// Error of a singular or ill-conditioned matrix (dense and sparse LU, same text).
+pub(crate) fn singular<T>() -> Result<T> {
     Err(Error::Solver(
         "MNA singular or ill-conditioned matrix".into(),
     ))

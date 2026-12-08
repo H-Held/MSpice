@@ -3,26 +3,36 @@
 //! Port of `sim/linear_solver.hpp` and `src/sim/linear_solver.cpp`: factor and solve the MNA
 //! matrix with partial-pivot dense LU or the fixed-structure [`SparsePlan`].
 //!
-//! The optional SuiteSparse KLU backend of the C++ engine is not ported (it is off in the
-//! default build and the Rust core does not use KLU, see docs/RUST_MIGRATION.md). Hence
-//! [`LinearBackend::Auto`] and [`LinearBackend::Klu`] are dense LU here, which is what the
-//! C++ engine does when it is built without KLU. [`LinearSolver::sparse_fallbacks`] and
-//! [`LinearSolver::symbolic_analyses`] therefore stay zero.
+//! The optional SuiteSparse KLU backend of the C++ engine is not ported. Instead
+//! [`LinearBackend::Auto`] uses the own [`SparseLu`] when it pays off ([`SPARSE_N_MIN`],
+//! [`SPARSE_DENSITY_MAX`]), else dense LU. [`LinearBackend::Klu`] always uses [`SparseLu`].
+//! A bad pivot in a refactor triggers a new analysis; when that fails too, dense LU takes
+//! over ([`LinearSolver::sparse_fallbacks`]).
 
 #![allow(clippy::needless_range_loop)] // index loops mirror the C++ loops over several arrays
 
 use crate::error::{invalid, Error, Result};
+use crate::sim::sparse_lu::SparseLu;
 use crate::sim::sparse_plan::{pattern_from_stamped, Pattern, SparsePlan};
+
+/// [`LinearBackend::Auto`] uses [`SparseLu`] from this dimension on. Measured (MSpice#006,
+/// callgrind, `docs/LINEAR_SOLVER.md`).
+pub const SPARSE_N_MIN: usize = 30;
+
+/// [`LinearBackend::Auto`] uses [`SparseLu`] only up to this density (stamped entries /
+/// `n^2`). Measured (MSpice#006, `docs/LINEAR_SOLVER.md`).
+pub const SPARSE_DENSITY_MAX: f64 = 0.2;
 
 /// Linear-solver backend selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LinearBackend {
-    /// Dense LU (the C++ choice without KLU).
+    /// [`SparseLu`] for `n >= SPARSE_N_MIN` and density `<= SPARSE_DENSITY_MAX`, else dense
+    /// LU.
     #[default]
     Auto,
     /// Partial-pivot dense LU only.
     Dense,
-    /// Same as [`LinearBackend::Auto`] without KLU.
+    /// Always [`SparseLu`] (dense LU only as fallback).
     Klu,
     /// Fixed-structure sparse LU ([`SparsePlan`]); dense LU on repeated pivot failure.
     Plan,
@@ -120,6 +130,26 @@ pub struct LinearSolver {
     size: usize,
     plan_active: bool,
     plan: PlanState,
+    sparse: SparseState,
+}
+
+/// State of the [`SparseLu`] backend.
+#[derive(Debug, Clone, Default)]
+struct SparseState {
+    lu: Option<SparseLu>,
+    mask: Vec<bool>,
+    active: bool,
+    analyses: u32,
+    fallbacks: u32,
+}
+
+/// Whether [`LinearBackend::Auto`] picks [`SparseLu`] for this pattern.
+fn sparse_pays_off(n: usize, stamped: &[bool]) -> bool {
+    if n < SPARSE_N_MIN {
+        return false;
+    }
+    let count = stamped.iter().filter(|&&s| s).count();
+    count as f64 <= SPARSE_DENSITY_MAX * (n * n) as f64
 }
 
 /// Whether every entry is finite. A fold without early exit, so the loop vectorises; the
@@ -171,6 +201,21 @@ impl LinearSolver {
         self.original.clear();
         self.size = 0;
         self.plan_active = false;
+        self.sparse.active = false;
+        let use_sparse = match backend {
+            LinearBackend::Klu => true,
+            LinearBackend::Auto => sparse_pays_off(n, stamped),
+            _ => false,
+        };
+        if use_sparse {
+            if self.sparse_factor(matrix, n, stamped) {
+                self.sparse.active = true;
+                self.original.extend_from_slice(matrix);
+                self.size = n;
+                return Ok(());
+            }
+            self.sparse.fallbacks += 1;
+        }
         if backend == LinearBackend::Plan {
             if self.plan_factor(matrix, n, stamped) {
                 self.plan_active = true;
@@ -255,6 +300,31 @@ impl LinearSolver {
         Ok(())
     }
 
+    /// Try [`SparseLu`]: refactor with the known pivot order, else a new analysis.
+    /// `false` means: use dense LU.
+    fn sparse_factor(&mut self, matrix: &[f64], n: usize, stamped: &[bool]) -> bool {
+        let sp = &mut self.sparse;
+        if sp.lu.is_none() || sp.mask != stamped {
+            match SparseLu::new(n, stamped) {
+                Ok(lu) => sp.lu = Some(lu),
+                Err(_) => {
+                    sp.lu = None;
+                    return false;
+                }
+            }
+            sp.mask.clear();
+            sp.mask.extend_from_slice(stamped);
+        }
+        let Some(lu) = sp.lu.as_mut() else {
+            return false;
+        };
+        if lu.analyzed() && lu.refactor(matrix).is_ok() {
+            return true;
+        }
+        sp.analyses += 1;
+        lu.analyze(matrix).is_ok()
+    }
+
     /// Try the SparsePlan backend (build or rebuild as needed). `false` means: use dense LU.
     fn plan_factor(&mut self, matrix: &[f64], n: usize, stamped: &[bool]) -> bool {
         let p = &mut self.plan;
@@ -297,6 +367,15 @@ impl LinearSolver {
             return invalid("incorrect RHS size");
         }
         let mut b = b;
+        if self.sparse.active {
+            if let Some(lu) = self.sparse.lu.as_mut() {
+                lu.solve(&mut b);
+                if !all_finite(&b) {
+                    return Err(Error::Solver("non-finite MNA result".into()));
+                }
+                return Ok(b);
+            }
+        }
         if self.plan_active {
             let mut x = b.clone();
             if self.plan.solve(&mut x) {
@@ -348,22 +427,22 @@ impl LinearSolver {
         n == self.size && !self.original.is_empty() && matrix == self.original.as_slice()
     }
 
-    /// Symbolic sparse analyses (always 0: KLU is not ported).
+    /// [`SparseLu`] analyses: new pattern or bad pivot.
     #[must_use]
     pub fn symbolic_analyses(&self) -> u32 {
-        0
+        self.sparse.analyses
     }
 
-    /// Whether the current factors use KLU (never, see the module documentation).
+    /// Whether the current factors use [`SparseLu`].
     #[must_use]
     pub fn using_sparse(&self) -> bool {
-        false
+        self.sparse.active
     }
 
-    /// KLU failures recovered through dense LU (always 0, see the module documentation).
+    /// Matrices [`SparseLu`] could not factor and for which dense LU took over.
     #[must_use]
     pub fn sparse_fallbacks(&self) -> u32 {
-        0
+        self.sparse.fallbacks
     }
 
     /// Whether the current factors use the fixed-structure [`SparsePlan`].

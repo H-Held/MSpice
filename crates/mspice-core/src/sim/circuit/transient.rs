@@ -1208,12 +1208,14 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
         }
     }
     result.matrix_reuses = engine.reused;
-    result.sparse_symbolic_analyses = 0;
-    result.sparse_fallbacks = 0;
+    result.sparse_symbolic_analyses = engine.cache.symbolic_analyses();
+    result.sparse_fallbacks = engine.cache.sparse_fallbacks();
     result.plan_builds = engine.cache.plan_builds();
     result.plan_fallbacks = engine.cache.plan_fallbacks();
     result.backend = if engine.cache.using_plan() {
         "plan".into()
+    } else if engine.cache.using_sparse() {
+        "sparse-LU".into()
     } else {
         "dense-LU".into()
     };

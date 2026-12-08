@@ -43,7 +43,6 @@ counts.
 | 041 | [Timing tolerance per communication protocol (UART, I2C, SPI, CAN, LIN, USB)](041-comm-timing-tolerance/rd.md) | ready | hard | - | dev | none |
 | 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 |
 | 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
-| 044 | [Golden test on Linux: strict list of the 4 known deviations until MSpice#009](044-golden-linux-expected/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 045 | [Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats](045-trace-log/rd.md) | ready | medium | - | dev | none |
 | 046 | [Current flow on the board as vector field, interactive viewer](046-current-field-viewer/rd.md) | blocked | hard | - | dev | 036 |
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046, 049 |
@@ -74,14 +73,12 @@ counts.
   Board physics early (Henry, 2026-12-08): 032 -> 036 -> 046 (current field
   viewer) -> 037 (thermal, same viewer). 047 (HF/EMC) after 046 and 049 (PEEC).
 - 041: timing tolerance per protocol. Used later by SIL-01.
-- 044 first (easy): makes Linux CI green again.
+- 044 merged 2026-12-08: Linux CI green again.
 - 045 early (Henry, 2026-12-08): trace of tool calls; 021 needs it.
 - 043: protocol draft code for emulator errors. Start of emu#010.
 
 ## Waiting (and why)
 
-- 044: code done on `ticket/044-golden-linux-expected`. BJT cases are above
-  their ceiling 6e-9 (largest error 3.392e-6); waits for decision 2026-12-08-044.
 - 005: done on its branch; merges into `dev` together with 009 (option C).
 - 011: needs 010. 012: needs 011. 013: needs 012.
 - 014, 015, 016: need 011 and 012. 017: needs 014 and 016.
@@ -114,4 +111,4 @@ Entries stay after archiving.
 
 - 001: TC-001-1, CLI golden test, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
 - 006: TC-006-1, golden cases pin `LinearBackend::Dense` (archived)
-- 044: TC-044-1 (on `ticket/044-golden-linux-expected`), Linux list in the golden test
+- 044: TC-044-1, Linux list in the golden test (archived; removed by 009 R10)

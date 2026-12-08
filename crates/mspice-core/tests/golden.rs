@@ -1161,7 +1161,9 @@ fn compare_stats(name: &str, r: &SimResult) -> Option<String> {
 }
 
 /// Compare the waveform CSV of a run; returns the worst relative error or a message.
-fn compare_csv(name: &str, r: &SimResult) -> Result<f64, String> {
+/// Compares the waveform of `name` with its reference file. Fails at the first value whose
+/// relative error is above `limit`; otherwise returns the largest relative error.
+fn compare_csv(name: &str, r: &SimResult, limit: f64) -> Result<f64, String> {
     let text =
         fs::read_to_string(golden_dir().join(format!("{name}.csv"))).map_err(|e| e.to_string())?;
     let mut lines = text.lines();
@@ -1201,7 +1203,7 @@ fn compare_csv(name: &str, r: &SimResult) -> Result<f64, String> {
         }
         for (g, w) in got.iter().zip(&cells) {
             let e = rel_err(*g, *w);
-            if e.is_nan() || e > 1e-9 {
+            if e.is_nan() || e > limit {
                 return Err(format!(
                     "{name}: sample t={} got {g:e}, reference {w:e} (rel {e:e})",
                     sample.time
@@ -1222,18 +1224,57 @@ fn flatten(s: &Sample) -> Vec<f64> {
     v
 }
 
+/// TC-044-1 (MSpice#044, Henry 2026-12-08, decision 2026-12-01-001): the 4 known Linux
+/// deviations since the Rust takeover, with the ceiling of their relative error. Linux only;
+/// all other cases and Windows keep 1e-9. A listed case must stay above 1e-9 and at most its
+/// ceiling. MSpice#009 (R10) removes this list.
+#[cfg(target_os = "linux")]
+const LINUX_EXPECTED: &[(&str, f64)] = &[
+    ("correctness_led_ladder1", 5e-7),
+    ("correctness_led_ladder6", 5e-7),
+    ("solver_bjt_no_charge_params", 6e-9),
+    ("solver_bjt_params_inverter", 6e-9),
+];
+#[cfg(not(target_os = "linux"))]
+const LINUX_EXPECTED: &[(&str, f64)] = &[];
+
+/// Checks a listed Linux case: error above 1e-9 and at most `ceiling`.
+fn compare_listed(name: &str, r: &SimResult, ceiling: f64) -> Result<f64, String> {
+    let worst = compare_csv(name, r, ceiling)?;
+    if worst <= 1e-9 {
+        return Err(format!(
+            "golden case {name} now matches; remove it from the Linux list (MSpice#044)"
+        ));
+    }
+    Ok(worst)
+}
+
 #[test]
 fn all_golden_cases_match_cpp_engine() {
+    for (name, _) in LINUX_EXPECTED {
+        assert!(CASES.contains(name), "unknown case {name} in Linux list");
+    }
     let mut failures = Vec::new();
     let mut worst_overall = 0.0_f64;
     let mut checked = 0;
+    let mut listed = 0;
     for name in CASES {
         let r = case(name).unwrap_or_else(|| panic!("unknown case {name}"));
         if let Some(msg) = compare_stats(name, &r) {
             failures.push(msg);
             continue;
         }
-        match compare_csv(name, &r) {
+        if let Some((_, ceiling)) = LINUX_EXPECTED.iter().find(|(n, _)| n == name) {
+            match compare_listed(name, &r, *ceiling) {
+                Ok(worst) => {
+                    println!("  listed (Linux): {name} max relative error {worst:e}, ceiling {ceiling:e}");
+                    listed += 1;
+                }
+                Err(msg) => failures.push(msg),
+            }
+            continue;
+        }
+        match compare_csv(name, &r, 1e-9) {
             Ok(worst) => {
                 worst_overall = worst_overall.max(worst);
                 checked += 1;
@@ -1242,7 +1283,7 @@ fn all_golden_cases_match_cpp_engine() {
         }
     }
     println!(
-        "golden: {checked}/{} cases match, max relative error {worst_overall:e}",
+        "golden: {checked}/{} cases match, max relative error {worst_overall:e}; {listed} listed (Linux)",
         CASES.len()
     );
     for f in failures.iter().take(20) {

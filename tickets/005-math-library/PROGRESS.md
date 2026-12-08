@@ -1,20 +1,19 @@
 # 005 - Progress
 
-Updated: 2026-12-08 10:00 UTC
+Updated: 2026-12-08 13:20 UTC
 
 ## State
 
-Crate, tests, generator, benchmark and evaluation done on Linux. R6 fails for
-`ln` and `powf` against `std` on this CPU: decision 2026-12-08-005. Windows
-not run. Ticket `paused`, lock released. Merge only together with MSpice#009
-(decision 2026-12-01-001, option C).
+Done on the branch. Decision 2026-12-08-005 closed: R5/R6 limit 1.70 for
+every function (`math_bench`, `scripts/math_bench_eval.py`). C1 to C17 pass
+(Linux here; Windows and WSL by Henry's AI on Ryzen 5 5600). Lock released.
+Merge only together with MSpice#009 (decision 2026-12-01-001, option C).
 
 ## Next step
 
-1. Henry answers decision 2026-12-08-005.
-2. Windows: `scripts\math_bench_runs.ps1`, C1 to C6, C9, C13 on Windows
-   (see eval Setup), then `scripts/math_bench_eval.py` with both systems (C11).
-3. MSpice#009 starts from this branch.
+MSpice#009 starts from this branch (`Base` and `Merge into`:
+`ticket/005-math-library`). After 009: merge this branch into `dev`
+(normal merge rules, `SUMMARY.md`).
 
 ## Design
 
@@ -49,9 +48,9 @@ not run. Ticket `paused`, lock released. Merge only together with MSpice#009
 | C6 | pass: `one_changed_bit_changes_the_hash` |
 | C7 | pass: `cargo tree` only `mspice-math`; `cargo deny check licenses bans sources` ok; `cargo deny check` fails on dev already (RUSTSEC-2026-0649/0650, serde_json, not this ticket); both sources in `THIRD_PARTY.md`, full licence text in `aor/mod.rs` and `fdlibm/mod.rs` |
 | C8 | pass: temporary copy with a local `GPL-3.0-only` crate: `error[rejected]`, names `gpl-only-probe`, exit 4 (a registry crate without lib target was dropped by cargo, so a path crate was used) |
-| C9 | fail (exit 1, `too slow: ln`, `too slow: powf`), see table |
-| C10 | pass: `MSPICE_BENCH_SLOW_EXP=3`: exit 1, `too slow: exp 3.265` |
-| C11 | fail for `ln`, `powf` (Linux); Windows open |
+| C9 | pass with limit 1.70: 5 runs exit 0 (2026-12-08 13:15, load 5 to 7). Before (1.15): exit 1, `too slow: ln`, `too slow: powf`. Windows: Henry's evidence max 1.567 (`sin`) |
+| C10 | pass: `MSPICE_BENCH_SLOW_EXP=2`: exit 1, `too slow: exp 2.303` (limit 1.70) |
+| C11 | pass: Linux medians max 1.417 (`powf`), eval exit 0; Windows max 1.567, WSL max 1.161, slower/faster system max 1.223 (Henry's AI, same Ryzen 5 5600, decision file) |
 | C12 | pass: `--scale copy:exp:1.5`: `over limit: exp: slower system 1.500 times the faster > 1.35` |
 | C13 | pass: `cargo +1.80.0 build --release -p mspice-math` in a workspace with only this crate; tests pass with 1.80 too |
 | C14 | pass: `error: core::f64::<impl f64>::from_bits is not yet stable as a const fn` |
@@ -60,6 +59,10 @@ not run. Ticket `paused`, lock released. Merge only together with MSpice#009
 | C17 | pass for `mspice-math` (`cargo clippy -p mspice-math --all-targets --locked -- -D warnings`, `cargo fmt --all --check`); workspace clippy red on dev already with local clippy 1.97 (see 007) |
 
 ## Measurements (R6, Linux)
+
+2026-12-08 13:15, limit 1.70, 5 runs, median: exp 1.116, ln 1.269, ln_1p
+0.924, powf 1.417, sin 0.921, cos 0.990, atan 0.941, tanh 0.759, sinh 0.944,
+cosh 0.794, cbrt 0.442. Earlier series (10:00):
 
 i7-9850H, load average about 11 (other programs), 5 runs, median.
 `std` = glibc, which picks FMA variants at runtime on this CPU. Second column:
@@ -86,7 +89,7 @@ Before the speed changes: `tanh` 1.35 to 1.50, `sinh` 1.69 to 1.72, `sin`
 
 ## Decisions and assumptions
 
-- 2026-12-08: decision 2026-12-08-005 open (R6 for `ln`, `powf`).
+- 2026-12-08: Henry, decision 2026-12-08-005: R5/R6 1.70 for every function (Windows `sin` 1.567, `cos` 1.500, `ln_1p` 1.223); Windows against Linux stays 1.35.
 - 2026-12-08: sources libm 0.2.11 (not newer: newer `cbrt` needs FMA).
 - 2026-12-08: AOR licence used as MIT (upstream dual licence).
 - 2026-12-08: `floor` from `std` in `rem_pio2_large` (exact IEEE operation,
@@ -114,5 +117,5 @@ Before the speed changes: `tanh` 1.35 to 1.50, `sinh` 1.69 to 1.72, `sin`
 
 ## Open problems
 
-- R6 for `ln`, `powf` (decision).
-- Windows not run (C1 to C6, C9, C11, C13).
+- C13 on Windows not reported (Rust 1.80 build; Linux passes, crate has no
+  platform code).

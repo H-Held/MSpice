@@ -4,7 +4,7 @@
 //!
 //! Output, one line per function:
 //! `<name> std <ns> ns lib <ns> ns factor <lib/std>`.
-//! Exit 1 with `too slow: <name> <factor>` if a factor is over 1.15.
+//! Exit 1 with `too slow: <name> <factor>` if a factor is over 1.70.
 //!
 //! Method: 4096 fixed inputs per function in the range the engine uses,
 //! 9 rounds, `std` and library alternate in every round, each timing covers
@@ -21,7 +21,10 @@ use std::time::Instant;
 const INPUTS: usize = 4096;
 const ROUNDS: usize = 9;
 const CALLS: usize = 1 << 21;
-const LIMIT: f64 = 1.15;
+/// R5: Henry, decision 2026-12-08-005 (was 1.15). FMA-free code for the same bits on every
+/// CPU; measured up to 1.53 (`powf`, i7-9850H Linux) and 1.57 (`sin`, Ryzen 5 5600
+/// Windows). Whole circuits stay guarded by MSpice#009 R9.
+const LIMIT: f64 = 1.70;
 
 type F1 = fn(f64) -> f64;
 type F2 = fn(f64, f64) -> f64;

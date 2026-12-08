@@ -9,7 +9,7 @@ Input: saved outputs of `math_bench`, at least 5 program runs per system.
         --system windows run1.txt ...
 
 Per function and system: median of the factor and of the library time.
-Fails (exit 1) when a median factor is over 1.15 or the library time of
+Fails (exit 1) when a median factor is over 1.70 or the library time of
 the slower system is over 1.35 times the faster system. Prints one table
 line per function and one `over limit:` line per failure.
 
@@ -22,7 +22,7 @@ import re
 import statistics
 import sys
 
-FACTOR_LIMIT = 1.15
+FACTOR_LIMIT = 1.70  # R6, Henry, decision 2026-12-08-005 (was 1.15)
 SYSTEM_LIMIT = 1.35
 MIN_RUNS = 5
 LINE = re.compile(r"^(\w+)\s+std\s+([\d.]+) ns lib\s+([\d.]+) ns factor ([\d.]+)$")

@@ -4,6 +4,8 @@
 //! changes, bad pivots, fallbacks and error texts.
 
 // `!(x <= limit)` on purpose: a NaN residual must fail.
+#![allow(clippy::disallowed_methods)]
+// MSpice#009 R3: std maths only for test inputs and references of this helper, not for engine maths
 #![allow(
     clippy::unwrap_used,
     clippy::float_cmp,

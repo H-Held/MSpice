@@ -37,7 +37,7 @@ impl<const N: usize> ExprScalar for Dual<N> {
     fn powabs(self, y: Self) -> Self {
         // d/dy term is 0 at x = 0 (no log(0)); d/dx term is defined at x = 0 for y = 1.
         let ax = self.v.abs();
-        let f = ax.powf(y.v);
+        let f = mspice_math::powf(ax, y.v);
         let sx = if self.v < 0.0 { -1.0 } else { 1.0 };
         let dx = if ax > 0.0 {
             y.v * f / ax * sx
@@ -46,7 +46,11 @@ impl<const N: usize> ExprScalar for Dual<N> {
         } else {
             0.0
         };
-        let dy = if ax > 0.0 { f * ax.ln() } else { 0.0 };
+        let dy = if ax > 0.0 {
+            f * mspice_math::ln(ax)
+        } else {
+            0.0
+        };
         let mut r = Dual::constant(f);
         for i in 0..N {
             r.d[i] = dx * self.d[i] + dy * y.d[i];
@@ -55,7 +59,7 @@ impl<const N: usize> ExprScalar for Dual<N> {
     }
     fn powabsc(self, c: f64) -> Self {
         let ax = self.v.abs();
-        let f = ax.powf(c);
+        let f = mspice_math::powf(ax, c);
         let sx = if self.v < 0.0 { -1.0 } else { 1.0 };
         let df = if ax > 0.0 {
             c * f / ax * sx

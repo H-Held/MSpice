@@ -39,6 +39,10 @@ that were linked with another linker: run `cargo clean` or use a new
   the 3 helper tests of TC-001-1. Current numbers: `SUMMARY.md` of the ticket.
 - Linux: 4 golden cases fail, see [engine-golden](../engine-golden/README.md#platform).
 
+Since MSpice#009 (2026-12-08) the golden data use the same maths on every system
+(`mspice-math`): all 73 golden cases pass on Linux, see
+[engine-golden](../engine-golden/README.md#platform).
+
 ## Set a time class
 
 - Put the test into a module `speed_medium` or `speed_slow`.

@@ -436,10 +436,11 @@ impl Circuit {
             let mut knee = m.bv;
             if m.ibv.partial_cmp(&(m.is * m.bv / VTH)) != Some(std::cmp::Ordering::Less) {
                 let tol = RELTOL * m.ibv;
-                let mut xbv = m.bv - m.nbv * VTH * (1.0 + m.ibv / m.is).ln();
+                let mut xbv = m.bv - m.nbv * VTH * mspice_math::ln(1.0 + m.ibv / m.is);
                 for _ in 0..25 {
-                    xbv = m.bv - m.nbv * VTH * (m.ibv / m.is + 1.0 - xbv / VTH).ln();
-                    let xcbv = m.is * (((m.bv - xbv) / (m.nbv * VTH)).exp() - 1.0 + xbv / VTH);
+                    xbv = m.bv - m.nbv * VTH * mspice_math::ln(m.ibv / m.is + 1.0 - xbv / VTH);
+                    let xcbv =
+                        m.is * (mspice_math::exp((m.bv - xbv) / (m.nbv * VTH)) - 1.0 + xbv / VTH);
                     if (xcbv - m.ibv).abs() <= tol {
                         break;
                     }

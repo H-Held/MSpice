@@ -83,13 +83,13 @@ impl Waveform {
         }
         if self.sine {
             if t <= self.delay {
-                return self.low + self.high * (TWO_PI * self.phase / 360.0).sin();
+                return self.low + self.high * mspice_math::sin(TWO_PI * self.phase / 360.0);
             }
             let dt = t - self.delay;
             return self.low
                 + self.high
-                    * (TWO_PI * (self.freq * dt + self.phase / 360.0)).sin()
-                    * (-dt * self.damping).exp();
+                    * mspice_math::sin(TWO_PI * (self.freq * dt + self.phase / 360.0))
+                    * mspice_math::exp(-dt * self.damping);
         }
         if !self.pulse {
             return self.high;

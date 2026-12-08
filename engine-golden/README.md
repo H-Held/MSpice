@@ -15,7 +15,9 @@ variables `MSPICE_CPP` and `MSPICE_LIBCHECK_CPP`). The CLI netlists now live in
 | Path | Content |
 |---|---|
 | `gen/golden_gen.cpp` | Generator: every circuit of the C++ tests that simulates through `sim::Circuit`, plus a benchmark set. |
-| `gen/CMakeLists.txt` | Builds the generator against `engine/` through `add_subdirectory` (engine not modified). |
+| `gen/CMakeLists.txt` | Builds the generator against `engine/` through `add_subdirectory` (engine not modified), with the maths routing. |
+| `gen/math_override.cpp`, `gen/mathlib/` | Maths routing to `mspice-math` (MSpice#009). |
+| `maths_check.csv` | 11 functions x 1000 inputs, result bits of the routed C++ maths (`function,x,y,result`, hex bits). |
 | `cases/<name>.csv` | Waveforms: `time`, then `v(<node>)` for every node in `Result::nodes` (index 0 is ground, always 0), then `i(<name>)` for every probed current in `Result::currents`. Values `%.17g` (exact round trip). |
 | `cases/<name>.stats.csv` | `key,value`: `samples`, `accepted`, `rejected`, `newton_iterations`, `matrix_reuses`, `switch_events`, `post_switch_skipped`, `sparse_symbolic_analyses`, `sparse_fallbacks`, `plan_builds`, `plan_fallbacks`, `backend`, `operating_point`. A case that throws has `error,<message>` instead. |
 | `cli/<name>.csv`, `.stderr`, `.exit` | Output of the C++ command line tool `mspice run` on the netlists in `engine/tests/cli/` and `engine/tests/spice/basic.cir` (stdout, standard error, exit code). For the SPICE import agent. |
@@ -33,30 +35,60 @@ and `models_test` (exceptions, checked by the Rust unit tests), and every netlis
 
 ## Generating commands
 
-Toolchain: MSYS2 UCRT64, `g++` 16.2.0 (Rev4), `cmake` 4.4.3, `ninja` 1.13.2, target
-`x86_64-w64-mingw32`, Release build, Windows 11. The generator is deterministic: two runs give
-byte-identical files.
+Since MSpice#009 (2026-12-08) the generator and the C++ `mspice` compute every `exp`, `log`,
+`log1p`, `pow`, `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh` and `cbrt` with `mspice-math`, the
+same functions as the Rust engine. `gen/mathlib` builds `mspice-math` as a C ABI static
+library; `gen/math_override.cpp` defines the C names and so replaces the system maths library
+at link time; `gen/CMakeLists.txt` compiles with `-fno-builtin-<name>` for these 11 functions.
+The engine sources of `759ab38` are not changed. Before the cases, `golden_gen` checks the
+routing (each `std::` function must reach `gen/math_override.cpp`) and writes
+`maths_check.csv` next to the output folder: 1000 inputs per function and their result bits.
+`crates/mspice-math/tests/maths_check.rs` computes the same list with `mspice-math`. On any
+mismatch `golden_gen` prints `maths mismatch: <function> <input> <cpp bits> <rust bits>`,
+exits 1 and writes no case. `sqrt` stays the system function (correctly rounded by IEEE 754).
+
+Toolchains:
+
+| System | Compilers | Notes |
+|---|---|---|
+| Linux, Docker `rust:1.100-slim-bookworm` (Debian 12.15) | `g++` 12.2.0, `cmake` 3.25.1, `ninja` 1.11.1, `cargo` 1.100.1 | data in this folder come from here (2026-12-08) |
+| Windows, MSYS2 UCRT64 | `g++` 16.2.0 (Rev6), `cmake` 4.4.4, `ninja` 1.13.2, `cargo` 1.100.0, Rust target `x86_64-pc-windows-gnu` | byte-identical files (ticket MSpice#009 R6, Henry, 2026-12-08) |
+
+Also byte-identical on 2026-12-08: Arch Linux `g++` 16.2.1, and a MinGW cross build
+(`x86_64-w64-mingw32-g++`) run under Wine 11.11. Wine is not a proof for Windows: its C runtime
+takes `exp` and `pow` from musl.
 
 ```sh
-export PATH=/c/msys64/ucrt64/bin:$PATH
-cmake -S engine-golden/gen -B build/golden-gen -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/golden-gen --target golden_gen
-build/golden-gen/golden_gen.exe engine-golden/cases          # all cases
-# CLI goldens (needs the C++ mspice binary, built from engine/ with MSPICE_BUILD_TESTS=ON):
-cmake -S engine -B build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/engine --target mspice_cli
-# Each netlist runs from its own directory with the basename on the command line (the paths
-# in the messages are therefore basenames), output text normalised from CRLF to LF:
+# C++ engine of 759ab38 next to the checkout
+git worktree add ../mspice-cpp 759ab38
+# 1. mspice-math as a C ABI static library
+#    (Windows: add --target x86_64-pc-windows-gnu; the .a is then under
+#    target/x86_64-pc-windows-gnu/release/)
+(cd engine-golden/gen/mathlib && cargo build --release --locked)
+LIB=$PWD/engine-golden/gen/mathlib/target/release/libmspice_math_capi.a
+# 2. generator and C++ mspice, both with the maths routing
+cmake -S engine-golden/gen -B build/golden-gen -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DMSPICE_ENGINE_DIR=$PWD/../mspice-cpp/engine -DMSPICE_MATH_CAPI=$LIB
+cmake --build build/golden-gen --target golden_gen mspice_cli
+# 3. cases and maths_check.csv (written to engine-golden/)
+build/golden-gen/golden_gen engine-golden/cases
+# 4. CLI goldens: each netlist runs from its own directory with the basename on the command
+#    line (the paths in the messages are therefore basenames), output text normalised from
+#    CRLF to LF
+B=$PWD/build/golden-gen/engine/mspice
 G=$PWD/engine-golden/cli
-for d in engine/tests/cli engine/tests/spice; do
+for d in ../mspice-cpp/engine/tests/cli ../mspice-cpp/engine/tests/spice; do
   for f in $d/*.cir; do
-    case "$f" in *.cir) ;; *) continue ;; esac
     n=$(basename "$f" .cir)
-    (cd "$d" && build/engine/mspice.exe run "$n.cir" > "$G/$n.csv" 2> "$G/$n.stderr"; echo $? > "$G/$n.exit")
+    (cd "$d" && "$B" run "$n.cir" > "$G/$n.csv" 2> "$G/$n.stderr"; echo $? > "$G/$n.exit")
   done
 done
 for f in engine-golden/cli/*.csv engine-golden/cli/*.stderr; do tr -d '\r' < "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
 ```
+
+On Windows the binaries end in `.exe`. Before 2026-12-08 the data came from MSYS2 UCRT64
+(`g++` 16.2.0 Rev4, `cmake` 4.4.3, `ninja` 1.13.2) with the system maths library; see the
+history of this file.
 
 The CLI goldens are the stdout (`.csv`), standard error (`.stderr`) and exit code (`.exit`)
 of `mspice run <netlist>` for `engine/tests/cli/*.cir` and `engine/tests/spice/basic.cir`.
@@ -76,17 +108,15 @@ non-zero exit code has no CSV content.
 
 ## Platform
 
-The data depends on the maths library (`exp`, `log`, `pow`). Checked on 2026-12-01 with
-Rust 1.100.0; the C++ engine was built from commit `759ab38`:
+Since MSpice#009 the data no longer depend on the system maths library. Checked on
+2026-12-08 (Rust 1.100, C++ engine of `759ab38`):
 
-| Platform | Rust | C++ |
+| Platform | Rust golden test | C++ generator |
 |---|---|---|
-| Windows GNU, MSYS2 UCRT64 linker | 73 of 73, error 0 | all 146 files identical |
-| Windows GNU, linker from Strawberry Perl (GCC 13.2) | 71 of 73 | not tested |
-| Linux, Debian 12, glibc 2.36 | 69 of 73 | same 4 cases differ; same value as Rust at the first differing sample of each; all `.stats.csv` files identical |
+| Linux, Debian 12, glibc 2.36 | 73 of 73, error 0 | source of the data |
+| Windows GNU, MSYS2 UCRT64 linker | see ticket MSpice#009 (CI) | byte-identical to the data (Henry) |
 
-Cases that differ on Linux: `correctness_led_ladder1`, `correctness_led_ladder6`,
-`solver_bjt_no_charge_params`, `solver_bjt_params_inverter`. Open question to Henry:
+Before MSpice#009 Linux gave 69 of 73 (Windows-made data with the UCRT maths):
 [decision](../decisions/closed/2026-12-01-001-golden-linux.md). Linker setup:
 [docs/TESTING.md](../docs/TESTING.md#windows-gnu-linker).
 

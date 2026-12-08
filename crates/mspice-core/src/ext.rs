@@ -92,7 +92,7 @@ fn two_prod(a: f64, b: f64) -> (f64, f64) {
 fn ldexp(x: f64, k: i32) -> f64 {
     let a = k / 2;
     let b = k - a;
-    x * 2f64.powi(a) * 2f64.powi(b)
+    x * mspice_math::powi(2f64, a) * mspice_math::powi(2f64, b)
 }
 
 impl DoubleDouble {
@@ -168,9 +168,9 @@ impl DoubleDouble {
             return Self::from(f64::NAN);
         }
         if !self.hi.is_finite() || self.hi == 0.0 {
-            return Self::from(self.hi.ln());
+            return Self::from(mspice_math::ln(self.hi));
         }
-        let mut y = Self::from(self.hi.ln());
+        let mut y = Self::from(mspice_math::ln(self.hi));
         for _ in 0..2 {
             y = y + self * (-y).exp_dd() - 1.0;
         }
@@ -442,10 +442,10 @@ impl Scalar for DoubleDouble {
     }
     fn atan(self) -> Self {
         if !self.hi.is_finite() {
-            return Self::from(self.hi.atan());
+            return Self::from(mspice_math::atan(self.hi));
         }
         // Newton on tan(y) = x: y += cos(y) (x cos(y) - sin(y)).
-        let mut y = Self::from(self.hi.atan());
+        let mut y = Self::from(mspice_math::atan(self.hi));
         for _ in 0..2 {
             let s = y.sin();
             let c = y.cos();
@@ -672,6 +672,7 @@ impl Scalar for LongDouble {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for reference values
     use super::*;
 
     #[test]
@@ -767,6 +768,7 @@ mod tests {
 /// for the transcendental functions); special values follow IEEE 754 (no errors).
 #[cfg(test)]
 mod operation_tests {
+    #![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for reference values
     use super::*;
     use crate::dual::Scalar;
 

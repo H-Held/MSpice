@@ -674,12 +674,12 @@ fn stamp_device(
         Kind::D => {
             let vd = v_at(guess, d.a) - v_at(guess, d.b);
             let mut current = d.v * (limited_exp(vd / d.p) - 1.0);
-            let mut gd = d.v * (vd / d.p).clamp(-50.0, 100.0).exp() / d.p;
+            let mut gd = d.v * mspice_math::exp((vd / d.p).clamp(-50.0, 100.0)) / d.p;
             if d.r > 0.0 && vd < -d.r {
                 // Reverse breakdown (ngspice dioload): -is*exp(-(v+bv)/(nbv*Vt)).
                 let ar = -(vd + d.r) / d.s;
                 current = -d.v * limited_exp(ar);
-                gd = d.v * ar.clamp(-50.0, 100.0).exp() / d.s;
+                gd = d.v * mspice_math::exp(ar.clamp(-50.0, 100.0)) / d.s;
             }
             mna.conduct(d.a, d.b, gd + GMIN);
             mna.inject(d.a, d.b, gd * vd - current);
@@ -1103,7 +1103,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
             }
             if ratio > 1.0 && dt > cfg.max_step * 1e-6 {
                 result.rejected += 1;
-                h = dt * (0.9 / ratio.cbrt()).clamp(0.2, 0.8);
+                h = dt * (0.9 / mspice_math::cbrt(ratio)).clamp(0.2, 0.8);
                 continue;
             }
             let tsw = switch_crossing(c, &state, &next);
@@ -1119,7 +1119,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
             } else {
                 smin(
                     cfg.max_step,
-                    dt * (0.9 / smax(ratio, 1e-6).cbrt()).clamp(0.2, 2.0),
+                    dt * (0.9 / mspice_math::cbrt(smax(ratio, 1e-6))).clamp(0.2, 2.0),
                 )
             };
             settle(c, &next, &mut state, &mut result);

@@ -14,3 +14,5 @@ workspace = true
 
 [dependencies]
 mspice-core = { path = "../mspice-core" }
+# Same maths bits on Windows and Linux (MSpice#009 R1).
+mspice-math = { path = "../mspice-math" }

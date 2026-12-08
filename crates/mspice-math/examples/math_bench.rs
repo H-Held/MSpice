@@ -14,6 +14,7 @@
 //! input (negative check C10 without changing the library). Without the
 //! variable the plain library function is timed.
 
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: the benchmark compares with std on purpose
 use std::hint::black_box;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;

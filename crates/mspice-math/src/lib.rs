@@ -90,3 +90,30 @@ pub fn cosh(x: f64) -> f64 {
 pub fn cbrt(x: f64) -> f64 {
     fdlibm::cbrt(x)
 }
+
+/// `x^n` for an integer exponent, by binary powering in a fixed order (MSpice#009 R2):
+/// multiply the factor for every set bit of `|n|` from the lowest bit up, square `x` between
+/// the bits, and for `n < 0` return `1 / product`. Same algorithm as `__powidf2` of
+/// `compiler_builtins`. `f64::powi` is not used: on Windows GNU it calls the libgcc version,
+/// which gives other bits for some inputs. Not correctly rounded (like `std`).
+#[inline]
+pub fn powi(x: f64, n: i32) -> f64 {
+    let mut base = x;
+    let mut bits = n.unsigned_abs();
+    let mut product = 1.0;
+    loop {
+        if bits & 1 != 0 {
+            product *= base;
+        }
+        bits >>= 1;
+        if bits == 0 {
+            break;
+        }
+        base *= base;
+    }
+    if n < 0 {
+        1.0 / product
+    } else {
+        product
+    }
+}

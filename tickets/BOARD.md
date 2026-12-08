@@ -58,6 +58,9 @@ counts.
   Windows checks C1 to C6 pass (2026-12-08); merges with 009.
 - 005: one of the first (Henry, 2026-12-01). Option C: does not merge alone,
   merges together with 009 (see 009 `rd.md`).
+- **005 and 009 earlier where possible** (Henry, 2026-12-08): they remove the
+  Linux golden list of 044 and make Linux and Windows equal. Suggestion: right
+  after 007/006, before new feature tickets.
 - 003
 - 010: library parts in the engine. Start of the part chain 011 to 017.
 - 018: pattern detection. Start of 019 and the cache chain.
@@ -97,8 +100,7 @@ None.
 
 ## Open decisions
 
-- [2026-12-08-044](../decisions/open/2026-12-08-044-bjt-ceiling.md):
-  ceiling of the two BJT cases in the Linux golden list.
+None.
 
 ## Test changes
 

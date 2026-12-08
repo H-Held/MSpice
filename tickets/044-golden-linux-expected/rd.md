@@ -1,10 +1,10 @@
 # 044 - Golden test on Linux: strict list of the 4 known deviations until MSpice#009
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (small change in one test, strict checks, test-change record)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/044-golden-linux-expected
 - Merge into: dev

@@ -47,9 +47,12 @@ counts.
 | 045 | [Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats](045-trace-log/rd.md) | ready | medium | - | dev | none |
 | 046 | [Current flow on the board as vector field, interactive viewer](046-current-field-viewer/rd.md) | blocked | hard | - | dev | 036 |
 | 047 | [EMC: high-frequency return current paths and near field in the viewer (draft)](047-hf-return-current-emc/rd.md) | draft | expert | - | dev | 046, INT-04 ticket |
+| 048 | [Cleanup after 001 to 007](048-cleanup/rd.md) | ready | medium | - | dev | none |
 
 ## Can start now
 
+- 048: cleanup after 5 merged tickets (001, 002, 004, 006, 007). Goes before
+  new feature tickets (WORKFLOW "Cleanup ticket").
 - 008: own sparse LU of 006 on `dev` since 2026-12-08.
 - 009: 005 meets R1 to R7 on `ticket/005-math-library` (2026-12-08). Base and
   `Merge into` are that branch.

@@ -52,7 +52,7 @@ Toolchains:
 | System | Compilers | Notes |
 |---|---|---|
 | Linux, Docker `rust:1.100-slim-bookworm` (Debian 12.15) | `g++` 12.2.0, `cmake` 3.25.1, `ninja` 1.11.1, `cargo` 1.100.1 | data in this folder come from here (2026-12-08) |
-| Windows, MSYS2 UCRT64 | `g++`, `cmake`, `ninja` of MSYS2, Rust target `x86_64-pc-windows-gnu` | must give byte-identical files (ticket MSpice#009 R6) |
+| Windows, MSYS2 UCRT64 | `g++` 16.2.0 (Rev6), `cmake` 4.4.4, `ninja` 1.13.2, `cargo` 1.100.0, Rust target `x86_64-pc-windows-gnu` | byte-identical files (ticket MSpice#009 R6, Henry, 2026-12-08) |
 
 Also byte-identical on 2026-12-08: Arch Linux `g++` 16.2.1, and a MinGW cross build
 (`x86_64-w64-mingw32-g++`) run under Wine 11.11. Wine is not a proof for Windows: its C runtime
@@ -114,7 +114,7 @@ Since MSpice#009 the data no longer depend on the system maths library. Checked 
 | Platform | Rust golden test | C++ generator |
 |---|---|---|
 | Linux, Debian 12, glibc 2.36 | 73 of 73, error 0 | source of the data |
-| Windows GNU, MSYS2 UCRT64 linker | see ticket MSpice#009 (CI) | see ticket MSpice#009 (Henry) |
+| Windows GNU, MSYS2 UCRT64 linker | see ticket MSpice#009 (CI) | byte-identical to the data (Henry) |
 
 Before MSpice#009 Linux gave 69 of 73 (Windows-made data with the UCRT maths):
 [decision](../decisions/closed/2026-12-01-001-golden-linux.md). Linker setup:

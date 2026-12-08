@@ -6,14 +6,13 @@ Updated: 2026-12-08 (UTC evening)
 
 R1 to R5, R7 (Linux), R8, R10 done on the branch. Golden data new from the
 C++ engine with `mspice-math`, byte-identical on Debian 12, Arch and MinGW
-under Wine. R9 done (all cases faster than Base). R7 on Windows green in CI. Open: R6
-on real Windows (MSYS2 UCRT64, Henry).
+under Wine. R9 done (all cases faster than Base). R7 on Windows green in CI. R6 done
+on real Windows (MSYS2 UCRT64, Henry, 2026-12-08): all files byte-identical, after
+adding `dbghelp synchronization` to the Windows link libraries of `gen/`.
 
 ## Next step
 
-Henry: generator on
-MSYS2 UCRT64 (commands in `engine-golden/README.md`), compare with the
-committed files (C8). Then `SUMMARY.md`, merge into
+Dennis: `SUMMARY.md`, merge into
 `ticket/005-math-library`, 005 into `dev`.
 
 ## Design
@@ -51,9 +50,9 @@ committed files (C8). Then `SUMMARY.md`, merge into
 | C3 | pass: hits only in comments, `DoubleDouble`/`LongDouble` methods, and test modules with `#![allow(clippy::disallowed_methods)] // MSpice#009 R3: ...` |
 | C4 | pass: `powi_bits` on Linux and in CI Windows (run 48083947624, `085f2ef`) |
 | C5 | pass: `powi` result for `n = -3` times `1 + eps`: `2^-3` and hash assertion fail |
-| C6 | Linux pass (Debian 12 and Arch): exit 0, check file equal to `mspice-math` (Rust test 3 passed); Windows: MinGW under Wine pass, real MSYS2: Henry |
+| C6 | Linux pass (Debian 12 and Arch): exit 0, check file equal to `mspice-math` (Rust test 3 passed); Windows: MinGW under Wine pass; real MSYS2 UCRT64 (Henry): exit 0, `written 73 cases, 0 with exception`, no `maths mismatch` |
 | C7 | pass: `pow` override removed: exit 1, `maths mismatch: pow 0.5 3fe6a09e667f3bcd cff10f210fb7cb3c (not routed)`, no case file; same for each of the 11 functions |
-| C8 | Debian 12 = Arch = Wine: `cases/`, `maths_check.csv`, `cli/` identical (except `cli/basic.stderr` path separator, TC-001-1, Windows text kept); real Windows: Henry |
+| C8 | Debian 12 = Arch = Wine: `cases/`, `maths_check.csv`, `cli/` identical (except `cli/basic.stderr` path separator, TC-001-1, Windows text kept); real Windows, MSYS2 UCRT64 (Henry, `57de692` plus link fix): `git status --short engine-golden` empty for `cases/`, `maths_check.csv`, `cli/` (146 + 1 + CLI files rewritten) |
 | C9 | pass: Linux output, `sim_rc_fixed.csv` line 6 one value +1 ulp: `git diff --no-index` names the file and `@@ -6 +6 @@` |
 | C10 | pass: Linux golden 73/73, max relative error 0, CLI golden pass; CI run 48083947624 (`085f2ef`) green on Windows and Linux (golden, CLI golden, `maths_check`). Before the new data (run 48079526987, `9c0fd82`) Windows failed the same 4 cases as Linux did: the Rust engine gave the Linux values on Windows |
 | C11 | pass as whole: Rust engine with `std` maths (`a4c05ef`) against new data: 71/73, `solver_bjt_no_charge_params` and `solver_bjt_params_inverter` rel 4.73e-9. Single functions (`exp`, `sin`, `tanh`, `ln_1p`) back to `std` stay below 1e-9 on Linux (glibc `exp` is the same routine; 1 ulp does not grow over 1e-9); under Wine `exp` also equal (Wine CRT = musl) |
@@ -70,6 +69,14 @@ committed files (C8). Then `SUMMARY.md`, merge into
 - 2026-12-08: golden data committed on the branch after Linux and Wine runs,
   so Henry can compare his MSYS2 output with them; merge waits for his run
   (R6).
+- 2026-12-08 (Henry, R6): first MSYS2 UCRT64 run failed at link time
+  (`undefined reference to WaitOnAddress`, `WakeByAddressSingle`,
+  `WakeByAddressAll` from Rust `std`). `cargo rustc -- --print
+  native-static-libs` names `-lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp
+  -lsynchronization`; `dbghelp` and `synchronization` added to
+  `MSPICE_MATH_NATIVE` (WIN32) in `gen/CMakeLists.txt`. Wine did not show it.
+  Then all goldens byte-identical. Toolchain: `g++` 16.2.0 (Rev6, MSYS2),
+  `cmake` 4.4.4, `ninja` 1.13.2, `cargo`/`rustc` 1.100.0.
 - 2026-12-08: CLI goldens unchanged: the routed C++ `mspice` gives the same
   files; `basic.stderr` keeps the Windows path separator (TC-001-1).
 
@@ -94,4 +101,4 @@ committed files (C8). Then `SUMMARY.md`, merge into
 
 ## Open problems
 
-- R6/C6/C8 on real Windows (MSYS2 UCRT64): Henry.
+- None. R6/C6/C8 closed on real Windows (see Decisions).

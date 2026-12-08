@@ -25,7 +25,9 @@ foreach(fn exp log log1p pow sin cos atan tanh sinh cosh cbrt)
   add_compile_options(-fno-builtin-${fn})
 endforeach()
 if(WIN32)
-  set(MSPICE_MATH_NATIVE ws2_32 userenv ntdll bcrypt)
+  # native-static-libs of the Rust std (cargo rustc -- --print native-static-libs);
+  # synchronization: WaitOnAddress/WakeByAddress* (MSpice#009 R6, MSYS2 UCRT64).
+  set(MSPICE_MATH_NATIVE ws2_32 userenv ntdll bcrypt dbghelp synchronization)
 else()
   set(MSPICE_MATH_NATIVE pthread dl m)
 endif()

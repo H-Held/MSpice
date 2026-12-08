@@ -4,14 +4,17 @@ Updated: 2026-12-08 11:30 UTC
 
 ## State
 
-Code, tests, docs done. All checks pass on Linux except C9b, still running
-(one process per golden circuit). Base: `dev` `a5bd45b` (code `296d788`). 007
-is not merged (paused, decision 2026-12-08-007). Plan: merge 006 first if 007
-still waits, else merge 007 and re-measure 006 on the new base.
+Code, tests, docs done. All checks pass on Linux. Base: `dev` `a5bd45b`
+(code `296d788`). Ticket `paused`, lock released: Henry's order is 007 first,
+then 006 (both change `linear_solver.rs`), and 007 waits for decision
+2026-12-08-007.
 
 ## Next step
 
-C9b result, then merge (`SUMMARY.md`, archive, board, TC-006-1 board row,
+After 007 is on `dev`: lock again, merge `dev` into this branch (conflicts in
+`linear_solver.rs`: sparse path must use the sparse `original` and
+`solve_in_place` of 007), run all tests, measure C9/C9b again against the new
+Base, then merge (`SUMMARY.md`, archive, board, TC-006-1 board row,
 CHANGELOG, TASKS).
 
 ## Design
@@ -69,7 +72,7 @@ to 0.96 up to density 0.2 and `n <= 32`; 1.2 to 4.2 for density over 0.3 or
 | C8b | pass: 73 circuits, 4 `sparse-LU` |
 | C8c | pass: temporary copy, diagonal pivot without threshold: `bench_mos_bank_32: newton_iterations sparse 16654, dense 16653` |
 | C9 | pass (table) |
-| C9b | running |
+| C9b | pass: one process per golden circuit (temporary copies with an `ONLY_CASE` filter; branch with `Auto`), max 1.0113 (`correctness_led_ladder1`, dense), 0 over 1.02; sparse circuits: `bench_rc_ladder_100` 0.367, `correctness_led_ladder6` 0.469, `bench_mos_bank_32` 0.508, `bench_diode_chain_20` 0.618 |
 | C10 | pass: temporary copy `Auto` -> dense: `bench_rc_ladder_100` 1.000 |
 | C11 | pass: `bad_pivot_counts_analysis_and_fallback` (1e-6 pivot: analyses +1; no pivot over 1e-20: analyses +1, fallbacks +1) |
 | C12 | pass: `singular_matrix_with_default_backend` |

@@ -19,6 +19,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- Golden test on Linux: strict list of the 4 known deviations with ceilings
+  instead of a red CI job (TC-044-1, until MSpice#009). (Z)
 - CLI golden test expects the platform path separator (TC-001-1). (Z)
 - `DoubleDouble::pow` of a negative base with an integer exponent gives the
   signed power like `f64::powf`, not NaN. (Z)

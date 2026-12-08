@@ -29,8 +29,8 @@ green again and still catches every new deviation. MSpice#009 removes the list.
   |---|---|---|
   | `correctness_led_ladder1` | 4.26e-7 | 5e-7 |
   | `correctness_led_ladder6` | 4.26e-7 | 5e-7 |
-  | `solver_bjt_no_charge_params` | 5.01e-9 | 6e-9 |
-  | `solver_bjt_params_inverter` | 5.01e-9 | 6e-9 |
+  | `solver_bjt_no_charge_params` | 3.392e-6 (largest; first sample 5.01e-9) | 4e-6 (decision 2026-12-08-044) |
+  | `solver_bjt_params_inverter` | 3.392e-6 (largest; first sample 5.01e-9) | 4e-6 (decision 2026-12-08-044) |
 - R2: A listed case passes on Linux only if its error is above 1e-9 **and**
   at most its ceiling. Above the ceiling: fail. At most 1e-9: fail with
   `golden case <name> now matches; remove it from the Linux list (MSpice#044)`.

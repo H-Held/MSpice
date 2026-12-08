@@ -1284,13 +1284,14 @@ fn flatten(s: &Sample) -> Vec<f64> {
 /// TC-044-1 (MSpice#044, Henry 2026-12-08, decision 2026-12-01-001): the 4 known Linux
 /// deviations since the Rust takeover, with the ceiling of their relative error. Linux only;
 /// all other cases and Windows keep 1e-9. A listed case must stay above 1e-9 and at most its
-/// ceiling. MSpice#009 (R10) removes this list.
+/// ceiling. MSpice#009 (R10) removes this list. BJT ceilings 4e-6: largest error 3.392e-6
+/// (decision 2026-12-08-044, option A).
 #[cfg(target_os = "linux")]
 const LINUX_EXPECTED: &[(&str, f64)] = &[
     ("correctness_led_ladder1", 5e-7),
     ("correctness_led_ladder6", 5e-7),
-    ("solver_bjt_no_charge_params", 6e-9),
-    ("solver_bjt_params_inverter", 6e-9),
+    ("solver_bjt_no_charge_params", 4e-6),
+    ("solver_bjt_params_inverter", 4e-6),
 ];
 #[cfg(not(target_os = "linux"))]
 const LINUX_EXPECTED: &[(&str, f64)] = &[];

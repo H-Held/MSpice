@@ -1,15 +1,14 @@
-# 048 - Progress
+# 048 - Summary
 
-Updated: 2026-12-08
-
-## State
-
-Review done, refactor and tests done, full test run green. Base commit: `dev` at lock time `618e115` (code equal to
-`50b83f0`, 005 and 009 merged).
-
-## Next step
-
-Create tickets 050 to 052 on `dev`, then SUMMARY and merge.
+- Result: done. Review of 001, 002, 004, 006, 007: 38 findings (F1 to F38).
+  23 fixed (dead code, stale comments, duplication in `transient.rs`, LU code,
+  `mspice-spice`, CLI usage text; 3 new tests for untested paths), 3 bugs as
+  new tickets 050, 051, 052, the rest kept with reason. No behaviour change:
+  golden error 0, `bench_circuits` checksums equal to base, same error texts.
+- Merged into: `dev`
+- Version impact: none
+- Last complete progress: `PROGRESS.md` on the ticket branch (`1b9c7c9`),
+  replaced by this summary.
 
 ## Scope
 
@@ -65,6 +64,19 @@ SPICE/CLI/library crates); every finding checked against the code before use.
 | F37 | `mspice-cli/tests/differential.rs`, `mspice-libcheck/tests/differential.rs` | other | ignored tests need a C++ binary that is gone | kept, question to Henry in SUMMARY |
 | F38 | `docs/protocol/` (004) | none | links and text checked | no finding |
 
+## Eval checks
+
+| # | Result |
+|---|---|
+| C1 | pass: findings table above, every row with file, kind, result |
+| C2 | pass: every changed file has a finding (F1 to F34); `tickets/` changes are ticket admin |
+| C3 | pass: see Tests |
+| C4 | pass: all negative tests of the 5 tickets unchanged and green; error texts unchanged (shared `singular()` gives the same text) |
+| C5 | pass: no behaviour change (golden error 0, checksums equal); bugs F15, F16, F26 link tickets 050, 051, 052 |
+| C6 | pass: no test merged or removed, no `Test-Change` needed; 3 tests added |
+| C7 | pass: no expected value, tolerance, skip or golden file changed (`tests/solver_fix.rs`: only a redundant `.clone()` in a struct update) |
+| C8 | pass: no ticket locked besides 048 |
+
 ## Tests
 
 | Command | Result |
@@ -76,6 +88,21 @@ SPICE/CLI/library crates); every finding checked against the code before use.
 | Negative: `reuse_jacobian` path off, `lte_floor` 0 (temporary) | both new tests fail (`reused-LU path not taken`, `43 accepted, plain 43`) |
 | Negative: `SparseLu::solve` without `ready` guard (temporary) | new test fails (index out of bounds) |
 
+CI run 48169270032 (`1b9c7c9`): all jobs success (ubuntu-latest,
+windows-latest, cargo deny).
+
 ## Test changes
 
-- None yet.
+- None (no expectation changed, no test merged or removed).
+
+## Questions for Henry
+
+- F35: `mspice-libcheck/tests/ctest.rs` mirrors the former C++ CTest list; 7
+  of its tests repeat stronger tests in `tests/cli.rs`. Keep the mirror, or
+  remove them (test change TC) in the next cleanup?
+- F37: the ignored differential tests need the C++ binaries of `759ab38`.
+  Keep as archive, or remove?
+
+## Skipped files for the next cleanup
+
+- None (no other locks).

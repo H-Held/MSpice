@@ -1,16 +1,16 @@
 # 007 - Fewer matrix copies and allocations per step
 
-- Status: in-progress
+- Status: paused
 - Difficulty: medium (several files in solver and transient loop, result bits must stay equal)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/007-fewer-matrix-copies
 - Merge into: dev
 - Needs: none
 - Related: MSpice#006 (same file `linear_solver.rs`, merge early)
-- Decision: none
+- Decision: [2026-12-08-007](../../decisions/open/2026-12-08-007-negative-checks-c7-c9.md)
 - Version impact: Z
 
 ## Goal

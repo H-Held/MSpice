@@ -1,6 +1,6 @@
 # Ticket board
 
-Last updated: 2026-12-07. Rules: [README.md](README.md). Only the state on `dev`
+Last updated: 2026-12-08. Rules: [README.md](README.md). Only the state on `dev`
 counts.
 
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
@@ -8,7 +8,7 @@ counts.
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
 | 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | ready | expert | - | dev | none |
 | 006 | [Own sparse LU as default solver](006-sparse-lu/rd.md) | ready | expert | - | dev | none |
-| 007 | [Fewer matrix copies and allocations per step](007-fewer-matrix-copies/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 007 | [Fewer matrix copies and allocations per step](007-fewer-matrix-copies/rd.md) | paused | medium | - | dev | none |
 | 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | blocked | expert | - | dev | 006: own sparse LU on `dev` |
 | 009 | [Engine uses own maths library, new golden data from C++ with the same maths](009-math-engine-switch/rd.md) | blocked | expert | - | ticket/005-math-library | 005 |
 | 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | ready | expert | - | dev | none |
@@ -38,6 +38,7 @@ counts.
 
 - **007 first, then 006** (Henry, 2026-12-03): both change `linear_solver.rs`.
   Merge 007 early, then start or rebase 006 on it.
+  007 is paused: code done, merge waits for decision 2026-12-08-007.
 - 005: one of the first (Henry, 2026-12-01). Option C: does not merge alone,
   merges together with 009 (see 009 `rd.md`).
 - 003
@@ -69,7 +70,8 @@ None.
 
 ## Open decisions
 
-None.
+- [2026-12-08-007](../decisions/open/2026-12-08-007-negative-checks-c7-c9.md):
+  negative checks C7, C9 of 007. 007 code done on its branch, merge waits.
 
 ## Test changes
 

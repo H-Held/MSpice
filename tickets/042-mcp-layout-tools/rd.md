@@ -31,6 +31,9 @@ CLI. Human uses CLI, AI uses MCP; both read and write the same config file.
   board.
 - R4: Baseline save and compare as arguments `save_baseline`, `compare`.
 
+- R5: Argument `detail`: default `summary` for MCP (saves context), `full` on
+  request, no size limit. Every call recorded by the trace of MSpice#045 when on.
+
 ## Edge cases and errors
 
 - No board open: `no open document`.

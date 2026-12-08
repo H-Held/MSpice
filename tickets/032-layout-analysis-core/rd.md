@@ -47,6 +47,11 @@ and say later: got better, worse or same.
 - R7: Exit code: 0 run ok (findings are not errors), 1 input or config error,
   2 `--compare` without baseline.
 
+- R8: `--detail summary|full` for every layout tool. `full` (default on the
+  CLI): all values. `summary`: totals, `trend`, findings, worst 10 entries;
+  same JSON fields, lists shortened, `truncated: true` with a hint
+  `use --detail full`. Trace (MSpice#045) records the call when on.
+
 ## Edge cases and errors
 
 - File missing: `error E0700: cannot read board '<path>': <reason>`, exit 1.

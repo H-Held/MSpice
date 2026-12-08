@@ -1,6 +1,6 @@
 # 007 - Fewer matrix copies and allocations per step
 
-- Status: ready
+- Status: done
 - Difficulty: medium (several files in solver and transient loop, result bits must stay equal)
 - Task: none
 - Requested by: Henry
@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none
 - Related: MSpice#006 (same file `linear_solver.rs`, merge early)
-- Decision: [2026-12-08-007](../../decisions/closed/2026-12-08-007-negative-checks-c7-c9.md)
+- Decision: [2026-12-08-007](../../../decisions/closed/2026-12-08-007-negative-checks-c7-c9.md)
 - Version impact: Z
 
 ## Goal

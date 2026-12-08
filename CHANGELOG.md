@@ -9,6 +9,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 - Engine, SPICE import, CLI and library validator rewritten in Rust. The C++
   engine and validator are removed. (X)
+- Engine: no `n x n` matrix copies and no allocations per time step in the
+  linear solver and the transient loop; results bit-identical, 2 to 25 % fewer
+  instructions (MSpice#007). (Z)
 
 ### Fixed
 
@@ -17,6 +20,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   signed power like `f64::powf`, not NaN. (Z)
 - LTE statistics output in English: `LTE-limit`. (Z)
 - CI builds clippy, tests and the library check with `--locked`. (Z)
+- `serde_json` 1.0.154 -> 1.0.157: fixes RUSTSEC-2026-0649, -0650, -0659
+  (`cargo deny` was red). (Z)
+- CI: Rust 1.100.0 and cargo-deny 0.22.2 pinned, timeouts, weekly run for new
+  advisories, older runs of the same branch cancelled. (Z)
 
 ### Added
 

@@ -1,6 +1,6 @@
 # 007 - Fewer matrix copies and allocations per step
 
-- Status: paused
+- Status: done
 - Difficulty: medium (several files in solver and transient loop, result bits must stay equal)
 - Task: none
 - Requested by: Henry
@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none
 - Related: MSpice#006 (same file `linear_solver.rs`, merge early)
-- Decision: [2026-12-08-007](../../decisions/open/2026-12-08-007-negative-checks-c7-c9.md)
+- Decision: [2026-12-08-007](../../../decisions/closed/2026-12-08-007-negative-checks-c7-c9.md)
 - Version impact: Z
 
 ## Goal
@@ -70,3 +70,5 @@ results, less copying.
 - 2026-12-02: limits of R2 to R4 (assumed), from the profile above.
 - 2026-12-02: public API stays as it is, internal variants may be added
   (assumed).
+- 2026-12-08: Henry, decision 2026-12-08-007 option A: C7 and C9 compare the
+  worse copy with the branch, not with Base. R3 and R4 unchanged.

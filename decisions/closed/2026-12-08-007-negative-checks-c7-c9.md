@@ -2,7 +2,7 @@
 
 - Ticket: 007
 - Asked: 2026-12-08, DennisPockrandt
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -57,4 +57,6 @@ MSpice#006 from `dev` (rebase on 007 after the merge), all other tickets.
 
 ## Answer
 
-Only Henry's explicit answer, with date. Filled in by Henry's AI.
+2026-12-08, Henry: **option A**. C7 and C9 compare the worse copy with the
+branch: C7 alloc ratio copy/branch `> 1.30` in every case, C9 total ratio
+copy/branch `> 1.10` in `bench_rc_ladder_100`. Limits of R3 and R4 unchanged.

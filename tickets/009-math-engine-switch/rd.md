@@ -62,8 +62,12 @@ ticket, 005 and 009 go to `dev` together (005 does not merge alone).
   `crates/mspice-core/tests/golden.rs` and the CLI golden test.
 - R9: Speed: `bench_circuits` (5 cases), instructions (callgrind, Linux),
   median of 5 runs: at most 1.02 times Base for every case (maths is at most
-  5.4 % of the instructions, 005 allows 1.15 per function, so about 0.8 %
-  expected) (assumed limit).
+  5.4 % of the instructions; 005 allows 1.70 per function since 2026-12-08,
+  most functions are faster than `std`; this limit is the hard guard)
+  (assumed limit).
+- R10: Remove the Linux expected-deviation list of MSpice#044 from
+  `crates/mspice-core/tests/golden.rs`. R8 does not block this removal. All
+  73 cases then pass on Linux with 1e-9 (R7).
 
 ## Edge cases and errors
 

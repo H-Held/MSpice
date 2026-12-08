@@ -1,14 +1,14 @@
-# 047 - EMC: high-frequency return current paths and near field in the viewer (draft)
+# 047 - EMC: high-frequency return current paths and near field in the viewer
 
-- Status: draft
-- Difficulty: expert (PEEC with partial inductances, frequency sweep, near field)
-- Task: INT-04, INT-08
+- Status: blocked
+- Difficulty: hard (viewer modes on top of 046, near field by Biot-Savart, hotspot rules)
+- Task: INT-08
 - Requested by: Henry
 - Locked by: none
 - Base: dev
 - Branch: ticket/047-hf-return-current-emc
 - Merge into: dev
-- Needs: MSpice#046: field viewer; a ticket for INT-04 (PEEC) on `dev` (not created yet)
+- Needs: MSpice#046: field viewer; MSpice#049: PEEC current per frequency
 - Related: MSpice#036, MSpice#033 (loops)
 - Decision: none
 - Version impact: Y
@@ -17,24 +17,42 @@
 
 At DC, current takes the path of least resistance. At high frequency the
 return current runs under the signal trace (least inductance). Gaps, slots and
-via changes then force big loops: the main EMC risk. Show this in the viewer of
-MSpice#046 per frequency, plus near field above the board (INT-08).
+layer changes without stitching vias then force big loops: the main EMC risk.
+Show this in the viewer of MSpice#046 per frequency, plus the magnetic near
+field above the board, as with a near-field probe.
 
-## Requirements (draft)
+## Requirements
 
-- R1: Frequency mode in the viewer: `--freq <Hz>` or list; field of J on
-  copper from PEEC (INT-04).
-- R2: Check against INT-04 acceptance: two return paths, at 1 kHz split by
-  R, at 10 MHz at least 90 % under the trace; f → 0 equals DC of 036 within 1 %.
-- R3: Near-field layer (INT-08): |H| at a height above the board, as overlay.
-- R4: Hotspots: return path interruptions (slot crossing, layer change
-  without stitching via near by) with position.
+- R1: `mspice layout field <board> --freq <list> --view <out.html>`: frequency
+  selector in the viewer. Per frequency: |J| arrows and phase (colour) from
+  MSpice#049. Default list if not given: 1 kHz, 1 MHz, 10 MHz, 100 MHz
+  (assumed).
+- R2: Side by side or toggle: DC (046) vs chosen frequency, so the change of
+  the return path is visible.
+- R3: Near-field overlay: |H| in A/m at a height above the board (config,
+  default 1 mm), Biot-Savart over the segment currents (closed formula for
+  finite straight segments, quasi-static).
+- R4: Hotspots per frequency (JSON too): return path interruptions (current
+  under a trace leaves the area under it by more than 2 mm, assumed), slot
+  crossings, layer changes of a signal without a ground via within 1 mm
+  (assumed), near-field maxima with position.
+- R5: Same input gives identical HTML and JSON.
 
-## Open before `ready`
+## Edge cases and errors
 
-- Ticket for INT-04 (PEEC) first. Grid and matrix size limits from INT-04.
-- Which frequencies by default (from simulation spectrum, INT-08, or user list).
+- Frequency list empty: `error E0942: no frequency given`, exit 1.
+- Height below the board surface: `error E0943: near-field height must be > 0 mm above the copper`, exit 1.
+- Errors of 049 (size guard) pass through; no HTML written.
+
+## Affected areas
+
+- `crates/mspice-layout/` (modules `field`, `nearfield`), `docs/api/layout.md`, `CHANGELOG.md`.
+
+## Out of scope
+
+- Spectrum from a transient simulation (INT-08 second part, later ticket). Radiated far field, standards limits.
 
 ## Decisions and assumptions
 
-- 2026-12-08: Henry: EMC view together with vector field. Henry's AI: separate ticket, because HF needs PEEC; DC field (046) comes first.
+- 2026-12-08: Henry: EMC view together with the vector field. His AI: own ticket after 046 and 049, because HF needs PEEC; the DC picture can mislead for EMC.
+- Error range shared with 046 (E0940 to E0949).

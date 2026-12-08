@@ -45,7 +45,7 @@ counts.
 | 041 | [Timing tolerance per communication protocol (UART, I2C, SPI, CAN, LIN, USB)](041-comm-timing-tolerance/rd.md) | ready | hard | - | dev | none |
 | 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 |
 | 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
-| 044 | [Golden test on Linux: strict list of the 4 known deviations until MSpice#009](044-golden-linux-expected/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
+| 044 | [Golden test on Linux: strict list of the 4 known deviations until MSpice#009](044-golden-linux-expected/rd.md) | blocked | easy | - | dev | none |
 | 045 | [Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats](045-trace-log/rd.md) | ready | medium | - | dev | none |
 
 ## Can start now
@@ -71,6 +71,8 @@ counts.
 
 ## Waiting (and why)
 
+- 044: code done on `ticket/044-golden-linux-expected`. BJT cases are above
+  their ceiling 6e-9 (largest error 3.392e-6); waits for decision 2026-12-08-044.
 - 008: needs own sparse LU of 006 on `dev`.
 - 009: needs 005 (`mspice-math` meets R1 to R7) on `ticket/005-math-library`.
 - 011: needs 010. 012: needs 011. 013: needs 012.
@@ -95,10 +97,12 @@ None.
 
 ## Open decisions
 
-None.
+- [2026-12-08-044](../decisions/open/2026-12-08-044-bjt-ceiling.md):
+  ceiling of the two BJT cases in the Linux golden list.
 
 ## Test changes
 
 Entries stay after archiving.
 
 - 001: TC-001-1, CLI golden test, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
+- 044: TC-044-1 (on `ticket/044-golden-linux-expected`), Linux list in the golden test

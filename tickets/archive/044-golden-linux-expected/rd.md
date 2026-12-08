@@ -1,16 +1,16 @@
 # 044 - Golden test on Linux: strict list of the 4 known deviations until MSpice#009
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (small change in one test, strict checks, test-change record)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/044-golden-linux-expected
 - Merge into: dev
 - Needs: none
 - Related: MSpice#001, MSpice#005, MSpice#009 (removes the list, R10)
-- Decision: Henry, 2026-12-08 (based on [2026-12-01-001](../../decisions/closed/2026-12-01-001-golden-linux.md)); open: [2026-12-08-044](../../decisions/open/2026-12-08-044-bjt-ceiling.md)
+- Decision: Henry, 2026-12-08 (based on [2026-12-01-001](../../../decisions/closed/2026-12-01-001-golden-linux.md)); BJT ceiling: [2026-12-08-044](../../../decisions/closed/2026-12-08-044-bjt-ceiling.md)
 - Version impact: Z
 
 ## Goal

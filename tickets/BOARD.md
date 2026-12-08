@@ -56,6 +56,10 @@ counts.
 - 008: own sparse LU of 006 on `dev` since 2026-12-08.
 - 009: 005 meets R1 to R7 on `ticket/005-math-library` (2026-12-08). Base and
   `Merge into` are that branch.
+- 009 (2026-12-08, `57de692`): R1 to R5, R7 to R10 done; golden 73/73 on
+  Linux, CI green on Windows and Linux; callgrind 0.98 to 1.00 of Base.
+  Waits for R6: Henry runs the generator on MSYS2 UCRT64 (README
+  `engine-golden`) and compares with the committed files.
 - 007 and 006 merged 2026-12-08 (own sparse LU on `dev`).
 - 005 done on `ticket/005-math-library` (`cd8b1bd`, limit 1.70, C1 to C17
   pass); waits for 009 to merge together.
@@ -112,3 +116,4 @@ Entries stay after archiving.
 - 001: TC-001-1, CLI golden test, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
 - 006: TC-006-1, golden cases pin `LinearBackend::Dense` (archived)
 - 044: TC-044-1, Linux list in the golden test (archived; removed by 009 R10)
+- 009: TC-009-1 (`formula_ma` and `Scalar` test use `mspice_math`), TC-009-2 (new golden data, Linux list removed), on `ticket/009-math-engine-switch`

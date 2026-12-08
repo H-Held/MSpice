@@ -6,9 +6,7 @@ counts.
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
 |---|---|---|---|---|---|---|
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
-| 005 | [Own maths library, same bits and equally fast on Windows and Linux](005-math-library/rd.md) | blocked | expert | - | dev | none |
 | 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | ready | expert | - | dev | 006: own sparse LU on `dev` |
-| 009 | [Engine uses own maths library, new golden data from C++ with the same maths](009-math-engine-switch/rd.md) | in-progress | expert | DennisPockrandt | ticket/005-math-library | 005 |
 | 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | ready | expert | - | dev | none |
 | 011 | [Loads, state machines and noise sources in the engine](011-loads-state-machines-noise/rd.md) | blocked | expert | - | dev | 010 |
 | 012 | [Stimulus modes for driving quantities and measurement files](012-stimulus-modes-measurements/rd.md) | blocked | hard | - | dev | 011 |
@@ -54,20 +52,7 @@ counts.
 - 048: cleanup after 5 merged tickets (001, 002, 004, 006, 007). Goes before
   new feature tickets (WORKFLOW "Cleanup ticket").
 - 008: own sparse LU of 006 on `dev` since 2026-12-08.
-- 009: 005 meets R1 to R7 on `ticket/005-math-library` (2026-12-08). Base and
-  `Merge into` are that branch.
-- 009 (2026-12-08, `57de692`): R1 to R5, R7 to R10 done; golden 73/73 on
-  Linux, CI green on Windows and Linux; callgrind 0.98 to 1.00 of Base.
-  Waits for R6: Henry runs the generator on MSYS2 UCRT64 (README
-  `engine-golden`) and compares with the committed files.
 - 007 and 006 merged 2026-12-08 (own sparse LU on `dev`).
-- 005 done on `ticket/005-math-library` (`cd8b1bd`, limit 1.70, C1 to C17
-  pass); waits for 009 to merge together.
-- 005: one of the first (Henry, 2026-12-01). Option C: does not merge alone,
-  merges together with 009 (see 009 `rd.md`).
-- **005 and 009 earlier where possible** (Henry, 2026-12-08): they remove the
-  Linux golden list of 044 and make Linux and Windows equal. Suggestion: right
-  after 007/006, before new feature tickets.
 - 003
 - 010: library parts in the engine. Start of the part chain 011 to 017.
 - 018: pattern detection. Start of 019 and the cache chain.
@@ -78,12 +63,14 @@ counts.
   viewer) -> 037 (thermal, same viewer). 047 (HF/EMC) after 046 and 049 (PEEC).
 - 041: timing tolerance per protocol. Used later by SIL-01.
 - 044 merged 2026-12-08: Linux CI green again.
+- 005 and 009 merged 2026-12-08: engine uses `mspice-math`, golden data
+  from C++ with the same maths; golden 73/73 on Linux and Windows, Linux
+  list of 044 removed.
 - 045 early (Henry, 2026-12-08): trace of tool calls; 021 needs it.
 - 043: protocol draft code for emulator errors. Start of emu#010.
 
 ## Waiting (and why)
 
-- 005: done on its branch; merges into `dev` together with 009 (option C).
 - 011: needs 010. 012: needs 011. 013: needs 012.
 - 014, 015, 016: need 011 and 012. 017: needs 014 and 016.
 - 019: needs 018.
@@ -115,5 +102,5 @@ Entries stay after archiving.
 
 - 001: TC-001-1, CLI golden test, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
 - 006: TC-006-1, golden cases pin `LinearBackend::Dense` (archived)
-- 044: TC-044-1, Linux list in the golden test (archived; removed by 009 R10)
-- 009: TC-009-1 (`formula_ma` and `Scalar` test use `mspice_math`), TC-009-2 (new golden data, Linux list removed), on `ticket/009-math-engine-switch`
+- 044: TC-044-1, Linux list in the golden test (archived; removed by 009 R10, done)
+- 009: TC-009-1 (`formula_ma` and `Scalar` test use `mspice_math`), TC-009-2 (new golden data, Linux list removed) (archived)

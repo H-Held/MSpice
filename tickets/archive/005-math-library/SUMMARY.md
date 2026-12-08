@@ -1,19 +1,15 @@
-# 005 - Progress
+# 005 - Summary
 
-Updated: 2026-12-08 13:20 UTC
-
-## State
-
-Done on the branch. Decision 2026-12-08-005 closed: R5/R6 limit 1.70 for
-every function (`math_bench`, `scripts/math_bench_eval.py`). C1 to C17 pass
-(Linux here; Windows and WSL by Henry's AI on Ryzen 5 5600). Lock released.
-Merge only together with MSpice#009 (decision 2026-12-01-001, option C).
-
-## Next step
-
-MSpice#009 starts from this branch (`Base` and `Merge into`:
-`ticket/005-math-library`). After 009: merge this branch into `dev`
-(normal merge rules, `SUMMARY.md`).
+- Result: done. New crate `mspice-math`: `exp`, `ln`, `ln_1p`, `powf`,
+  `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`, `cbrt` (and `powi` from
+  MSpice#009) with the same result bits on every system and CPU (no FMA, no
+  runtime path). Speed limit 1.70 against `std` per function (decision
+  2026-12-08-005). Used by the engine since MSpice#009, merged together with
+  it (decision 2026-12-01-001, option C).
+- Merged into: `dev` (together with 009)
+- Version impact: Y
+- Last complete progress: `PROGRESS.md` on the ticket branch (`cd8b1bd`),
+  replaced by this summary.
 
 ## Design
 
@@ -36,7 +32,7 @@ MSpice#009 starts from this branch (`Base` and `Merge into`:
   Checked: `cbrt` references exactly with fractions (400 of 400), glibc
   within 1 ulp of all references (cbrt 2 ulp).
 
-## Eval checks (Linux only)
+## Eval checks (Linux; Windows and WSL by Henry)
 
 | # | Result |
 |---|---|
@@ -87,7 +83,7 @@ Before the speed changes: `tanh` 1.35 to 1.50, `sinh` 1.69 to 1.72, `sin`
 1.12 to 1.19, `cos` 1.15 to 1.21. Earlier single runs of `powf`: 1.36 to 1.55
 (load dependent).
 
-## Decisions and assumptions
+## Decisions
 
 - 2026-12-08: Henry, decision 2026-12-08-005: R5/R6 1.70 for every function (Windows `sin` 1.567, `cos` 1.500, `ln_1p` 1.223); Windows against Linux stays 1.35.
 - 2026-12-08: sources libm 0.2.11 (not newer: newer `cbrt` needs FMA).
@@ -106,16 +102,16 @@ Before the speed changes: `tanh` 1.35 to 1.50, `sinh` 1.69 to 1.72, `sin`
 
 | Command | Result (summary line) |
 |---|---|
-| `cargo test --workspace --release --locked --no-fail-fast` | 644 passed, 1 failed (`all_golden_cases_match_cpp_engine`, same 4 Linux cases as Base), 4 ignored |
-| `cargo test --release --locked -p mspice-math` | reference 12, special 9, bits 2: all passed |
-| same, Windows GNU cross build under wine | all passed |
+| `cargo test --workspace --release --locked --no-fail-fast` (Linux, `916cc99`, with 009) | 666 passed, 0 failed, 4 ignored (golden 73/73) |
+| `cargo test --release --locked -p mspice-math` | reference 12, special 9, bits 2, `powi_bits`, `maths_check`: all passed |
+| same, Windows GNU cross build under wine; CI windows-latest run 48083947624 | all passed |
 | `cargo +1.80.0 test --release -p mspice-math` (own workspace) | all passed |
 
 ## Test changes
 
-- None.
+- None in 005. 009 has TC-009-1 and TC-009-2.
 
-## Open problems
+## Not verified, open points
 
 - C13 on Windows not reported (Rust 1.80 build; Linux passes, crate has no
   platform code).

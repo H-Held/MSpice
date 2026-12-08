@@ -2,7 +2,7 @@
 
 ## Setup
 
-Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
+Windows GNU: linker as in [TESTING.md](../../../docs/TESTING.md). New
 `CARGO_TARGET_DIR`.
 
 Instruction count (Linux, or Docker image `rust:1.100-slim-bookworm` with a copy

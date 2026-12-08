@@ -84,15 +84,15 @@ pub struct SimResult {
     pub matrix_reuses: u32,
     /// Right-hand-limit steps skipped because Newton failed at the tiny step.
     pub post_switch_skipped: u32,
-    /// Symbolic sparse analyses (0 without KLU).
+    /// Sparse LU analyses (new pattern or bad pivot).
     pub sparse_symbolic_analyses: u32,
-    /// Sparse failures recovered through dense LU (0 without KLU).
+    /// Matrices the sparse LU could not factor, factored by dense LU instead.
     pub sparse_fallbacks: u32,
     /// SparsePlan builds (including pivot rebuilds).
     pub plan_builds: u32,
     /// Matrices handed to dense LU instead of the plan.
     pub plan_fallbacks: u32,
-    /// Backend that factored the matrices: `dense-LU` or `plan`.
+    /// Backend that factored the last matrix: `dense-LU`, `sparse-LU` or `plan`.
     pub backend: String,
     /// Warning text (empty if none).
     pub warning: String,

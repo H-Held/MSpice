@@ -12,9 +12,15 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 - Engine: no `n x n` matrix copies and no allocations per time step in the
   linear solver and the transient loop; results bit-identical, 2 to 25 % fewer
   instructions (MSpice#007). (Z)
+- Engine: own sparse LU as default linear solver for circuits with `n >= 8`
+  and density `<= 0.2` (`LinearBackend::Auto`), dense LU otherwise and as
+  fallback; `Klu` always uses it. 40 to 68 % fewer instructions for larger
+  circuits (MSpice#006). (Y)
 
 ### Fixed
 
+- Golden test on Linux: strict list of the 4 known deviations with ceilings
+  instead of a red CI job (TC-044-1, until MSpice#009). (Z)
 - CLI golden test expects the platform path separator (TC-001-1). (Z)
 - `DoubleDouble::pow` of a negative base with an integer exponent gives the
   signed power like `f64::powf`, not NaN. (Z)

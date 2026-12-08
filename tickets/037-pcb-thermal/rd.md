@@ -9,7 +9,7 @@
 - Branch: ticket/037-pcb-thermal
 - Merge into: dev
 - Needs: MSpice#036: DC current solver with loss output and temperature hook
-- Related: MSpice#039, OPEN_QUESTIONS "Thermal coupling between parts"
+- Related: MSpice#039, MSpice#046 (viewer), OPEN_QUESTIONS "Thermal coupling between parts"
 - Decision: none
 - Version impact: Y
 
@@ -41,6 +41,10 @@ how heat spreads.
   analytic fin solution within 2 %. Energy balance: |in − stored − out| <
   10⁻⁶ of input per step.
 - R7: Deterministic: same input gives identical CSV.
+
+- R8: If MSpice#046 is on `dev`: temperature as extra overlay in the same
+  viewer (`--view`), time slider over saved steps, click shows T per point
+  and part.
 
 ## Edge cases and errors
 

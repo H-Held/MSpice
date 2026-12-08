@@ -46,6 +46,8 @@ counts.
 | 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
 | 044 | [Golden test on Linux: strict list of the 4 known deviations until MSpice#009](044-golden-linux-expected/rd.md) | blocked | easy | - | dev | none |
 | 045 | [Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats](045-trace-log/rd.md) | ready | medium | - | dev | none |
+| 046 | [Current flow on the board as vector field, interactive viewer](046-current-field-viewer/rd.md) | blocked | hard | - | dev | 036 |
+| 047 | [EMC: high-frequency return current paths and near field in the viewer (draft)](047-hf-return-current-emc/rd.md) | draft | expert | - | dev | 046, INT-04 ticket |
 
 ## Can start now
 
@@ -67,6 +69,8 @@ counts.
 - 020: version info. Needed by 021, eda#006, studio#007.
 - 029: stepwise engine. Start of 030 and 031.
 - 032: layout analysis core (CLI on the board file). Start of 033 to 036, 040, 042.
+  Board physics early (Henry, 2026-12-08): 032 -> 036 -> 046 (current field
+  viewer) -> 037 (thermal, same viewer). 047 (HF/EMC) later, needs PEEC (INT-04).
 - 041: timing tolerance per protocol. Used later by SIL-01.
 - 044 first (easy): makes Linux CI green again.
 - 045 early (Henry, 2026-12-08): trace of tool calls; 021 needs it.
@@ -88,6 +92,7 @@ counts.
 - 033, 035, 036: need 032. 034: needs 033. 037: needs 036. 038: needs 011.
   039: needs 037 and 038. 042: needs 021 and 032.
 - 040: draft (late, Henry 2026-12-08). Open points in its `rd.md`.
+- 046: needs 036. 047: draft; needs 046 and a ticket for INT-04 (PEEC).
 - 030: needs 029. 031: needs 029, 030, 018 and 019. 031 may end deferred by its
   own hit-rate measurement (R1).
 

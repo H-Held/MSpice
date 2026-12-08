@@ -4,6 +4,7 @@
 //! (levels, hysteresis, timing), behavioural gate driver, fitted LED strand, time breakpoints,
 //! DC operating point, and Ebers-Moll BJT operating points. Tolerances and reference values are
 //! those of the C++ test; the German check labels of the BJT test are kept.
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for independent reference values, not for engine input
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
 use mspice_core::sim::circuit::{

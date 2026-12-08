@@ -3,6 +3,7 @@
 //! Port of `tests/mna_random.hpp`: random MNA-like matrices (node conductances plus ideal
 //! voltage sources), drawn with the same random sequence as the C++ code.
 
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for test inputs and references of this helper, not for engine maths
 use super::{shuffle, uniform_int, uniform_real, Engine};
 use mspice_core::sim::sparse_plan::Pattern;
 use std::collections::BTreeSet;

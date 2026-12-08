@@ -7,6 +7,8 @@
 //! `std::shuffle` (libstdc++). The engines and the distribution algorithms are implemented
 //! here so that the Rust tests see the same numbers. Verified against libstdc++ output in
 //! `tests/support_rng.rs`.
+#![allow(clippy::disallowed_methods)]
+// MSpice#009 R3: std maths only for test inputs and references of this helper, not for engine maths
 #![allow(dead_code, clippy::unwrap_used)]
 
 pub mod mna;

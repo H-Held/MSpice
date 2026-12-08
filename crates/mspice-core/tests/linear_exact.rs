@@ -3,6 +3,7 @@
 //! Port of tests/linear_exact_test.cpp (ctest `linear_exact`): exact-stepper checks against
 //! analytic RC and LC responses and a floating-capacitor band-pass against a trapezoid
 //! reference. Tolerances are those of the C++ test.
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for independent reference values, not for engine input
 #![allow(clippy::unwrap_used, clippy::needless_range_loop, clippy::float_cmp)]
 
 use mspice_core::sim::linear_exact::{ExactStepper, LinearDae};

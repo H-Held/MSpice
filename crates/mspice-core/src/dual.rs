@@ -295,25 +295,25 @@ impl Scalar for f64 {
         *self
     }
     fn exp(self) -> Self {
-        f64::exp(self)
+        mspice_math::exp(self)
     }
     fn ln(self) -> Self {
-        f64::ln(self)
+        mspice_math::ln(self)
     }
     fn ln_1p(self) -> Self {
-        f64::ln_1p(self)
+        mspice_math::ln_1p(self)
     }
     fn tanh(self) -> Self {
-        f64::tanh(self)
+        mspice_math::tanh(self)
     }
     fn sqrt(self) -> Self {
         f64::sqrt(self)
     }
     fn powf(self, p: f64) -> Self {
-        f64::powf(self, p)
+        mspice_math::powf(self, p)
     }
     fn pow(self, y: Self) -> Self {
-        f64::powf(self, y)
+        mspice_math::powf(self, y)
     }
     fn abs(self) -> Self {
         f64::abs(self)
@@ -343,19 +343,19 @@ impl Scalar for f64 {
         }
     }
     fn sin(self) -> Self {
-        f64::sin(self)
+        mspice_math::sin(self)
     }
     fn cos(self) -> Self {
-        f64::cos(self)
+        mspice_math::cos(self)
     }
     fn atan(self) -> Self {
-        f64::atan(self)
+        mspice_math::atan(self)
     }
     fn sinh(self) -> Self {
-        f64::sinh(self)
+        mspice_math::sinh(self)
     }
     fn cosh(self) -> Self {
-        f64::cosh(self)
+        mspice_math::cosh(self)
     }
     fn floor(self) -> Self {
         f64::floor(self)
@@ -379,17 +379,17 @@ impl<const N: usize> Scalar for Dual<N> {
         self.v
     }
     fn exp(self) -> Self {
-        let e = self.v.exp();
+        let e = mspice_math::exp(self.v);
         chain(&self, e, e)
     }
     fn ln(self) -> Self {
-        chain(&self, self.v.ln(), 1.0 / self.v)
+        chain(&self, mspice_math::ln(self.v), 1.0 / self.v)
     }
     fn ln_1p(self) -> Self {
-        chain(&self, self.v.ln_1p(), 1.0 / (1.0 + self.v))
+        chain(&self, mspice_math::ln_1p(self.v), 1.0 / (1.0 + self.v))
     }
     fn tanh(self) -> Self {
-        let t = self.v.tanh();
+        let t = mspice_math::tanh(self.v);
         chain(&self, t, 1.0 - t * t)
     }
     fn sqrt(self) -> Self {
@@ -397,12 +397,16 @@ impl<const N: usize> Scalar for Dual<N> {
         chain(&self, s, 0.5 / s)
     }
     fn powf(self, p: f64) -> Self {
-        chain(&self, self.v.powf(p), p * self.v.powf(p - 1.0))
+        chain(
+            &self,
+            mspice_math::powf(self.v, p),
+            p * mspice_math::powf(self.v, p - 1.0),
+        )
     }
     fn pow(self, y: Self) -> Self {
-        let f = self.v.powf(y.v);
-        let dx = y.v * self.v.powf(y.v - 1.0);
-        let dy = f * self.v.ln();
+        let f = mspice_math::powf(self.v, y.v);
+        let dx = y.v * mspice_math::powf(self.v, y.v - 1.0);
+        let dy = f * mspice_math::ln(self.v);
         let mut r = Dual::constant(f);
         for i in 0..N {
             r.d[i] = dx * self.d[i] + dy * y.d[i];
@@ -440,19 +444,23 @@ impl<const N: usize> Scalar for Dual<N> {
         }
     }
     fn sin(self) -> Self {
-        chain(&self, self.v.sin(), self.v.cos())
+        chain(&self, mspice_math::sin(self.v), mspice_math::cos(self.v))
     }
     fn cos(self) -> Self {
-        chain(&self, self.v.cos(), -self.v.sin())
+        chain(&self, mspice_math::cos(self.v), -mspice_math::sin(self.v))
     }
     fn atan(self) -> Self {
-        chain(&self, self.v.atan(), 1.0 / (1.0 + self.v * self.v))
+        chain(
+            &self,
+            mspice_math::atan(self.v),
+            1.0 / (1.0 + self.v * self.v),
+        )
     }
     fn sinh(self) -> Self {
-        chain(&self, self.v.sinh(), self.v.cosh())
+        chain(&self, mspice_math::sinh(self.v), mspice_math::cosh(self.v))
     }
     fn cosh(self) -> Self {
-        chain(&self, self.v.cosh(), self.v.sinh())
+        chain(&self, mspice_math::cosh(self.v), mspice_math::sinh(self.v))
     }
     fn floor(self) -> Self {
         Dual::constant(self.v.floor())
@@ -467,6 +475,7 @@ impl<const N: usize> Scalar for Dual<N> {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for reference values
     use super::*;
 
     #[test]
@@ -490,6 +499,7 @@ mod tests {
 /// `Dual<N>` (values and gradients; formulas as in `engine/include/mspice/sim/dual.hpp`).
 #[cfg(test)]
 mod operation_tests {
+    #![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for reference values
     use super::*;
 
     fn close(a: f64, b: f64, tol: f64) -> bool {

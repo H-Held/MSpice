@@ -4,6 +4,7 @@
 //! Positive tests compare waveforms with analytic solutions; negative tests check the exit
 //! code and the exact standard error text.
 
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for independent reference values, not for engine input
 mod support;
 
 use std::f64::consts::PI;

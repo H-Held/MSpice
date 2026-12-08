@@ -99,7 +99,7 @@ impl ExactStepper {
             return invalid("ExactStepper: doublings out of range");
         }
         let p = dae.b.len() / n;
-        let s = h * 0.5_f64.powi(doublings as i32);
+        let s = h * mspice_math::powi(0.5_f64, doublings as i32);
         // Sub-step trapezoid: (C/s + G/2) x1 = (C/s - G/2) x0 + B (u0 + u1) / 2.
         let mut a = vec![0.0_f64; nn];
         let mut rhs = vec![0.0_f64; nn];

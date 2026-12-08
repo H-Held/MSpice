@@ -232,7 +232,7 @@ impl LedCurve {
     #[must_use]
     pub fn amps(&self, u: f64) -> f64 {
         let x = (u - self.u0 + self.tc_v_per_k * (self.temp_c - 20.0)) / self.s;
-        self.k * (self.s * super::device::softplus(x)).powf(self.p) * 1e-3
+        self.k * mspice_math::powf(self.s * super::device::softplus(x), self.p) * 1e-3
     }
 
     /// Analytic derivative dI/dU in siemens.
@@ -240,7 +240,7 @@ impl LedCurve {
     pub fn siemens(&self, u: f64) -> f64 {
         let x = (u - self.u0 + self.tc_v_per_k * (self.temp_c - 20.0)) / self.s;
         let base = (self.s * super::device::softplus(x)).max(1e-300);
-        self.k * self.p * base.powf(self.p - 1.0) * super::device::logistic(x) * 1e-3
+        self.k * self.p * mspice_math::powf(base, self.p - 1.0) * super::device::logistic(x) * 1e-3
     }
 }
 

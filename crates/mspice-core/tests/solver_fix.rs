@@ -5,6 +5,7 @@
 //! waveforms, PULSE count, SIN, diode breakdown, BJT Vt, initial voltages, branch-current
 //! probes, junction and diffusion charges). Negative cases of the C++ file are kept as Rust
 //! assertions on the error variant and message.
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for independent reference values, not for engine input
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
 use mspice_core::sim::circuit::{

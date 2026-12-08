@@ -2,6 +2,7 @@
 // Copyright 2026 The MSpice Authors
 //! Port of tests/sim_test.cpp (ctest `transient_rc_rlc_diode`): RC, RLC, diode and NMOS
 //! smoke and regression scenarios with the C++ tolerances.
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for independent reference values, not for engine input
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
 use mspice_core::sim::circuit::{Circuit, Method, Settings, Waveform};

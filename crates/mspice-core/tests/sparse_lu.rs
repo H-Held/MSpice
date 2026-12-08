@@ -3,7 +3,13 @@
 //! Own sparse LU (MSpice#006): accuracy on random sparse matrices against dense LU, pattern
 //! changes, bad pivots, fallbacks and error texts.
 
-#![allow(clippy::unwrap_used, clippy::float_cmp, clippy::needless_range_loop)]
+// `!(x <= limit)` on purpose: a NaN residual must fail.
+#![allow(
+    clippy::unwrap_used,
+    clippy::float_cmp,
+    clippy::needless_range_loop,
+    clippy::neg_cmp_op_on_partial_ord
+)]
 
 use mspice_core::sim::linear_solver::{
     LinearBackend, LinearSolver, SPARSE_DENSITY_MAX, SPARSE_N_MIN,

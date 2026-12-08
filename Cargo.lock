@@ -47,6 +47,9 @@ dependencies = [
 [[package]]
 name = "mspice-core"
 version = "0.1.0"
+dependencies = [
+ "mspice-math",
+]
 
 [[package]]
 name = "mspice-libcheck"
@@ -65,10 +68,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mspice-math"
+version = "0.1.0"
+
+[[package]]
 name = "mspice-spice"
 version = "0.1.0"
 dependencies = [
  "mspice-core",
+ "mspice-math",
 ]
 
 [[package]]

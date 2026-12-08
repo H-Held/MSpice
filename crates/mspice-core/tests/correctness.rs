@@ -3,6 +3,7 @@
 //! Port of tests/correctness_test.cpp (ctests `correctness_gnd`, `correctness_bdf2`,
 //! `correctness_nmos`, `correctness_led`): ground aliases, BDF2 step control, a MOSFET load line
 //! against an independent bisection oracle, and a stable LED-clamped ladder.
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for independent reference values, not for engine input
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
 use mspice_core::sim::circuit::{Circuit, Method, Settings, Waveform};

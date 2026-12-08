@@ -209,18 +209,18 @@ pub(crate) fn pmos_id(vd: f64, vg: f64, vs: f64, k: f64, threshold: f64, lambda:
 /// Numerically stable `ln(1 + exp(x))`.
 pub(crate) fn softplus(x: f64) -> f64 {
     if x > 30.0 {
-        x + (-x).exp().ln_1p()
+        x + mspice_math::ln_1p(mspice_math::exp(-x))
     } else {
-        x.exp().ln_1p()
+        mspice_math::ln_1p(mspice_math::exp(x))
     }
 }
 
 /// Numerically stable logistic function `1 / (1 + exp(-x))`.
 pub(crate) fn logistic(x: f64) -> f64 {
     if x >= 0.0 {
-        1.0 / (1.0 + (-x).exp())
+        1.0 / (1.0 + mspice_math::exp(-x))
     } else {
-        let e = x.exp();
+        let e = mspice_math::exp(x);
         e / (1.0 + e)
     }
 }
@@ -229,9 +229,9 @@ pub(crate) fn logistic(x: f64) -> f64 {
 pub(crate) fn limited_exp(a: f64) -> f64 {
     const TOP: f64 = 100.0;
     if a > TOP {
-        TOP.exp() * (1.0 + a - TOP)
+        mspice_math::exp(TOP) * (1.0 + a - TOP)
     } else {
-        a.max(-50.0).exp()
+        mspice_math::exp(a.max(-50.0))
     }
 }
 
@@ -247,12 +247,12 @@ pub(crate) fn junction_charge(j: &Junction, v: f64) -> (f64, f64) {
         let fcv = j.fc * j.vj;
         if v < fcv {
             let arg = 1.0 - v / j.vj;
-            let sarg = (-j.m * arg.ln()).exp();
+            let sarg = mspice_math::exp(-j.m * mspice_math::ln(arg));
             q = j.vj * j.cj0 * (1.0 - arg * sarg) / (1.0 - j.m);
             cap = j.cj0 * sarg;
         } else {
-            let f1 = j.vj * (1.0 - (1.0 - j.fc).powf(1.0 - j.m)) / (1.0 - j.m);
-            let f2 = (1.0 - j.fc).powf(1.0 + j.m);
+            let f1 = j.vj * (1.0 - mspice_math::powf(1.0 - j.fc, 1.0 - j.m)) / (1.0 - j.m);
+            let f2 = mspice_math::powf(1.0 - j.fc, 1.0 + j.m);
             let f3 = 1.0 - j.fc * (1.0 + j.m);
             let czof2 = j.cj0 / f2;
             q = j.cj0 * f1 + czof2 * (f3 * (v - fcv) + j.m / (2.0 * j.vj) * (v * v - fcv * fcv));
@@ -261,11 +261,11 @@ pub(crate) fn junction_charge(j: &Junction, v: f64) -> (f64, f64) {
     }
     if j.tt > 0.0 {
         let mut current = j.is * (limited_exp(v / j.vt) - 1.0);
-        let mut g = j.is * (v / j.vt).clamp(-50.0, 100.0).exp() / j.vt;
+        let mut g = j.is * mspice_math::exp((v / j.vt).clamp(-50.0, 100.0)) / j.vt;
         if j.knee > 0.0 && v < -j.knee {
             let ar = -(v + j.knee) / j.slope;
             current = -j.is * limited_exp(ar);
-            g = j.is * ar.clamp(-50.0, 100.0).exp() / j.slope;
+            g = j.is * mspice_math::exp(ar.clamp(-50.0, 100.0)) / j.slope;
         }
         q += j.tt * current;
         cap += j.tt * g;

@@ -8,6 +8,7 @@
 //! limits or range checks where the C++ reference throws a standard exception or has no
 //! limit at all (see the comments at each test).
 
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for independent reference values, not for engine input
 use mspice_spice::expr::{
     compile, evaluate, evaluate_constant, evaluate_parameter_expression, fmt_g17, fold,
     known_functions, parse_expression, parse_spice_number, resolve, to_string, CompileOptions,

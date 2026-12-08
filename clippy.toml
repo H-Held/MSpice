@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+# Copyright 2026 The MSpice Authors
+# MSpice#009 R3: f64 maths goes through mspice-math, so Windows and Linux give
+# the same bits. `sqrt` stays std (IEEE 754 correctly rounded).
+disallowed-methods = [
+    { path = "f64::exp", reason = "use mspice-math, see MSpice#009" },
+    { path = "f64::ln", reason = "use mspice-math, see MSpice#009" },
+    { path = "f64::ln_1p", reason = "use mspice-math, see MSpice#009" },
+    { path = "f64::powf", reason = "use mspice-math, see MSpice#009" },
+    { path = "f64::sin", reason = "use mspice-math, see MSpice#009" },
+    { path = "f64::cos", reason = "use mspice-math, see MSpice#009" },
+    { path = "f64::atan", reason = "use mspice-math, see MSpice#009" },
+    { path = "f64::tanh", reason = "use mspice-math, see MSpice#009" },
+    { path = "f64::sinh", reason = "use mspice-math, see MSpice#009" },
+    { path = "f64::cosh", reason = "use mspice-math, see MSpice#009" },
+    { path = "f64::cbrt", reason = "use mspice-math, see MSpice#009" },
+    # R2: Windows GNU `powi` (libgcc) gives other bits than Linux.
+    { path = "f64::powi", reason = "use mspice-math, see MSpice#009" },
+]

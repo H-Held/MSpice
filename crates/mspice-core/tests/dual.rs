@@ -3,6 +3,7 @@
 //! Port of tests/dual_test.cpp (ctest `dual_numbers`): `Dual<N>` gradients against central
 //! finite differences at 20 points per operation (std::mt19937 seed 1), with the C++ tolerances
 //! (relative 1e-7, absolute where the gradient is small).
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for independent reference values, not for engine input
 #![allow(clippy::unwrap_used, clippy::float_cmp, clippy::too_many_lines)]
 
 mod support;

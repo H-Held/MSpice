@@ -5,6 +5,7 @@
 //! three raw outputs, three `uniform_real_distribution<double>`, five `uniform_int` and, for
 //! mt19937_64, a `std::shuffle` of 0..11.
 
+#![allow(clippy::disallowed_methods)] // MSpice#009 R3: std maths only for test inputs and references of this helper, not for engine maths
 mod support;
 
 use support::{shuffle, uniform_int, uniform_real, Engine, Mt19937, Mt19937_64};

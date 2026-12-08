@@ -28,6 +28,23 @@ Transitive dependencies of the two direct dependencies:
 | memchr | 2.8.3 | Unlicense OR MIT |
 | zmij | 1.0.23 | MIT |
 
+## Ported source code (mspice-math)
+
+`crates/mspice-math` has no dependencies. It contains source code ported from
+two projects. Each module file keeps the full licence text and the original
+copyright notices.
+
+| Source | Version | Licence | Files in MSpice | Functions |
+|---|---|---|---|---|
+| ARM Optimized Routines | v24.01 | MIT (upstream: MIT OR Apache-2.0 WITH LLVM-exception) | `crates/mspice-math/src/aor/` (`mod.rs`, `exp.rs`, `log.rs`, `pow.rs`, `data.rs`) | `exp`, `ln`, `powf` |
+| rust-lang/libm (from musl libc and FreeBSD msun) | 0.2.11 | MIT | `crates/mspice-math/src/fdlibm/` (all files) | `ln_1p`, `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`, `cbrt` |
+
+Changes against upstream: no FMA paths, no unsafe code, no exception flags; for
+speed `sinh` and `tanh` use `exp` instead of `expm1` for larger arguments,
+`sin`/`cos` select the quadrant without a branch and reduce all arguments up to
+`2^20 pi/2` with the general Cody-Waite step. Details: the header of each
+module.
+
 The former C++ implementation used toml++ (MIT) and could optionally link
 SuiteSparse KLU (LGPL-2.1-or-later) dynamically. Both were removed with the
 C++ code in phase R4 of the [Rust migration](docs/RUST_MIGRATION.md).

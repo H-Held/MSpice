@@ -18,3 +18,4 @@
 | 054 | Measurements with limits, PASS/FAIL for CI | done | 2026-12-09 | dev | [SUMMARY](054-measurements-checks/SUMMARY.md) |
 | 084 | Cleanup after 045, 032, 036, 046, 054 | done | 2026-12-09 | dev | [SUMMARY](084-cleanup/SUMMARY.md) |
 | 055 | Run report as JSON and JUnit XML | done | 2026-12-09 | dev | [SUMMARY](055-run-report-json-junit/SUMMARY.md) |
+| 056 | GitHub Action and Docker image for circuit tests in CI | done | 2026-12-09 | dev | [SUMMARY](056-ci-action-docker/SUMMARY.md) |

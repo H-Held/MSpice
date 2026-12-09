@@ -1,0 +1,17 @@
+# Example for GitLab CI with the Docker image (build it from the MSpice Dockerfile and
+# push it to your registry as mspice:0.1.0). MSpice#056, docs/ci.md.
+circuits:
+  image:
+    name: mspice:0.1.0
+    entrypoint: [""]
+  script:
+    - mkdir -p mspice-reports
+    - status=0
+    - for f in circuits/*.cir; do n=$(basename "$f" .cir); mspice run "$f" -o "mspice-reports/$n.csv" --report junit "mspice-reports/$n.xml" --report json "mspice-reports/$n.json" || status=1; done
+    - exit $status
+  artifacts:
+    when: always
+    reports:
+      junit: mspice-reports/*.xml
+    paths:
+      - mspice-reports/

@@ -45,7 +45,6 @@ counts.
 | 051 | [Probed behavioural current source without function keeps current columns aligned](051-probed-bi-without-function/rd.md) | ready | easy | - | dev | none |
 | 052 | [Sparse LU refactor rejects a NaN below the pivot](052-sparse-refactor-nan-pivot-column/rd.md) | ready | medium | - | dev | none |
 | 053 | [Main installer: MSpice and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020, legal question "Joint installer" |
-| 056 | [GitHub Action and Docker image for circuit tests in CI](056-ci-action-docker/rd.md) | in-progress | medium | DennisPockrandt | dev | 055 (done) |
 | 057 | [SIL-01 engine side: co-simulation with mspice-emu endpoint](057-sil01-emulator-coupling/rd.md) | blocked | expert | - | dev | 029 (`advance_to`, snapshot, restore on `dev`) |
 | 058 | [Example: ESP32-S3 demo circuit with firmware co-simulation](058-example-esp32-demo/rd.md) | blocked | medium | - | dev | 057 (`--cosim`, `--events` on `dev`); emu#020 (demo firmware on emu `dev`) |
 | 059 | [Basic examples: RC, buck converter, LED PWM, op-amp](059-examples-basic/rd.md) | ready | easy | - | dev | none |
@@ -151,7 +150,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 Same files, no `Needs`: 007, 008, 011, 018, 029 change the transient loop or
 `linear_solver.rs`. Merge early, coordinate through `PROGRESS.md`.
 - 054 merged 2026-12-09: 5 merged tickets since 048, cleanup 084 done 2026-12-09 (bugs: 087 to 091).
-- 055 merged 2026-12-09: 056 and 071 ready.
+- 055 and 056 merged 2026-12-09: critical path of 0.1.0 done; 071 ready.
 - 057: needs 029. 058: needs 057 and emu#020. 074: needs 029.
 - 063: needs 062. 065: needs 061. 066, 067: need 065.
 - 079: needs 078. 080: needs 049.

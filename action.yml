@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+# Copyright 2026 The MSpice Authors
+#
+# MSpice circuit tests in a GitHub Actions workflow (MSpice#056, docs/ci.md).
+name: MSpice circuit tests
+description: Simulate SPICE netlists with MSpice and fail the step when a .check fails.
+branding:
+  icon: activity
+  color: blue
+inputs:
+  version:
+    description: MSpice release to download (e.g. 0.1.0), or latest.
+    required: false
+    default: latest
+  netlists:
+    description: Glob of the netlists to run, e.g. tests/**/*.cir (several separated by spaces).
+    required: true
+  report-dir:
+    description: Directory for the JUnit and JSON reports.
+    required: false
+    default: mspice-reports
+  binary:
+    description: Path of an mspice binary to use instead of a download.
+    required: false
+    default: ""
+outputs:
+  failed:
+    description: Number of netlists whose run did not exit with code 0.
+    value: ${{ steps.run.outputs.failed }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        MSPICE_VERSION: ${{ inputs.version }}
+        MSPICE_NETLISTS: ${{ inputs.netlists }}
+        MSPICE_REPORT_DIR: ${{ inputs.report-dir }}
+        MSPICE_BINARY: ${{ inputs.binary }}
+        GH_TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/ci-action.sh"

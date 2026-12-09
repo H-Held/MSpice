@@ -1,26 +1,15 @@
-# 036 - Progress
+# 036 - Summary
 
-Updated: 2026-12-09
-
-## State
-
-Code, tests and docs done; all tests pass locally (Linux, release). Next:
-CI on the ticket branch (Windows), then SUMMARY and merge.
-
-Done:
-
-- `crates/mspice-layout/src/dc/`: `raster.rs` (grid per copper layer,
-  tracks with arcs, pads with rotation, zone fills, areas), `solver.rs`
-  (conjugate gradients, Jacobi preconditioner, product from voltage
-  differences), `mod.rs` (`grid`, `solve`, `via_resistance`, results, loss
-  file, PNG). `src/png.rs`: own PNG writer (stored zlib, no new crate).
-- Config `[dc]`, `[[dc_source]]`, `[[dc_sink]]`, `[[dc_element]]`
-  (`config.rs`); `board.rs` reads zone `filled_polygon`.
-- CLI `mspice layout dc`, `--loss-out`, `--png` (E0706 with exit 2 for
-  another tool).
-- Fixtures `strip`, `fan_sym`, `fan_asym` (`make_fixtures.py`).
-- Docs: `docs/api/layout.md` (tool `dc`, config, results, files, E0900 to
-  E0904), CHANGELOG, `crates/README.md`, ARCHITECTURE.
+- Result: done. Tool `mspice layout dc`: DC current distribution and voltage
+  drop in the copper of the saved board. Grid per copper layer, pads and
+  via lands as ideal conductors, via barrels, parts between pads, sources
+  and sinks by pad or area, CG solver. Results (currents, pad voltages,
+  largest current density, copper loss), `--loss-out`, `--png`,
+  temperature per cell through the API (for 037). Codes E0900 to E0904.
+- Merged into: `dev`
+- Version impact: Y
+- Last complete progress: `PROGRESS.md` on the ticket branch (`9254a03`),
+  replaced by this summary.
 
 ## Decisions and assumptions
 
@@ -52,6 +41,10 @@ Done:
 
 ## Tests
 
+CI run 48312316842 (`9254a03`): fmt + clippy + test on ubuntu-latest and
+windows-latest, cargo deny: success.
+
+
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 794 passed, 4 ignored |
@@ -72,10 +65,7 @@ C4 runtime (`mspice layout dc fan_sym --json`, release, median of 5):
 
 - TC-036-1: `unknown_tool_is_an_error` expects `(tools: info, dc)`.
 
-## Open questions
+## Open points
 
-None.
-
-## Next step
-
-Push, CI green on Windows and Linux, SUMMARY, merge.
+- 037 (thermal) uses `dc::solve` with a temperature field and the loss
+  file. 046 (viewer) and 049 (PEEC) can start.

@@ -1,10 +1,10 @@
 # 051 - Probed behavioural current source without function keeps current columns aligned
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (one guard, test)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket": bug found by 048)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/051-probed-bi-without-function
 - Merge into: dev

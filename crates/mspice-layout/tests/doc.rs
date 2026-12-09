@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! `docs/api/layout.md` describes CLI, config format, JSON fields and every error code.
+
+use std::fs;
+
+const DOC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/api/layout.md");
+const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
+
+/// Required parts of the doc that are missing.
+fn missing(doc: &str, codes: &[String]) -> Vec<String> {
+    let mut need: Vec<String> = [
+        "## Command line",
+        "## Exit codes and errors",
+        "## Config file `mspice-layout.toml`",
+        "## JSON (`--json`)",
+        "## Baseline (`--save-baseline`, `--compare`)",
+        "`board_sha256`, `config_sha256`",
+        "`truncated`",
+        "[[group]]",
+    ]
+    .iter()
+    .map(|s| (*s).to_owned())
+    .collect();
+    need.extend(codes.iter().map(|c| format!("| {c} |")));
+    need.into_iter()
+        .filter(|n| !doc.contains(n.as_str()))
+        .collect()
+}
+
+/// Every `"E07nn"` used in the source.
+fn codes_in_source() -> Vec<String> {
+    let mut codes = Vec::new();
+    for e in fs::read_dir(SRC).expect("src").filter_map(Result::ok) {
+        let text = fs::read_to_string(e.path()).unwrap_or_default();
+        let mut rest = text.as_str();
+        while let Some(p) = rest.find("\"E07") {
+            let code = &rest[p + 1..p + 6];
+            if code[1..].chars().all(|c| c.is_ascii_digit()) && !codes.iter().any(|c| c == code) {
+                codes.push(code.to_owned());
+            }
+            rest = &rest[p + 4..];
+        }
+    }
+    codes.sort();
+    codes
+}
+
+#[test]
+fn doc_covers_cli_config_json_and_all_codes() {
+    let codes = codes_in_source();
+    assert_eq!(codes.first().map(String::as_str), Some("E0700"));
+    assert!(codes.len() >= 9, "{codes:?}");
+    let doc = fs::read_to_string(DOC).expect("docs/api/layout.md");
+    assert_eq!(missing(&doc, &codes), Vec::<String>::new());
+}
+
+#[test]
+fn doc_check_finds_a_missing_code() {
+    let doc = fs::read_to_string(DOC).expect("docs/api/layout.md");
+    let broken = doc.replace("| E0704 |", "| E07O4 |");
+    assert_eq!(
+        missing(&broken, &codes_in_source()),
+        vec!["| E0704 |".to_owned()]
+    );
+}

@@ -95,8 +95,14 @@ pub(crate) fn traced(
     let mut call = trace.call(&tool_name(args), &argv);
     if args.first().is_some_and(|a| a == "layout") {
         // Layout tools default to `full` on the CLI (MSpice#032 R8).
-        let summary = args.windows(2).any(|w| w[0] == "--detail" && w[1] == "summary");
-        call.detail(if summary { Detail::Summary } else { Detail::Full });
+        let summary = args
+            .windows(2)
+            .any(|w| w[0] == "--detail" && w[1] == "summary");
+        call.detail(if summary {
+            Detail::Summary
+        } else {
+            Detail::Full
+        });
     }
     let code;
     {

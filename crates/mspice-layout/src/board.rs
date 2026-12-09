@@ -136,7 +136,11 @@ impl Board {
     /// All net names in use (pads, tracks, vias, zones), sorted.
     pub fn nets(&self) -> BTreeSet<&str> {
         let mut s = BTreeSet::new();
-        let pads = self.footprints.iter().flat_map(|f| &f.pads).filter_map(|p| p.net.as_deref());
+        let pads = self
+            .footprints
+            .iter()
+            .flat_map(|f| &f.pads)
+            .filter_map(|p| p.net.as_deref());
         s.extend(pads);
         s.extend(self.tracks.iter().filter_map(|t| t.net.as_deref()));
         s.extend(self.vias.iter().filter_map(|v| v.net.as_deref()));
@@ -211,7 +215,12 @@ fn net_of(item: &Sx) -> Option<String> {
 
 fn layers_of(item: &Sx) -> Vec<String> {
     if let Some(l) = item.child("layers") {
-        return l.items().iter().skip(1).filter_map(|x| x.text().map(str::to_owned)).collect();
+        return l
+            .items()
+            .iter()
+            .skip(1)
+            .filter_map(|x| x.text().map(str::to_owned))
+            .collect();
     }
     item.child("layer")
         .and_then(|l| l.str_arg(0))
@@ -226,13 +235,18 @@ fn layer_of(item: &Sx) -> Option<&str> {
 fn parse_board(root: &Sx, version: i64) -> Board {
     let mut b = Board {
         version,
-        thickness_mm: root.child("general").and_then(|g| g.child("thickness")).and_then(|t| t.num(0)),
+        thickness_mm: root
+            .child("general")
+            .and_then(|g| g.child("thickness"))
+            .and_then(|t| t.num(0)),
         ..Board::default()
     };
     let mut copper_thickness: BTreeMap<String, f64> = BTreeMap::new();
     if let Some(stack) = root.child("setup").and_then(|s| s.child("stackup")) {
         for l in stack.children("layer") {
-            if let (Some(name), Some(t)) = (l.str_arg(0), l.child("thickness").and_then(|t| t.num(0))) {
+            if let (Some(name), Some(t)) =
+                (l.str_arg(0), l.child("thickness").and_then(|t| t.num(0)))
+            {
                 copper_thickness.insert(name.to_owned(), t);
             }
         }
@@ -240,7 +254,10 @@ fn parse_board(root: &Sx, version: i64) -> Board {
     if let Some(layers) = root.child("layers") {
         for l in layers.items().iter().skip(1) {
             let items = l.items();
-            if let (Some(name), Some(kind)) = (items.get(1).and_then(Sx::text), items.get(2).and_then(Sx::text)) {
+            if let (Some(name), Some(kind)) = (
+                items.get(1).and_then(Sx::text),
+                items.get(2).and_then(Sx::text),
+            ) {
                 b.layers.push(Layer {
                     name: name.to_owned(),
                     kind: kind.to_owned(),
@@ -295,10 +312,8 @@ fn parse_board(root: &Sx, version: i64) -> Board {
                 }
             }
             Some("zone") => b.zones.push(parse_zone(item)),
-            Some(h) if h.starts_with("gr_") => {
-                if layer_of(item) == Some("Edge.Cuts") {
-                    add_edge(&mut outline, item, &|p| p);
-                }
+            Some(h) if h.starts_with("gr_") && layer_of(item) == Some("Edge.Cuts") => {
+                add_edge(&mut outline, item, &|p| p);
             }
             _ => {}
         }
@@ -311,7 +326,11 @@ fn parse_footprint(item: &Sx, outline: &mut Option<BBox>) -> Option<Footprint> {
     let at = item.child("at")?;
     let pos = (at.num(0)?, at.num(1)?);
     let rotation = at.num(2).unwrap_or(0.0);
-    let side = if layer_of(item) == Some("B.Cu") { Side::Back } else { Side::Front };
+    let side = if layer_of(item) == Some("B.Cu") {
+        Side::Back
+    } else {
+        Side::Front
+    };
     let reference = item
         .children("property")
         .find(|p| p.str_arg(0) == Some("Reference"))
@@ -327,10 +346,15 @@ fn parse_footprint(item: &Sx, outline: &mut Option<BBox>) -> Option<Footprint> {
     for p in item.children("pad") {
         let Some(pat) = p.child("at") else { continue };
         let local = (pat.num(0).unwrap_or(0.0), pat.num(1).unwrap_or(0.0));
-        let size = p.child("size").map_or((0.0, 0.0), |s| (s.num(0).unwrap_or(0.0), s.num(1).unwrap_or(0.0)));
+        let size = p.child("size").map_or((0.0, 0.0), |s| {
+            (s.num(0).unwrap_or(0.0), s.num(1).unwrap_or(0.0))
+        });
         let drill = p.child("drill").and_then(|d| {
             // `(drill 0.8)` or `(drill oval 0.8 1.2)`: the first number.
-            d.items().iter().skip(1).find_map(|x| x.text()?.parse::<f64>().ok())
+            d.items()
+                .iter()
+                .skip(1)
+                .find_map(|x| x.text()?.parse::<f64>().ok())
         });
         pads.push(Pad {
             number: p.str_arg(0).unwrap_or("").to_owned(),
@@ -412,7 +436,8 @@ fn add_edge(outline: &mut Option<BBox>, g: &Sx, map: &dyn Fn(Pt) -> Pt) {
             }
         }
         "arc" => {
-            if let (Some(s), Some(m), Some(e)) = (g.point("start"), g.point("mid"), g.point("end")) {
+            if let (Some(s), Some(m), Some(e)) = (g.point("start"), g.point("mid"), g.point("end"))
+            {
                 let ab = geom::arc_bbox(map(s), map(m), map(e));
                 add(ab.min);
                 add(ab.max);

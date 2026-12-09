@@ -42,6 +42,12 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Layout analysis on the saved KiCad 10 board, new crate `mspice-layout`:
+  `mspice layout info <board.kicad_pcb>` (counts, board size, layers, nets,
+  footprints, zones), config `mspice-layout.toml` with entries and groups,
+  `--json` with byte-identical output, `--detail summary|full`,
+  `--save-baseline` and `--compare` with trend per value. Codes E0700 to
+  E0708 (MSpice#032). (Y)
 - Trace log of tool calls, new crate `mspice-trace`: `mspice --trace <dir>`
   or env `MSPICE_TRACE` writes one JSON line per call (arguments redacted,
   answer size, estimated tokens, time, error); `mspice trace stats` and

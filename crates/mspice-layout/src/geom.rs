@@ -2,6 +2,12 @@
 // Copyright 2026 The MSpice Authors
 //! Plane geometry in KiCad coordinates: mm, y down, angles in degrees, counter-clockwise on
 //! screen.
+//!
+//! Trigonometry only through `mspice-math` (MSpice#009): the JSON must be byte-identical on
+//! Windows and Linux (R5). `atan2` and `hypot` are built from `atan` and `sqrt` for the same
+//! reason.
+
+use mspice_math::{atan, cos, sin};
 
 /// A point in mm.
 pub type Pt = (f64, f64);
@@ -12,7 +18,8 @@ pub fn rotate((x, y): Pt, deg: f64) -> Pt {
     if deg == 0.0 {
         return (x, y);
     }
-    let (s, c) = deg.to_radians().sin_cos();
+    let r = deg.to_radians();
+    let (s, c) = (sin(r), cos(r));
     (x * c + y * s, -x * s + y * c)
 }
 
@@ -24,7 +31,28 @@ pub fn to_board(local: Pt, origin: Pt, deg: f64) -> Pt {
 
 /// Distance of two points.
 pub fn dist(a: Pt, b: Pt) -> f64 {
-    (b.0 - a.0).hypot(b.1 - a.1)
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    (dx * dx + dy * dy).sqrt()
+}
+
+/// `atan2(y, x)` in (-pi, pi] from `mspice_math::atan`.
+pub fn atan2(y: f64, x: f64) -> f64 {
+    use std::f64::consts::{FRAC_PI_2, PI};
+    if x > 0.0 {
+        atan(y / x)
+    } else if x < 0.0 {
+        if y >= 0.0 {
+            atan(y / x) + PI
+        } else {
+            atan(y / x) - PI
+        }
+    } else if y > 0.0 {
+        FRAC_PI_2
+    } else if y < 0.0 {
+        -FRAC_PI_2
+    } else {
+        0.0
+    }
 }
 
 /// Circle through three points: centre and radius. `None` when the points are on one line.
@@ -43,7 +71,7 @@ pub fn circle3(a: Pt, b: Pt, c: Pt) -> Option<(Pt, f64)> {
 /// `None` for a degenerate arc (points on one line).
 fn arc_params(start: Pt, mid: Pt, end: Pt) -> Option<(Pt, f64, f64, f64)> {
     let (c, r) = circle3(start, mid, end)?;
-    let ang = |p: Pt| (p.1 - c.1).atan2(p.0 - c.0);
+    let ang = |p: Pt| atan2(p.1 - c.1, p.0 - c.0);
     let (a0, am, a1) = (ang(start), ang(mid), ang(end));
     let tau = std::f64::consts::TAU;
     let ccw = |from: f64, to: f64| (to - from).rem_euclid(tau);
@@ -110,7 +138,7 @@ pub fn arc_bbox(start: Pt, mid: Pt, end: Pt) -> BBox {
                 (a0 - a).rem_euclid(std::f64::consts::TAU)
             };
             if rel <= sweep.abs() {
-                b.add((c.0 + r * a.cos(), c.1 + r * a.sin()));
+                b.add((c.0 + r * cos(a), c.1 + r * sin(a)));
             }
         }
     }
@@ -146,7 +174,10 @@ mod tests {
         let p = to_board((-2.475, -1.905), (10.0, 20.0), 90.0);
         assert!(close(p.0, 8.095) && close(p.1, 22.475), "{p:?}");
         let p = to_board((-2.475, -1.905), (10.0, 20.0), 30.0);
-        assert!((p.0 - 6.904087).abs() < 1e-6 && (p.1 - 19.587722).abs() < 1e-6, "{p:?}");
+        assert!(
+            (p.0 - 6.904087).abs() < 1e-6 && (p.1 - 19.587722).abs() < 1e-6,
+            "{p:?}"
+        );
     }
 
     #[test]
@@ -155,7 +186,12 @@ mod tests {
         let (s, m, e) = ((5.0, 10.0), (1.464_466_094, 11.464_466_094), (0.0, 15.0));
         assert!((arc_length(s, m, e) - 5.0 * std::f64::consts::FRAC_PI_2).abs() < 1e-6);
         let b = arc_bbox(s, m, e);
-        assert!(close(b.min.0, 0.0) && close(b.min.1, 10.0) && close(b.max.0, 5.0) && close(b.max.1, 15.0));
+        assert!(
+            close(b.min.0, 0.0)
+                && close(b.min.1, 10.0)
+                && close(b.max.0, 5.0)
+                && close(b.max.1, 15.0)
+        );
         // Half circle through the leftmost point: box includes x = 0.
         let b = arc_bbox((5.0, 10.0), (0.0, 15.0), (5.0, 20.0));
         assert!(close(b.min.0, 0.0) && close(b.max.1, 20.0), "{b:?}");
@@ -165,6 +201,23 @@ mod tests {
     fn degenerate_arc_is_a_straight_path() {
         assert!(close(arc_length((0.0, 0.0), (1.0, 0.0), (3.0, 0.0)), 3.0));
         assert_eq!(circle3((0.0, 0.0), (1.0, 1.0), (2.0, 2.0)), None);
+    }
+
+    #[test]
+    fn atan2_quadrants() {
+        use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
+        for (y, x, want) in [
+            (1.0, 1.0, FRAC_PI_4),
+            (1.0, -1.0, 3.0 * FRAC_PI_4),
+            (-1.0, -1.0, -3.0 * FRAC_PI_4),
+            (-1.0, 1.0, -FRAC_PI_4),
+            (0.0, -1.0, PI),
+            (1.0, 0.0, FRAC_PI_2),
+            (-1.0, 0.0, -FRAC_PI_2),
+            (0.0, 0.0, 0.0),
+        ] {
+            assert!((atan2(y, x) - want).abs() < 1e-15, "atan2({y}, {x})");
+        }
     }
 
     #[test]

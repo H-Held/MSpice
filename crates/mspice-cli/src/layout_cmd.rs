@@ -35,7 +35,10 @@ pub(crate) fn layout_command(args: &[String], out: &mut dyn Write, err: &mut dyn
                 Ok("full") => opts.detail = Detail::Full,
                 Ok("summary") => opts.detail = Detail::Summary,
                 Ok(other) => {
-                    return usage_error(err, &format!("--detail must be 'full' or 'summary', got '{other}'"))
+                    return usage_error(
+                        err,
+                        &format!("--detail must be 'full' or 'summary', got '{other}'"),
+                    )
                 }
                 Err(code) => return *code,
             },
@@ -48,7 +51,10 @@ pub(crate) fn layout_command(args: &[String], out: &mut dyn Write, err: &mut dyn
         k += 1;
     }
     let [tool, board] = positional[..] else {
-        return usage_error(err, "layout needs a tool and a board file: mspice layout <tool> <board.kicad_pcb>");
+        return usage_error(
+            err,
+            "layout needs a tool and a board file: mspice layout <tool> <board.kicad_pcb>",
+        );
     };
     opts.tool = tool.to_owned();
     opts.board = PathBuf::from(board);

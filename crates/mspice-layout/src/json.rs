@@ -132,7 +132,11 @@ impl J {
             },
             V::String(s) => J::Str(s.clone()),
             V::Array(a) => J::Arr(a.iter().map(J::from_value).collect()),
-            V::Object(o) => J::Obj(o.iter().map(|(k, v)| (k.clone(), J::from_value(v))).collect()),
+            V::Object(o) => J::Obj(
+                o.iter()
+                    .map(|(k, v)| (k.clone(), J::from_value(v)))
+                    .collect(),
+            ),
         }
     }
 }
@@ -149,8 +153,15 @@ mod tests {
 
     #[test]
     fn fixed_format_sorted_keys() {
-        let j = J::obj([("b", J::Num(1.0)), ("a", J::Arr(vec![J::Int(2), J::Num(-0.00001)])), ("c", J::str("x\"y"))]);
-        assert_eq!(j.to_text(), "{\n  \"a\": [\n    2,\n    0.0000\n  ],\n  \"b\": 1.0000,\n  \"c\": \"x\\\"y\"\n}\n");
+        let j = J::obj([
+            ("b", J::Num(1.0)),
+            ("a", J::Arr(vec![J::Int(2), J::Num(-0.00001)])),
+            ("c", J::str("x\"y")),
+        ]);
+        assert_eq!(
+            j.to_text(),
+            "{\n  \"a\": [\n    2,\n    0.0000\n  ],\n  \"b\": 1.0000,\n  \"c\": \"x\\\"y\"\n}\n"
+        );
     }
 
     #[test]

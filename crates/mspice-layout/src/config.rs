@@ -130,7 +130,10 @@ pub fn load(explicit: Option<&Path>, board: &Path) -> Result<Config, LayoutError
         }
     };
     let bytes = std::fs::read(&path).map_err(|e| {
-        LayoutError::input("E0705", format!("cannot read config '{}': {e}", path.display()))
+        LayoutError::input(
+            "E0705",
+            format!("cannot read config '{}': {e}", path.display()),
+        )
     })?;
     let text = String::from_utf8_lossy(&bytes);
     let doc = toml::parse(&text).map_err(|e| invalid(&path, e.pos.line, &e.message))?;
@@ -149,7 +152,13 @@ pub fn load(explicit: Option<&Path>, board: &Path) -> Result<Config, LayoutError
                         .value
                         .as_f64()
                         .filter(|v| v.is_finite() && *v >= 0.0)
-                        .ok_or_else(|| invalid(&path, e.key_span.start.line, "same_percent must be a number >= 0"))?;
+                        .ok_or_else(|| {
+                            invalid(
+                                &path,
+                                e.key_span.start.line,
+                                "same_percent must be a number >= 0",
+                            )
+                        })?;
                 }
             }
             "group" => {
@@ -216,7 +225,10 @@ fn unknown_key(path: &Path, key: &str, line: usize) -> LayoutError {
 }
 
 fn invalid(path: &Path, line: usize, what: &str) -> LayoutError {
-    LayoutError::input("E0705", format!("invalid config {}:{line}: {what}", path.display()))
+    LayoutError::input(
+        "E0705",
+        format!("invalid config {}:{line}: {what}", path.display()),
+    )
 }
 
 fn table<'a>(path: &Path, n: &'a Node, key: &str) -> Result<&'a Table, LayoutError> {
@@ -225,7 +237,13 @@ fn table<'a>(path: &Path, n: &'a Node, key: &str) -> Result<&'a Table, LayoutErr
 }
 
 fn tables<'a>(path: &Path, n: &'a Node, key: &str) -> Result<Vec<&'a Table>, LayoutError> {
-    let err = || invalid(path, n.span.start.line, &format!("'{key}' must be an array of tables ([[{key}]])"));
+    let err = || {
+        invalid(
+            path,
+            n.span.start.line,
+            &format!("'{key}' must be an array of tables ([[{key}]])"),
+        )
+    };
     let items = n.as_array().ok_or_else(err)?;
     items.iter().map(|i| i.as_table().ok_or_else(err)).collect()
 }
@@ -236,7 +254,13 @@ fn req_str(path: &Path, t: &Table, key: &str, line: usize) -> Result<String, Lay
             .as_str()
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
-            .ok_or_else(|| invalid(path, n.span.start.line, &format!("'{key}' must be a non-empty string"))),
+            .ok_or_else(|| {
+                invalid(
+                    path,
+                    n.span.start.line,
+                    &format!("'{key}' must be a non-empty string"),
+                )
+            }),
         None => Err(invalid(path, line, &format!("'{key}' missing"))),
     }
 }
@@ -245,7 +269,13 @@ fn str_list(path: &Path, t: &Table, key: &str) -> Result<Vec<String>, LayoutErro
     let Some(n) = t.get(key) else {
         return Ok(Vec::new());
     };
-    let err = || invalid(path, n.span.start.line, &format!("'{key}' must be an array of strings"));
+    let err = || {
+        invalid(
+            path,
+            n.span.start.line,
+            &format!("'{key}' must be an array of strings"),
+        )
+    };
     match &n.data {
         Data::Array(items) => items
             .iter()

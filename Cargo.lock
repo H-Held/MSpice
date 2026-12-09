@@ -59,6 +59,7 @@ name = "mspice-layout"
 version = "0.1.0"
 dependencies = [
  "mspice-libformat",
+ "mspice-math",
  "serde_json",
 ]
 

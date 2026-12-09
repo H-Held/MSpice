@@ -42,7 +42,11 @@ impl Sx {
 
     /// Element `i` after the head as number.
     pub fn num(&self, i: usize) -> Option<f64> {
-        self.arg(i)?.text()?.parse().ok().filter(|v: &f64| v.is_finite())
+        self.arg(i)?
+            .text()?
+            .parse()
+            .ok()
+            .filter(|v: &f64| v.is_finite())
     }
 
     /// Element `i` after the head as text.
@@ -170,23 +174,36 @@ mod tests {
 
     #[test]
     fn lists_atoms_strings_and_escapes() {
-        let sx = parse("(pad \"1\" smd (at -0.825 0 90) (net \"A \\\"B\\\"\\n\"))").unwrap_or(Sx::Atom(String::new()));
+        let sx = parse("(pad \"1\" smd (at -0.825 0 90) (net \"A \\\"B\\\"\\n\"))")
+            .unwrap_or(Sx::Atom(String::new()));
         assert_eq!(sx.head(), Some("pad"));
         assert_eq!(sx.str_arg(0), Some("1"));
         assert!(sx.has_atom("smd"));
         assert_eq!(sx.point("at"), Some((-0.825, 0.0)));
         assert_eq!(sx.child("at").and_then(|a| a.num(2)), Some(90.0));
-        assert_eq!(sx.child("net").and_then(|n| n.str_arg(0)), Some("A \"B\"\n"));
+        assert_eq!(
+            sx.child("net").and_then(|n| n.str_arg(0)),
+            Some("A \"B\"\n")
+        );
         assert_eq!(sx.child("missing"), None);
     }
 
     #[test]
     fn broken_input_names_the_line() {
-        assert_eq!(parse("(a\n(b)"), Err("line 2: 1 list(s) not closed".to_owned()));
+        assert_eq!(
+            parse("(a\n(b)"),
+            Err("line 2: 1 list(s) not closed".to_owned())
+        );
         assert_eq!(parse("(a))"), Err("line 1: unexpected ')'".to_owned()));
-        assert_eq!(parse("(a \"x)"), Err("line 1: string not closed".to_owned()));
+        assert_eq!(
+            parse("(a \"x)"),
+            Err("line 1: string not closed".to_owned())
+        );
         assert_eq!(parse("x"), Err("line 1: text outside of a list".to_owned()));
-        assert_eq!(parse("(a)\n(b)"), Err("line 2: text after the end of the file".to_owned()));
+        assert_eq!(
+            parse("(a)\n(b)"),
+            Err("line 2: text after the end of the file".to_owned())
+        );
         assert_eq!(parse("  \n"), Err("empty file".to_owned()));
     }
 

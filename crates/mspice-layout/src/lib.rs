@@ -154,7 +154,11 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
     if !TOOLS.contains(&opts.tool.as_str()) {
         return Err(LayoutError {
             code: "E0706",
-            message: format!("unknown layout tool '{}' (tools: {})", opts.tool, TOOLS.join(", ")),
+            message: format!(
+                "unknown layout tool '{}' (tools: {})",
+                opts.tool,
+                TOOLS.join(", ")
+            ),
             exit: EXIT_INPUT,
         });
     }
@@ -172,13 +176,24 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
     let has_cfg = !cfg.sha256.is_empty();
     doc.insert(
         "config".to_owned(),
-        if has_cfg { J::Str(file_name(&cfg.path)) } else { J::Null },
+        if has_cfg {
+            J::Str(file_name(&cfg.path))
+        } else {
+            J::Null
+        },
     );
     doc.insert(
         "config_sha256".to_owned(),
-        if has_cfg { J::Str(cfg.sha256.clone()) } else { J::Null },
+        if has_cfg {
+            J::Str(cfg.sha256.clone())
+        } else {
+            J::Null
+        },
     );
-    doc.insert("group".to_owned(), opts.group.as_deref().map_or(J::Null, J::str));
+    doc.insert(
+        "group".to_owned(),
+        opts.group.as_deref().map_or(J::Null, J::str),
+    );
     let mut warnings = out.warnings.clone();
     let full = J::Obj({
         let mut d = doc.clone();
@@ -222,7 +237,10 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
         doc.insert(
             "compare".to_owned(),
             J::obj([
-                ("baseline", J::Str(format!("{BASELINE_DIR}/{}", file_name(&base_path)))),
+                (
+                    "baseline",
+                    J::Str(format!("{BASELINE_DIR}/{}", file_name(&base_path))),
+                ),
                 ("same_percent", J::Num(cfg.same_percent)),
             ]),
         );
@@ -246,7 +264,11 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
     doc.insert("truncated".to_owned(), J::Bool(truncated));
     doc.insert(
         "hint".to_owned(),
-        if truncated { J::str(SUMMARY_HINT) } else { J::Null },
+        if truncated {
+            J::str(SUMMARY_HINT)
+        } else {
+            J::Null
+        },
     );
     doc.insert(
         "warnings".to_owned(),
@@ -269,7 +291,11 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
         })?;
     }
 
-    let stdout = if opts.json { doc.to_text() } else { text_report(&doc) };
+    let stdout = if opts.json {
+        doc.to_text()
+    } else {
+        text_report(&doc)
+    };
     Ok(Outcome { stdout, warnings })
 }
 
@@ -299,7 +325,13 @@ fn percent(base: f64, now: f64) -> Option<f64> {
 }
 
 /// `{baseline, now, delta, delta_percent, trend}` for one value (R6).
-fn compared(base: Option<&J>, now: Option<&J>, key: &str, same: f64, dir: &dyn Fn(&str) -> Direction) -> J {
+fn compared(
+    base: Option<&J>,
+    now: Option<&J>,
+    key: &str,
+    same: f64,
+    dir: &dyn Fn(&str) -> Direction,
+) -> J {
     let b = base.and_then(J::as_f64);
     let n = now.and_then(J::as_f64);
     let both_int = matches!((base, now), (Some(J::Int(_)), Some(J::Int(_))));
@@ -340,12 +372,29 @@ pub fn compare(now: &J, base: Option<&J>, same: f64, dir: &dyn Fn(&str) -> Direc
     compare_at(now, base, "", same, dir)
 }
 
-fn compare_at(now: &J, base: Option<&J>, key: &str, same: f64, dir: &dyn Fn(&str) -> Direction) -> J {
+fn compare_at(
+    now: &J,
+    base: Option<&J>,
+    key: &str,
+    same: f64,
+    dir: &dyn Fn(&str) -> Direction,
+) -> J {
     match now {
-        J::Int(_) | J::Num(_) => compared(base.filter(|b| b.as_f64().is_some()), Some(now), key, same, dir),
+        J::Int(_) | J::Num(_) => compared(
+            base.filter(|b| b.as_f64().is_some()),
+            Some(now),
+            key,
+            same,
+            dir,
+        ),
         J::Obj(m) => J::Obj(
             m.iter()
-                .map(|(k, v)| (k.clone(), compare_at(v, base.and_then(|b| b.get(k)), k, same, dir)))
+                .map(|(k, v)| {
+                    (
+                        k.clone(),
+                        compare_at(v, base.and_then(|b| b.get(k)), k, same, dir),
+                    )
+                })
                 .collect(),
         ),
         J::Arr(items) if keyed(items, base) => {
@@ -353,7 +402,12 @@ fn compare_at(now: &J, base: Option<&J>, key: &str, same: f64, dir: &dyn Fn(&str
                 Some(J::Arr(b)) => b.iter().collect(),
                 _ => Vec::new(),
             };
-            let find = |id: &str| base_items.iter().copied().find(|b| identity(b).as_deref() == Some(id));
+            let find = |id: &str| {
+                base_items
+                    .iter()
+                    .copied()
+                    .find(|b| identity(b).as_deref() == Some(id))
+            };
             let mut out: Vec<J> = items
                 .iter()
                 .map(|i| {
@@ -391,7 +445,11 @@ fn keyed(items: &[J], base: Option<&J>) -> bool {
 fn new_item(item: &J, key: &str, same: f64, dir: &dyn Fn(&str) -> Direction) -> J {
     match item {
         J::Int(_) | J::Num(_) => compared(None, Some(item), key, same, dir),
-        J::Obj(m) => J::Obj(m.iter().map(|(k, v)| (k.clone(), new_item(v, k, same, dir))).collect()),
+        J::Obj(m) => J::Obj(
+            m.iter()
+                .map(|(k, v)| (k.clone(), new_item(v, k, same, dir)))
+                .collect(),
+        ),
         other => other.clone(),
     }
 }
@@ -443,7 +501,12 @@ fn compared_text(m: &BTreeMap<String, J>) -> Option<String> {
 fn text_report(doc: &J) -> String {
     let mut out = String::new();
     let s = |k: &str| doc.get(k).and_then(J::as_str).unwrap_or("-").to_owned();
-    out.push_str(&format!("layout {}: {} (detail {})\n", s("tool"), s("board"), s("detail")));
+    out.push_str(&format!(
+        "layout {}: {} (detail {})\n",
+        s("tool"),
+        s("board"),
+        s("detail")
+    ));
     if let Some(J::Obj(c)) = doc.get("compare") {
         let b = c.get("baseline").and_then(J::as_str).unwrap_or("-");
         out.push_str(&format!("compared with {b}\n"));
@@ -455,13 +518,18 @@ fn text_report(doc: &J) -> String {
         Some(J::Arr(f)) if !f.is_empty() => {
             out.push_str("findings:\n");
             for x in f {
-                out.push_str(&format!("  {}\n", x.get("message").and_then(J::as_str).unwrap_or("-")));
+                out.push_str(&format!(
+                    "  {}\n",
+                    x.get("message").and_then(J::as_str).unwrap_or("-")
+                ));
             }
         }
         _ => out.push_str("findings: none\n"),
     }
     if doc.get("truncated") == Some(&J::Bool(true)) {
-        out.push_str(&format!("lists shortened to {SUMMARY_ENTRIES} entries; {SUMMARY_HINT}\n"));
+        out.push_str(&format!(
+            "lists shortened to {SUMMARY_ENTRIES} entries; {SUMMARY_HINT}\n"
+        ));
     }
     if let Some(J::Arr(w)) = doc.get("warnings") {
         for x in w {
@@ -484,7 +552,8 @@ fn write_text(out: &mut String, v: &J, ind: usize) {
                     J::Arr(items) if items.iter().any(|i| matches!(i, J::Obj(_))) => {
                         out.push_str(&format!("{pad}{k}:\n"));
                         for i in items {
-                            let label = identity(i).map(|s| s.split_once('=').map_or(s.clone(), |p| p.1.to_owned()));
+                            let label = identity(i)
+                                .map(|s| s.split_once('=').map_or(s.clone(), |p| p.1.to_owned()));
                             out.push_str(&format!("{pad}  - {}\n", label.unwrap_or_default()));
                             write_text(out, i, ind + 2);
                         }

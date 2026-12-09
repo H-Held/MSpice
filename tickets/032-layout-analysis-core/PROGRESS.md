@@ -1,6 +1,6 @@
 # 032 - Progress
 
-Updated: 2026-12-09 12:20 UTC
+Updated: 2026-12-09 13:30 UTC
 
 ## State
 
@@ -10,11 +10,13 @@ Updated: 2026-12-09 12:20 UTC
   `--detail summary|full`.
 - CLI `mspice layout <tool> <board> [options]`.
 - Fixtures made with KiCad 10.0.8 `pcbnew` (`tests/fixtures/make_fixtures.py`), reference values
-  from KiCad in `tests/fixtures/README.md`. Tests not yet written.
+  from KiCad in `tests/fixtures/README.md`.
+- Tests C1 to C13 written and green (`tests/info.rs`, `tests/config_baseline.rs`, `tests/doc.rs`,
+  `mspice-cli/tests/layout_cli.rs`). Docs: `docs/api/layout.md`, CHANGELOG, READMEs, THIRD_PARTY.
 
 ## Next step
 
-- Merge `dev` (045 trace), trace tool name `layout info` and `detail`; tests C1 to C13; docs.
+- Push branch (auto mode refused the push 2026-12-09; waiting for Dennis), CI (Windows), merge.
 
 ## Decisions and assumptions
 
@@ -40,6 +42,9 @@ Updated: 2026-12-09 12:20 UTC
   baseline not writable. E0703 also for unknown group and unknown group member (`entry`).
 - 2026-12-09: Config format: `[compare] same_percent`, `[[info.entry]] name, nets, pads, refs`,
   `[[group]] name, members`. Parser: `mspice-libformat::toml` (line numbers).
+- 2026-12-09: Geometry uses `mspice-math` `sin`, `cos`, `atan` (clippy.toml), and own `atan2`
+  and `sqrt`-based distance instead of std `atan2`/`hypot`: byte-identical JSON on Windows and
+  Linux.
 - 2026-12-09: Own SHA-256 (FIPS vectors in tests) instead of a new crate.
 - 2026-12-09: `--save-baseline` always saves the full answer without compare fields.
 
@@ -53,6 +58,9 @@ Updated: 2026-12-09 12:20 UTC
 
 | Command | Result (summary line) |
 |---|---|
+| `cargo test --workspace --release --locked --no-fail-fast` (Linux) | 764 passed, 0 failed, 4 ignored |
+| fmt + clippy `-D warnings` (Docker `rust:1.100-slim-bookworm`) | clean |
+| `cargo deny check` | advisories ok, bans ok, licenses ok, sources ok |
 
 ## Test changes
 

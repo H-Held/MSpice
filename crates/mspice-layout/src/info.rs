@@ -17,11 +17,16 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     fn split(s: &str) -> (&str, u64, &str) {
         let p = s.find(|c: char| c.is_ascii_digit()).unwrap_or(s.len());
         let rest = &s[p..];
-        let q = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+        let q = rest
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest.len());
         (&s[..p], rest[..q].parse().unwrap_or(0), &rest[q..])
     }
     let (x, y) = (split(a), split(b));
-    x.0.cmp(y.0).then(x.1.cmp(&y.1)).then(x.2.cmp(y.2)).then(a.cmp(b))
+    x.0.cmp(y.0)
+        .then(x.1.cmp(&y.1))
+        .then(x.2.cmp(y.2))
+        .then(a.cmp(b))
 }
 
 /// `info` has no better or worse direction: every changed value is `changed`.
@@ -59,9 +64,17 @@ pub fn run(board: &Board, entries: &[&Entry]) -> ToolOutput {
         let mut rows: Vec<(f64, &str, J)> = nets
             .iter()
             .map(|n| {
-                let tr: Vec<_> = board.tracks.iter().filter(|t| t.net.as_deref() == Some(n)).collect();
+                let tr: Vec<_> = board
+                    .tracks
+                    .iter()
+                    .filter(|t| t.net.as_deref() == Some(n))
+                    .collect();
                 let len: f64 = tr.iter().map(|t| t.length()).sum();
-                let vias = board.vias.iter().filter(|v| v.net.as_deref() == Some(n)).count();
+                let vias = board
+                    .vias
+                    .iter()
+                    .filter(|v| v.net.as_deref() == Some(n))
+                    .count();
                 let np = pads_by_net.get(n).map_or(0, Vec::len);
                 (
                     len,
@@ -114,7 +127,10 @@ pub fn run(board: &Board, entries: &[&Entry]) -> ToolOutput {
                 J::obj([
                     ("name", J::Str(name)),
                     ("net", z.net.as_deref().map_or(J::Null, J::str)),
-                    ("layers", J::Arr(z.layers.iter().map(|l| J::str(l)).collect())),
+                    (
+                        "layers",
+                        J::Arr(z.layers.iter().map(|l| J::str(l)).collect()),
+                    ),
                     ("outline_area_mm2", J::Num(area)),
                 ]),
             )
@@ -145,11 +161,20 @@ pub fn run(board: &Board, entries: &[&Entry]) -> ToolOutput {
             pad_set.extend(e.pads.iter().cloned());
             for r in &e.refs {
                 if let Some(f) = board.footprint(r) {
-                    pad_set.extend(f.pads.iter().map(|p| format!("{}.{}", f.reference, p.number)));
+                    pad_set.extend(
+                        f.pads
+                            .iter()
+                            .map(|p| format!("{}.{}", f.reference, p.number)),
+                    );
                 }
             }
             let in_nets = |n: &Option<String>| n.as_ref().is_some_and(|n| e.nets.contains(n));
-            let len: f64 = board.tracks.iter().filter(|t| in_nets(&t.net)).map(|t| t.length()).sum();
+            let len: f64 = board
+                .tracks
+                .iter()
+                .filter(|t| in_nets(&t.net))
+                .map(|t| t.length())
+                .sum();
             let vias = board.vias.iter().filter(|v| in_nets(&v.net)).count();
             J::obj([
                 ("name", J::str(&e.name)),
@@ -197,7 +222,10 @@ pub fn run(board: &Board, entries: &[&Entry]) -> ToolOutput {
         ("layers", J::Arr(layer_rows)),
         ("nets", J::Arr(net_rows)),
         ("footprints", J::Arr(fp_rows)),
-        ("zones", J::Arr(zone_rows.into_iter().map(|z| z.1).collect())),
+        (
+            "zones",
+            J::Arr(zone_rows.into_iter().map(|z| z.1).collect()),
+        ),
         ("entries", J::Arr(entry_rows)),
     ]);
     ToolOutput {

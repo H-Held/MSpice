@@ -388,9 +388,9 @@ impl Circuit {
     /// Simple exponential diode `is*(exp(v/vt)-1)` from anode `a` to cathode `b`.
     ///
     /// # Errors
-    /// Non-positive parameters.
+    /// Non-positive or non-finite parameters.
     pub fn diode(&mut self, a: &str, b: &str, is: f64, vt: f64) -> Result<()> {
-        if !(is > 0.0 && vt > 0.0) {
+        if !(is > 0.0 && vt > 0.0 && is.is_finite() && vt.is_finite()) {
             return invalid("invalid diode parameters");
         }
         let (na, nb) = (self.node(a), self.node(b));
@@ -481,7 +481,7 @@ impl Circuit {
     /// Approximate Shichman-Hodges enhancement N-channel MOSFET.
     ///
     /// # Errors
-    /// Non-positive `k` or negative `lambda`.
+    /// Non-positive `k`, negative `lambda` or a non-finite parameter.
     #[allow(clippy::too_many_arguments)]
     pub fn nmos(
         &mut self,
@@ -492,7 +492,7 @@ impl Circuit {
         vth: f64,
         lambda: f64,
     ) -> Result<()> {
-        if !(k > 0.0 && lambda >= 0.0) {
+        if !(k > 0.0 && lambda >= 0.0 && k.is_finite() && vth.is_finite() && lambda.is_finite()) {
             return invalid("invalid NMOS parameters");
         }
         self.mos(Kind::Nmos, drain, gate, source, k, vth, lambda)
@@ -779,7 +779,7 @@ impl Circuit {
     /// Fitted LED strand from anode to cathode; `probe` reports its current as `I(<probe>)`.
     ///
     /// # Errors
-    /// Non-positive curve parameters or non-finite temperature data.
+    /// Non-positive or non-finite curve parameters or non-finite temperature data.
     pub fn led_strand(
         &mut self,
         anode: &str,
@@ -790,6 +790,9 @@ impl Circuit {
         if !(curve.k > 0.0
             && curve.s > 0.0
             && curve.p > 0.0
+            && curve.k.is_finite()
+            && curve.s.is_finite()
+            && curve.p.is_finite()
             && curve.u0.is_finite()
             && curve.temp_c.is_finite()
             && curve.tc_v_per_k.is_finite())

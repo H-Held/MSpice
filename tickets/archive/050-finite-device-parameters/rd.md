@@ -1,6 +1,6 @@
 # 050 - Reject non-finite NMOS, diode and LED parameters
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (input checks, tests)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket": bug found by 048)

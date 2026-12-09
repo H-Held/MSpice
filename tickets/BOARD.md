@@ -75,6 +75,8 @@ counts.
 | 082 | [Golden tests from exact Laplace solutions](082-analytic-golden-tests/rd.md) | ready | medium | - | dev | none |
 | 083 | [Periodic steady state by harmonic balance (`.hb`)](083-harmonic-balance/rd.md) | ready | expert | - | dev | none |
 | 084 | [Cleanup after 045, 032, 036, 046, 054](084-cleanup/rd.md) | ready | medium | - | dev | none |
+| 085 | [Layout tool: Kelvin sense check for shunts (tap position, symmetry, sense pair)](085-layout-kelvin-sense/rd.md) | ready | hard | - | dev | none (032 done) |
+| 086 | [Kelvin sense error in percent from `layout dc` (shunts, voltage taps, feedback)](086-kelvin-error-dc/rd.md) | blocked | hard | - | dev | 085 (`[[kelvin]]` config and taps on `dev`) |
 
 ## Releases
 
@@ -121,6 +123,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 - 076, 077: new 2026-12-09, release 0.1.0.
 - 078, 081, 082, 083: new 2026-12-09, release later (Henry): Laplace
   source, exact linear steps (measure first), analytic golden tests, harmonic balance.
+- 085: new 2026-12-09 (Henry): Kelvin sense check for shunts. After cleanup 084.
 
 ## Waiting (and why)
 
@@ -148,6 +151,7 @@ Same files, no `Needs`: 007, 008, 011, 018, 029 change the transient loop or
 - 057: needs 029. 058: needs 057 and emu#020. 074: needs 029.
 - 063: needs 062. 065: needs 061. 066, 067: need 065.
 - 079: needs 078. 080: needs 049.
+- 086: needs 085 (`[[kelvin]]` config and taps).
 
 ## Stale locks
 

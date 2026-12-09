@@ -1305,9 +1305,9 @@ fn record(c: &Circuit, branch: &[usize], s: &State, result: &mut SimResult) {
                 .push(p.led.amps(v_at(&s.x, p.a) - v_at(&s.x, p.b))),
             Kind::Bi => {
                 let vv: Vec<f64> = p.terms.iter().map(|&t| ctl.value(&s.x, t, s.t)).collect();
-                if let Some(f) = p.fn_.as_ref() {
-                    sample.amps.push(f(&vv));
-                }
+                // Without a function the stamp uses zero: report 0 A so every listed
+                // current keeps its column (MSpice#051).
+                sample.amps.push(p.fn_.as_ref().map_or(0.0, |f| f(&vv)));
             }
             _ => {}
         }
@@ -1394,4 +1394,39 @@ fn switch_crossing(c: &Circuit, before: &State, after: &State) -> f64 {
         }
     }
     first
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Circuit, Settings, Waveform};
+
+    /// MSpice#051 C2: a probed `Bi` without function keeps the current columns aligned and
+    /// reports 0 A (its stamp uses a zero function too).
+    #[test]
+    fn probed_bi_without_function_reports_zero_amps() {
+        let mut c = Circuit::new();
+        let dc = Waveform {
+            high: 1.0,
+            ..Waveform::default()
+        };
+        c.voltage("a", "0", dc, "VA").expect("source");
+        c.resistor("a", "b", 1e3).expect("resistor");
+        c.behavioural_current("b", "0", &["b"], Box::new(|v: &[f64]| v[0] * 1e-3), "BI")
+            .expect("bi");
+        c.inductor("b", "0", 1e-3, "L1").expect("inductor");
+        let bi = c.devices.len() - 2;
+        c.devices[bi].fn_ = None;
+        let r = c
+            .run(&Settings {
+                stop: 1e-5,
+                max_step: 1e-6,
+                ..Settings::default()
+            })
+            .expect("run");
+        assert_eq!(r.currents, ["VA", "BI", "L1"]);
+        for s in &r.samples {
+            assert_eq!(s.amps.len(), r.currents.len(), "t = {}", s.time);
+            assert_eq!(s.amps[1], 0.0);
+        }
+    }
 }

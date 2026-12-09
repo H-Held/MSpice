@@ -1,6 +1,6 @@
 # 077 - Release archives of MSpice with checksums
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (two OS, reproducible packing, checksums)
 - Task: none
 - Requested by: Henry

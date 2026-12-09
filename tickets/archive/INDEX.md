@@ -19,3 +19,6 @@
 | 084 | Cleanup after 045, 032, 036, 046, 054 | done | 2026-12-09 | dev | [SUMMARY](084-cleanup/SUMMARY.md) |
 | 055 | Run report as JSON and JUnit XML | done | 2026-12-09 | dev | [SUMMARY](055-run-report-json-junit/SUMMARY.md) |
 | 056 | GitHub Action and Docker image for circuit tests in CI | done | 2026-12-09 | dev | [SUMMARY](056-ci-action-docker/SUMMARY.md) |
+| 050 | Reject non-finite NMOS, diode and LED parameters | done | 2026-12-09 | dev | [SUMMARY](050-finite-device-parameters/SUMMARY.md) |
+| 077 | Release archives of MSpice with checksums | done | 2026-12-09 | dev | [SUMMARY](077-release-archives/SUMMARY.md) |
+| 051 | Probed behavioural current source without function keeps current columns aligned | done | 2026-12-09 | dev | [SUMMARY](051-probed-bi-without-function/SUMMARY.md) |

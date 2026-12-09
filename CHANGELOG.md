@@ -26,6 +26,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
+  parameters (`invalid NMOS parameters`, `invalid diode parameters`,
+  `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)
+- A probed behavioural current source without function reports 0 A, so the
+  current columns of a transient result stay aligned (MSpice#051). (Z)
 - Sparse LU refactor treats a NaN below the pivot (from `inf - inf` in the
   update) as a bad pivot, so the solver re-analyses and falls back to dense
   LU instead of failing with `non-finite MNA result` (MSpice#052). (Z)
@@ -45,6 +50,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Release archives: `scripts/package.sh` (Linux `.tar.gz`) and
+  `scripts/package.ps1` (Windows `.zip`) with `dist/SHA256SUMS`,
+  byte-identical for the same commit; guide `docs/RELEASING.md`
+  (MSpice#077). (Z)
 - GitHub Action (`action.yml`, downloads the release archive and checks its
   SHA-256, runs every netlist of a glob with JUnit and JSON reports, output
   `failed`) and `Dockerfile` (Rust 1.100.0, `--locked`, Debian slim with only

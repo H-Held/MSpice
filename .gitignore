@@ -18,3 +18,6 @@ compile_commands.json
 # Internal handoff notes (not published)
 /handoff/
 /target/
+
+# Release archives (scripts/package.sh, MSpice#077)
+/dist/

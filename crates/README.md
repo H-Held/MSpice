@@ -8,7 +8,7 @@ tool `mspice` and the part library validator `mspice-libcheck`.
 | [mspice-core](mspice-core/) | Circuit, MNA assembly, linear solvers, devices, transient engine |
 | [mspice-spice](mspice-spice/) | SPICE lexer, netlist reader and flattener, expressions, import onto `mspice-core` |
 | [mspice-cli](mspice-cli/) | Binary `mspice` |
-| [mspice-layout](mspice-layout/) | Layout analysis of saved KiCad 10 boards: `info`, DC current in the copper `dc` (see [docs/api/layout.md](../docs/api/layout.md)) |
+| [mspice-layout](mspice-layout/) | Layout analysis of saved KiCad 10 boards: `info`, DC current in the copper `dc`, current flow viewer `field` (see [docs/api/layout.md](../docs/api/layout.md)) |
 | [mspice-trace](mspice-trace/) | Trace log of tool calls (see [docs/api/trace.md](../docs/api/trace.md)) |
 | [mspice-libformat](mspice-libformat/) | Part library data model, TOML loading, validation |
 | [mspice-libcheck](mspice-libcheck/) | Binary `mspice-libcheck` (see [library/README.md](../library/README.md)) |

@@ -145,6 +145,55 @@ def fan(input_y):
     return b
 
 
+def plane_with(slot):
+    """046 C7/C8: plane 60 x 30 mm, input pad J1 left, output pad J2 right; with `slot`
+    a keepout 1 x 24 mm in the middle between them (slot ends at y = 3 and 27,
+    3 mm of copper left at each end)."""
+    b = pcbnew.BOARD()
+    n = net(b, "G")
+    own_pad(b, "J1", 5, 15, 4, 4, n)
+    own_pad(b, "J2", 55, 15, 4, 4, n)
+    plane(b, n, 0, 0, 60, 30)
+    if slot:
+        k = pcbnew.ZONE(b)
+        k.SetIsRuleArea(True)
+        k.SetDoNotAllowZoneFills(True)
+        k.SetDoNotAllowTracks(False)
+        k.SetDoNotAllowVias(False)
+        k.SetDoNotAllowPads(False)
+        k.SetDoNotAllowFootprints(False)
+        k.SetLayer(pcbnew.F_Cu)
+        ol = k.Outline()
+        ol.NewOutline()
+        for x, y in [(29.5, 3), (30.5, 3), (30.5, 27), (29.5, 27)]:
+            ol.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+        b.Add(k)
+    outline(b, 0, 0, 60, 30)
+    pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    return b
+
+
+def tracks_only():
+    """046 C6: no plane. J1 feeds J2 by tracks on F.Cu and J3 by a detour over B.Cu
+    through two vias."""
+    b = pcbnew.BOARD()
+    n = net(b, "GND")
+    own_pad(b, "J1", 5, 10, 2, 2, n)
+    own_pad(b, "J2", 45, 5, 2, 2, n)
+    own_pad(b, "J3", 45, 15, 2, 2, n)
+    f, bk = pcbnew.F_Cu, pcbnew.B_Cu
+    segment(b, (5, 10), (25, 10), 2, f, n)
+    segment(b, (25, 10), (25, 5), 1, f, n)
+    segment(b, (25, 5), (45, 5), 1, f, n)
+    segment(b, (25, 10), (25, 15), 1, f, n)
+    via(b, (25, 15), n)
+    segment(b, (25, 15), (40, 15), 1, bk, n)
+    via(b, (40, 15), n)
+    segment(b, (40, 15), (45, 15), 1, f, n)
+    outline(b, 0, 0, 50, 20)
+    return b
+
+
 def two_layer_small():
     b = pcbnew.BOARD()
     gnd, vcc, sig = net(b, "GND"), net(b, "VCC"), net(b, "SIG")
@@ -213,6 +262,9 @@ BOARDS = {
     "strip": strip,
     "fan_sym": lambda: fan(20),
     "fan_asym": lambda: fan(10),
+    "plane_slot": lambda: plane_with(True),
+    "plane_plain": lambda: plane_with(False),
+    "tracks_only": tracks_only,
 }
 
 if __name__ == "__main__":

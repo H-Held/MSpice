@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause -->
+<!-- Copyright 2026 The MSpice Authors -->
+<!-- MSpice#046: current field viewer. Self-contained: no network, no external files. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>MSpice current field</title>
+<style>
+body { font: 13px sans-serif; margin: 0; background: #f4f4f4; color: #222; }
+header { padding: 6px 10px; background: #fff; border-bottom: 1px solid #ccc; }
+header button.layer { margin-right: 4px; }
+header button.layer.on { font-weight: bold; background: #ddd; }
+header button.layer.idle { color: #888; }
+#note { color: #a00; margin-left: 10px; }
+#legend { display: inline-block; margin-left: 14px; }
+#bar { display: inline-block; width: 160px; height: 10px; vertical-align: middle;
+       background: linear-gradient(to right, rgb(40,90,220), #fff, rgb(255,80,50)); }
+#wrap { position: relative; padding: 10px; }
+canvas { background: #c8c8c8; cursor: crosshair; }
+#tip { position: absolute; display: none; background: #fff; border: 1px solid #888;
+       padding: 4px 6px; white-space: pre; pointer-events: none; }
+#test-out { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <span id="layers"></span>
+  <label><input type="checkbox" id="log" checked> log |J|</label>
+  <span id="legend"><span id="lo"></span> <span id="bar"></span> <span id="hi"></span> <span id="ref"></span></span>
+  <span id="note"></span>
+</header>
+<div id="wrap"><canvas id="view"></canvas><div id="tip"></div></div>
+<pre id="test-out"></pre>
+<script type="application/json" id="data">/*MSPICE_DATA*/</script>
+<script>
+/*MSPICE_SCRIPT*/
+</script>
+</body>
+</html>

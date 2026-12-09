@@ -311,12 +311,18 @@ impl SparseLu {
             let pivot = self.x[row];
             self.x[row] = 0.0;
             let mut amax = pivot.abs();
+            // `f64::max` skips NaN: track non-finite candidates on their own, so a NaN from
+            // `inf - inf` in the update is a bad pivot like in `analyze` (MSpice#052).
+            let mut finite = pivot.is_finite();
             for p in self.l_ptr[k]..self.l_ptr[k + 1] {
-                amax = amax.max(self.x[self.l_row[p]].abs());
+                let v = self.x[self.l_row[p]].abs();
+                finite &= v.is_finite();
+                amax = amax.max(v);
             }
             #[allow(clippy::neg_cmp_op_on_partial_ord)] // NaN must count as bad
             let bad = !(pivot.abs() >= REFACTOR_TOL * amax)
                 || pivot.abs() < PIVOT_MIN
+                || !finite
                 || !amax.is_finite();
             for p in self.l_ptr[k]..self.l_ptr[k + 1] {
                 let r = self.l_row[p];

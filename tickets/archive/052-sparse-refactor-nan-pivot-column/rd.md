@@ -1,6 +1,6 @@
 # 052 - Sparse LU refactor rejects a NaN below the pivot
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (numerics, fallback path)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket": bug found by 048)

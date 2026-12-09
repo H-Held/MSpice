@@ -64,3 +64,38 @@ fn doc_check_finds_a_missing_code() {
         vec!["| E0704 |".to_owned()]
     );
 }
+
+#[test]
+fn doc_covers_the_dc_tool_and_its_codes() {
+    // MSpice#036: every `E09nn` of the source has a row, and the dc sections exist.
+    let mut codes = Vec::new();
+    let dc_dir = format!("{SRC}/dc");
+    for dir in [SRC, dc_dir.as_str()] {
+        for e in fs::read_dir(dir).expect("src").filter_map(Result::ok) {
+            let text = fs::read_to_string(e.path()).unwrap_or_default();
+            let mut rest = text.as_str();
+            while let Some(p) = rest.find("\"E09") {
+                let code = rest[p + 1..p + 6].to_owned();
+                if !codes.contains(&code) {
+                    codes.push(code);
+                }
+                rest = &rest[p + 4..];
+            }
+        }
+    }
+    codes.sort();
+    assert_eq!(codes, ["E0900", "E0901", "E0902", "E0903", "E0904"]);
+    let doc = fs::read_to_string(DOC).expect("docs/api/layout.md");
+    for need in codes.iter().map(|c| format!("| {c} |")).chain(
+        [
+            "## Tool `dc`: DC current in the copper (MSpice#036)",
+            "[[dc_source]]",
+            "[[dc_element]]",
+            "`--loss-out <file>`",
+            "`conservation_error_ppb`",
+        ]
+        .map(str::to_owned),
+    ) {
+        assert!(doc.contains(&need), "missing in layout.md: {need}");
+    }
+}

@@ -1,0 +1,968 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! Tool `dc` (MSpice#036): DC current distribution and voltage drop in the copper.
+//!
+//! Finite volumes on a square grid per copper layer: neighbour cells of the same net are
+//! joined by the sheet conductance `σ·t` (face length = distance = `grid_mm`). Pads, via
+//! lands and source/sink areas are ideal conductors (one node each). Via barrels are
+//! resistors between the lands of neighbouring layers. Parts between two pads are
+//! resistors (`[[dc_element]]`). The network is solved by conjugate gradients.
+//!
+//! [`solve`] takes an optional temperature per cell (`ρ(T) = ρ20·(1 + 0.00393·(T − 20))`);
+//! MSpice#037 uses it. Format and codes: `docs/api/layout.md`.
+
+pub mod raster;
+pub mod solver;
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::board::Board;
+use crate::config::{DcConfig, DcPlace, DcPort};
+use crate::geom::{BBox, Pt};
+use crate::json::J;
+use crate::{png, Direction, LayoutError, ToolOutput};
+use raster::{Grid, Raster, NONE};
+
+/// Conductivity of copper at 20 °C in S/m (R1).
+pub const SIGMA_20: f64 = 5.96e7;
+/// Temperature coefficient of the copper resistance per K (R4).
+pub const ALPHA: f64 = 0.00393;
+/// Largest grid (cells of all layers) before E0901 `(assumed)`.
+pub const MAX_CELLS: f64 = 50e6;
+/// Board thickness when the file has none, in mm.
+pub const DEFAULT_BOARD_MM: f64 = 1.6;
+/// Relative residual the solver aims for.
+pub const TOLERANCE: f64 = 1e-13;
+/// Relative residual accepted when round-off stops the solver above [`TOLERANCE`] (very
+/// different conductances, e.g. a 1 ohm sink next to copper). Current conservation stays
+/// far below 10⁻⁹ (R5).
+pub const FLOOR: f64 = 1e-10;
+
+/// Conductivity at `t_c` °C in S/m.
+pub fn sigma(t_c: f64) -> f64 {
+    SIGMA_20 / (1.0 + ALPHA * (t_c - 20.0))
+}
+
+/// Barrel resistance in ohm of a via piece `length_mm` long (R1):
+/// `R = ρ·h / (π·(r_o² − r_i²))`, `r_o` = drill / 2, `r_i` = `r_o` − plating (solid when the
+/// plating fills the hole).
+pub fn via_resistance(drill_mm: f64, plating_um: f64, length_mm: f64, t_c: f64) -> f64 {
+    let ro = drill_mm / 2.0 * 1e-3;
+    let ri = (ro - plating_um * 1e-6).max(0.0);
+    let area = std::f64::consts::PI * (ro * ro - ri * ri);
+    length_mm * 1e-3 / (sigma(t_c) * area)
+}
+
+/// Result of one port (source or sink).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PortResult {
+    pub name: String,
+    pub source: bool,
+    /// Source: current into the copper. Sink: current out of the copper. A.
+    pub current_a: f64,
+    pub voltage_v: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ElementResult {
+    pub name: String,
+    /// From `pads[0]` to `pads[1]`, A.
+    pub current_a: f64,
+    pub voltage_drop_v: f64,
+    pub loss_w: f64,
+}
+
+/// Everything [`solve`] finds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Solution {
+    pub grid: Grid,
+    /// Voltage per cell in V; NaN without copper or on copper without a sink.
+    pub voltage: Vec<f64>,
+    /// Loss per cell in W (half of every conductance's loss to each of its cells).
+    pub loss: Vec<f64>,
+    /// Current density per cell in A/mm²; NaN without copper, 0 in pads, vias and areas.
+    pub density: Vec<f64>,
+    pub ports: Vec<PortResult>,
+    pub elements: Vec<ElementResult>,
+    /// `REF.PAD` and voltage in V of every pad on solved copper.
+    pub pads: Vec<(String, f64)>,
+    pub copper_loss_w: f64,
+    /// Largest density, its cell (layer, x, y).
+    pub max_density: (f64, String, Pt),
+    /// `|Σ in − Σ out| / Σ |in|`.
+    pub conservation_error: f64,
+    pub iterations: usize,
+    pub unknowns: usize,
+    pub copper_cells: usize,
+    pub warnings: Vec<String>,
+}
+
+fn setup(message: String) -> LayoutError {
+    LayoutError::input("E0903", message)
+}
+
+/// The grid of a board for `dc` (E0901, E0903). MSpice#037 uses it for its temperature
+/// field.
+pub fn grid(board: &Board, dc: &DcConfig) -> Result<Grid, LayoutError> {
+    let layers = raster::physical_layers(board);
+    if layers.is_empty() {
+        return Err(setup("board has no copper layer".to_owned()));
+    }
+    let extent = match board.outline {
+        Some(b) => b,
+        None => copper_box(board).ok_or_else(|| setup("board has no copper".to_owned()))?,
+    };
+    let h = dc.grid_mm;
+    let nx = (extent.width() / h).ceil().max(1.0);
+    let ny = (extent.height() / h).ceil().max(1.0);
+    let cells = nx * ny * layers.len() as f64;
+    if cells > MAX_CELLS {
+        return Err(LayoutError::input(
+            "E0901",
+            format!("grid has {cells:.0} cells; raise grid_mm"),
+        ));
+    }
+    Ok(Grid {
+        origin: extent.min,
+        h,
+        nx: nx as usize,
+        ny: ny as usize,
+        layers: layers.iter().map(|l| l.0.clone()).collect(),
+        thickness_mm: layers.iter().map(|l| l.1).collect(),
+    })
+}
+
+/// Box of all copper items (board without outline).
+fn copper_box(board: &Board) -> Option<BBox> {
+    let mut b: Option<BBox> = None;
+    let mut add = |p: Pt, r: f64| {
+        for q in [(p.0 - r, p.1 - r), (p.0 + r, p.1 + r)] {
+            match &mut b {
+                Some(x) => x.add(q),
+                None => b = Some(BBox::of(q)),
+            }
+        }
+    };
+    for f in &board.footprints {
+        for p in &f.pads {
+            add(p.pos, p.size.0.max(p.size.1));
+        }
+    }
+    for t in &board.tracks {
+        add(t.start, t.width / 2.0);
+        add(t.end, t.width / 2.0);
+        if let Some(m) = t.mid {
+            add(m, t.width / 2.0);
+        }
+    }
+    for v in &board.vias {
+        add(v.pos, v.size / 2.0);
+    }
+    for z in &board.zones {
+        for (_, pts) in &z.fills {
+            for p in pts {
+                add(*p, 0.0);
+            }
+        }
+    }
+    b
+}
+
+/// What a group of cells stands for.
+#[derive(Clone, Debug, PartialEq)]
+enum GroupKind {
+    Pad(String),
+    Via { via: usize, layer: usize },
+    Area(String),
+}
+
+/// A conductance between two nodes; `ca`, `cb` are the cells that get its loss (`NONE`:
+/// a part, not copper). `dir`: 0 = x face, 1 = y face, 2 = other.
+#[derive(Clone, Copy, Debug)]
+struct Edge {
+    a: usize,
+    b: usize,
+    g: f64,
+    ca: usize,
+    cb: usize,
+    dir: u8,
+}
+
+/// E0900 for source `name`.
+fn no_path(name: &str) -> LayoutError {
+    LayoutError::input("E0900", format!("no path from source '{name}' to any sink"))
+}
+
+/// Painted board: raster, kind of each group, cells of each group.
+type Painted = (Raster, Vec<GroupKind>, Vec<Vec<usize>>);
+
+/// Paint the board into a raster with groups (pads, via lands, areas).
+fn paint(
+    board: &Board,
+    dc: &DcConfig,
+    grid: Grid,
+    warnings: &mut Vec<String>,
+) -> Result<Painted, LayoutError> {
+    let mut r = Raster::new(grid);
+    let h = r.grid.h;
+    let mut kinds: Vec<GroupKind> = Vec::new();
+    // Zones first: tracks, vias and pads win where they overlap.
+    let mut unfilled = 0;
+    for z in board.zones.iter().filter(|z| !z.rule_area) {
+        let net = r.net_id(z.net.as_deref());
+        let polys: Vec<(Vec<usize>, &Vec<Pt>)> = if z.fills.is_empty() {
+            if z.outline.len() >= 3 {
+                unfilled += 1;
+            }
+            vec![(raster::resolve_layers(&r.grid, &z.layers), &z.outline)]
+        } else {
+            z.fills
+                .iter()
+                .map(|(l, p)| (raster::resolve_layers(&r.grid, std::slice::from_ref(l)), p))
+                .collect()
+        };
+        for (layers, pts) in polys {
+            if pts.len() < 3 {
+                continue;
+            }
+            let (lo, hi) = raster::bounds(pts);
+            for l in layers {
+                r.paint(l, lo, hi, net, NONE, &|p| raster::in_polygon(pts, p));
+            }
+        }
+    }
+    if unfilled > 0 {
+        warnings.push(format!(
+            "{unfilled} zones are not filled; their outline is used (fill zones in KiCad)"
+        ));
+    }
+    let mut narrow = 0;
+    for t in &board.tracks {
+        let Some(l) = r.grid.layer(&t.layer) else {
+            continue;
+        };
+        let net = r.net_id(t.net.as_deref());
+        if t.width < 2.0 * h {
+            narrow += 1;
+        }
+        let w2 = t.width / 2.0;
+        let pts = raster::track_pieces(t.start, t.mid, t.end, h / 2.0);
+        for s in pts.windows(2) {
+            let (a, b) = (s[0], s[1]);
+            let lo = (a.0.min(b.0) - w2, a.1.min(b.1) - w2);
+            let hi = (a.0.max(b.0) + w2, a.1.max(b.1) + w2);
+            r.paint(l, lo, hi, net, NONE, &|p| raster::seg_dist(p, a, b) <= w2);
+            let n = (crate::geom::dist(a, b) / (h / 2.0)).ceil() as usize;
+            for k in 0..=n {
+                let f = if n == 0 { 0.0 } else { k as f64 / n as f64 };
+                r.paint_point(l, (a.0 + f * (b.0 - a.0), a.1 + f * (b.1 - a.1)), net, NONE);
+            }
+        }
+    }
+    if narrow > 0 {
+        warnings.push(format!(
+            "{narrow} tracks are narrower than 2 grid cells; lower grid_mm for exact values"
+        ));
+    }
+    for (vi, v) in board.vias.iter().enumerate() {
+        let net = r.net_id(v.net.as_deref());
+        let span = via_span(&r.grid, &v.layers);
+        let rad = v.size / 2.0;
+        for l in span {
+            let g = kinds.len() as u32;
+            kinds.push(GroupKind::Via { via: vi, layer: l });
+            let lo = (v.pos.0 - rad, v.pos.1 - rad);
+            let hi = (v.pos.0 + rad, v.pos.1 + rad);
+            let c = v.pos;
+            r.paint(l, lo, hi, net, g, &|p| crate::geom::dist(p, c) <= rad);
+            r.paint_point(l, v.pos, net, g);
+        }
+    }
+    for f in &board.footprints {
+        for p in &f.pads {
+            if p.kind == "np_thru_hole" {
+                continue;
+            }
+            let layers = raster::resolve_layers(&r.grid, &p.layers);
+            if layers.is_empty() {
+                continue;
+            }
+            let net = r.net_id(p.net.as_deref());
+            let g = kinds.len() as u32;
+            kinds.push(GroupKind::Pad(format!("{}.{}", f.reference, p.number)));
+            let rad = (p.size.0 * p.size.0 + p.size.1 * p.size.1).sqrt() / 2.0;
+            let lo = (p.pos.0 - rad, p.pos.1 - rad);
+            let hi = (p.pos.0 + rad, p.pos.1 + rad);
+            for l in layers {
+                r.paint(l, lo, hi, net, g, &|q| raster::in_pad(p, q));
+                r.paint_point(l, p.pos, net, g);
+            }
+        }
+    }
+    // Areas of sources and sinks: existing copper only.
+    for port in dc.sources.iter().chain(&dc.sinks) {
+        if let DcPlace::Area { layer, from, to } = &port.place {
+            let l = r.grid.layer(layer).expect("checked layer");
+            let g = kinds.len() as u32;
+            kinds.push(GroupKind::Area(port.name.clone()));
+            let lo = (from.0.min(to.0), from.1.min(to.1));
+            let hi = (from.0.max(to.0), from.1.max(to.1));
+            if let Some((x0, x1, y0, y1)) = range_of(&r.grid, lo, hi) {
+                for iy in y0..=y1 {
+                    for ix in x0..=x1 {
+                        let c = r.grid.index(l, ix, iy);
+                        if r.net[c] != NONE && r.group[c] == NONE {
+                            r.group[c] = g;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if r.conflicts > 0 {
+        warnings.push(format!(
+            "{} cells have copper of two nets; lower grid_mm",
+            r.conflicts
+        ));
+    }
+    let mut cells: Vec<Vec<usize>> = vec![Vec::new(); kinds.len()];
+    for (c, g) in r.group.iter().enumerate() {
+        if *g != NONE {
+            cells[*g as usize].push(c);
+        }
+    }
+    Ok((r, kinds, cells))
+}
+
+/// Cells whose centres lie in a box (areas).
+fn range_of(g: &Grid, lo: Pt, hi: Pt) -> Option<(usize, usize, usize, usize)> {
+    let r = |a: f64, b: f64, o: f64, n: usize| -> Option<(usize, usize)> {
+        let first = ((a - o) / g.h - 0.5).ceil().max(0.0);
+        let last = ((b - o) / g.h - 0.5).floor();
+        if last < 0.0 || first > last || first >= n as f64 {
+            return None;
+        }
+        Some((first as usize, (last as usize).min(n - 1)))
+    };
+    let (x0, x1) = r(lo.0, hi.0, g.origin.0, g.nx)?;
+    let (y0, y1) = r(lo.1, hi.1, g.origin.1, g.ny)?;
+    Some((x0, x1, y0, y1))
+}
+
+/// Copper layers a via connects: all layers from its first to its last.
+fn via_span(grid: &Grid, names: &[String]) -> Vec<usize> {
+    let l = raster::resolve_layers(grid, names);
+    match (l.first(), l.last()) {
+        (Some(a), Some(b)) => (*a..=*b).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Union-find root.
+fn root(p: &mut [usize], mut i: usize) -> usize {
+    while p[i] != i {
+        p[i] = p[p[i]];
+        i = p[i];
+    }
+    i
+}
+
+/// Solve the DC problem of `dc` on `board`. `temperature`: °C per grid cell (see [`grid`]);
+/// `None`: `dc.temperature_c` everywhere.
+pub fn solve(
+    board: &Board,
+    dc: &DcConfig,
+    temperature: Option<&[f64]>,
+) -> Result<Solution, LayoutError> {
+    if dc.sources.is_empty() {
+        return Err(setup(
+            "dc needs at least one [[dc_source]] in the config".to_owned(),
+        ));
+    }
+    if dc.sinks.is_empty() {
+        // Eval C8: without a sink no source has a path to one.
+        return Err(no_path(&dc.sources[0].name));
+    }
+    let grid = grid(board, dc)?;
+    if let Some(t) = temperature {
+        if t.len() != grid.cells() {
+            return Err(setup(format!(
+                "temperature field has {} cells, grid has {}",
+                t.len(),
+                grid.cells()
+            )));
+        }
+    }
+    let mut warnings = Vec::new();
+    let (r, kinds, group_cells) = paint(board, dc, grid, &mut warnings)?;
+    let grid = r.grid.clone();
+    let temp = |c: usize| temperature.map_or(dc.temperature_c, |t| t[c]);
+    let sheet = |c: usize| {
+        let (l, _, _) = grid.split(c);
+        sigma(temp(c)) * grid.thickness_mm[l] * 1e-3
+    };
+
+    // Nodes: groups first, then free copper cells in cell order.
+    let ng = kinds.len();
+    let mut node = vec![usize::MAX; grid.cells()];
+    let mut free_cells = Vec::new();
+    for c in 0..grid.cells() {
+        if r.net[c] == NONE {
+            continue;
+        }
+        node[c] = if r.group[c] != NONE {
+            r.group[c] as usize
+        } else {
+            free_cells.push(c);
+            ng + free_cells.len() - 1
+        };
+    }
+    let nodes = ng + free_cells.len();
+    let copper_cells = r.net.iter().filter(|n| **n != NONE).count();
+
+    // Copper conductances.
+    let mut edges: Vec<Edge> = Vec::new();
+    for c in 0..grid.cells() {
+        if r.net[c] == NONE {
+            continue;
+        }
+        let (_, ix, iy) = grid.split(c);
+        let right = (ix + 1 < grid.nx).then_some((c + 1, 0u8));
+        let down = (iy + 1 < grid.ny).then_some((c + grid.nx, 1u8));
+        for (d, dir) in [right, down].into_iter().flatten() {
+            if r.net[d] != r.net[c] {
+                continue;
+            }
+            let (gc, gd) = (r.group[c], r.group[d]);
+            if gc != NONE && gc == gd {
+                continue;
+            }
+            let (sc, sd) = (sheet(c), sheet(d));
+            let g = match (gc != NONE, gd != NONE) {
+                (false, false) => 2.0 * sc * sd / (sc + sd),
+                (true, false) => 2.0 * sd,
+                (false, true) => 2.0 * sc,
+                (true, true) => 2.0 * sc.min(sd),
+            };
+            edges.push(Edge {
+                a: node[c],
+                b: node[d],
+                g,
+                ca: c,
+                cb: d,
+                dir,
+            });
+        }
+    }
+    // Via barrels between the lands of neighbouring layers.
+    let nl = grid.layers.len();
+    let seg_m = board.thickness_mm.unwrap_or(DEFAULT_BOARD_MM) / (nl.max(2) - 1) as f64 * 1e-3;
+    let mut lands: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    for (g, k) in kinds.iter().enumerate() {
+        if let GroupKind::Via { via, layer } = k {
+            if !group_cells[g].is_empty() {
+                lands.insert((*via, *layer), g);
+            }
+        }
+    }
+    let mut no_drill = 0;
+    for (vi, v) in board.vias.iter().enumerate() {
+        let span = via_span(&grid, &v.layers);
+        if v.drill <= 0.0 {
+            no_drill += usize::from(span.len() > 1);
+            continue;
+        }
+        for w in span.windows(2) {
+            let (Some(&ga), Some(&gb)) = (lands.get(&(vi, w[0])), lands.get(&(vi, w[1]))) else {
+                continue;
+            };
+            let (ix, iy) = grid.cell_of(v.pos);
+            let ca = grid.index(w[0], ix, iy);
+            let cb = grid.index(w[1], ix, iy);
+            let t = (temp(ca) + temp(cb)) / 2.0;
+            let res = via_resistance(v.drill, dc.plating_um, seg_m * 1e3, t);
+            edges.push(Edge {
+                a: ga,
+                b: gb,
+                g: 1.0 / res,
+                ca,
+                cb,
+                dir: 2,
+            });
+        }
+    }
+    if no_drill > 0 {
+        warnings.push(format!(
+            "{no_drill} vias have no drill size; they do not join layers"
+        ));
+    }
+    // Parts.
+    let pad_group: BTreeMap<&str, usize> = kinds
+        .iter()
+        .enumerate()
+        .filter_map(|(g, k)| match k {
+            GroupKind::Pad(n) if !group_cells[g].is_empty() => Some((n.as_str(), g)),
+            _ => None,
+        })
+        .collect();
+    let pad_node = |name: &str, who: &str| {
+        pad_group
+            .get(name)
+            .copied()
+            .ok_or_else(|| setup(format!("'{who}' touches no copper (pad {name})")))
+    };
+    let copper_edges = edges.len();
+    for e in &dc.elements {
+        let a = pad_node(&e.pads[0], &e.name)?;
+        let b = pad_node(&e.pads[1], &e.name)?;
+        edges.push(Edge {
+            a,
+            b,
+            g: 1.0 / e.resistance,
+            ca: NONE as usize,
+            cb: NONE as usize,
+            dir: 2,
+        });
+    }
+
+    // Ports.
+    let port_node = |p: &DcPort| -> Result<usize, LayoutError> {
+        match &p.place {
+            DcPlace::Pad(a) => pad_node(a, &p.name),
+            DcPlace::Area { layer, .. } => kinds
+                .iter()
+                .position(|k| *k == GroupKind::Area(p.name.clone()))
+                .filter(|g| !group_cells[*g].is_empty())
+                .ok_or_else(|| setup(format!("'{}' touches no copper (area on {layer})", p.name))),
+        }
+    };
+    let mut used: BTreeMap<usize, &str> = BTreeMap::new();
+    let mut fixed: BTreeMap<usize, f64> = BTreeMap::new();
+    let mut injected: Vec<(usize, f64)> = Vec::new();
+    let mut tied: Vec<(usize, f64, f64)> = Vec::new();
+    let mut port_nodes = Vec::new();
+    for (p, source) in dc
+        .sources
+        .iter()
+        .map(|p| (p, true))
+        .chain(dc.sinks.iter().map(|p| (p, false)))
+    {
+        let n = port_node(p)?;
+        if let Some(other) = used.insert(n, &p.name) {
+            return Err(setup(format!(
+                "'{other}' and '{}' use the same copper",
+                p.name
+            )));
+        }
+        match (source, p.current, p.resistance) {
+            (true, Some(i), _) => injected.push((n, i)),
+            (_, _, Some(res)) => tied.push((n, 1.0 / res, p.voltage.unwrap_or(0.0))),
+            _ => {
+                fixed.insert(n, p.voltage.unwrap_or(0.0));
+            }
+        }
+        port_nodes.push((p, source, n));
+    }
+
+    // Connectivity (E0900).
+    let mut parent: Vec<usize> = (0..nodes).collect();
+    for e in &edges {
+        let (a, b) = (root(&mut parent, e.a), root(&mut parent, e.b));
+        if a != b {
+            parent[a.max(b)] = a.min(b);
+        }
+    }
+    let mut sink_comp = vec![false; nodes];
+    let mut anchored = vec![false; nodes];
+    for (_, source, n) in &port_nodes {
+        let c = root(&mut parent, *n);
+        if !source {
+            sink_comp[c] = true;
+        }
+    }
+    for n in fixed.keys().chain(tied.iter().map(|t| &t.0)) {
+        let c = root(&mut parent, *n);
+        anchored[c] = true;
+    }
+    for (p, source, n) in &port_nodes {
+        let c = root(&mut parent, *n);
+        if *source && !sink_comp[c] {
+            return Err(no_path(&p.name));
+        }
+    }
+
+    // Unknowns: nodes of anchored components that are not fixed.
+    let mut unknown = vec![usize::MAX; nodes];
+    let mut count = 0;
+    for (n, u) in unknown.iter_mut().enumerate() {
+        let c = root(&mut parent, n);
+        if anchored[c] && !fixed.contains_key(&n) {
+            *u = count;
+            count += 1;
+        }
+    }
+    let mut links: Vec<(usize, usize, f64)> = Vec::with_capacity(edges.len());
+    let mut ground = vec![0.0; count];
+    let mut rhs = vec![0.0; count];
+    for e in &edges {
+        let (ua, ub) = (unknown[e.a], unknown[e.b]);
+        match (ua != usize::MAX, ub != usize::MAX) {
+            (true, true) => links.push((ua, ub, e.g)),
+            (true, false) => {
+                if let Some(v) = fixed.get(&e.b) {
+                    ground[ua] += e.g;
+                    rhs[ua] += e.g * v;
+                }
+            }
+            (false, true) => {
+                if let Some(v) = fixed.get(&e.a) {
+                    ground[ub] += e.g;
+                    rhs[ub] += e.g * v;
+                }
+            }
+            (false, false) => {}
+        }
+    }
+    for (n, g, v) in &tied {
+        if unknown[*n] != usize::MAX {
+            ground[unknown[*n]] += g;
+            rhs[unknown[*n]] += g * v;
+        }
+    }
+    for (n, i) in &injected {
+        if unknown[*n] != usize::MAX {
+            rhs[unknown[*n]] += i;
+        }
+    }
+    let a = solver::Csr::from_edges(count, &links, ground);
+    let res = solver::cg(&a, &rhs, TOLERANCE, FLOOR, dc.max_iterations);
+    if !res.converged {
+        return Err(LayoutError::input(
+            "E0902",
+            format!("solver did not converge (residual {:.3e})", res.residual),
+        ));
+    }
+    let v_node: Vec<f64> = (0..nodes)
+        .map(|n| match (fixed.get(&n), unknown[n]) {
+            (Some(v), _) => *v,
+            (None, u) if u != usize::MAX => res.x[u],
+            _ => f64::NAN,
+        })
+        .collect();
+
+    // Flows, losses, densities.
+    let mut out_flow = vec![0.0; nodes];
+    let mut loss = vec![0.0; grid.cells()];
+    let mut face = vec![[0.0f64; 4]; grid.cells()];
+    let mut copper_loss = 0.0;
+    for (k, e) in edges.iter().enumerate() {
+        let (va, vb) = (v_node[e.a], v_node[e.b]);
+        if va.is_nan() || vb.is_nan() {
+            continue;
+        }
+        let f = e.g * (va - vb);
+        out_flow[e.a] += f;
+        out_flow[e.b] -= f;
+        if k < copper_edges {
+            let p = e.g * (va - vb) * (va - vb);
+            copper_loss += p;
+            loss[e.ca] += p / 2.0;
+            loss[e.cb] += p / 2.0;
+            match e.dir {
+                // Flow in +x through the right face of ca and the left face of cb.
+                0 => {
+                    face[e.ca][1] = f;
+                    face[e.cb][0] = f;
+                }
+                1 => {
+                    face[e.ca][3] = f;
+                    face[e.cb][2] = f;
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut density = vec![f64::NAN; grid.cells()];
+    let mut voltage = vec![f64::NAN; grid.cells()];
+    let mut best = (0.0, String::new(), (0.0, 0.0));
+    for c in 0..grid.cells() {
+        if r.net[c] == NONE {
+            continue;
+        }
+        voltage[c] = v_node[node[c]];
+        if r.group[c] != NONE {
+            density[c] = 0.0;
+            continue;
+        }
+        let (l, ix, iy) = grid.split(c);
+        let area = grid.h * grid.thickness_mm[l];
+        let jx = (face[c][0] + face[c][1]) / 2.0 / area;
+        let jy = (face[c][2] + face[c][3]) / 2.0 / area;
+        let j = (jx * jx + jy * jy).sqrt();
+        density[c] = j;
+        if j > best.0 {
+            best = (j, grid.layers[l].clone(), grid.centre(ix, iy));
+        }
+    }
+
+    let mut ports = Vec::new();
+    let (mut sum_in, mut sum_out, mut sum_abs) = (0.0, 0.0, 0.0);
+    for (p, source, n) in &port_nodes {
+        let v = v_node[*n];
+        let current = if *source {
+            p.current.unwrap_or(out_flow[*n])
+        } else if let Some(res) = p.resistance {
+            (v - p.voltage.unwrap_or(0.0)) / res
+        } else {
+            -out_flow[*n]
+        };
+        if *source {
+            sum_in += current;
+            sum_abs += current.abs();
+        } else {
+            sum_out += current;
+        }
+        ports.push(PortResult {
+            name: p.name.clone(),
+            source: *source,
+            current_a: current,
+            voltage_v: v,
+        });
+    }
+    let elements = dc
+        .elements
+        .iter()
+        .zip(&edges[copper_edges..])
+        .map(|(e, x)| {
+            let drop = v_node[x.a] - v_node[x.b];
+            let i = drop / e.resistance;
+            ElementResult {
+                name: e.name.clone(),
+                current_a: i,
+                voltage_drop_v: drop,
+                loss_w: i * drop,
+            }
+        })
+        .collect();
+    let pads = kinds
+        .iter()
+        .enumerate()
+        .filter_map(|(g, k)| match k {
+            GroupKind::Pad(n) if !group_cells[g].is_empty() && !v_node[g].is_nan() => {
+                Some((n.clone(), v_node[g]))
+            }
+            _ => None,
+        })
+        .collect();
+    Ok(Solution {
+        grid,
+        voltage,
+        loss,
+        density,
+        ports,
+        elements,
+        pads,
+        copper_loss_w: copper_loss,
+        max_density: best,
+        conservation_error: if sum_abs > 0.0 {
+            (sum_in - sum_out).abs() / sum_abs
+        } else {
+            0.0
+        },
+        iterations: res.iterations,
+        unknowns: count,
+        copper_cells,
+        warnings,
+    })
+}
+
+/// Values of `dc` with a direction for `--compare`.
+pub fn direction(key: &str) -> Direction {
+    match key {
+        "max_current_density_a_mm2" | "copper_loss_mw" | "loss_mw" | "conservation_error_ppb" => {
+            Direction::Lower
+        }
+        _ => Direction::None,
+    }
+}
+
+/// Run the tool: solve, write `--loss-out` and `--png`, build the JSON results.
+pub fn run(
+    board: &Board,
+    dc: &DcConfig,
+    loss_out: Option<&Path>,
+    png_out: Option<&Path>,
+) -> Result<ToolOutput, LayoutError> {
+    let s = solve(board, dc, None)?;
+    if let Some(p) = loss_out {
+        write_file(p, &loss_file(&s))?;
+    }
+    if let Some(p) = png_out {
+        write_file(p, &density_png(&s))?;
+    }
+    Ok(results(&s, dc))
+}
+
+fn write_file(path: &Path, bytes: &[u8]) -> Result<(), LayoutError> {
+    std::fs::write(path, bytes)
+        .map_err(|e| LayoutError::input("E0904", format!("cannot write '{}': {e}", path.display())))
+}
+
+/// `--loss-out`: one JSON header line, then the loss per cell as little-endian f64 in W,
+/// order layer, row (y), column (x).
+pub fn loss_file(s: &Solution) -> Vec<u8> {
+    let g = &s.grid;
+    let header = J::obj([
+        ("format", J::str("mspice-dc-loss")),
+        ("version", J::Int(1)),
+        ("unit", J::str("W")),
+        ("order", J::str("layer,y,x")),
+        ("grid_mm", J::Num(g.h)),
+        (
+            "origin_mm",
+            J::Arr(vec![J::Num(g.origin.0), J::Num(g.origin.1)]),
+        ),
+        ("nx", J::count(g.nx)),
+        ("ny", J::count(g.ny)),
+        (
+            "layers",
+            J::Arr(g.layers.iter().map(|l| J::str(l)).collect()),
+        ),
+        ("cells", J::count(g.cells())),
+    ]);
+    let mut out = header.to_text().trim_end().replace('\n', "").into_bytes();
+    out.push(b'\n');
+    for v in &s.loss {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    out
+}
+
+/// `--png`: current density per layer, layers one below the other with a 4 px gap. Grey:
+/// no copper; black to yellow: 0 to the largest density, square-root scale (small currents
+/// stay visible).
+pub fn density_png(s: &Solution) -> Vec<u8> {
+    let g = &s.grid;
+    let gap = 4;
+    let (w, h) = (g.nx, g.ny * g.layers.len() + gap * (g.layers.len() - 1));
+    let max = s.max_density.0;
+    let mut rgb = vec![255u8; w * h * 3];
+    for l in 0..g.layers.len() {
+        for iy in 0..g.ny {
+            for ix in 0..g.nx {
+                let c = g.index(l, ix, iy);
+                let d = s.density[c];
+                let px = if d.is_nan() {
+                    [96, 96, 96]
+                } else {
+                    heat(if max > 0.0 { (d / max).sqrt() } else { 0.0 })
+                };
+                let y = l * (g.ny + gap) + iy;
+                let k = (y * w + ix) * 3;
+                rgb[k..k + 3].copy_from_slice(&px);
+            }
+        }
+    }
+    png::encode_rgb(w, h, &rgb)
+}
+
+/// Black, red, yellow for 0, 0.5, 1.
+fn heat(x: f64) -> [u8; 3] {
+    let x = x.clamp(0.0, 1.0);
+    let r = (x * 2.0).min(1.0);
+    let gg = (x * 2.0 - 1.0).max(0.0);
+    [(r * 255.0).round() as u8, (gg * 255.0).round() as u8, 0]
+}
+
+/// JSON results of `dc` (units: A, mV, mW, A/mm²).
+pub fn results(s: &Solution, dc: &DcConfig) -> ToolOutput {
+    let mv = |v: f64| J::Num(v * 1e3);
+    let mut sources: Vec<&PortResult> = s.ports.iter().filter(|p| p.source).collect();
+    let mut sinks: Vec<&PortResult> = s.ports.iter().filter(|p| !p.source).collect();
+    let by_current = |a: &&PortResult, b: &&PortResult| {
+        b.current_a
+            .abs()
+            .total_cmp(&a.current_a.abs())
+            .then(crate::info::natural_cmp(&a.name, &b.name))
+    };
+    sources.sort_by(by_current);
+    sinks.sort_by(by_current);
+    let port = |p: &&PortResult| {
+        J::obj([
+            ("name", J::str(&p.name)),
+            ("current_a", J::Num(p.current_a)),
+            ("voltage_mv", mv(p.voltage_v)),
+        ])
+    };
+    let mut elements: Vec<&ElementResult> = s.elements.iter().collect();
+    elements.sort_by(|a, b| {
+        b.current_a
+            .abs()
+            .total_cmp(&a.current_a.abs())
+            .then(crate::info::natural_cmp(&a.name, &b.name))
+    });
+    let mut pads: Vec<&(String, f64)> = s.pads.iter().collect();
+    pads.sort_by(|a, b| {
+        b.1.total_cmp(&a.1)
+            .then(crate::info::natural_cmp(&a.0, &b.0))
+    });
+    let (jmax, layer, at) = &s.max_density;
+    let results = J::obj([
+        (
+            "grid",
+            J::obj([
+                ("grid_mm", J::Num(s.grid.h)),
+                ("nx", J::count(s.grid.nx)),
+                ("ny", J::count(s.grid.ny)),
+                ("layers", J::count(s.grid.layers.len())),
+                ("copper_cells", J::count(s.copper_cells)),
+                ("unknowns", J::count(s.unknowns)),
+                ("iterations", J::count(s.iterations)),
+            ]),
+        ),
+        ("temperature_c", J::Num(dc.temperature_c)),
+        ("sources", J::Arr(sources.iter().map(port).collect())),
+        ("sinks", J::Arr(sinks.iter().map(port).collect())),
+        (
+            "elements",
+            J::Arr(
+                elements
+                    .iter()
+                    .map(|e| {
+                        J::obj([
+                            ("name", J::str(&e.name)),
+                            ("current_a", J::Num(e.current_a)),
+                            ("voltage_drop_mv", mv(e.voltage_drop_v)),
+                            ("loss_mw", J::Num(e.loss_w * 1e3)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "pads",
+            J::Arr(
+                pads.iter()
+                    .map(|(n, v)| J::obj([("name", J::str(n)), ("voltage_mv", mv(*v))]))
+                    .collect(),
+            ),
+        ),
+        ("max_current_density_a_mm2", J::Num(*jmax)),
+        (
+            "max_current_density_at",
+            J::obj([
+                ("layer", J::str(layer)),
+                ("x_mm", J::Num(at.0)),
+                ("y_mm", J::Num(at.1)),
+            ]),
+        ),
+        ("copper_loss_mw", J::Num(s.copper_loss_w * 1e3)),
+        ("conservation_error_ppb", J::Num(s.conservation_error * 1e9)),
+    ]);
+    ToolOutput {
+        results,
+        findings: Vec::new(),
+        warnings: s.warnings.clone(),
+    }
+}

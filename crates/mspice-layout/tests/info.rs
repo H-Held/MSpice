@@ -294,9 +294,10 @@ fn text_report_lists_counts_and_findings() {
 #[test]
 fn unknown_tool_is_an_error() {
     let e = error(&Options::new("loops", fixture("two_layer_small.kicad_pcb")));
+    // TC-036-1: the tool list names `dc` (MSpice#036).
     assert_eq!(
         e.to_string(),
-        "error E0706: unknown layout tool 'loops' (tools: info)"
+        "error E0706: unknown layout tool 'loops' (tools: info, dc)"
     );
     assert_eq!(e.exit, 1);
 }

@@ -91,6 +91,60 @@ def zone(board, layer, n, pts):
     board.Add(z)
 
 
+def own_pad(board, ref, x, y, w, h, n):
+    """Footprint with one rectangular SMD pad on F.Cu (036 boards)."""
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference(ref)
+    p = pcbnew.PAD(fp)
+    p.SetNumber("1")
+    p.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+    p.SetShape(pcbnew.PADSTACK.ALL_LAYERS, pcbnew.PAD_SHAPE_RECT)
+    p.SetSize(pcbnew.PADSTACK.ALL_LAYERS, MM(w, h))
+    p.SetLayerSet(p.SMDMask())
+    fp.Add(p)
+    fp.SetPosition(MM(x, y))
+    board.Add(fp)
+    p.SetNet(n)
+    return fp
+
+
+def plane(board, n, x0, y0, x1, y1):
+    """Copper zone on F.Cu with solid pad connection, filled by KiCad."""
+    z = pcbnew.ZONE(board)
+    z.SetLayer(pcbnew.F_Cu)
+    z.SetNet(n)
+    z.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+    ol = z.Outline()
+    ol.NewOutline()
+    for x, y in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]:
+        ol.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+    board.Add(z)
+
+
+def strip():
+    """036 C1: copper strip 50 mm x 5 mm between the inner edges of two 5 mm pads."""
+    b = pcbnew.BOARD()
+    n = net(b, "S")
+    own_pad(b, "J1", 2.5, 5, 5, 5, n)
+    own_pad(b, "J2", 57.5, 5, 5, 5, n)
+    segment(b, (2.5, 5), (57.5, 5), 5, pcbnew.F_Cu, n)
+    outline(b, 0, 0, 60, 10)
+    return b
+
+
+def fan(input_y):
+    """036 C4/C5: square plane, input pad J1, four output pads at the edge middles."""
+    b = pcbnew.BOARD()
+    n = net(b, "P")
+    own_pad(b, "J1", 20, input_y, 4, 4, n)
+    for ref, (x, y) in [("J2", (20, 3)), ("J3", (37, 20)), ("J4", (20, 37)), ("J5", (3, 20))]:
+        own_pad(b, ref, x, y, 4, 4, n)
+    plane(b, n, 0, 0, 40, 40)
+    outline(b, 0, 0, 40, 40)
+    pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    return b
+
+
 def two_layer_small():
     b = pcbnew.BOARD()
     gnd, vcc, sig = net(b, "GND"), net(b, "VCC"), net(b, "SIG")
@@ -153,8 +207,18 @@ def counts(board):
     }
 
 
+BOARDS = {
+    "two_layer_small": two_layer_small,
+    "thirty_findings": thirty_findings,
+    "strip": strip,
+    "fan_sym": lambda: fan(20),
+    "fan_asym": lambda: fan(10),
+}
+
 if __name__ == "__main__":
-    for name, make in [("two_layer_small", two_layer_small), ("thirty_findings", thirty_findings)]:
+    # Names as arguments rebuild only those boards (new uuids change the files).
+    for name in sys.argv[1:] or list(BOARDS):
+        make = BOARDS[name]
         path = name + ".kicad_pcb"
         pcbnew.SaveBoard(path, make())
         print(name, counts(pcbnew.LoadBoard(path)))

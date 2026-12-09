@@ -214,3 +214,65 @@ fn trace_records_layout_tool_and_detail() {
     assert_eq!(recs[1]["detail"], "full");
     assert!(recs[1]["result_bytes"].as_u64().is_some_and(|n| n > 100));
 }
+
+#[test]
+fn dc_through_the_cli_writes_json_png_and_loss() {
+    // MSpice#036 R3.
+    let dir = Dir::new("dc");
+    let cfg = dir.0.join("dc.toml");
+    fs::write(
+        &cfg,
+        "[[dc_source]]\nname = \"in\"\npad = \"J1.1\"\ncurrent = 1.0\n\n\
+         [[dc_sink]]\nname = \"out\"\npad = \"J2.1\"\n",
+    )
+    .expect("config");
+    let png = dir.0.join("d.png");
+    let loss = dir.0.join("d.loss");
+    let board = fixture("strip.kicad_pcb");
+    let (code, out, err) = cli(&[
+        "layout",
+        "dc",
+        &board,
+        "--config",
+        &cfg.to_string_lossy(),
+        "--json",
+        "--png",
+        &png.to_string_lossy(),
+        "--loss-out",
+        &loss.to_string_lossy(),
+    ]);
+    assert_eq!(code, 0, "{err}");
+    let v: Value = serde_json::from_str(&out).expect("JSON");
+    assert_eq!(
+        v["results"]["sources"][0]["voltage_mv"].as_f64(),
+        Some(4.7939)
+    );
+    assert!(png.is_file() && loss.is_file());
+    // Without --json: text report.
+    let (code, out, _) = cli(&["layout", "dc", &board, "--config", &cfg.to_string_lossy()]);
+    assert_eq!(code, 0);
+    assert!(
+        out.starts_with("layout dc: strip.kicad_pcb (detail full)\n"),
+        "{out}"
+    );
+    assert!(out.contains("copper_loss_mw: 4.7939\n"), "{out}");
+}
+
+#[test]
+fn dc_only_options_and_missing_values() {
+    let (code, out, err) = cli(&[
+        "layout",
+        "info",
+        &fixture("strip.kicad_pcb"),
+        "--png",
+        "x.png",
+    ]);
+    assert_eq!((code, out.as_str()), (2, ""));
+    assert_eq!(
+        err,
+        "error E0706: --loss-out and --png are options of the tool dc, not 'info'\n"
+    );
+    let (code, _, err) = cli(&["layout", "dc", &fixture("strip.kicad_pcb"), "--loss-out"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("option --loss-out needs a value"), "{err}");
+}

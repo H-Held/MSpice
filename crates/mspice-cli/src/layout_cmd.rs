@@ -42,6 +42,14 @@ pub(crate) fn layout_command(args: &[String], out: &mut dyn Write, err: &mut dyn
                 }
                 Err(code) => return *code,
             },
+            "--loss-out" => match value(a) {
+                Ok(v) => opts.loss_out = Some(PathBuf::from(v)),
+                Err(code) => return code,
+            },
+            "--png" => match value(a) {
+                Ok(v) => opts.png = Some(PathBuf::from(v)),
+                Err(code) => return code,
+            },
             "--json" => opts.json = true,
             "--save-baseline" => opts.save_baseline = true,
             "--compare" => opts.compare = true,

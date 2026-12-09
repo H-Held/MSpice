@@ -6,7 +6,7 @@
 //! Supported elements: R, C, L, V, I (DC, PULSE, SIN, PWL), D, Q (NPN/PNP), M (level-1
 //! NMOS/PMOS), S (voltage-controlled switch), B (V= or I= expression), E and G (linear gain
 //! or value expression). Supported directives: `.tran`, `.options` (reltol, abstol, method),
-//! `.ic`. Everything else is rejected with an [`ImportError`] that names file, line and
+//! `.ic`, `.meas tran` and `.check` (see [`crate::measure`]). Everything else is rejected with an [`ImportError`] that names file, line and
 //! element: unsupported input is never dropped silently. Nets without any DC path to ground
 //! are reported by name before the run, instead of a singular matrix.
 //!
@@ -30,6 +30,7 @@ mod behaviour;
 mod diagnostic;
 mod directives;
 mod elements;
+mod measure;
 mod nets;
 mod sources;
 mod values;
@@ -66,6 +67,9 @@ pub struct Simulation {
     pub start: f64,
     /// Non-fatal notes (e.g. an ignored AC specification).
     pub warnings: Vec<Diagnostic>,
+    /// `.meas tran` lines with their `.check` limits, in netlist order (MSpice#054); see
+    /// [`crate::measure::evaluate`].
+    pub measures: Vec<crate::measure::Measure>,
 }
 
 /// Map a flattened netlist onto a circuit.
@@ -95,10 +99,12 @@ pub fn build_simulation(netlist: &FlatNetlist, opt: &ImportOptions) -> Result<Si
             settings: Settings::default(),
             start: 0.0,
             warnings: Vec::new(),
+            measures: Vec::new(),
         },
         tran: Tran::default(),
         ic: Vec::new(),
         nets: NetGraph::default(),
+        resistors: measure::Resistors::new(),
     }
     .run()
 }
@@ -112,6 +118,8 @@ pub(crate) struct Importer<'a> {
     /// `.ic` entries: net, voltage and the location of the `.ic` line.
     pub(super) ic: Vec<directives::InitialCondition>,
     pub(super) nets: NetGraph,
+    /// Resistors by name, for `i(<resistor>)` in `.meas`.
+    pub(super) resistors: measure::Resistors,
 }
 
 impl Importer<'_> {
@@ -124,6 +132,7 @@ impl Importer<'_> {
             self.nets.connect(e);
         }
         self.nets.check_floating()?;
+        self.resolve_measurements()?;
         self.apply_initial_conditions()?;
         self.sim.start = self.tran.start;
         Ok(self.sim)

@@ -1,0 +1,6 @@
+* MSpice#054: 1 kHz square wave, 25 % high, into a resistor
+V1 a 0 pulse(0 5 0 1n 1n 250u 1m)
+R1 a 0 1k
+.tran 1u 10m
+.meas tran d duty v(a) val=2.5
+.end

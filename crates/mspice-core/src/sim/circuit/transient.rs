@@ -961,17 +961,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
     };
     let mut result = SimResult {
         nodes: c.names.clone(),
-        currents: c
-            .devices
-            .iter()
-            .filter(|d| {
-                matches!(
-                    d.kind(),
-                    Kind::Led | Kind::Bi | Kind::V | Kind::Bv | Kind::L
-                ) && !d.probe.is_empty()
-            })
-            .map(|d| d.probe.clone())
-            .collect(),
+        currents: c.current_names(),
         backend: "dense-LU".into(),
         ..SimResult::default()
     };

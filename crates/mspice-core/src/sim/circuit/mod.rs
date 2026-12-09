@@ -1027,6 +1027,27 @@ impl Circuit {
         transient::run(self, settings)
     }
 
+    /// Node names (index 0 is ground), as [`SimResult::nodes`] of a run will hold them.
+    #[must_use]
+    pub fn node_names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// Probed current names, as [`SimResult::currents`] of a run will hold them.
+    #[must_use]
+    pub fn current_names(&self) -> Vec<String> {
+        self.devices
+            .iter()
+            .filter(|d| {
+                matches!(
+                    d.kind(),
+                    Kind::Led | Kind::Bi | Kind::V | Kind::Bv | Kind::L
+                ) && !d.probe.is_empty()
+            })
+            .map(|d| d.probe.clone())
+            .collect()
+    }
+
     /// Netlist as JSON (see [`describe`]).
     #[must_use]
     pub fn describe_json(&self) -> String {

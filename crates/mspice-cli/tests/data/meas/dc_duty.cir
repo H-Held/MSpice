@@ -1,0 +1,6 @@
+* MSpice#054: DC source, duty is undefined
+V1 a 0 DC 3
+R1 a 0 1k
+.tran 10u 5m
+.meas tran d duty v(a) val=2.5
+.end

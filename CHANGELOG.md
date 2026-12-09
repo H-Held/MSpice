@@ -42,6 +42,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Measurements and checks for CI: `.meas tran` (`max`, `min`, `avg`, `rms`,
+  `pp`, `integ`, `find`, `trig`/`targ`, `duty`) and `.check <name> min= max=`
+  in the netlist; table on standard error, exit code 3 and
+  `error E1001` when a check fails; CSV unchanged. Codes E1000 to E1004,
+  `docs/api/measurements.md` (MSpice#054). (Y)
 - Layout tool `field`: current flow on the board (`mspice layout field
   <board> --view <file>`): self-contained HTML viewer without network
   (potential as colour, current density arrows, click for V, |J|,

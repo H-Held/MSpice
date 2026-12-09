@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 The MSpice Authors
-//! Directives: `.tran`, `.options` and `.ic`.
+//! Directives: `.tran`, `.options`, `.ic`; `.meas` and `.check` in [`super::measure`].
 
 use mspice_core::sim::circuit::{LteMethod, Method};
 
@@ -40,8 +40,10 @@ impl Importer<'_> {
     pub(super) fn directives(&mut self) -> Result<()> {
         let net = self.net;
         let mut method: Option<Method> = None;
+        let mut measures = Vec::new();
         for d in &net.directives {
             match d.name.as_str() {
+                ".meas" | ".measure" | ".check" => measures.push(d),
                 ".tran" => self.transient(d)?,
                 ".options" | ".option" | ".opt" => {
                     if let Some(m) = self.options(d)? {
@@ -67,6 +69,7 @@ impl Importer<'_> {
                     .to_owned(),
             }]));
         }
+        self.measurements(&measures)?;
         let (uic, max_step, stop, adaptive) = (
             self.tran.uic,
             self.tran.max_step,

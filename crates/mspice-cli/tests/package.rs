@@ -124,7 +124,9 @@ fn sha256(path: &Path) -> String {
         Command::new("powershell")
             .args(["-NoProfile", "-Command"])
             .arg(format!(
-                "(Get-FileHash -Algorithm SHA256 -LiteralPath '{}').Hash.ToLowerInvariant()",
+                "$s = [IO.File]::OpenRead('{}'); \
+                 -join ([Security.Cryptography.SHA256]::Create().ComputeHash($s) | \
+                 ForEach-Object {{ $_.ToString('x2') }}); $s.Dispose()",
                 path.display()
             ))
             .output()
@@ -143,7 +145,8 @@ fn unpack(archive: &Path, dir: &Path) {
         Command::new("powershell")
             .args(["-NoProfile", "-Command"])
             .arg(format!(
-                "Expand-Archive -LiteralPath '{}' -DestinationPath '{}'",
+                "Add-Type -AssemblyName System.IO.Compression.FileSystem; \
+                 [IO.Compression.ZipFile]::ExtractToDirectory('{}', '{}')",
                 archive.display(),
                 dir.display()
             ))

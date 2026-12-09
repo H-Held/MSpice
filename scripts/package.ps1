@@ -89,7 +89,12 @@ try {
     $dist = Join-Path $root 'dist'
     New-Item -ItemType Directory -Force $dist | Out-Null
     Move-Item -Force $zipPath (Join-Path $dist $asset)
-    $hash = (Get-FileHash -Algorithm SHA256 (Join-Path $dist $asset)).Hash.ToLowerInvariant()
+    # .NET instead of Get-FileHash: the cmdlet is missing when PSModulePath points to
+    # PowerShell 7 modules (seen on Windows CI runners).
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $in = [IO.File]::OpenRead((Join-Path $dist $asset))
+    try { $hash = -join ($sha.ComputeHash($in) | ForEach-Object { $_.ToString('x2') }) }
+    finally { $in.Dispose(); $sha.Dispose() }
     $sums = Join-Path $dist 'SHA256SUMS'
     $lines = @()
     if (Test-Path -LiteralPath $sums) {
@@ -101,7 +106,7 @@ try {
             param($a, $b) [string]::CompareOrdinal(($a -split '  ', 2)[1], ($b -split '  ', 2)[1])
         })
     [IO.File]::WriteAllText($sums, (($sorted -join "`n") + "`n"))
-    Write-Output "dist/$asset"
+    [Console]::Out.WriteLine("dist/$asset")
 } finally {
     Remove-Item -Recurse -Force $work
 }

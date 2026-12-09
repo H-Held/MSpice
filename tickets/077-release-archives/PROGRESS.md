@@ -54,6 +54,12 @@ Not done here: C2 with a real MSVC build on Windows (Windows CI runs
 `package.ps1` with the test binary; a full run needs a Windows machine).
 C7: no example needs `library/` yet (059 not merged).
 
+Windows CI run 48421488496 failed: `Get-FileHash` not found in Windows
+PowerShell 5.1 started by `cargo test` (module path of PowerShell 7 on the
+runner). Script and test now hash with .NET (`SHA256.ComputeHash`) and unpack
+with `ZipFile.ExtractToDirectory`; no cmdlet of the Utility or Archive module
+left that a customer setup could miss.
+
 ## Test changes
 
 None (helper moved, tests unchanged).

@@ -1,15 +1,10 @@
-# 050 - Progress
+# 050 - Summary
 
-Updated: 2026-12-09
-
-## State
-
-Done locally; next: CI, SUMMARY, merge.
-
-- `crates/mspice-core/src/sim/circuit/mod.rs`: `is_finite` checks in `nmos`
-  (`k`, `vth`, `lambda`), `diode` (`is`, `vt`), `led_strand` (`k`, `s`, `p`);
-  doc comments of the error cases.
-- `crates/mspice-core/tests/finite_params.rs` (new): C1 to C4.
+- Result: done. `nmos`, `diode`, LED strand reject NaN and infinite parameters like `pmos`.
+- Merged into: `dev`
+- Version impact: Z
+- Last complete progress: `PROGRESS.md` on the ticket branch (`e40db7e`),
+  replaced by this summary.
 
 ## Decisions and assumptions
 
@@ -21,6 +16,10 @@ Done locally; next: CI, SUMMARY, merge.
   infinity; NaN already failed `> 0.0`, now tested too).
 
 ## Tests
+
+CI run 48422465845: fmt + clippy + test on ubuntu-latest and
+windows-latest, cargo deny: success.
+
 
 | Command | Result |
 |---|---|
@@ -40,10 +39,6 @@ Done locally; next: CI, SUMMARY, merge.
 
 None.
 
-## Open questions
+## Open points
 
 None.
-
-## Next step
-
-Push, CI, SUMMARY, merge.

@@ -42,6 +42,8 @@ version = "0.1.0"
 dependencies = [
  "mspice-core",
  "mspice-spice",
+ "mspice-trace",
+ "serde_json",
 ]
 
 [[package]]
@@ -77,6 +79,13 @@ version = "0.1.0"
 dependencies = [
  "mspice-core",
  "mspice-math",
+]
+
+[[package]]
+name = "mspice-trace"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

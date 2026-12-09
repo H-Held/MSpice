@@ -42,6 +42,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Release archives: `scripts/package.sh` (Linux `.tar.gz`) and
+  `scripts/package.ps1` (Windows `.zip`) with `dist/SHA256SUMS`,
+  byte-identical for the same commit; guide `docs/RELEASING.md`
+  (MSpice#077). (Z)
 - GitHub Action (`action.yml`, downloads the release archive and checks its
   SHA-256, runs every netlist of a glob with JUnit and JSON reports, output
   `failed`) and `Dockerfile` (Rust 1.100.0, `--locked`, Debian slim with only

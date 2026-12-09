@@ -1,0 +1,55 @@
+# Releasing MSpice
+
+How to build the download archives of a release and upload them to GitHub.
+Ticket: MSpice#077. The upload is a manual step by Henry (or his AI on
+order); CI wiring comes later.
+
+## Archives
+
+| System | Command | Archive |
+|---|---|---|
+| Linux x86_64 | `scripts/package.sh` | `dist/mspice-<version>-x86_64-unknown-linux-gnu.tar.gz` |
+| Windows x86_64 | `powershell -ExecutionPolicy Bypass -File scripts\package.ps1` | `dist\mspice-<version>-x86_64-pc-windows-msvc.zip` |
+
+- Both scripts build `cargo build --release --locked -p mspice-cli` and pack
+  into one folder `mspice-<version>-<target>/`: `mspice` (`mspice.exe`),
+  `LICENSE`, `NOTICE`, `THIRD_PARTY.md`, `README.md`, `CHANGELOG.md`,
+  `examples/`, `library/` (only files under version control).
+- `<version>` comes from `[workspace.package]` in [Cargo.toml](../Cargo.toml).
+- `dist/SHA256SUMS` (`sha256sum` format): each script replaces the line of
+  its own archive and keeps the others, so run both and upload one file.
+- Same commit and same toolchain give byte-identical archives: sorted
+  entries, time stamps = commit time, fixed owner and modes, gzip without
+  name and time. The build remaps the source path (`--remap-path-prefix`),
+  so the binary holds no path of the build machine.
+- The scripts stop with exit 1 and write nothing when:
+  - the working tree has changes: `package: working tree not clean`
+  - `HEAD` has a tag `v...` that is not the Cargo version:
+    `package: tag v<t> does not match Cargo.toml <v>`
+
+The [GitHub Action](ci.md) downloads the Linux archive and `SHA256SUMS`
+from the release `v<version>` and checks the hash.
+
+## Steps of a release
+
+1. On `main` (after the release merge, see `docs/RELEASE_<version>.md`):
+   version in `Cargo.toml` and the `CHANGELOG.md` section are final.
+2. Tag: `git tag -s v<version> -m "MSpice <version>"`, `git push origin v<version>`.
+3. Linux: `scripts/package.sh`. Windows (same commit): `scripts\package.ps1`;
+   copy its `.zip` and the line of `dist\SHA256SUMS` to the Linux `dist/`
+   (or the other way round).
+4. Check: `cd dist && sha256sum -c SHA256SUMS` gives `OK` for every archive.
+5. Upload:
+
+   ```sh
+   gh release create v<version> --title "MSpice <version>" --notes-file <notes> \
+     dist/mspice-<version>-x86_64-unknown-linux-gnu.tar.gz \
+     dist/mspice-<version>-x86_64-pc-windows-msvc.zip \
+     dist/SHA256SUMS
+   ```
+
+   Notes: the version section of `CHANGELOG.md`.
+6. Test: unpack each archive in an empty folder, run `mspice --version` and
+   `mspice run examples/ci/pass/rc.cir`.
+
+Not yet: installer (MSpice#053), code signing, macOS.

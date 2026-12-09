@@ -33,6 +33,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   signed power like `f64::powf`, not NaN. (Z)
 - LTE statistics output in English: `LTE-limit`. (Z)
 - CI builds clippy, tests and the library check with `--locked`. (Z)
+- `serde`, `serde_core`, `serde_derive` 1.0.229 -> 1.0.230: 1.0.229 was
+  yanked (`cargo deny` was red). (Z)
 - `serde_json` 1.0.154 -> 1.0.157: fixes RUSTSEC-2026-0649, -0650, -0659
   (`cargo deny` was red). (Z)
 - CI: Rust 1.100.0 and cargo-deny 0.22.2 pinned, timeouts, weekly run for new

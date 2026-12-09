@@ -23,7 +23,7 @@ Transitive dependencies of the two direct dependencies:
 | indexmap | 2.14.2 | Apache-2.0 OR MIT |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT |
-| serde_core | 1.0.229 | MIT OR Apache-2.0 |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 |
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | memchr | 2.8.3 | Unlicense OR MIT |
 | zmij | 1.0.23 | MIT |

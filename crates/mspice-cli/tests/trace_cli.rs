@@ -126,7 +126,10 @@ fn c5_trace_option_records_a_run() {
     assert_eq!(recs.len(), 1);
     assert_eq!(recs[0]["tool"], "run");
     assert_eq!(recs[0]["client"], "cli");
-    assert_eq!(recs[0]["args"], json!(["run", netlist]));
+    // The checkout can lie below the home directory (CI: /home/runner): then the path is `~/...`.
+    let home = mspice_trace::TraceOptions::new("cli").home;
+    let shown = mspice_trace::redact::Redactor::new(home.as_deref()).text(&netlist);
+    assert_eq!(recs[0]["args"], json!(["run", shown]));
     assert_eq!(recs[0]["result_bytes"], plain.out.len());
     assert_eq!(recs[0]["error_code"], Value::Null);
 }

@@ -1,6 +1,6 @@
 # 045 - Progress
 
-Updated: 2026-12-09 10:05 UTC
+Updated: 2026-12-09 11:05 UTC
 
 ## State
 
@@ -12,7 +12,9 @@ Updated: 2026-12-09 10:05 UTC
 
 ## Next step
 
-- Push branch, wait for CI (windows-latest = Windows proof), then merge per WORKFLOW.md.
+- CI run 48284585018 (`7d9ec5c`): windows-latest green; ubuntu red in C5 (test bug, see Open
+  problems), cargo deny red (`serde_core` 1.0.229 yanked, also on `dev`). Both fixed; new CI run,
+  then merge.
 
 ## Decisions and assumptions
 
@@ -66,4 +68,7 @@ None.
 
 ## Open problems
 
-None.
+- Fixed 2026-12-09: C5 expected the raw netlist path in `args`. CI checks out below the home
+  directory (`/home/runner/...`), so the trace shows `~/...` as R3 demands. The test now expects
+  the redacted path. Own new test, not merged before: no test change in the sense of WORKFLOW.md.
+  Checked locally with `HOME` above the checkout.

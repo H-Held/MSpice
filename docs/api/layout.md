@@ -2,19 +2,21 @@
 
 Analyses the saved KiCad 10 board file (`.kicad_pcb`). No KiCad needed at run
 time, no KiCad code linked. Base of all layout tools; MCP wrapper later
-(MSpice#042). Tickets: MSpice#032 (core, `info`), MSpice#036 (`dc`).
+(MSpice#042). Tickets: MSpice#032 (core, `info`), MSpice#036 (`dc`), MSpice#046
+(`field`).
 
 ## Command line
 
 ```text
 mspice layout <tool> <board.kicad_pcb> [--config <file>] [--group <name>]
               [--json] [--detail full|summary] [--save-baseline] [--compare]
-              [--loss-out <file>] [--png <file>]
+              [--loss-out <file>] [--png <file|dir>] [--view <file>]
+              [--ref-net <net>]
 ```
 
 | Option | Meaning |
 |---|---|
-| `<tool>` | `info` (032), `dc` (036). Loops, decoupling, crossings follow with 033 to 035 |
+| `<tool>` | `info` (032), `dc` (036), `field` (046). Loops, decoupling, crossings follow with 033 to 035 |
 | `--config <file>` | config file. Default: `mspice-layout.toml` next to the board, if it exists |
 | `--group <name>` | only the entries of this config group |
 | `--json` | one JSON object (below) instead of text |
@@ -22,7 +24,9 @@ mspice layout <tool> <board.kicad_pcb> [--config <file>] [--group <name>]
 | `--save-baseline` | save the full answer as baseline (below) |
 | `--compare` | compare with the saved baseline |
 | `--loss-out <file>` | `dc` only: loss per grid cell (format below) |
-| `--png <file>` | `dc` only: image of the current density |
+| `--png <file>` | `dc`: image of the current density; `field`: directory, one image per copper layer |
+| `--view <file>` | `field` only: interactive HTML viewer |
+| `--ref-net <net>` | `field` only: net whose lowest voltage is 0 mV (wins over `[field] ref_net`) |
 
 With `--trace <dir>` (MSpice#045) the call is recorded as tool `layout <tool>`
 with `detail` `full` or `summary`.
@@ -32,8 +36,8 @@ with `detail` `full` or `summary`.
 | Exit | When |
 |---|---|
 | 0 | run ok. Findings are not errors |
-| 1 | input or config error (E0700 to E0703, E0705 to E0708), `dc` errors (E0900 to E0904) |
-| 2 | `--compare` without baseline (E0704), `--loss-out` or `--png` with another tool than `dc` (E0706), or invalid command line |
+| 1 | input or config error (E0700 to E0703, E0705 to E0708), `dc` errors (E0900 to E0904), `field` errors (E0940 to E0942) |
+| 2 | `--compare` without baseline (E0704), an option of another tool (E0706), or invalid command line |
 
 Errors go to standard error, one line, exact text:
 
@@ -45,7 +49,7 @@ Errors go to standard error, one line, exact text:
 | E0703 | `error E0703: unknown <kind> '<name>'`, kind `pad`, `net`, `ref`, `group`, `entry` |
 | E0704 | `error E0704: no baseline at '<path>'; run with --save-baseline first` |
 | E0705 | `error E0705: cannot read config '<path>': <reason>` or `error E0705: invalid config <file>:<line>: <problem>` (syntax, type, missing or duplicate name) |
-| E0706 | `error E0706: unknown layout tool '<tool>' (tools: info, dc)`; `error E0706: --loss-out and --png are options of the tool dc, not '<tool>'` (exit 2) |
+| E0706 | `error E0706: unknown layout tool '<tool>' (tools: info, dc, field)`; exit 2: `error E0706: --loss-out and --png are options of the tool dc, not 'info'`, `error E0706: --loss-out is an option of the tool dc, not 'field'`, `error E0706: --view and --ref-net are options of the tool field, not '<tool>'` |
 | E0707 | `error E0707: baseline '<path>' is not valid JSON: <reason>` |
 | E0708 | `error E0708: cannot write baseline '<path>': <reason>` |
 | E0900 | `error E0900: no path from source '<name>' to any sink` (also when the config has no `[[dc_sink]]`) |
@@ -53,6 +57,9 @@ Errors go to standard error, one line, exact text:
 | E0902 | `error E0902: solver did not converge (residual <r>)`; no output file is written |
 | E0903 | `dc` setup: `dc needs at least one [[dc_source]] in the config`, `'<name>' touches no copper (pad <REF.PAD>)` or `(area on <layer>)`, `'<a>' and '<b>' use the same copper`, `board has no copper layer`, `board has no copper` |
 | E0904 | `error E0904: cannot write '<path>': <reason>` (`--loss-out`, `--png`) |
+| E0940 | `error E0940: reference net '<net>' not found` |
+| E0941 | `error E0941: reference net '<net>' carries no current (no path to a sink)` |
+| E0942 | `error E0942: cannot write '<path>': <reason>` (`field`: `--view`, `--png`) |
 
 KiCad 10 check: `(version n)` with `n >= 20250000`. KiCad 9.0 writes
 20241229, KiCad 10.0.8 writes 20260206.
@@ -140,6 +147,15 @@ resistance = 0.01
 
 A source has `current` or `voltage`, never both, and no `resistance`. A sink
 has no `current`. Unknown pad or layer: E0703.
+
+Tool `field` (MSpice#046) uses the `dc` items above and:
+
+```toml
+[field]
+ref_net = "GND"             # 0 mV at the lowest voltage of this net; default: the first sink
+via_limit_a = 1.0           # A for a 0.3 mm drill, scaled with the drill; default 1.0
+neck_factor = 5.0           # neck: |J| above this times the median of the net; default 5
+```
 
 ## JSON (`--json`)
 
@@ -231,7 +247,10 @@ Model:
   10⁻¹³ (10⁻¹⁰ accepted when round-off stops it earlier). Fixed order: same
   input, same numbers.
 
-Results (units A, mV, mW, A/mm²):
+Results (units A, mV, mW, A/mm²). R3 of MSpice#036 asked for V and W; the
+JSON writes 4 decimals, so 4.794 mV would be `0.0048` V. Henry agreed to mV
+and mW on 2026-12-09; the API (`dc::Solution`) holds V and W.
+
 
 | Key | Content |
 |---|---|
@@ -257,4 +276,56 @@ half its loss to each of its two cells.
 below the other with 4 grey rows between. Grey: no copper; black to red to
 yellow: current density 0 to the largest, square-root scale. Pads, vias and
 areas show black (ideal conductors).
+
+## Tool `field`: current flow on the board (MSpice#046)
+
+Solves as `dc` (same config, same errors, then no file written) and shows
+where the current flows: the potential as colour, the current density
+`J = −σ·∇V` as arrows. Voltage does not flow; current does.
+
+Results (units A, mV, A/mm², mm):
+
+| Key | Content |
+|---|---|
+| `reference` | `from` (`sink <name>` or `net <net>`), `voltage_mv`: absolute voltage shown as 0 mV |
+| `layers` | `name`, `current` (false: only other nets or no copper; warning `no current on <layer>`) |
+| `pads` | `name`, `current_a` from the pad into the copper (negative: out of it); pads with current only; largest first |
+| `hotspots.density` | the 10 largest |J| of free copper, at least 1 mm (and 2 cells) apart on a layer: `layer`, `x_mm`, `y_mm`, `density_a_mm2`, `net` |
+| `hotspots.vias` | vias whose barrel current is above `via_limit_a · drill / 0.3 mm`: `via` (index in the board), `x_mm`, `y_mm`, `drill_mm`, `current_a`, `limit_a`, `net`; largest first |
+| `hotspots.necks` | connected copper above `neck_factor` × the median |J| of its net (median over cells with current), one entry per area at its largest cell: as `density` plus `net_median_a_mm2`; at most 10, largest first |
+| `hotspots.necks_total` | number of neck areas |
+| `max_current_density_a_mm2` | as `dc` |
+
+`--compare` directions: `density_a_mm2`, `current_a`, `necks_total` lower is
+better; all others `changed`.
+
+`--view <file>`: one HTML file, no network (a content security policy
+forbids every request), no external script or font; plain JavaScript written
+in this repository. Data inline: potential relative to the reference (mV),
+`J` per cell (f32, base64), net and pad/via per cell, tracks, zone outlines,
+vias, board outline. Same input gives byte-identical HTML.
+
+- Layer buttons; a layer without current shows grey and the note
+  `no current on <layer>`. Colour: blue (lowest) to white to red (highest
+  potential); light grey: no copper; mid grey: copper without a path to a
+  sink; dark grey: pads, via lands, areas (ideal conductors).
+- Arrows: thinned to one per about 14 screen pixels; length by |J| on a log
+  scale (3 decades, switch `log |J|` off for linear).
+- Click: layer, position, net, V, |J|, direction (degrees, 0 = +x,
+  counter-clockwise as seen on screen), track width when on a track.
+- Click on a pad or via land: its current (into or out of the copper) and 64
+  streamlines, started along the pad edge in proportion to the current that
+  crosses it: along `J` from a pad that feeds the copper, against `J` to one
+  that takes current out. They end in another pad or area; at a via land
+  they go on at the land of the layer that passes the current on. Solid on
+  the shown layer, dashed on others.
+- File size: about 27 bytes per cell (a 100 mm × 100 mm 4-layer board at
+  0.25 mm: about 17 MB). Above 50 MB: warning `view has <n> MB, more than
+  50 MB; raise grid_mm for a smaller file`, the file is still written.
+- Scripted checks (tests): `<file>#test=click:<layer>:<x>:<y>;...` writes the
+  answers as JSON into `<pre id="test-out">`.
+
+`--png <dir>`: `<dir>/<layer>.png` per copper layer (directory created):
+colours as the view, 1 to 8 pixels per cell (long side about 1600 px),
+black arrows every 16 px, length by the square root of |J| / largest |J|.
 

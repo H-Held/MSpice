@@ -73,6 +73,22 @@ pub struct ElementResult {
     pub loss_w: f64,
 }
 
+/// One ideal conductor of the solution: a pad, a via land on one layer, or a port area.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Group {
+    /// `REF.PAD`, `via <n>` (index in the board's via list) or the area name.
+    pub name: String,
+    /// Via index in the board's via list; `None` for pads and areas.
+    pub via: Option<usize>,
+    /// Layer of a via land; `None` for pads (all their layers) and areas.
+    pub layer: Option<usize>,
+    /// Net current from the group into the copper around it, A (negative: copper into
+    /// the group). Equals what reaches the group from outside: port, part or via barrel.
+    pub current_a: f64,
+    /// Number of cells; 0 when the group touches no copper.
+    pub cells: usize,
+}
+
 /// Everything [`solve`] finds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Solution {
@@ -83,6 +99,16 @@ pub struct Solution {
     pub loss: Vec<f64>,
     /// Current density per cell in A/mm²; NaN without copper, 0 in pads, vias and areas.
     pub density: Vec<f64>,
+    /// x and y part of the current density per cell in A/mm² (board axes: x right, y
+    /// down); NaN and 0 as [`Solution::density`] (MSpice#046).
+    pub jx: Vec<f64>,
+    pub jy: Vec<f64>,
+    /// Net index per cell into [`Solution::nets`]; [`raster::NONE`] without copper.
+    pub cell_net: Vec<u32>,
+    pub nets: Vec<String>,
+    /// Group index per cell into [`Solution::groups`]; [`raster::NONE`] for free copper.
+    pub cell_group: Vec<u32>,
+    pub groups: Vec<Group>,
     pub ports: Vec<PortResult>,
     pub elements: Vec<ElementResult>,
     /// `REF.PAD` and voltage in V of every pad on solved copper.
@@ -653,6 +679,7 @@ pub fn solve(
 
     // Flows, losses, densities.
     let mut out_flow = vec![0.0; nodes];
+    let mut copper_out = vec![0.0; ng];
     let mut loss = vec![0.0; grid.cells()];
     let mut face = vec![[0.0f64; 4]; grid.cells()];
     let mut copper_loss = 0.0;
@@ -664,6 +691,14 @@ pub fn solve(
         let f = e.g * (va - vb);
         out_flow[e.a] += f;
         out_flow[e.b] -= f;
+        if k < copper_edges && e.dir != 2 {
+            if e.a < ng {
+                copper_out[e.a] += f;
+            }
+            if e.b < ng {
+                copper_out[e.b] -= f;
+            }
+        }
         if k < copper_edges {
             let p = e.g * (va - vb) * (va - vb);
             copper_loss += p;
@@ -684,6 +719,8 @@ pub fn solve(
         }
     }
     let mut density = vec![f64::NAN; grid.cells()];
+    let mut jx_all = vec![f64::NAN; grid.cells()];
+    let mut jy_all = vec![f64::NAN; grid.cells()];
     let mut voltage = vec![f64::NAN; grid.cells()];
     let mut best = (0.0, String::new(), (0.0, 0.0));
     for c in 0..grid.cells() {
@@ -693,6 +730,8 @@ pub fn solve(
         voltage[c] = v_node[node[c]];
         if r.group[c] != NONE {
             density[c] = 0.0;
+            jx_all[c] = 0.0;
+            jy_all[c] = 0.0;
             continue;
         }
         let (l, ix, iy) = grid.split(c);
@@ -701,6 +740,8 @@ pub fn solve(
         let jy = (face[c][2] + face[c][3]) / 2.0 / area;
         let j = (jx * jx + jy * jy).sqrt();
         density[c] = j;
+        jx_all[c] = jx;
+        jy_all[c] = jy;
         if j > best.0 {
             best = (j, grid.layers[l].clone(), grid.centre(ix, iy));
         }
@@ -755,11 +796,34 @@ pub fn solve(
             _ => None,
         })
         .collect();
+    let groups = kinds
+        .iter()
+        .enumerate()
+        .map(|(g, k)| {
+            let (name, via, layer) = match k {
+                GroupKind::Pad(n) | GroupKind::Area(n) => (n.clone(), None, None),
+                GroupKind::Via { via, layer } => (format!("via {via}"), Some(*via), Some(*layer)),
+            };
+            Group {
+                name,
+                via,
+                layer,
+                current_a: copper_out[g],
+                cells: group_cells[g].len(),
+            }
+        })
+        .collect();
     Ok(Solution {
         grid,
         voltage,
         loss,
         density,
+        jx: jx_all,
+        jy: jy_all,
+        cell_net: r.net.clone(),
+        nets: r.nets.clone(),
+        cell_group: r.group.clone(),
+        groups,
         ports,
         elements,
         pads,

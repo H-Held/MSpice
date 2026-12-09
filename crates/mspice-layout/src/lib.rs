@@ -13,6 +13,7 @@
 pub mod board;
 pub mod config;
 pub mod dc;
+pub mod field;
 pub mod geom;
 pub mod info;
 pub mod json;
@@ -27,7 +28,7 @@ use std::path::{Path, PathBuf};
 use json::{fmt4, J};
 
 /// Tools of `mspice layout`.
-pub const TOOLS: [&str; 2] = ["info", "dc"];
+pub const TOOLS: [&str; 3] = ["info", "dc", "field"];
 /// Entries kept per list with `--detail summary`.
 pub const SUMMARY_ENTRIES: usize = 10;
 /// Hint in a shortened answer.
@@ -115,8 +116,12 @@ pub struct Options {
     pub detail: Detail,
     /// `dc`: loss per cell file (`--loss-out`).
     pub loss_out: Option<PathBuf>,
-    /// `dc`: current density image (`--png`).
+    /// `dc`: current density image (`--png`); `field`: directory of one image per layer.
     pub png: Option<PathBuf>,
+    /// `field`: interactive HTML viewer (`--view`, MSpice#046).
+    pub view: Option<PathBuf>,
+    /// `field`: reference net of the potential (`--ref-net`).
+    pub ref_net: Option<String>,
 }
 
 impl Options {
@@ -132,6 +137,8 @@ impl Options {
             detail: Detail::Full,
             loss_out: None,
             png: None,
+            view: None,
+            ref_net: None,
         }
     }
 }
@@ -175,7 +182,23 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
     let (board, bytes) = board::read(&opts.board)?;
     let cfg = config::load(opts.config.as_deref(), &opts.board)?;
     cfg.check_names(&board)?;
-    if opts.tool != "dc" && (opts.loss_out.is_some() || opts.png.is_some()) {
+    let usage = |message: String| LayoutError {
+        code: "E0706",
+        message,
+        exit: EXIT_USAGE,
+    };
+    if opts.tool == "field" && opts.loss_out.is_some() {
+        return Err(usage(
+            "--loss-out is an option of the tool dc, not 'field'".to_owned(),
+        ));
+    }
+    if opts.tool != "field" && (opts.view.is_some() || opts.ref_net.is_some()) {
+        return Err(usage(format!(
+            "--view and --ref-net are options of the tool field, not '{}'",
+            opts.tool
+        )));
+    }
+    if opts.tool == "info" && (opts.loss_out.is_some() || opts.png.is_some()) {
         return Err(LayoutError {
             code: "E0706",
             message: format!(
@@ -195,6 +218,16 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
                 opts.png.as_deref(),
             )?,
             dc::direction,
+        ),
+        "field" => (
+            field::run(
+                &board,
+                &cfg,
+                opts.ref_net.as_deref(),
+                opts.view.as_deref(),
+                opts.png.as_deref(),
+            )?,
+            field::direction,
         ),
         _ => (info::run(&board, &entries), info::direction),
     };

@@ -50,6 +50,14 @@ pub(crate) fn layout_command(args: &[String], out: &mut dyn Write, err: &mut dyn
                 Ok(v) => opts.png = Some(PathBuf::from(v)),
                 Err(code) => return code,
             },
+            "--view" => match value(a) {
+                Ok(v) => opts.view = Some(PathBuf::from(v)),
+                Err(code) => return code,
+            },
+            "--ref-net" => match value(a) {
+                Ok(v) => opts.ref_net = Some(v),
+                Err(code) => return code,
+            },
             "--json" => opts.json = true,
             "--save-baseline" => opts.save_baseline = true,
             "--compare" => opts.compare = true,

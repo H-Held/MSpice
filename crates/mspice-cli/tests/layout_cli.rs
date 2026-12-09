@@ -276,3 +276,53 @@ fn dc_only_options_and_missing_values() {
     assert_eq!(code, 2);
     assert!(err.contains("option --loss-out needs a value"), "{err}");
 }
+
+#[test]
+fn field_through_the_cli_writes_view_png_and_json() {
+    // MSpice#046 R1, R6.
+    let dir = Dir::new("field");
+    let cfg = dir.0.join("f.toml");
+    fs::write(
+        &cfg,
+        "[[dc_source]]\nname = \"in\"\npad = \"J1.1\"\ncurrent = 1.0\n\n\
+         [[dc_sink]]\nname = \"out\"\npad = \"J2.1\"\n",
+    )
+    .expect("config");
+    let html = dir.0.join("v.html");
+    let png = dir.0.join("png");
+    let board = fixture("strip.kicad_pcb");
+    let cfg_s = cfg.to_string_lossy().into_owned();
+    let (code, out, err) = cli(&[
+        "layout",
+        "field",
+        &board,
+        "--config",
+        &cfg_s,
+        "--json",
+        "--view",
+        &html.to_string_lossy(),
+        "--png",
+        &png.to_string_lossy(),
+        "--ref-net",
+        "S",
+    ]);
+    assert_eq!(code, 0, "{err}");
+    let v: Value = serde_json::from_str(&out).expect("JSON");
+    assert_eq!(v["tool"], "field");
+    assert_eq!(v["results"]["reference"]["from"], "net S");
+    assert!(html.is_file() && png.join("F.Cu.png").is_file() && png.join("B.Cu.png").is_file());
+    let (code, _, err) = cli(&[
+        "layout",
+        "field",
+        &board,
+        "--config",
+        &cfg_s,
+        "--ref-net",
+        "NOPE",
+    ]);
+    assert_eq!(code, 1);
+    assert_eq!(err, "error E0940: reference net 'NOPE' not found\n");
+    let (code, _, err) = cli(&["layout", "field", &board, "--view"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("option --view needs a value"), "{err}");
+}

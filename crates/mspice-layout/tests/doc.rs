@@ -99,3 +99,29 @@ fn doc_covers_the_dc_tool_and_its_codes() {
         assert!(doc.contains(&need), "missing in layout.md: {need}");
     }
 }
+
+#[test]
+fn doc_covers_the_field_tool_and_its_codes() {
+    // MSpice#046: every `E094n` of `src/field` has a row, and the field sections exist.
+    let text = fs::read_to_string(format!("{SRC}/field/mod.rs")).expect("field source");
+    let mut codes: Vec<String> = text
+        .match_indices("\"E094")
+        .map(|(p, _)| text[p + 1..p + 6].to_owned())
+        .collect();
+    codes.sort();
+    codes.dedup();
+    assert_eq!(codes, ["E0940", "E0941", "E0942"]);
+    let doc = fs::read_to_string(DOC).expect("docs/api/layout.md");
+    for need in codes.iter().map(|c| format!("| {c} |")).chain(
+        [
+            "## Tool `field`: current flow on the board (MSpice#046)",
+            "[field]",
+            "`--view <file>`",
+            "`hotspots.necks`",
+            "Henry agreed to mV",
+        ]
+        .map(str::to_owned),
+    ) {
+        assert!(doc.contains(&need), "missing in layout.md: {need}");
+    }
+}

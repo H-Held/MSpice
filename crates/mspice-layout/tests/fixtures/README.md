@@ -58,3 +58,18 @@ footprints with one rectangular SMD pad on F.Cu, no stackup (35 um copper).
   J2 (20, 3), J3 (37, 20), J4 (20, 37), J5 (3, 20), all 4 x 4 mm.
 - `fan_asym`: same, input pad J1 at (20, 10), near J2.
 
+## plane_slot.kicad_pcb, plane_plain.kicad_pcb, tracks_only.kicad_pcb (MSpice#046)
+
+Built by `python3 make_fixtures.py plane_slot plane_plain tracks_only`.
+
+- `plane_plain`: zone on F.Cu 0 to 60 x 0 to 30 mm (net G, filled by KiCad,
+  solid pad connection), input pad J1 (5, 15), output pad J2 (55, 15), both
+  4 x 4 mm; Edge.Cuts 60 x 30 mm.
+- `plane_slot`: the same plus a keepout (rule area, no fill) 1 x 24 mm from
+  (29.5, 3) to (30.5, 27): 3 mm of copper left above and below the slot.
+- `tracks_only`: no zone. Pads J1 (5, 10), J2 (45, 5), J3 (45, 15), 2 x 2
+  mm, net GND. F.Cu: (5, 10) to (25, 10) 2 mm wide; (25, 10) to (25, 5) to
+  (45, 5) 1 mm. J3 by a detour: (25, 10) to (25, 15) on F.Cu, via at (25,
+  15), (25, 15) to (40, 15) on B.Cu, via at (40, 15), (40, 15) to (45, 15)
+  on F.Cu; all 1 mm. Vias 0.6 mm, drill 0.3 mm. Edge.Cuts 50 x 20 mm.
+

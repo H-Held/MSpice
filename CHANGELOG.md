@@ -42,6 +42,12 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Layout tool `field`: current flow on the board (`mspice layout field
+  <board> --view <file>`): self-contained HTML viewer without network
+  (potential as colour, current density arrows, click for V, |J|,
+  direction and track width, streamlines from pads and vias across layers),
+  hotspots in the JSON (largest |J|, overloaded vias, necks), `--png <dir>`
+  per layer, `--ref-net`. Codes E0940 to E0942 (MSpice#046). (Y)
 - Layout tool `dc`: DC current distribution and voltage drop in the copper
   of the saved board (`mspice layout dc <board>`): grid per copper layer,
   pads as ideal conductors, via barrels, parts between pads, sources and

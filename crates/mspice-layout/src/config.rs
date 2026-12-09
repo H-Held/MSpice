@@ -42,6 +42,33 @@ pub struct Config {
     pub groups: Vec<Group>,
     /// `[dc]`, `[[dc_source]]`, `[[dc_sink]]`, `[[dc_element]]` (MSpice#036).
     pub dc: DcConfig,
+    /// `[field]` (MSpice#046).
+    pub field: FieldConfig,
+}
+
+/// Default via current limit in A for a 0.3 mm drill (MSpice#046 R5, assumed).
+pub const FIELD_VIA_LIMIT_A: f64 = 1.0;
+/// Default neck factor: |J| above this times the median of the net (R5, assumed).
+pub const FIELD_NECK_FACTOR: f64 = 5.0;
+
+/// `[field]`: hotspot limits and reference net of the field viewer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FieldConfig {
+    /// A for a 0.3 mm drill; scaled with the drill (barrel circumference).
+    pub via_limit_a: f64,
+    pub neck_factor: f64,
+    /// Net whose lowest voltage is 0 mV in the view; `None`: the first sink.
+    pub ref_net: Option<String>,
+}
+
+impl Default for FieldConfig {
+    fn default() -> Self {
+        FieldConfig {
+            via_limit_a: FIELD_VIA_LIMIT_A,
+            neck_factor: FIELD_NECK_FACTOR,
+            ref_net: None,
+        }
+    }
 }
 
 /// Default cell size of the copper grid (MSpice#036 R1).
@@ -129,6 +156,7 @@ impl Config {
             entries: Vec::new(),
             groups: Vec::new(),
             dc: DcConfig::default(),
+            field: FieldConfig::default(),
         }
     }
 
@@ -325,6 +353,44 @@ pub fn load(explicit: Option<&Path>, board: &Path) -> Result<Config, LayoutError
                         .as_f64()
                         .filter(|v| v.is_finite() && *v > min)
                         .ok_or_else(|| invalid(&path, line, what))?;
+                }
+            }
+            "field" => {
+                let t = table(&path, &top.value, "field")?;
+                for e in &t.entries {
+                    let line = e.key_span.start.line;
+                    match e.key.as_str() {
+                        "ref_net" => {
+                            cfg.field.ref_net = Some(
+                                e.value
+                                    .as_str()
+                                    .filter(|s| !s.is_empty())
+                                    .ok_or_else(|| {
+                                        invalid(&path, line, "ref_net must be a net name")
+                                    })?
+                                    .to_owned(),
+                            );
+                        }
+                        "via_limit_a" => {
+                            cfg.field.via_limit_a = e
+                                .value
+                                .as_f64()
+                                .filter(|v| v.is_finite() && *v > 0.0)
+                                .ok_or_else(|| {
+                                    invalid(&path, line, "via_limit_a must be a number > 0")
+                                })?;
+                        }
+                        "neck_factor" => {
+                            cfg.field.neck_factor = e
+                                .value
+                                .as_f64()
+                                .filter(|v| v.is_finite() && *v > 1.0)
+                                .ok_or_else(|| {
+                                    invalid(&path, line, "neck_factor must be a number > 1")
+                                })?;
+                        }
+                        other => return Err(unknown_key(&path, other, line)),
+                    }
                 }
             }
             "dc_source" | "dc_sink" => {

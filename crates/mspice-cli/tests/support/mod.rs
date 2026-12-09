@@ -150,3 +150,21 @@ pub fn binary(dir: &str, args: &[&str]) -> (i32, String, String) {
         String::from_utf8_lossy(&out.stderr).into_owned(),
     )
 }
+
+/// Relative links of a markdown text that do not exist next to `base` (doc link checks of
+/// MSpice#056 and MSpice#077).
+pub fn broken_links(text: &str, base: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for (p, _) in text.match_indices("](") {
+        let rest = &text[p + 2..];
+        let Some(end) = rest.find(')') else { continue };
+        let target = rest[..end].split('#').next().unwrap_or("");
+        if target.is_empty() || target.contains("://") {
+            continue;
+        }
+        if !base.join(target).exists() {
+            out.push(target.to_owned());
+        }
+    }
+    out
+}

@@ -4,27 +4,14 @@
 //! (C1 to C5). The action supports Linux x86_64 runners only (ticket scope), so the
 //! self-test runs on Linux.
 
+mod support;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+use support::broken_links;
 
-/// Relative links of a markdown text that do not exist next to `base`.
-fn broken_links(text: &str, base: &Path) -> Vec<String> {
-    let mut out = Vec::new();
-    for (p, _) in text.match_indices("](") {
-        let rest = &text[p + 2..];
-        let Some(end) = rest.find(')') else { continue };
-        let target = rest[..end].split('#').next().unwrap_or("");
-        if target.is_empty() || target.contains("://") {
-            continue;
-        }
-        if !base.join(target).exists() {
-            out.push(target.to_owned());
-        }
-    }
-    out
-}
+const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 fn doc() -> (String, PathBuf) {
     let path = Path::new(ROOT).join("docs/ci.md");

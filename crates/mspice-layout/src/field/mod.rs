@@ -401,7 +401,7 @@ pub fn results(s: &Solution, f: &Field) -> ToolOutput {
     }
 }
 
-/// Run the tool: solve with `dc`, analyse, write `--view` and `--png`.
+/// Run the tool: solve with `dc`, analyse, write `--view` and `--png-dir`.
 pub fn run(
     board: &Board,
     cfg: &Config,
@@ -476,7 +476,7 @@ fn range_mv(s: &Solution, f: &Field) -> (f64, f64) {
     }
 }
 
-/// `--png <dir>`: one image per layer (R6). Pixels per cell so that the long side is
+/// `--png-dir <dir>`: one image per layer (R6). Pixels per cell so that the long side is
 /// about 1600 px (1 to 8). Grey: no copper; dark grey: pads, vias, areas; blue to red:
 /// potential; black arrows: current density every 16 px, length by |J| / largest |J|.
 pub fn layer_png(s: &Solution, f: &Field, l: usize) -> Vec<u8> {

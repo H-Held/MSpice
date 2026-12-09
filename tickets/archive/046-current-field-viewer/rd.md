@@ -71,3 +71,8 @@ density J = σ·E = −σ·∇V is the vector field (arrows).
 - 2026-12-08: DC field first (from 036). Reason: cheap once 036 exists; shows resistive current paths. HF return paths differ (least inductance, under the trace) and need PEEC: MSpice#047.
 - (assumed) Viewer as self-contained HTML; JavaScript written in the repo, no third-party libraries (licence, offline).
 - Error range E0940 to E0949.
+- 2026-12-09: Henry confirmed: E0941 (reference net without path to a sink),
+  E0942 (write errors), 1 mm spacing of the density list, necks above 5 ×
+  median (slot fixture 24 mm), log arrows by default. Changed: `field` writes
+  its images with `--png-dir <dir>`; `--png <file>` is a file in every tool
+  (follow-up on `dev`, TC-046-2).

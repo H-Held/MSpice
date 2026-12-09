@@ -301,7 +301,8 @@ fn field_through_the_cli_writes_view_png_and_json() {
         "--json",
         "--view",
         &html.to_string_lossy(),
-        "--png",
+        // TC-046-2: `--png-dir` instead of `--png` (Henry, 2026-12-09).
+        "--png-dir",
         &png.to_string_lossy(),
         "--ref-net",
         "S",

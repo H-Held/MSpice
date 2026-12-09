@@ -50,6 +50,10 @@ pub(crate) fn layout_command(args: &[String], out: &mut dyn Write, err: &mut dyn
                 Ok(v) => opts.png = Some(PathBuf::from(v)),
                 Err(code) => return code,
             },
+            "--png-dir" => match value(a) {
+                Ok(v) => opts.png_dir = Some(PathBuf::from(v)),
+                Err(code) => return code,
+            },
             "--view" => match value(a) {
                 Ok(v) => opts.view = Some(PathBuf::from(v)),
                 Err(code) => return code,

@@ -4,7 +4,7 @@
   the `dc` solution. Self-contained HTML viewer without network (potential
   as colour, current density arrows, click info, streamlines from pads and
   vias across layers), hotspots in the JSON (largest |J|, overloaded vias,
-  necks), `--png <dir>` per layer, `--ref-net`. Codes E0940 to E0942.
+  necks), `--png <dir>` per layer (now `--png-dir`), `--ref-net`. Codes E0940 to E0942.
   Screenshot: [fan_asym-view.png](fan_asym-view.png).
 - Merged into: `dev`
 - Version impact: Y
@@ -69,6 +69,6 @@ Runtime `field fan_asym --json --view` (release, median of 5): 333 ms.
 
 ## Open points
 
-- Assumptions a) to e) of the mail to Henry (2026-12-09): E0941, E0942,
-  1 mm spacing, neck factor and slot fixture, log arrows, `--png` directory.
+- None of the assumptions: Henry confirmed a) to d) on 2026-12-09; e)
+  became `--png-dir <dir>` (follow-up on `dev`, see `rd.md`).
 - 037 (thermal) can show its temperature in this viewer.

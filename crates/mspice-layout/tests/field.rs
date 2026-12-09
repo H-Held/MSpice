@@ -544,7 +544,8 @@ fn png_dir_holds_one_image_per_layer() {
     let dir = Dir::new("field-png");
     let mut o = opts(&dir, "strip.kicad_pcb", STRIP);
     let out = dir.path().join("png");
-    o.png = Some(out.clone());
+    // TC-046-2: option `png_dir` (`--png-dir`) instead of `png` (Henry, 2026-12-09).
+    o.png_dir = Some(out.clone());
     json(&o);
     for l in ["F.Cu", "B.Cu"] {
         let img = std::fs::read(out.join(format!("{l}.png"))).expect("png");
@@ -574,6 +575,22 @@ fn write_errors_are_e0942_and_options_belong_to_their_tool() {
     assert_eq!(
         error(&o).to_string(),
         "error E0706: --loss-out is an option of the tool dc, not 'field'"
+    );
+    // --png is a file in every tool; field takes --png-dir.
+    let mut o = opts(&dir, "strip.kicad_pcb", STRIP);
+    o.png = Some(dir.path().join("p.png"));
+    let e = error(&o);
+    assert_eq!(
+        e.to_string(),
+        "error E0706: --png is an option of the tool dc; field writes one image per layer with --png-dir <dir>"
+    );
+    assert_eq!(e.exit, 2);
+    let mut o = opts(&dir, "strip.kicad_pcb", STRIP);
+    o.tool = "dc".to_owned();
+    o.png_dir = Some(dir.path().join("d"));
+    assert_eq!(
+        error(&o).to_string(),
+        "error E0706: --png-dir is an option of the tool field, not 'dc'"
     );
 }
 

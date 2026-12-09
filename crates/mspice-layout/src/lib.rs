@@ -116,8 +116,10 @@ pub struct Options {
     pub detail: Detail,
     /// `dc`: loss per cell file (`--loss-out`).
     pub loss_out: Option<PathBuf>,
-    /// `dc`: current density image (`--png`); `field`: directory of one image per layer.
+    /// `dc`: current density image (`--png <file>`).
     pub png: Option<PathBuf>,
+    /// `field`: directory of one image per copper layer (`--png-dir <dir>`).
+    pub png_dir: Option<PathBuf>,
     /// `field`: interactive HTML viewer (`--view`, MSpice#046).
     pub view: Option<PathBuf>,
     /// `field`: reference net of the potential (`--ref-net`).
@@ -137,6 +139,7 @@ impl Options {
             detail: Detail::Full,
             loss_out: None,
             png: None,
+            png_dir: None,
             view: None,
             ref_net: None,
         }
@@ -192,6 +195,18 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
             "--loss-out is an option of the tool dc, not 'field'".to_owned(),
         ));
     }
+    if opts.tool == "field" && opts.png.is_some() {
+        return Err(usage(
+            "--png is an option of the tool dc; field writes one image per layer with --png-dir <dir>"
+                .to_owned(),
+        ));
+    }
+    if opts.tool != "field" && opts.png_dir.is_some() {
+        return Err(usage(format!(
+            "--png-dir is an option of the tool field, not '{}'",
+            opts.tool
+        )));
+    }
     if opts.tool != "field" && (opts.view.is_some() || opts.ref_net.is_some()) {
         return Err(usage(format!(
             "--view and --ref-net are options of the tool field, not '{}'",
@@ -225,7 +240,7 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
                 &cfg,
                 opts.ref_net.as_deref(),
                 opts.view.as_deref(),
-                opts.png.as_deref(),
+                opts.png_dir.as_deref(),
             )?,
             field::direction,
         ),

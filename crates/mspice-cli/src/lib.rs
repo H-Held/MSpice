@@ -62,8 +62,8 @@ Options of layout (docs/api/layout.md):
   --save-baseline       save the result as baseline next to the board
   --compare             compare with the saved baseline
   --loss-out <file>     dc: loss per grid cell (JSON header line, then f64 values)
-  --png <file>          dc: image of the current density per copper layer;
-                        field: directory, one image per copper layer
+  --png <file>          dc: image of the current density per copper layer
+  --png-dir <dir>       field: one image per copper layer in <dir>
   --view <file>         field: interactive HTML viewer of the current flow
   --ref-net <net>       field: net whose lowest voltage shows as 0 mV
 

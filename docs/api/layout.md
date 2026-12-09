@@ -10,7 +10,7 @@ time, no KiCad code linked. Base of all layout tools; MCP wrapper later
 ```text
 mspice layout <tool> <board.kicad_pcb> [--config <file>] [--group <name>]
               [--json] [--detail full|summary] [--save-baseline] [--compare]
-              [--loss-out <file>] [--png <file|dir>] [--view <file>]
+              [--loss-out <file>] [--png <file>] [--png-dir <dir>] [--view <file>]
               [--ref-net <net>]
 ```
 
@@ -24,7 +24,8 @@ mspice layout <tool> <board.kicad_pcb> [--config <file>] [--group <name>]
 | `--save-baseline` | save the full answer as baseline (below) |
 | `--compare` | compare with the saved baseline |
 | `--loss-out <file>` | `dc` only: loss per grid cell (format below) |
-| `--png <file>` | `dc`: image of the current density; `field`: directory, one image per copper layer |
+| `--png <file>` | `dc` only: image of the current density |
+| `--png-dir <dir>` | `field` only: one image per copper layer |
 | `--view <file>` | `field` only: interactive HTML viewer |
 | `--ref-net <net>` | `field` only: net whose lowest voltage is 0 mV (wins over `[field] ref_net`) |
 
@@ -49,7 +50,7 @@ Errors go to standard error, one line, exact text:
 | E0703 | `error E0703: unknown <kind> '<name>'`, kind `pad`, `net`, `ref`, `group`, `entry` |
 | E0704 | `error E0704: no baseline at '<path>'; run with --save-baseline first` |
 | E0705 | `error E0705: cannot read config '<path>': <reason>` or `error E0705: invalid config <file>:<line>: <problem>` (syntax, type, missing or duplicate name) |
-| E0706 | `error E0706: unknown layout tool '<tool>' (tools: info, dc, field)`; exit 2: `error E0706: --loss-out and --png are options of the tool dc, not 'info'`, `error E0706: --loss-out is an option of the tool dc, not 'field'`, `error E0706: --view and --ref-net are options of the tool field, not '<tool>'` |
+| E0706 | `error E0706: unknown layout tool '<tool>' (tools: info, dc, field)`; exit 2: `error E0706: --loss-out and --png are options of the tool dc, not 'info'`, `error E0706: --loss-out is an option of the tool dc, not 'field'`, `error E0706: --view and --ref-net are options of the tool field, not '<tool>'`, `error E0706: --png is an option of the tool dc; field writes one image per layer with --png-dir <dir>`, `error E0706: --png-dir is an option of the tool field, not '<tool>'` |
 | E0707 | `error E0707: baseline '<path>' is not valid JSON: <reason>` |
 | E0708 | `error E0708: cannot write baseline '<path>': <reason>` |
 | E0900 | `error E0900: no path from source '<name>' to any sink` (also when the config has no `[[dc_sink]]`) |
@@ -59,7 +60,7 @@ Errors go to standard error, one line, exact text:
 | E0904 | `error E0904: cannot write '<path>': <reason>` (`--loss-out`, `--png`) |
 | E0940 | `error E0940: reference net '<net>' not found` |
 | E0941 | `error E0941: reference net '<net>' carries no current (no path to a sink)` |
-| E0942 | `error E0942: cannot write '<path>': <reason>` (`field`: `--view`, `--png`) |
+| E0942 | `error E0942: cannot write '<path>': <reason>` (`field`: `--view`, `--png-dir`) |
 
 KiCad 10 check: `(version n)` with `n >= 20250000`. KiCad 9.0 writes
 20241229, KiCad 10.0.8 writes 20260206.
@@ -325,7 +326,8 @@ vias, board outline. Same input gives byte-identical HTML.
 - Scripted checks (tests): `<file>#test=click:<layer>:<x>:<y>;...` writes the
   answers as JSON into `<pre id="test-out">`.
 
-`--png <dir>`: `<dir>/<layer>.png` per copper layer (directory created):
+`--png-dir <dir>`: `<dir>/<layer>.png` per copper layer (directory created;
+Henry 2026-12-09: `--png <file>` is a file in every tool):
 colours as the view, 1 to 8 pixels per cell (long side about 1600 px),
 black arrows every 16 px, length by the square root of |J| / largest |J|.
 

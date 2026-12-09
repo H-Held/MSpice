@@ -1,10 +1,10 @@
 # 055 - Run report as JSON and JUnit XML
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (two formats, versioned schema, file errors)
 - Task: INT-09 (part: machine readable verdicts)
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/055-run-report
 - Merge into: dev

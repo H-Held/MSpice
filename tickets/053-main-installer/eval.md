@@ -1,0 +1,32 @@
+# 053 - Main installer - Eval
+
+## Setup
+
+Fresh Windows x64 VM and fresh Linux x64 VM, no network, no older MSpice.
+Installer files copied onto the VM.
+
+## Checks
+
+| # | Req | Kind | Step | Pass when |
+|---|---|---|---|---|
+| C1 | R1 | positive | Windows: run the installer, check emu and eda | `mspice`, Studio, emu and the eda installer step finish; Studio starts |
+| C2 | R1 | positive | Linux: `install.sh --yes --with emu` | `mspice`, Studio and emu installed; `mspice --version` works |
+| C3 | R1 | negative | install with emu unchecked | no emu file on disk; Studio says "emu is not installed" where it needs emu |
+| C4 | R2 | negative | change one byte of a part file, install | stop, file named, nothing installed |
+| C5 | R3 | positive | open `licenses/` and the source archive | licence text for every shipped part; GPL source complete; written offer present |
+| C6 | R3 | negative | search installer and source archive for `mspice-rtl` | not found |
+| C7 | R4 | negative | run the release job while the "Joint installer" row is open | job fails with `release blocked: OPEN_QUESTIONS "Joint installer" is not settled` |
+| C8 | R5 | negative | installer with an emu whose protocol version MSpice does not support | plain-words message names both versions; install rolled back |
+| C9 | R6 | positive | uninstall after C1 with a user project in the documents folder | every installed file gone; the project still there |
+| C10 | R7 | positive | C1 and C2 with network disabled | both pass |
+| C11 | R8 | positive | unattended install on both VMs | same files as C1 and C2 |
+| C12 | R9 | positive | install as a user without admin rights | install and start work |
+
+## Required tests
+
+- all, including `speed_medium`.
+
+## Done when
+
+- All checks pass on both VMs; Windows and Linux CI green.
+- Not published while the "Joint installer" question is open (R4).

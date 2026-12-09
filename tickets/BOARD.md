@@ -46,6 +46,7 @@ counts.
 | 050 | [Reject non-finite NMOS, diode and LED parameters](050-finite-device-parameters/rd.md) | ready | easy | - | dev | none |
 | 051 | [Probed behavioural current source without function keeps current columns aligned](051-probed-bi-without-function/rd.md) | ready | easy | - | dev | none |
 | 052 | [Sparse LU refactor rejects a NaN below the pivot](052-sparse-refactor-nan-pivot-column/rd.md) | ready | medium | - | dev | none |
+| 053 | [Main installer: MSpice and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020, legal question "Joint installer" |
 
 ## Can start now
 
@@ -85,6 +86,9 @@ counts.
 - 034: needs 033. 037: needs 036. 038: needs 011.
   039: needs 037 and 038. 042: needs 021.
 - 040: draft (late, Henry 2026-12-08). Open points in its `rd.md`.
+- 053: main installer (Henry, 2026-12-09); needs emu#018 (prebuilt emulator
+  package) and 020; no release before the "Joint installer" question in
+  `docs/OPEN_QUESTIONS.md` is settled.
 - 046, 049: need 036. 047: needs 046 and 049.
 - 030: needs 029. 031: needs 029, 030, 018 and 019. 031 may end deferred by its
   own hit-rate measurement (R1).

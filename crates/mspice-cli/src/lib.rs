@@ -5,7 +5,8 @@
 //! Commands: `run [-o file] [--fixed-step] <netlist>`, `layout <tool> <board>`, `trace stats`,
 //! `trace compare`, `--version`, `--help`; global option `--trace <dir>` (or env
 //! `MSPICE_TRACE`). Exit codes:
-//! [`EXIT_OK`] (0), [`EXIT_INPUT`] (1: netlist or simulation error), [`EXIT_USAGE`] (2).
+//! [`EXIT_OK`] (0), [`EXIT_INPUT`] (1: netlist or simulation error), [`EXIT_USAGE`] (2),
+//! [`EXIT_CHECK`] (3: a `.check` failed).
 //!
 //! ```
 //! let mut out = Vec::new();
@@ -17,6 +18,7 @@
 
 mod csv;
 mod layout_cmd;
+mod measure_cmd;
 mod trace_cmd;
 
 use std::fs::File;
@@ -33,6 +35,8 @@ pub const EXIT_OK: i32 = 0;
 pub const EXIT_INPUT: i32 = 1;
 /// Invalid command line.
 pub const EXIT_USAGE: i32 = 2;
+/// At least one `.check` failed (MSpice#054).
+pub const EXIT_CHECK: i32 = 3;
 
 const USAGE_TEXT: &str = "Usage:
   mspice [--trace <dir>] <command>
@@ -53,6 +57,9 @@ Global options:
 Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
+  Measurements in the netlist (docs/api/measurements.md): .meas tran <name> ...
+  (max, min, avg, rms, pp, integ, find, trig/targ, duty) and .check <name>
+  [min=<v>] [max=<v>]; table on standard error, exit code 3 when a .check fails.
 
 Options of layout (docs/api/layout.md):
   --config <file>       config file (default: mspice-layout.toml next to the board)
@@ -67,7 +74,8 @@ Options of layout (docs/api/layout.md):
   --view <file>         field: interactive HTML viewer of the current flow
   --ref-net <net>       field: net whose lowest voltage shows as 0 mV
 
-Exit codes: 0 success, 1 netlist or simulation error, 2 invalid command line.
+Exit codes: 0 success, 1 netlist or simulation error, 2 invalid command line,
+3 at least one .check failed.
 layout: 0 run ok (findings are not errors), 1 input or config error, 2 invalid
 command line or --compare without baseline.
 ";
@@ -208,18 +216,16 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     if output.is_empty() {
         // Like the C++ tool, a failing standard output is not checked.
         let _ = write_csv(&result, simulation.start, out);
-        return EXIT_OK;
-    }
-    let written = File::create(&output).and_then(|f| {
-        let mut w = BufWriter::new(f);
-        write_csv(&result, simulation.start, &mut w)?;
-        w.flush()
-    });
-    match written {
-        Ok(()) => EXIT_OK,
-        Err(_) => {
+    } else {
+        let written = File::create(&output).and_then(|f| {
+            let mut w = BufWriter::new(f);
+            write_csv(&result, simulation.start, &mut w)?;
+            w.flush()
+        });
+        if written.is_err() {
             let _ = writeln!(err, "mspice: error: cannot write '{output}'");
-            EXIT_INPUT
+            return EXIT_INPUT;
         }
     }
+    measure_cmd::report(&simulation.measures, &result, err)
 }

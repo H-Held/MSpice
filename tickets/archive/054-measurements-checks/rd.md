@@ -1,6 +1,6 @@
 # 054 - Measurements with limits, PASS/FAIL for CI
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (expression on result curves, trigger/target logic, exact exit codes)
 - Task: INT-09 (part: test verdicts)
 - Requested by: Henry

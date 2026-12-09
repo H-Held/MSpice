@@ -6,7 +6,7 @@ tool `mspice` and the part library validator `mspice-libcheck`.
 | Crate | Content |
 |---|---|
 | [mspice-core](mspice-core/) | Circuit, MNA assembly, linear solvers, devices, transient engine |
-| [mspice-spice](mspice-spice/) | SPICE lexer, netlist reader and flattener, expressions, import onto `mspice-core` |
+| [mspice-spice](mspice-spice/) | SPICE lexer, netlist reader and flattener, expressions, import onto `mspice-core`, measurements (`.meas`, `.check`) |
 | [mspice-cli](mspice-cli/) | Binary `mspice` |
 | [mspice-layout](mspice-layout/) | Layout analysis of saved KiCad 10 boards: `info`, DC current in the copper `dc`, current flow viewer `field` (see [docs/api/layout.md](../docs/api/layout.md)) |
 | [mspice-trace](mspice-trace/) | Trace log of tool calls (see [docs/api/trace.md](../docs/api/trace.md)) |
@@ -82,6 +82,9 @@ mspice --help                    print the help
 Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
+  Measurements in the netlist (docs/api/measurements.md): .meas tran <name> ...
+  (max, min, avg, rms, pp, integ, find, trig/targ, duty) and .check <name>
+  [min=<v>] [max=<v>]; table on standard error, exit code 3 when a .check fails.
 ```
 
 `mspice layout info board.kicad_pcb` reads a saved KiCad 10 board; options, config file,
@@ -123,7 +126,8 @@ time,v(in),v(out),i(v1)
   `value=`/`cur=` expression), subcircuits (`X`, `.subckt`, `params:`).
 - Directives: `.tran tstep tstop [tstart [tmax]] [uic]`, `.options reltol= abstol=
   method=trap|gear|euler`, `.ic v(node)=value`, `.param`, `.model`, `.include`, `.lib`,
-  `.end`.
+  `.end`; measurements `.meas tran` and limits `.check`
+  ([docs/api/measurements.md](../docs/api/measurements.md)).
 - Without `uic` a DC operating point is computed first; with `uic` the transient starts
   from 0 V or from the `.ic` values.
 - `.ic` on a node that no element uses is an error. Nodes without any DC path to ground
@@ -133,7 +137,7 @@ time,v(in),v(out),i(v1)
 Anything else (for example `K`, `J`, `T`, `.ac`, `.dc`, `i(...)` inside expressions, model
 parameters the engine does not implement) is reported as an error with file, line and
 element name; nothing is ignored silently. Exit codes: `0` success, `1` netlist or
-simulation error, `2` invalid command line.
+simulation error, `2` invalid command line, `3` a `.check` failed.
 
 Example error:
 

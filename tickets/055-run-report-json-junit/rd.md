@@ -1,6 +1,6 @@
 # 055 - Run report as JSON and JUnit XML
 
-- Status: blocked
+- Status: ready
 - Difficulty: medium (two formats, versioned schema, file errors)
 - Task: INT-09 (part: machine readable verdicts)
 - Requested by: Henry
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/055-run-report
 - Merge into: dev
-- Needs: 054 (measurement and check results on `dev`)
+- Needs: 054 (done)
 - Related: 056 (CI action reads JUnit), 071 (HTML report), studio#014
 - Decision: none
 - Version impact: Y

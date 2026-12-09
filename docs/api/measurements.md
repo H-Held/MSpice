@@ -1,0 +1,107 @@
+# Measurements and checks (`.meas`, `.check`)
+
+Measure values on the transient result and put limits on them, so that a CI
+job fails when the circuit misses its spec. Ticket: MSpice#054. Report files
+(JSON, JUnit) come with MSpice#055.
+
+```spice
+* RC low-pass, tau 1 ms, 5 V step at 1 ms
+V1 in 0 pulse(0 5 1m 1n 1n 1 2)
+R1 in out 1k
+C1 out 0 1u
+.tran 10u 20m
+.meas tran vmax max v(out)
+.meas tran rise trig v(out) val=0.5 rise=1 targ v(out) val=4.5 rise=1
+.check vmax min=4.9 max=5.1
+.check rise max=2.5m
+.end
+```
+
+```text
+$ mspice run rc.cir -o rc.csv
+name | value     | unit | min | max    | result
+vmax | 5         | V    | 4.9 | 5.1    | PASS
+rise | 0.0021972 | s    | -   | 0.0025 | PASS
+```
+
+## `.meas tran`
+
+Subset of the LTspice syntax. Names and keywords are not case sensitive.
+`.measure` is the same as `.meas`. Only `tran` (`.meas ac`, `.meas dc` come
+with MSpice#065 and MSpice#064).
+
+| Form | Value | Unit |
+|---|---|---|
+| `.meas tran <name> max <signal> [from=<t>] [to=<t>]` | largest value in the window | V or A |
+| `.meas tran <name> min <signal> [from] [to]` | smallest value | V or A |
+| `.meas tran <name> avg <signal> [from] [to]` | integral / window length | V or A |
+| `.meas tran <name> rms <signal> [from] [to]` | root of the mean square | V or A |
+| `.meas tran <name> pp <signal> [from] [to]` | `max` − `min` | V or A |
+| `.meas tran <name> integ <signal> [from] [to]` | integral over the window | V*s or A*s |
+| `.meas tran <name> find <signal> at=<t>` | value at time `t` | V or A |
+| `.meas tran <name> trig <signal> val=<v> rise\|fall\|cross=<n> targ <signal> val=<v> rise\|fall\|cross=<n>` | target time − trigger time (rise time, delay, period) | s |
+| `.meas tran <name> duty <signal> val=<v> [from] [to]` | time above `val` in % between the first and the last rise through `val` (whole periods) | % |
+
+Function names for search: `max`, `min`, `avg`, `rms`, `pp`, `integ`, `find`,
+`trig`, `duty`.
+
+- Signals: `v(<net>)`, `v(<a>,<b>)` (= `v(a) − v(b)`), `i(<element>)`.
+  Currents: the currents of the CSV (voltage sources, inductors, B sources,
+  LEDs) and resistors (`(v(a) − v(b)) / R`). Other currents (e.g. of a
+  capacitor) are E1000.
+- Window: default the whole `.tran` range (`tstart` to `tstop`); `from` and
+  `to` must lie inside it, `from` < `to`. `trig`/`targ` always look at the
+  whole range.
+- Between samples the curve is a straight line (as in a plot of the CSV):
+  window ends, `find` and crossing times are interpolated; integrals are exact
+  for straight segments.
+- `rise=<n>`: the n-th crossing of `val` upward, `fall` downward, `cross`
+  either way; `n` from 1.
+- Values use the SI suffixes of other netlist values (`2m`, `4.5`, `1meg`).
+
+## `.check`
+
+`.check <name> [min=<v>] [max=<v>]`: limits on the measurement `<name>`. At
+least one of both; bounds included. One `.check` per measurement.
+
+## Output
+
+After the run, on standard error (the CSV on standard output or `-o` is
+unchanged):
+
+1. `warning: .meas <name>: <reason>` for each undefined measurement without
+   `.check`. Reasons: `trig not reached`, `targ not reached`,
+   `period not reached (fewer than 2 rises)`, `value not finite`.
+2. Table `name | value | unit | min | max | result`, one row per `.meas` in
+   netlist order. Values with 6 significant digits, `undefined` when not
+   reached. `result`: `PASS`, `FAIL` (outside the limits, or undefined), `-`
+   (no `.check`).
+3. If a check failed, last line `error E1001: <n> of <m> checks failed`.
+
+No `.meas`: no table. Netlist or simulation error: no table.
+
+## Exit codes of `mspice run`
+
+| Code | Meaning |
+|---|---|
+| 0 | run ok, all checks pass (or no check) |
+| 1 | netlist error (also E1000, E1002 to E1004) or failed simulation |
+| 2 | invalid command line |
+| 3 | run ok, at least one `.check` failed (E1001) |
+
+## Errors
+
+Netlist errors stop before the simulation; format
+`<file>:<line>: error Exxxx: <text>`.
+
+| Code | Text |
+|---|---|
+| E1000 | `.meas <name>: unknown signal '<signal>'` |
+| E1001 | `error E1001: <n> of <m> checks failed` (last line, exit 3) |
+| E1002 | `.meas <name>: <reason> (line <n>)` or `.check <name>: <reason> (line <n>)`; reasons e.g. `empty window`, `unknown function '<f>'`, `needs min=<v> or max=<v>`, `min above max`, `checked twice (lines <a>, <b>)` |
+| E1003 | `.meas '<name>' defined twice (lines <a>, <b>)` |
+| E1004 | `.check '<name>': no such .meas` |
+
+E1005 to E1009 are free for later measurement errors.
+
+See also: [CLI usage](../../README.md), [changelog](../../CHANGELOG.md).

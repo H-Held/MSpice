@@ -1,0 +1,11 @@
+* MSpice#054: RC step with measurements and checks
+V1 in 0 pulse(0 5 1m 1n 1n 1 2)
+R1 in out 1k
+C1 out 0 1u
+.tran 10u 20m
+.meas tran vmax max v(out)
+.meas tran v2m find v(out) at=2m
+.meas tran rise trig v(out) val=0.5 rise=1 targ v(out) val=4.5 rise=1
+.meas tran iavg avg i(R1)
+.check vmax min=4.9 max=5.1
+.end

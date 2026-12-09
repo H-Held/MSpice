@@ -25,7 +25,8 @@ import::Simulation (Circuit + Settings)
    |  Circuit::run()                 MNA assembly, Newton, time-step control
    v
 SimResult                            samples of node voltages and probed currents
-   |  mspice-cli                     CSV on standard output or in a file
+   |  mspice-cli                     CSV on standard output or in a file;
+   |                                 .meas table on standard error, exit 3 on a failed .check
 ```
 
 `netlist` and `import` are modules of `mspice-spice`; `Circuit`, `Settings` and `SimResult`
@@ -49,7 +50,8 @@ API and skip the netlist layer; most tests do this.
 | mspice-core | `firmware` | Digital pin events with jitter and Schmitt-trigger inputs; a building block for later co-simulation, not an emulator. |
 | mspice-spice | `lexer`, `netlist` | Netlist reading and flattening with ngspice naming. |
 | mspice-spice | `expr` | Expression parser, constant folding, compilation to a flat tape, evaluation on `f64`, double-double and `Dual<N>`. |
-| mspice-spice | `import` | Mapping of a flattened netlist onto `Circuit` and `Settings`. |
+| mspice-spice | `import` | Mapping of a flattened netlist onto `Circuit` and `Settings`; `.meas`/`.check` parsing. |
+| mspice-spice | `measure` | Evaluation of `.meas tran` on a `SimResult`, `.check` verdicts (MSpice#054). |
 | mspice-cli | | The `mspice` command line tool, callable in-process for tests. |
 | mspice-layout | | Layout analysis of saved KiCad 10 boards: own s-expression reader, board model, config, stable JSON, baseline compare; tool `dc` (module `dc`: copper grid, conjugate gradients, PNG writer); tool `field` (module `field`: hotspots, PNG per layer, HTML viewer with inline JavaScript); see [api/layout.md](api/layout.md). |
 | mspice-trace | | Trace log of tool calls (JSON lines), `stats` and `compare`; see [api/trace.md](api/trace.md). |

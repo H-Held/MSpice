@@ -27,12 +27,15 @@ impl Diagnostic {
         }
     }
 
-    /// `file:line: error: message`, or `error: message` without a location.
+    /// `file:line: error: message`, or `error: message` without a location. A message that
+    /// starts with an error code (`E1000: ...`, MSpice#054) gives `error E1000: ...`.
     ///
     /// ```
     /// use mspice_spice::import::Diagnostic;
     /// let d = Diagnostic { file: "a.cir".into(), line: 3, message: "bad".into() };
     /// assert_eq!(d.format(), "a.cir:3: error: bad");
+    /// let d = Diagnostic { file: "a.cir".into(), line: 3, message: "E1002: .meas m: bad".into() };
+    /// assert_eq!(d.format(), "a.cir:3: error E1002: .meas m: bad");
     /// ```
     #[must_use]
     pub fn format(&self) -> String {
@@ -51,7 +54,10 @@ impl Diagnostic {
             s.push_str(": ");
         }
         s.push_str(severity);
-        s.push_str(": ");
+        let m = self.message.as_bytes();
+        let coded =
+            m.len() > 6 && m[0] == b'E' && m[1..5].iter().all(u8::is_ascii_digit) && m[5] == b':';
+        s.push_str(if coded { " " } else { ": " });
         s.push_str(&self.message);
         s
     }

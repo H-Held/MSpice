@@ -44,6 +44,11 @@ impl fmt::Write for Scratch {
 /// Append C `printf("%.10g", v)` to `out`: exponent form when the decimal exponent is below
 /// -4 or at least 10, trailing zeros removed, `inf`, `-inf`, `nan` and signed zero as in C.
 pub fn push_g10(out: &mut String, v: f64) {
+    push_g(out, v, PRECISION);
+}
+
+/// C `printf("%.*g", precision, v)`; see [`push_g10`].
+pub(crate) fn push_g(out: &mut String, v: f64, precision: i32) {
     if v.is_nan() {
         out.push_str(if v.is_sign_negative() { "-nan" } else { "nan" });
         return;
@@ -56,17 +61,17 @@ pub fn push_g10(out: &mut String, v: f64) {
         out.push_str(if v.is_sign_negative() { "-0" } else { "0" });
         return;
     }
-    // The exponent after rounding to PRECISION digits decides the notation.
+    // The exponent after rounding to precision digits decides the notation.
     let mut sci = Scratch::new();
     // Writing to a fixed buffer cannot fail; the buffer is large enough for any f64.
-    let _ = write!(sci, "{:.*e}", (PRECISION - 1) as usize, v);
+    let _ = write!(sci, "{:.*e}", (precision - 1) as usize, v);
     let text = sci.as_str();
     let Some((mantissa, exp)) = text.split_once('e') else {
         out.push_str(text);
         return;
     };
     let x: i32 = exp.parse().unwrap_or(0);
-    if !(-4..PRECISION).contains(&x) {
+    if !(-4..precision).contains(&x) {
         out.push_str(strip_zeros(mantissa));
         out.push('e');
         out.push(if x < 0 { '-' } else { '+' });
@@ -77,7 +82,7 @@ pub fn push_g10(out: &mut String, v: f64) {
         let _ = write!(out, "{digits}");
         return;
     }
-    let decimals = (PRECISION - 1 - x) as usize;
+    let decimals = (precision - 1 - x) as usize;
     let mut fixed = Scratch::new();
     let _ = write!(fixed, "{v:.decimals$}");
     out.push_str(strip_zeros(fixed.as_str()));

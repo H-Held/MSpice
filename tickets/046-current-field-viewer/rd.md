@@ -1,10 +1,10 @@
 # 046 - Current flow on the board as vector field, interactive viewer
 
-- Status: blocked
+- Status: in-progress
 - Difficulty: hard (field post-processing, streamlines, self-contained interactive HTML, AI summary)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/046-current-field-viewer
 - Merge into: dev

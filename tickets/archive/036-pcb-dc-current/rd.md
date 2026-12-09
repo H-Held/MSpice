@@ -60,3 +60,10 @@ near the screw get more. Base for heat (MSpice#037) and the fuse cascade test
 - 2026-12-08: Henry: test with screw input and several fuses needs real current distribution in copper.
 - 2026-12-08: error range E0900 to E0999 for PCB physics (036 to 040).
 - (assumed) 2D per layer is enough; copper thickness ≪ width.
+- 2026-12-09: Henry confirmed: JSON in mV and mW (keys `voltage_mv`,
+  `voltage_drop_mv`, `loss_mw`, `copper_loss_mw`) instead of V and W in R3,
+  because the layout JSON writes 4 decimals; the API `dc::Solution` keeps V
+  and W. Deviation from R3 accepted.
+- 2026-12-09: Henry confirmed: E0900 also without `[[dc_sink]]`, E0903
+  without `[[dc_source]]`; new codes E0903 (setup) and E0904 (write); own CG
+  solver instead of the sparse LU of `mspice-core`.

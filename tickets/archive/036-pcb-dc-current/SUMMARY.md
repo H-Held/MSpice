@@ -13,6 +13,9 @@
 
 ## Decisions and assumptions
 
+- 2026-12-09: Henry confirmed the points below (mV/mW instead of V/W in
+  R3, E0900 without sink, E0903/E0904, own CG); see `rd.md`.
+
 - 2026-12-09: JSON in mV, mW, A, A/mm² (keys `voltage_mv`, `loss_mw`,
   `copper_loss_mw`), not V and W as in R3: the JSON of 032 writes every
   number with 4 decimals, so 4.794 mV would be `0.0048` V. The API

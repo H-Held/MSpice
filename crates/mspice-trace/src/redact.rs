@@ -51,8 +51,7 @@ pub fn is_secret_key(key: &str) -> bool {
 fn is_secret_text(text: &str) -> bool {
     let t = text.trim_start();
     let lower: String = t.chars().take(12).collect::<String>().to_ascii_lowercase();
-    SECRET_PREFIXES.iter().any(|p| lower.starts_with(p))
-        || lower.starts_with("authorization")
+    SECRET_PREFIXES.iter().any(|p| lower.starts_with(p)) || lower.starts_with("authorization")
 }
 
 /// Redacts secrets and shortens home paths to `~/...`.
@@ -166,7 +165,10 @@ mod tests {
     fn home_paths_become_tilde() {
         let r = Redactor::new(Some("/home/al/"));
         assert_eq!(r.text("/home/al/x"), "~/x");
-        assert_eq!(r.text("cannot read '/home/al/a.cir'"), "cannot read '~/a.cir'");
+        assert_eq!(
+            r.text("cannot read '/home/al/a.cir'"),
+            "cannot read '~/a.cir'"
+        );
         assert_eq!(r.text("/home/al"), "~");
         let w = Redactor::new(Some("C:\\Users\\al"));
         assert_eq!(w.text("C:\\Users\\al\\p\\b.kicad_pcb"), "~/p\\b.kicad_pcb");

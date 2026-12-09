@@ -1,18 +1,18 @@
 # Third-party components
 
-MSpice is written in Rust. The engine crates (`mspice-core`, `mspice-spice`,
-`mspice-cli`) have no third-party dependencies. The library crates use the
-crates below; `cargo deny check` enforces the licence allowlist in
+MSpice is written in Rust. The engine crates (`mspice-core`, `mspice-spice`)
+have no third-party dependencies. The command line tool, the trace log and
+the library crates use the crates below; `cargo deny check` enforces the licence allowlist in
 [deny.toml](deny.toml).
 
-## Rust crates (mspice-libformat, mspice-libcheck)
+## Rust crates (mspice-cli, mspice-trace, mspice-libformat, mspice-libcheck)
 
 Direct dependencies:
 
 | Crate | Version | Licence | How it is used |
 |---|---|---|---|
 | toml_edit | 0.22.27 | MIT OR Apache-2.0 | Parses TOML for the library validator (`mspice-libformat`, default features off, `parse` only). |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 | Dev-dependency of the tests only: reads the JSON output of the tool. |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | `mspice-trace` and `mspice-cli`: writes and reads the JSON lines of the trace log (MSpice#045). `mspice-libcheck`: dev-dependency of the tests only, reads the JSON output of the tool. |
 
 Transitive dependencies of the two direct dependencies:
 

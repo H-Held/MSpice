@@ -50,7 +50,8 @@ pub struct Loaded {
 /// skipped with a warning; the rest is used.
 pub fn load(path: &Path) -> Result<Loaded, String> {
     let files = if path.is_dir() {
-        let rd = fs::read_dir(path).map_err(|e| format!("cannot read '{}': {e}", path.display()))?;
+        let rd =
+            fs::read_dir(path).map_err(|e| format!("cannot read '{}': {e}", path.display()))?;
         let mut files: Vec<PathBuf> = rd
             .filter_map(Result::ok)
             .map(|e| e.path())
@@ -74,15 +75,15 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
             }
             match parse_line(line, fi, n + 1) {
                 Some(e) => out.entries.push(e),
-                None => out
-                    .warnings
-                    .push(format!("skipped corrupt line {} in {}", n + 1, f.display())),
+                None => {
+                    out.warnings
+                        .push(format!("skipped corrupt line {} in {}", n + 1, f.display()))
+                }
             }
         }
     }
     out.files = files;
-    out.entries
-        .sort_by(|a, b| (a.t_start_ms, a.file, a.line).cmp(&(b.t_start_ms, b.file, b.line)));
+    out.entries.sort_by_key(|e| (e.t_start_ms, e.file, e.line));
     Ok(out)
 }
 
@@ -204,7 +205,11 @@ pub fn stats(loaded: &Loaded) -> Stats {
     let entries = &loaded.entries;
 
     let mut largest: Vec<Entry> = entries.clone();
-    largest.sort_by(|a, b| b.result_bytes.cmp(&a.result_bytes).then(a.t_start_ms.cmp(&b.t_start_ms)));
+    largest.sort_by(|a, b| {
+        b.result_bytes
+            .cmp(&a.result_bytes)
+            .then(a.t_start_ms.cmp(&b.t_start_ms))
+    });
     largest.truncate(TOP_N);
 
     let mut by_call: BTreeMap<(&str, &str), Vec<&Entry>> = BTreeMap::new();
@@ -322,7 +327,10 @@ impl Stats {
                 e.line
             );
         }
-        let _ = writeln!(t, "\nrepeated identical calls (same tool and args, at most 60 s apart):");
+        let _ = writeln!(
+            t,
+            "\nrepeated identical calls (same tool and args, at most 60 s apart):"
+        );
         if self.repeats.is_empty() {
             let _ = writeln!(t, "  none");
         }
@@ -337,7 +345,10 @@ impl Stats {
                 r.args
             );
         }
-        let _ = writeln!(t, "\nerror loops (same error {ERROR_LOOP_MIN} or more times in a row):");
+        let _ = writeln!(
+            t,
+            "\nerror loops (same error {ERROR_LOOP_MIN} or more times in a row):"
+        );
         if self.error_loops.is_empty() {
             let _ = writeln!(t, "  none");
         }
@@ -460,10 +471,14 @@ impl ToolChange {
 
 /// Per-tool change of total and median `result_bytes` (R6), sorted by tool name.
 pub fn compare(old: &Loaded, new: &Loaded) -> Vec<ToolChange> {
-    let old_s: BTreeMap<String, ToolStats> =
-        tool_stats(&old.entries).into_iter().map(|s| (s.tool.clone(), s)).collect();
-    let new_s: BTreeMap<String, ToolStats> =
-        tool_stats(&new.entries).into_iter().map(|s| (s.tool.clone(), s)).collect();
+    let old_s: BTreeMap<String, ToolStats> = tool_stats(&old.entries)
+        .into_iter()
+        .map(|s| (s.tool.clone(), s))
+        .collect();
+    let new_s: BTreeMap<String, ToolStats> = tool_stats(&new.entries)
+        .into_iter()
+        .map(|s| (s.tool.clone(), s))
+        .collect();
     let mut names: Vec<&String> = old_s.keys().chain(new_s.keys()).collect();
     names.sort();
     names.dedup();
@@ -562,7 +577,10 @@ mod tests {
             ("\"duration_ms\":1.5", "\"duration_ms\":-1"),
             ("\"result_bytes\":4", "\"result_bytes\":\"4\""),
             ("\"error_code\":null", "\"error_code\":5"),
-            ("\"t_start\":\"2026-12-09T09:00:00.000Z\"", "\"t_start\":\"yesterday\""),
+            (
+                "\"t_start\":\"2026-12-09T09:00:00.000Z\"",
+                "\"t_start\":\"yesterday\"",
+            ),
             (",\"tool\":\"a\"", ""),
         ] {
             assert!(parse_line(&good.replace(from, to), 0, 1).is_none(), "{to}");

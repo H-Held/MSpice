@@ -1,16 +1,18 @@
 # 045 - Progress
 
-Updated: 2026-12-09 09:40 UTC
+Updated: 2026-12-09 10:05 UTC
 
 ## State
 
-- Crate `crates/mspice-trace/` exists: `Trace`, `Guard`, redaction, rotation, `stats`, `compare`.
-- CLI: global `--trace <dir>`, env `MSPICE_TRACE`, `trace stats`, `trace compare`.
-- Smoke test by hand OK. Integration tests for C1 to C11 not yet written.
+- All requirements R1 to R8 built. Eval checks C1 to C11 have tests, all green on Linux;
+  `mspice-trace` and `mspice-cli` tests also green for `x86_64-pc-windows-gnu` under Wine (not a
+  Windows proof).
+- Docs: `docs/api/trace.md` (new), CHANGELOG (Y), THIRD_PARTY, `crates/README.md`,
+  `docs/ARCHITECTURE.md`.
 
 ## Next step
 
-- Tests C1 to C11, `docs/api/trace.md`, CHANGELOG, THIRD_PARTY, TESTING.
+- Push branch, wait for CI (windows-latest = Windows proof), then merge per WORKFLOW.md.
 
 ## Decisions and assumptions
 
@@ -44,7 +46,19 @@ Updated: 2026-12-09 09:40 UTC
 
 | Command | Result (summary line) |
 |---|---|
-| `cargo test -p mspice-trace` | unit tests ok |
+| `cargo test --workspace --release --locked --no-fail-fast` (Linux, rustc 1.97) | 716 passed, 0 failed, 4 ignored |
+| `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` (Docker `rust:1.100-slim-bookworm`, as CI) | clean |
+| `cargo clippy ... --target x86_64-pc-windows-gnu` (1.97) | clean for `mspice-trace`, `mspice-cli` (libformat: known 1.97-only finding) |
+| `cargo deny check` | advisories ok, bans ok, licenses ok, sources ok |
+| `cargo test --release --locked --target x86_64-pc-windows-gnu -p mspice-trace -p mspice-cli` (Wine) | all ok (trace_log 13: 2 tests are Unix-only) |
+
+Eval map: C1 `c1_three_calls_give_three_complete_records`; C2 `off_alloc.rs` (positive and
+counter check); C3 `c3_secrets_and_home_paths_never_reach_the_file`; C4
+`c4_store_results_keeps_the_full_answer`; C5 `c5_trace_option_records_a_run` (`run`, because
+032 is not on `dev`); C6 `c6_repeats_error_loops_and_top_10` and negative
+`c6_no_repeat_or_loop_where_there_is_none`; C7 `c7_compare_*`; C8
+`c8_fail_above_exits_1_and_names_the_tool`; C9 `doc_rule.rs`; C10 `c10_*` (trace path is a
+file: all systems; read-only dir and later write error: Unix); C11 `c11_*`.
 
 ## Test changes
 

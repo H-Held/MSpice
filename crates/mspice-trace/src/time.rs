@@ -88,10 +88,16 @@ mod tests {
     fn known_dates_format_and_parse_back() {
         // 2026-12-09T09:28:53.123Z = 1796808533123 ms (date -u -d @1796808533).
         assert_eq!(format_utc_ms(1_796_808_533_123), "2026-12-09T09:28:53.123Z");
-        assert_eq!(parse_utc_ms("2026-12-09T09:28:53.123Z"), Some(1_796_808_533_123));
+        assert_eq!(
+            parse_utc_ms("2026-12-09T09:28:53.123Z"),
+            Some(1_796_808_533_123)
+        );
         assert_eq!(format_utc_ms(0), "1970-01-01T00:00:00.000Z");
         // Leap day.
-        assert_eq!(date_of_ms(parse_utc_ms("2028-02-29T23:59:59.999Z").unwrap_or(0)), "2028-02-29");
+        assert_eq!(
+            date_of_ms(parse_utc_ms("2028-02-29T23:59:59.999Z").unwrap_or(0)),
+            "2028-02-29"
+        );
     }
 
     #[test]

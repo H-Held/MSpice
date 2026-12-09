@@ -172,7 +172,8 @@ impl Trace {
             part: 1,
             size: 0,
         };
-        open_part(dir, pid, &mut state, 0, opts.max_file_bytes).map_err(|e| fail(&state.path, e))?;
+        open_part(dir, pid, &mut state, 0, opts.max_file_bytes)
+            .map_err(|e| fail(&state.path, e))?;
         let redactor = Redactor::new(opts.home.as_deref());
         Ok(Self {
             inner: Some(Arc::new(Inner {
@@ -209,7 +210,11 @@ impl Trace {
     /// Start a call of `tool` with `args`. The returned guard writes the record when dropped.
     /// Off: no allocation, no work.
     pub fn call(&self, tool: &str, args: &Value) -> Guard {
-        let Some(inner) = self.inner.as_ref().filter(|i| !i.failed.load(Ordering::Relaxed)) else {
+        let Some(inner) = self
+            .inner
+            .as_ref()
+            .filter(|i| !i.failed.load(Ordering::Relaxed))
+        else {
             return Guard { rec: None };
         };
         let args_bytes = serde_json::to_string(args).map_or(0, |s| s.len() as u64);
@@ -262,7 +267,10 @@ fn open_part(
 ) -> std::io::Result<()> {
     loop {
         state.path = dir.join(file_name(&state.date, pid, state.part));
-        let file = OpenOptions::new().create(true).append(true).open(&state.path)?;
+        let file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&state.path)?;
         let size = file.metadata()?.len();
         if size > 0 && size + need > max {
             state.part += 1;

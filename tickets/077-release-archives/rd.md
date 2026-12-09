@@ -1,10 +1,10 @@
 # 077 - Release archives of MSpice with checksums
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (two OS, reproducible packing, checksums)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/077-release-archives
 - Merge into: dev

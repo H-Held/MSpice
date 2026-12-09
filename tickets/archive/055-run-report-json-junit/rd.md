@@ -1,6 +1,6 @@
 # 055 - Run report as JSON and JUnit XML
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (two formats, versioned schema, file errors)
 - Task: INT-09 (part: machine readable verdicts)
 - Requested by: Henry

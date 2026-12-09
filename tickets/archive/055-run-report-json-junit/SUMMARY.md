@@ -1,23 +1,12 @@
-# 055 - Progress
+# 055 - Summary
 
-Updated: 2026-12-09
-
-## State
-
-Code, tests and docs done; all tests pass locally. Next: CI, SUMMARY, merge.
-
-Done:
-
-- `crates/mspice-cli/src/report.rs` (new): formats, JSON object, JUnit
-  writer with own attribute escaping, codes.
-- `run_command`: option `--report <format> <file>` (repeatable); the run is
-  now `simulate()` returning exit code, measurement outcomes and coded
-  errors; reports written after the run. `measure_cmd::report` also returns
-  the outcomes.
-- `docs/api/report.md`, `docs/api/report.schema.json`, usage text,
-  CHANGELOG, `crates/README.md`, ARCHITECTURE, link from `measurements.md`.
-- Dev-dependency `roxmltree` 0.20.0 (MIT OR Apache-2.0, no dependencies) for
-  the well-formed XML checks; entry in `THIRD_PARTY.md`.
+- Result: done. `mspice run --report json|junit <file>` (repeatable), also
+  on failed checks and errors; schema `docs/api/report.schema.json`, docs
+  `docs/api/report.md`; codes E1010 to E1014.
+- Merged into: `dev`
+- Version impact: Y
+- Last complete progress: `PROGRESS.md` on the ticket branch (`75696ff`),
+  replaced by this summary.
 
 ## Decisions and assumptions
 
@@ -43,6 +32,10 @@ Done:
 
 ## Tests
 
+CI run 48414820746: fmt + clippy + test on ubuntu-latest and
+windows-latest, cargo deny: success.
+
+
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 864 passed, 4 ignored |
@@ -60,10 +53,8 @@ C9 on Windows: `<`, `>`, `"` are not allowed in file names, so the path has
 
 None.
 
-## Open questions
+## Open points
 
-None.
-
-## Next step
-
-Push, CI, SUMMARY, merge. Then 056.
+- Assumptions to confirm by Henry: E1012/E1013 for errors without own code;
+  E1001 also in `errors`; `result` `-` for unchecked measurements.
+- 056 and 071 can start.

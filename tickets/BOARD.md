@@ -29,7 +29,7 @@ counts.
 | 029 | [Stepwise engine: `advance_to`, snapshot, restore](029-stepwise-engine/rd.md) | ready | hard | - | dev | none |
 | 030 | [Periodic steady state by shooting](030-periodic-steady-state-shooting/rd.md) | blocked | expert | - | dev | 029 |
 | 031 | [Period cache](031-period-cache/rd.md) | blocked | expert | - | dev | 029, 030, 018, 019 |
-| 032 | [Layout analysis core: read `.kicad_pcb`, config file, baseline compare](032-layout-analysis-core/rd.md) | ready | hard | - | dev | none |
+| 032 | [Layout analysis core: read `.kicad_pcb`, config file, baseline compare](032-layout-analysis-core/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
 | 033 | [Layout tool: current loops (area, length, estimated inductance)](033-layout-loops/rd.md) | blocked | hard | - | dev | 032 |
 | 034 | [Layout tool: decoupling capacitors (distance and loop to their IC)](034-layout-decoupling/rd.md) | blocked | medium | - | dev | 033 |
 | 035 | [Layout tool: "Mikado" crossings of straight connections](035-layout-crossings/rd.md) | blocked | medium | - | dev | 032 |

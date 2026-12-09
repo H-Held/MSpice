@@ -1,10 +1,10 @@
 # 032 - Layout analysis core: read `.kicad_pcb`, config file, baseline compare
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (own reader for the KiCad 10 board format, geometry base, stable JSON for humans and AI)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/032-layout-analysis-core
 - Merge into: dev

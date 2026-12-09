@@ -1,6 +1,6 @@
 # 051 - Probed behavioural current source without function keeps current columns aligned
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (one guard, test)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket": bug found by 048)

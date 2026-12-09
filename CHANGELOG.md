@@ -29,6 +29,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
   `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)
+- A probed behavioural current source without function reports 0 A, so the
+  current columns of a transient result stay aligned (MSpice#051). (Z)
 - Golden test on Linux: strict list of the 4 known deviations with ceilings
   instead of a red CI job (TC-044-1, until MSpice#009). (Z)
 - CLI golden test expects the platform path separator (TC-001-1). (Z)

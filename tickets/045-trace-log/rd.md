@@ -1,10 +1,10 @@
 # 045 - Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (small crate, JSONL format, redaction, stats and compare commands)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/045-trace-log
 - Merge into: dev

@@ -1,22 +1,12 @@
-# 056 - Progress
+# 056 - Summary
 
-Updated: 2026-12-09
-
-## State
-
-Done locally; next: CI, SUMMARY, merge. No file under `.github/` changed.
-
-Done:
-
-- `action.yml` (composite action, inputs `version`, `netlists`,
-  `report-dir`, `binary`, output `failed`) calling `scripts/ci-action.sh`.
-- `Dockerfile` (build stage `rust:1.100.0-slim-bookworm`, `--locked`; final
-  `debian:bookworm-slim` with `mspice` and the licence files), `.dockerignore`.
-- `examples/ci/`: `pass/rc.cir`, `fail/rc_slow.cir`, `github-workflow.yml`,
-  `gitlab-ci.yml`, `selftest.sh`, README.
-- `docs/ci.md`, README section, CHANGELOG.
-- `crates/mspice-cli/tests/ci_action.rs`: link check of `docs/ci.md` (C8,
-  C10, C11), files and inputs of the action, self-test of the script (Linux).
+- Result: done. GitHub Action (`action.yml`, `scripts/ci-action.sh`),
+  `Dockerfile`, examples and self-test in `examples/ci/`, guide `docs/ci.md`.
+  No file under `.github/` changed.
+- Merged into: `dev`
+- Version impact: Y
+- Last complete progress: `PROGRESS.md` on the ticket branch (`5db638c`),
+  replaced by this summary.
 
 ## Decisions and assumptions
 
@@ -45,6 +35,10 @@ Done:
 
 ## Tests
 
+CI run 48418057207: fmt + clippy + test on ubuntu-latest and
+windows-latest, cargo deny: success.
+
+
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 868 passed, 4 ignored |
@@ -66,10 +60,9 @@ done against a `file://` copy with the same layout, as the eval allows.
 
 None.
 
-## Open questions
+## Open points
 
-None.
-
-## Next step
-
-Push, CI, SUMMARY, merge.
+- First real release (077): run the action once against it (C3 with a real
+  download).
+- Assumptions to confirm by Henry: archive layout from 077, CSV also in the
+  report directory, same netlist name twice is an error.

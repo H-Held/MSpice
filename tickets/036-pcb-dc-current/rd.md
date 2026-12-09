@@ -1,6 +1,6 @@
 # 036 - PCB copper: DC current distribution and voltage drop
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (2D field solver on copper layers, meshing from board geometry, validation)
 - Task: none
 - Requested by: Henry

@@ -29,17 +29,16 @@ counts.
 | 029 | [Stepwise engine: `advance_to`, snapshot, restore](029-stepwise-engine/rd.md) | ready | hard | - | dev | none |
 | 030 | [Periodic steady state by shooting](030-periodic-steady-state-shooting/rd.md) | blocked | expert | - | dev | 029 |
 | 031 | [Period cache](031-period-cache/rd.md) | blocked | expert | - | dev | 029, 030, 018, 019 |
-| 032 | [Layout analysis core: read `.kicad_pcb`, config file, baseline compare](032-layout-analysis-core/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
-| 033 | [Layout tool: current loops (area, length, estimated inductance)](033-layout-loops/rd.md) | blocked | hard | - | dev | 032 |
+| 033 | [Layout tool: current loops (area, length, estimated inductance)](033-layout-loops/rd.md) | ready | hard | - | dev | 032 (done) |
 | 034 | [Layout tool: decoupling capacitors (distance and loop to their IC)](034-layout-decoupling/rd.md) | blocked | medium | - | dev | 033 |
-| 035 | [Layout tool: "Mikado" crossings of straight connections](035-layout-crossings/rd.md) | blocked | medium | - | dev | 032 |
-| 036 | [PCB copper: DC current distribution and voltage drop](036-pcb-dc-current/rd.md) | blocked | expert | - | dev | 032 |
+| 035 | [Layout tool: "Mikado" crossings of straight connections](035-layout-crossings/rd.md) | ready | medium | - | dev | 032 (done) |
+| 036 | [PCB copper: DC current distribution and voltage drop](036-pcb-dc-current/rd.md) | ready | expert | - | dev | 032 (done) |
 | 037 | [PCB thermal: heat spread and electro-thermal coupling over time](037-pcb-thermal/rd.md) | blocked | expert | - | dev | 036 |
 | 038 | [Fuse parts: blade, glass, SMD; time-current curve, heat, blowing](038-fuse-parts/rd.md) | blocked | hard | - | dev | 011 |
 | 039 | [Test scenario: 200 A by screw into 10 fuses of 24 A, cascade](039-fuse-cascade-scenario/rd.md) | blocked | expert | - | dev | 037, 038 |
 | 040 | [PCB bending from screws and connector force (late, draft)](040-pcb-bending/rd.md) | draft | expert | - | dev | 032 |
 | 041 | [Timing tolerance per communication protocol (UART, I2C, SPI, CAN, LIN, USB)](041-comm-timing-tolerance/rd.md) | ready | hard | - | dev | none |
-| 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 |
+| 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 (done) |
 | 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
 | 046 | [Current flow on the board as vector field, interactive viewer](046-current-field-viewer/rd.md) | blocked | hard | - | dev | 036 |
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046, 049 |
@@ -59,8 +58,8 @@ counts.
 - 018: pattern detection. Start of 019 and the cache chain.
 - 020: version info. Needed by 021, eda#006, studio#007.
 - 029: stepwise engine. Start of 030 and 031.
-- 032: layout analysis core (CLI on the board file). Start of 033 to 036, 040, 042.
-  Board physics early (Henry, 2026-12-08): 032 -> 036 -> 046 (current field
+- 033, 035, 036: layout tools on top of 032 (merged 2026-12-09).
+  Board physics early (Henry, 2026-12-08): 036 next, then 046 (current field
   viewer) -> 037 (thermal, same viewer). 047 (HF/EMC) after 046 and 049 (PEEC).
 - 041: timing tolerance per protocol. Used later by SIL-01.
 - 044 merged 2026-12-08: Linux CI green again.
@@ -70,6 +69,8 @@ counts.
   list of 044 removed.
 - 045 merged 2026-12-09: trace log `mspice-trace`, `--trace`, `trace stats`,
   `trace compare`.
+- 032 merged 2026-12-09: layout analysis core `mspice-layout`,
+  `mspice layout info`, config, baseline compare.
 - 043: protocol draft code for emulator errors. Start of emu#010.
 
 ## Waiting (and why)
@@ -81,8 +82,8 @@ counts.
 - 025: needs 021, and INT-01 and INT-09 on `dev` (no tickets yet).
 - 026: needs 021 and eda#004. 027: needs 022 and 026. 028: needs 021 and
   eda#002.
-- 033, 035, 036: need 032. 034: needs 033. 037: needs 036. 038: needs 011.
-  039: needs 037 and 038. 042: needs 021 and 032.
+- 034: needs 033. 037: needs 036. 038: needs 011.
+  039: needs 037 and 038. 042: needs 021.
 - 040: draft (late, Henry 2026-12-08). Open points in its `rd.md`.
 - 046, 049: need 036. 047: needs 046 and 049.
 - 030: needs 029. 031: needs 029, 030, 018 and 019. 031 may end deferred by its

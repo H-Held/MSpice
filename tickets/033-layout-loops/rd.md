@@ -1,6 +1,6 @@
 # 033 - Layout tool: current loops (area, length, estimated inductance)
 
-- Status: blocked
+- Status: ready
 - Difficulty: hard (loop path on real tracks, geometry, optional link to simulation results)
 - Task: none
 - Requested by: Henry

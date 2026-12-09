@@ -1,10 +1,10 @@
 # 056 - GitHub Action and Docker image for circuit tests in CI
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (release download with checksum, composite action, Dockerfile)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/056-ci-action-docker
 - Merge into: dev

@@ -29,6 +29,8 @@
   const NET = i32(D.net), GRP = i32(D.group);
 
   const idx = (l, ix, iy) => l * PER + iy * NX + ix;
+  // Layer, column and row of cell c (inverse of idx).
+  const cellXY = (c) => [Math.floor(c / PER), (c % PER) % NX, Math.floor((c % PER) / NX)];
   const cx = (ix) => D.origin[0] + (ix + 0.5) * H;
   const cy = (iy) => D.origin[1] + (iy + 0.5) * H;
   const solved = (c) => NET[c] >= 0 && !Number.isNaN(V[c]);
@@ -88,7 +90,7 @@
     const flux = new Map();
     for (let c = 0; c < NL * PER; c++) {
       if (GRP[c] !== g) continue;
-      const l = Math.floor(c / PER), r = c % PER, ix = r % NX, iy = Math.floor(r / NX);
+      const [l, ix, iy] = cellXY(c);
       const nb = [[ix + 1, iy, 1, 0], [ix - 1, iy, -1, 0], [ix, iy + 1, 0, 1], [ix, iy - 1, 0, -1]];
       for (const [jx, jy, nx, ny] of nb) {
         if (jx < 0 || jy < 0 || jx >= NX || jy >= NY) continue;
@@ -105,8 +107,8 @@
   // or area group (its name), or null when the flow stops or leaves the copper. Through
   // via lands it goes on to the land on another layer that passes the current on.
   function trace(c0, start, sign) {
-    let l = Math.floor(c0 / PER);
-    let px = (c0 % PER) % NX + 0.5, py = Math.floor((c0 % PER) / NX) + 0.5;
+    const [l0, x0, y0] = cellXY(c0);
+    let l = l0, px = x0 + 0.5, py = y0 + 0.5;
     const pts = [[l, round(cx(px - 0.5), 4), round(cy(py - 0.5), 4)]];
     const layers = [D.layers[l]];
     const usedVias = new Set();
@@ -137,9 +139,10 @@
         if (out.length === 0) return { end: G.name, pts, layers };
         let top = out[0];
         for (const e of out) if (e[1] > top[1]) top = e;
-        l = Math.floor(top[0] / PER);
-        px = (top[0] % PER) % NX + 0.5;
-        py = Math.floor((top[0] % PER) / NX) + 0.5;
+        const [tl, tx, ty] = cellXY(top[0]);
+        l = tl;
+        px = tx + 0.5;
+        py = ty + 0.5;
         if (layers[layers.length - 1] !== D.layers[l]) layers.push(D.layers[l]);
         pts.push([l, round(cx(px - 0.5), 4), round(cy(py - 0.5), 4)]);
         if (usedVias.size > 16) return { end: null, pts, layers };
@@ -169,8 +172,9 @@
           if (f > bestF) { best = d; bestF = f; }
         }
         if (best < 0) return { end: null, pts, layers };
-        px = (best % PER) % NX + 0.5;
-        py = Math.floor((best % PER) / NX) + 0.5;
+        const [, bx, by] = cellXY(best);
+        px = bx + 0.5;
+        py = by + 0.5;
       }
       if (step % 2 === 1) pts.push([l, round(D.origin[0] + px * H, 4), round(D.origin[1] + py * H, 4)]);
     }

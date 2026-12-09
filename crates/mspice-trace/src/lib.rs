@@ -161,10 +161,7 @@ impl Trace {
     pub fn open(dir: &Path, opts: TraceOptions) -> Result<Self, String> {
         let pid = std::process::id();
         let date = time::date_of_ms(time::now_ms());
-        let fail = |p: &Path, e: std::io::Error| {
-            format!("cannot write trace {}: {e}; trace off", p.display())
-        };
-        fs::create_dir_all(dir).map_err(|e| fail(dir, e))?;
+        fs::create_dir_all(dir).map_err(|e| write_error(dir, &e))?;
         let mut state = FileState {
             file: None,
             path: PathBuf::new(),
@@ -173,7 +170,7 @@ impl Trace {
             size: 0,
         };
         open_part(dir, pid, &mut state, 0, opts.max_file_bytes)
-            .map_err(|e| fail(&state.path, e))?;
+            .map_err(|e| write_error(&state.path, &e))?;
         let redactor = Redactor::new(opts.home.as_deref());
         Ok(Self {
             inner: Some(Arc::new(Inner {
@@ -189,19 +186,24 @@ impl Trace {
         })
     }
 
-    /// Whether records are written.
-    pub fn is_on(&self) -> bool {
+    /// The trace state while records are written: on and no write error so far.
+    fn active(&self) -> Option<&Arc<Inner>> {
         self.inner
             .as_ref()
-            .is_some_and(|i| !i.failed.load(Ordering::Relaxed))
+            .filter(|i| !i.failed.load(Ordering::Relaxed))
+    }
+
+    /// Whether records are written.
+    pub fn is_on(&self) -> bool {
+        self.active().is_some()
     }
 
     /// Whether full answers are stored (`store_results`).
     pub fn stores_results(&self) -> bool {
-        self.is_on() && self.inner.as_ref().is_some_and(|i| i.opts.store_results)
+        self.active().is_some_and(|i| i.opts.store_results)
     }
 
-    /// Current trace file, if on.
+    /// Current trace file; `None` for [`Trace::off`]. Stays set after a write error.
     pub fn file(&self) -> Option<PathBuf> {
         let inner = self.inner.as_ref()?;
         Some(lock(&inner.state).path.clone())
@@ -210,11 +212,7 @@ impl Trace {
     /// Start a call of `tool` with `args`. The returned guard writes the record when dropped.
     /// Off: no allocation, no work.
     pub fn call(&self, tool: &str, args: &Value) -> Guard {
-        let Some(inner) = self
-            .inner
-            .as_ref()
-            .filter(|i| !i.failed.load(Ordering::Relaxed))
-        else {
+        let Some(inner) = self.active() else {
             return Guard { rec: None };
         };
         let args_bytes = serde_json::to_string(args).map_or(0, |s| s.len() as u64);
@@ -442,10 +440,12 @@ impl Inner {
         if let Err(e) = res {
             self.failed.store(true, Ordering::Relaxed);
             st.file = None;
-            *lock(&self.warning) = Some(format!(
-                "cannot write trace {}: {e}; trace off",
-                st.path.display()
-            ));
+            *lock(&self.warning) = Some(write_error(&st.path, &e));
         }
     }
+}
+
+/// Warning text of a failed write: `cannot write trace <path>: <reason>; trace off`.
+fn write_error(path: &Path, e: &std::io::Error) -> String {
+    format!("cannot write trace {}: {e}; trace off", path.display())
 }

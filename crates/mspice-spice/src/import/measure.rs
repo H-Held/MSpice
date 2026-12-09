@@ -127,7 +127,7 @@ impl Cursor<'_> {
         let sig = self.signal()?;
         let p = self.pairs()?;
         self.only(&p, &["val", "rise", "fall", "cross"])?;
-        let val = p.iter().find(|(k, _)| k == "val").map(|(_, v)| *v);
+        let val = get(&p, "val");
         let dirs: Vec<&(String, f64)> = p.iter().filter(|(k, _)| k != "val").collect();
         let (Some(val), [(dir, n)]) = (val, dirs.as_slice()) else {
             return self.err(format!(
@@ -146,6 +146,15 @@ impl Cursor<'_> {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let n = *n as usize;
         Ok(Edge { sig, val, dir, n })
+    }
+}
+
+/// Unit of a signal's values: `V` or `A`.
+fn unit_of(sig: &Sig) -> &'static str {
+    if sig.volts {
+        "V"
+    } else {
+        "A"
     }
 }
 
@@ -271,7 +280,6 @@ fn parse_meas(d: &Directive, start: f64, stop: f64) -> Result<Measure> {
     let Some(name) = c.next().map(str::to_owned) else {
         return c.err("name missing");
     };
-    c.name.clone_from(&name);
     let func = c.next().map(str::to_owned);
     let window = |c: &Cursor, p: &[(String, f64)]| -> Result<(f64, f64)> {
         let from = get(p, "from").unwrap_or(start);
@@ -295,7 +303,7 @@ fn parse_meas(d: &Directive, start: f64, stop: f64) -> Result<Measure> {
             let p = c.pairs()?;
             c.only(&p, &["from", "to"])?;
             let (from, to) = window(&c, &p)?;
-            let mut unit = if sig.volts { "V" } else { "A" }.to_owned();
+            let mut unit = unit_of(&sig).to_owned();
             if f == Stat::Integ {
                 unit.push_str("*s");
             }
@@ -311,7 +319,7 @@ fn parse_meas(d: &Directive, start: f64, stop: f64) -> Result<Measure> {
             if at < start || at > stop {
                 return c.err("empty window");
             }
-            let unit = if sig.volts { "V" } else { "A" }.to_owned();
+            let unit = unit_of(&sig).to_owned();
             (Spec::Find { sig, at }, unit)
         }
         Some("trig") => {

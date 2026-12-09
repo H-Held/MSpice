@@ -72,7 +72,7 @@ impl Grid {
     }
 
     /// Column and row ranges whose centres can lie in the box `[lo, hi]`.
-    fn range(&self, lo: Pt, hi: Pt) -> Option<(usize, usize, usize, usize)> {
+    pub(crate) fn range(&self, lo: Pt, hi: Pt) -> Option<(usize, usize, usize, usize)> {
         let r = |a: f64, b: f64, o: f64, n: usize| -> Option<(usize, usize)> {
             let first = ((a - o) / self.h - 0.5).ceil().max(0.0);
             let last = ((b - o) / self.h - 0.5).floor();

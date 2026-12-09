@@ -23,14 +23,22 @@ pub(crate) fn layout_command(args: &[String], out: &mut dyn Write, err: &mut dyn
             }
         };
         match a {
-            "--config" => match value(a) {
-                Ok(v) => opts.config = Some(PathBuf::from(v)),
-                Err(code) => return code,
-            },
-            "--group" => match value(a) {
-                Ok(v) => opts.group = Some(v),
-                Err(code) => return code,
-            },
+            "--config" | "--group" | "--loss-out" | "--png" | "--png-dir" | "--view"
+            | "--ref-net" => {
+                let v = match value(a) {
+                    Ok(v) => v,
+                    Err(code) => return code,
+                };
+                match a {
+                    "--config" => opts.config = Some(PathBuf::from(v)),
+                    "--group" => opts.group = Some(v),
+                    "--loss-out" => opts.loss_out = Some(PathBuf::from(v)),
+                    "--png" => opts.png = Some(PathBuf::from(v)),
+                    "--png-dir" => opts.png_dir = Some(PathBuf::from(v)),
+                    "--view" => opts.view = Some(PathBuf::from(v)),
+                    _ => opts.ref_net = Some(v),
+                }
+            }
             "--detail" => match value(a).as_deref() {
                 Ok("full") => opts.detail = Detail::Full,
                 Ok("summary") => opts.detail = Detail::Summary,
@@ -41,26 +49,6 @@ pub(crate) fn layout_command(args: &[String], out: &mut dyn Write, err: &mut dyn
                     )
                 }
                 Err(code) => return *code,
-            },
-            "--loss-out" => match value(a) {
-                Ok(v) => opts.loss_out = Some(PathBuf::from(v)),
-                Err(code) => return code,
-            },
-            "--png" => match value(a) {
-                Ok(v) => opts.png = Some(PathBuf::from(v)),
-                Err(code) => return code,
-            },
-            "--png-dir" => match value(a) {
-                Ok(v) => opts.png_dir = Some(PathBuf::from(v)),
-                Err(code) => return code,
-            },
-            "--view" => match value(a) {
-                Ok(v) => opts.view = Some(PathBuf::from(v)),
-                Err(code) => return code,
-            },
-            "--ref-net" => match value(a) {
-                Ok(v) => opts.ref_net = Some(v),
-                Err(code) => return code,
             },
             "--json" => opts.json = true,
             "--save-baseline" => opts.save_baseline = true,

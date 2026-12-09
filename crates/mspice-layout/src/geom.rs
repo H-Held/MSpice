@@ -4,7 +4,7 @@
 //! screen.
 //!
 //! Trigonometry only through `mspice-math` (MSpice#009): the JSON must be byte-identical on
-//! Windows and Linux (R5). `atan2` and `hypot` are built from `atan` and `sqrt` for the same
+//! Windows and Linux (R5). `atan2` is built from `atan`, distances from `sqrt`, for the same
 //! reason.
 
 use mspice_math::{atan, cos, sin};

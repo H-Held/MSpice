@@ -482,3 +482,23 @@ fn uniform_strip_has_uniform_density() {
     );
     assert_eq!(s.max_density.1, "F.Cu");
 }
+
+#[test]
+fn loss_file_that_cannot_be_written_is_e0904() {
+    // Cleanup 084: E0904 had no test.
+    let dir = Dir::new("dc-e0904");
+    let mut o = dc_opts(&dir, "strip.kicad_pcb", STRIP);
+    o.loss_out = Some(dir.path().join("missing").join("strip.loss"));
+    let e = mspice_layout::run(&o).expect_err("no directory");
+    assert_eq!(e.code, "E0904");
+    assert!(
+        e.to_string().starts_with("error E0904: cannot write '"),
+        "{e}"
+    );
+    let mut o = dc_opts(&dir, "strip.kicad_pcb", STRIP);
+    o.png = Some(dir.path().join("missing").join("strip.png"));
+    assert_eq!(
+        mspice_layout::run(&o).expect_err("no directory").code,
+        "E0904"
+    );
+}

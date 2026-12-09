@@ -155,7 +155,7 @@ pub fn c6_fixture() -> String {
     lines.join("\n") + "\n"
 }
 
-/// Trace with `calls` calls of `tool`, each answer `bytes` bytes.
+/// Trace with, per `(tool, bytes, calls)`, `calls` calls of `tool`, each answer `bytes` bytes.
 pub fn sized(tool_bytes: &[(&str, u64, usize)]) -> String {
     let mut out = String::new();
     let mut seq = 0;

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use crate::time;
 
-/// Identical calls closer than this count as a repeat (R5, assumed).
+/// Identical calls at most this far apart count as a repeat (R5, assumed).
 pub const REPEAT_WINDOW_MS: i64 = 60_000;
 /// Same error this often in a row is an error loop (R5).
 pub const ERROR_LOOP_MIN: usize = 3;
@@ -140,7 +140,7 @@ pub struct ToolStats {
     pub errors: u64,
 }
 
-/// Identical calls (same tool and arguments) with less than 60 s between neighbours.
+/// Identical calls (same tool and arguments) with at most 60 s between neighbours.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Repeat {
     pub tool: String,
@@ -273,9 +273,9 @@ pub fn stats(loaded: &Loaded) -> Stats {
     }
 }
 
-/// Milliseconds with up to 3 decimals, no trailing zeros.
-fn ms_text(ms: f64) -> String {
-    let s = format!("{ms:.3}");
+/// Number with up to 3 decimals, no trailing zeros (milliseconds, seconds, byte medians).
+fn decimal_text(v: f64) -> String {
+    let s = format!("{v:.3}");
     s.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
@@ -305,7 +305,7 @@ impl Stats {
                 s.total_bytes,
                 s.max_bytes,
                 s.tokens_est,
-                ms_text(s.median_ms),
+                decimal_text(s.median_ms),
                 s.errors
             );
         }
@@ -340,7 +340,7 @@ impl Stats {
                 "  {} x{} within {} s from seq {}, args {}",
                 r.tool,
                 r.count,
-                ms_text(r.span_ms as f64 / 1000.0),
+                decimal_text(r.span_ms as f64 / 1000.0),
                 r.first_seq,
                 r.args
             );
@@ -469,16 +469,18 @@ impl ToolChange {
     }
 }
 
+/// [`tool_stats`] keyed by tool name.
+fn stats_by_tool(entries: &[Entry]) -> BTreeMap<String, ToolStats> {
+    tool_stats(entries)
+        .into_iter()
+        .map(|s| (s.tool.clone(), s))
+        .collect()
+}
+
 /// Per-tool change of total and median `result_bytes` (R6), sorted by tool name.
 pub fn compare(old: &Loaded, new: &Loaded) -> Vec<ToolChange> {
-    let old_s: BTreeMap<String, ToolStats> = tool_stats(&old.entries)
-        .into_iter()
-        .map(|s| (s.tool.clone(), s))
-        .collect();
-    let new_s: BTreeMap<String, ToolStats> = tool_stats(&new.entries)
-        .into_iter()
-        .map(|s| (s.tool.clone(), s))
-        .collect();
+    let old_s = stats_by_tool(&old.entries);
+    let new_s = stats_by_tool(&new.entries);
     let mut names: Vec<&String> = old_s.keys().chain(new_s.keys()).collect();
     names.sort();
     names.dedup();
@@ -523,8 +525,8 @@ pub fn compare_text(changes: &[ToolChange]) -> String {
             c.old_total,
             c.new_total,
             tp,
-            ms_text(c.old_median),
-            ms_text(c.new_median),
+            decimal_text(c.old_median),
+            decimal_text(c.new_median),
             mp
         );
     }

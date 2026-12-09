@@ -619,3 +619,31 @@ fn field_config_errors() {
     ));
     assert_eq!(e.code, "E0702");
 }
+
+#[test]
+fn png_dir_that_cannot_be_created_is_e0942() {
+    // Cleanup 084: E0942 for `--png-dir` had no test. A file blocks the directory.
+    let dir = Dir::new("field-png-e0942");
+    let blocker = dir.write("blocked", "file");
+    let mut o = opts(&dir, "strip.kicad_pcb", STRIP);
+    o.png_dir = Some(blocker.join("png"));
+    let e = error(&o);
+    assert_eq!(e.code, "E0942");
+    assert!(
+        e.to_string().starts_with("error E0942: cannot write '"),
+        "{e}"
+    );
+}
+
+#[test]
+fn ref_net_option_wins_over_the_config() {
+    // Cleanup 084: `--ref-net` and `[field] ref_net` together; the option wins.
+    let dir = Dir::new("field-ref-both");
+    let mut o = opts(
+        &dir,
+        "strip.kicad_pcb",
+        &format!("[field]\nref_net = \"NOPE\"\n\n{STRIP}"),
+    );
+    o.ref_net = Some("S".to_owned());
+    assert_eq!(json(&o)["results"]["reference"]["from"], "net S");
+}

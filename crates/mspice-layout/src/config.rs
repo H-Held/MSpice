@@ -142,8 +142,9 @@ impl Default for DcConfig {
     }
 }
 
-/// Tools with a config section and the keys of their entries.
-const TOOL_SECTIONS: [&str; 1] = ["info"];
+/// Tools with `[[<tool>.entry]]` lists and the keys of their entries (`[dc]` and `[field]`
+/// have their own sections, parsed separately).
+const ENTRY_TOOLS: [&str; 1] = ["info"];
 const ENTRY_KEYS: [&str; 4] = ["name", "nets", "pads", "refs"];
 
 impl Config {
@@ -295,7 +296,7 @@ pub fn load(explicit: Option<&Path>, board: &Path) -> Result<Config, LayoutError
                     });
                 }
             }
-            tool if TOOL_SECTIONS.contains(&tool) => {
+            tool if ENTRY_TOOLS.contains(&tool) => {
                 let t = table(&path, &top.value, tool)?;
                 for e in &t.entries {
                     if e.key != "entry" {
@@ -334,19 +335,19 @@ pub fn load(explicit: Option<&Path>, board: &Path) -> Result<Config, LayoutError
                             })?;
                         continue;
                     }
-                    let (slot, what) = match e.key.as_str() {
-                        "grid_mm" => (&mut cfg.dc.grid_mm, "grid_mm must be a number > 0"),
-                        "plating_um" => (&mut cfg.dc.plating_um, "plating_um must be a number > 0"),
+                    let (slot, min, what) = match e.key.as_str() {
+                        "grid_mm" => (&mut cfg.dc.grid_mm, 0.0, "grid_mm must be a number > 0"),
+                        "plating_um" => (
+                            &mut cfg.dc.plating_um,
+                            0.0,
+                            "plating_um must be a number > 0",
+                        ),
                         "temperature_c" => (
                             &mut cfg.dc.temperature_c,
+                            -234.0,
                             "temperature_c must be a number > -234",
                         ),
                         other => return Err(unknown_key(&path, other, line)),
-                    };
-                    let min = if e.key == "temperature_c" {
-                        -234.0
-                    } else {
-                        0.0
                     };
                     *slot = e
                         .value

@@ -319,12 +319,7 @@ pub fn results(s: &Solution, f: &Field) -> ToolOutput {
         .iter()
         .filter(|g| g.via.is_none() && g.cells > 0 && g.current_a.abs() > 1e-9)
         .collect();
-    pads.sort_by(|a, b| {
-        b.current_a
-            .abs()
-            .total_cmp(&a.current_a.abs())
-            .then(crate::info::natural_cmp(&a.name, &b.name))
-    });
+    pads.sort_by(|a, b| dc::by_abs_current(a.current_a, &a.name, b.current_a, &b.name));
     let results = J::obj([
         (
             "reference",
@@ -443,8 +438,7 @@ pub fn size_warning(bytes: usize) -> Option<String> {
 }
 
 fn write_file(path: &Path, bytes: &[u8]) -> Result<(), LayoutError> {
-    std::fs::write(path, bytes)
-        .map_err(|e| field_error("E0942", format!("cannot write '{}': {e}", path.display())))
+    dc::write_coded(path, bytes, "E0942")
 }
 
 /// Blue (low), white, red (high) for 0 to 1.

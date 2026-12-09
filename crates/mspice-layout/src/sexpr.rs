@@ -85,7 +85,6 @@ pub fn parse(text: &str) -> Result<Sx, String> {
     let mut done: Option<Sx> = None;
     let mut line = 1usize;
     let mut chars = text.char_indices().peekable();
-    let bytes = text.as_bytes();
     while let Some((pos, c)) = chars.next() {
         match c {
             '\n' => line += 1,
@@ -147,7 +146,7 @@ pub fn parse(text: &str) -> Result<Sx, String> {
                     end = p + d.len_utf8();
                     chars.next();
                 }
-                let atom = String::from_utf8_lossy(&bytes[pos..end]).into_owned();
+                let atom = text[pos..end].to_owned();
                 push_leaf(&mut stack, Sx::Atom(atom), line)?;
             }
         }

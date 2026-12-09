@@ -1,15 +1,12 @@
-# 084 - Progress
+# 084 - Summary
 
-Updated: 2026-12-09
-
-## State
-
-Review, refactor and test cleanup done; all tests pass locally. Next: CI,
-SUMMARY, merge. Base commit: `06bc718` (`dev` at lock time).
-
-Review: three independent read-only reviews (trace; layout core; dc, field,
-measurements), every finding checked against the code before it was listed;
-bugs D1 and L1 also checked by hand.
+- Result: done. Review of 045, 032, 036, 046, 054: 52 findings, 15
+  refactors without behaviour change, 11 new tests; 9 bugs in new tickets
+  087 to 091.
+- Merged into: `dev`
+- Version impact: none
+- Base commit: `06bc718`. Last complete progress: `PROGRESS.md` on the
+  ticket branch (`97fefbb`), replaced by this summary.
 
 ## Findings
 
@@ -70,6 +67,10 @@ No duplicate tests found.
 
 ## Tests
 
+CI run 48411539745: fmt + clippy + test on ubuntu-latest and
+windows-latest, cargo deny: success.
+
+
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 850 passed, 4 ignored (base: 839; 11 new tests) |
@@ -88,6 +89,7 @@ None (no test merged or removed).
 
 None: no other ticket was locked.
 
-## Next step
+## For the next cleanup
 
-Push, CI, SUMMARY, merge. Then 055.
+- Kept items T8, T14, L11, L14, D12, D17 (warnings, voltage source), D20
+  (`value not finite`), T15 (oversize record, day rotation).

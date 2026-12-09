@@ -16,3 +16,4 @@
 | 036 | PCB copper: DC current distribution and voltage drop | done | 2026-12-09 | dev | [SUMMARY](036-pcb-dc-current/SUMMARY.md) |
 | 046 | Current flow on the board as vector field, interactive viewer | done | 2026-12-09 | dev | [SUMMARY](046-current-field-viewer/SUMMARY.md) |
 | 054 | Measurements with limits, PASS/FAIL for CI | done | 2026-12-09 | dev | [SUMMARY](054-measurements-checks/SUMMARY.md) |
+| 084 | Cleanup after 045, 032, 036, 046, 054 | done | 2026-12-09 | dev | [SUMMARY](084-cleanup/SUMMARY.md) |

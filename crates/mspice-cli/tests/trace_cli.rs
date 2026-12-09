@@ -400,3 +400,35 @@ fn help_lists_the_trace_commands() {
         assert!(r.out.contains(s), "help misses {s}");
     }
 }
+
+#[test]
+fn fail_above_counts_growth_from_zero_as_infinite() {
+    // Cleanup 084: growth from 0 bytes had only a unit test of the text.
+    let d = Dir::new("inf");
+    let (old, new) = (d.path().join("old.jsonl"), d.path().join("new.jsonl"));
+    write_trace(&old, &[("A", 0), ("B", 100)]);
+    write_trace(&new, &[("A", 100), ("B", 100)]);
+    let (o, n) = (old.to_string_lossy(), new.to_string_lossy());
+    let r = cli(&["trace", "compare", &o, &n, "--fail-above", "1000000"]);
+    assert_eq!(r.code, 1, "{}", r.err);
+    assert!(
+        r.err
+            .lines()
+            .all(|l| l.starts_with("mspice: error: tool A grew +inf %")),
+        "{}",
+        r.err
+    );
+    assert!(!r.err.is_empty());
+}
+
+#[test]
+fn trace_equals_form_records_a_run() {
+    // Cleanup 084: `--trace=<dir>` had only the empty-value error test.
+    let d = Dir::new("eq");
+    let netlist = fixture(CLI_FIXTURES, "rc_ok.cir");
+    let r = cli(&[&format!("--trace={}", d.s()), "run", &netlist]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    let recs = records(d.path());
+    assert_eq!(recs.len(), 1);
+    assert_eq!(recs[0]["tool"], "run");
+}

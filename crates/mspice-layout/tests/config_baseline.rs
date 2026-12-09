@@ -396,3 +396,26 @@ fn broken_baseline_is_an_input_error() {
         "{e}"
     );
 }
+
+#[test]
+fn baseline_that_cannot_be_written_is_e0708() {
+    // Cleanup 084: E0708 had no test. `.mspice-layout` is a file, so its directory cannot
+    // be created.
+    let d = Dir::new("e0708");
+    let board = d.copy("two_layer_small.kicad_pcb");
+    d.write(".mspice-layout", "not a directory");
+    let mut o = info(&board);
+    o.save_baseline = true;
+    let e = error(&o);
+    assert_eq!(e.code, "E0708");
+    assert_eq!(e.exit, 1);
+    assert!(
+        e.to_string()
+            .starts_with("error E0708: cannot write baseline '"),
+        "{e}"
+    );
+    // Positive pair: without the blocking file the baseline is written.
+    fs::remove_file(d.path().join(".mspice-layout")).expect("remove");
+    run(&o).expect("save");
+    assert!(baseline_path(&board, "info", None).exists());
+}

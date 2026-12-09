@@ -206,3 +206,19 @@ fn a_directory_loads_all_jsonl_files_in_time_order() {
     let tools: Vec<&str> = loaded.entries.iter().map(|e| e.tool.as_str()).collect();
     assert_eq!(tools, vec!["x", "y"]);
 }
+
+#[test]
+fn calls_exactly_60_s_apart_still_repeat() {
+    // Cleanup 084: the 60 s bound itself counts (docs/api/trace.md "at most 60 s"); only
+    // 61 s had a test.
+    let d = Dir::new("repeat-60");
+    let f = d.path().join("t.jsonl");
+    let lines = [
+        line(1, &at(0), "a", json!({"x": 1}), 5, None),
+        line(2, &at(60), "a", json!({"x": 1}), 5, None),
+    ];
+    fs::write(&f, lines.join("\n")).expect("write");
+    let s = stats(&load(&f).expect("load"));
+    assert_eq!(s.repeats.len(), 1, "{:?}", s.repeats);
+    assert_eq!((s.repeats[0].tool.as_str(), s.repeats[0].count), ("a", 2));
+}

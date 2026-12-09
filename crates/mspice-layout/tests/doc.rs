@@ -28,22 +28,32 @@ fn missing(doc: &str, codes: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Every `"E07nn"` used in the source.
-fn codes_in_source() -> Vec<String> {
+/// Every code `"<prefix>..."` (5 characters, `E` and 4 digits) in the files of `dirs`, sorted,
+/// without repeats.
+fn codes(dirs: &[&str], prefix: &str) -> Vec<String> {
+    let quoted = format!("\"{prefix}");
     let mut codes = Vec::new();
-    for e in fs::read_dir(SRC).expect("src").filter_map(Result::ok) {
-        let text = fs::read_to_string(e.path()).unwrap_or_default();
-        let mut rest = text.as_str();
-        while let Some(p) = rest.find("\"E07") {
-            let code = &rest[p + 1..p + 6];
-            if code[1..].chars().all(|c| c.is_ascii_digit()) && !codes.iter().any(|c| c == code) {
-                codes.push(code.to_owned());
+    for dir in dirs {
+        for e in fs::read_dir(dir).expect("src").filter_map(Result::ok) {
+            let text = fs::read_to_string(e.path()).unwrap_or_default();
+            for (p, _) in text.match_indices(&quoted) {
+                let Some(code) = text.get(p + 1..p + 6) else {
+                    continue;
+                };
+                if code[1..].chars().all(|c| c.is_ascii_digit()) {
+                    codes.push(code.to_owned());
+                }
             }
-            rest = &rest[p + 4..];
         }
     }
     codes.sort();
+    codes.dedup();
     codes
+}
+
+/// Every `"E07nn"` used in the top level of the source.
+fn codes_in_source() -> Vec<String> {
+    codes(&[SRC], "E07")
 }
 
 #[test]
@@ -68,22 +78,8 @@ fn doc_check_finds_a_missing_code() {
 #[test]
 fn doc_covers_the_dc_tool_and_its_codes() {
     // MSpice#036: every `E09nn` of the source has a row, and the dc sections exist.
-    let mut codes = Vec::new();
     let dc_dir = format!("{SRC}/dc");
-    for dir in [SRC, dc_dir.as_str()] {
-        for e in fs::read_dir(dir).expect("src").filter_map(Result::ok) {
-            let text = fs::read_to_string(e.path()).unwrap_or_default();
-            let mut rest = text.as_str();
-            while let Some(p) = rest.find("\"E09") {
-                let code = rest[p + 1..p + 6].to_owned();
-                if !codes.contains(&code) {
-                    codes.push(code);
-                }
-                rest = &rest[p + 4..];
-            }
-        }
-    }
-    codes.sort();
+    let codes = codes(&[SRC, &dc_dir], "E09");
     assert_eq!(codes, ["E0900", "E0901", "E0902", "E0903", "E0904"]);
     let doc = fs::read_to_string(DOC).expect("docs/api/layout.md");
     for need in codes.iter().map(|c| format!("| {c} |")).chain(
@@ -103,13 +99,8 @@ fn doc_covers_the_dc_tool_and_its_codes() {
 #[test]
 fn doc_covers_the_field_tool_and_its_codes() {
     // MSpice#046: every `E094n` of `src/field` has a row, and the field sections exist.
-    let text = fs::read_to_string(format!("{SRC}/field/mod.rs")).expect("field source");
-    let mut codes: Vec<String> = text
-        .match_indices("\"E094")
-        .map(|(p, _)| text[p + 1..p + 6].to_owned())
-        .collect();
-    codes.sort();
-    codes.dedup();
+    let field_dir = format!("{SRC}/field");
+    let codes = codes(&[&field_dir], "E094");
     assert_eq!(codes, ["E0940", "E0941", "E0942"]);
     let doc = fs::read_to_string(DOC).expect("docs/api/layout.md");
     for need in codes.iter().map(|c| format!("| {c} |")).chain(

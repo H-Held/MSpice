@@ -195,7 +195,7 @@ pub fn evaluate(measures: &[Measure], result: &SimResult) -> Vec<Outcome> {
     measures
         .iter()
         .map(|m| {
-            let (value, mut reason) = match compute(&m.spec, result) {
+            let (value, reason) = match compute(&m.spec, result) {
                 Ok(v) if v.is_finite() => (Some(v), None),
                 Ok(_) => (None, Some("value not finite".to_owned())),
                 Err(r) => (None, Some(r)),
@@ -205,9 +205,6 @@ pub fn evaluate(measures: &[Measure], result: &SimResult) -> Vec<Outcome> {
                 (Some(c), Some(v)) if c.holds(v) => Verdict::Pass,
                 (Some(_), _) => Verdict::Fail,
             };
-            if value.is_some() {
-                reason = None;
-            }
             Outcome {
                 name: m.name.clone(),
                 value,
@@ -314,26 +311,24 @@ fn stat(f: Stat, w: &[(f64, f64)], span: f64) -> f64 {
     }
 }
 
-/// Time of the `n`-th crossing of `e.val` in the direction of `e`.
-fn crossing(w: &[(f64, f64)], e: &Edge) -> Option<f64> {
-    let mut count = 0;
-    for p in w.windows(2) {
+/// Times of every crossing of `val` in direction `dir`, in time order.
+fn crossings(w: &[(f64, f64)], val: f64, dir: Dir) -> impl Iterator<Item = f64> + '_ {
+    w.windows(2).filter_map(move |p| {
         let ((t0, a), (t1, b)) = (p[0], p[1]);
-        let rise = a < e.val && b >= e.val;
-        let fall = a > e.val && b <= e.val;
-        let hit = match e.dir {
+        let rise = a < val && b >= val;
+        let fall = a > val && b <= val;
+        let hit = match dir {
             Dir::Rise => rise,
             Dir::Fall => fall,
             Dir::Cross => rise || fall,
         };
-        if hit {
-            count += 1;
-            if count == e.n {
-                return Some(cross_time(t0, a, t1, b, e.val));
-            }
-        }
-    }
-    None
+        hit.then(|| cross_time(t0, a, t1, b, val))
+    })
+}
+
+/// Time of the `n`-th crossing of `e.val` in the direction of `e`.
+fn crossing(w: &[(f64, f64)], e: &Edge) -> Option<f64> {
+    crossings(w, e.val, e.dir).nth(e.n - 1)
 }
 
 /// Time where the line from `(t0, a)` to `(t1, b)` reaches `val`.
@@ -347,27 +342,7 @@ fn cross_time(t0: f64, a: f64, t1: f64, b: f64, val: f64) -> f64 {
 
 /// High time share in % between the first and the last rise through `val` (whole periods).
 fn duty(w: &[(f64, f64)], val: f64) -> Option<f64> {
-    let rise = Edge {
-        sig: Sig {
-            text: String::new(),
-            volts: true,
-            nets: Vec::new(),
-            probe: Probe::Unresolved,
-        },
-        val,
-        dir: Dir::Rise,
-        n: 1,
-    };
-    let mut rises = Vec::new();
-    while let Some(t) = crossing(
-        w,
-        &Edge {
-            n: rises.len() + 1,
-            ..rise.clone()
-        },
-    ) {
-        rises.push(t);
-    }
+    let rises: Vec<f64> = crossings(w, val, Dir::Rise).collect();
     let (&first, &last) = (rises.first()?, rises.last()?);
     if rises.len() < 2 || last <= first {
         return None;

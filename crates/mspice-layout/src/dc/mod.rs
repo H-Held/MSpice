@@ -203,8 +203,19 @@ enum GroupKind {
     Area(String),
 }
 
+/// Which cell faces an edge crosses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Face {
+    /// Right face of `ca`, left face of `cb` (flow in +x).
+    X,
+    /// Lower face of `ca`, upper face of `cb` (flow in +y).
+    Y,
+    /// No face: via barrel or part.
+    Other,
+}
+
 /// A conductance between two nodes; `ca`, `cb` are the cells that get its loss (`NONE`:
-/// a part, not copper). `dir`: 0 = x face, 1 = y face, 2 = other.
+/// a part, not copper).
 #[derive(Clone, Copy, Debug)]
 struct Edge {
     a: usize,
@@ -212,7 +223,7 @@ struct Edge {
     g: f64,
     ca: usize,
     cb: usize,
-    dir: u8,
+    dir: Face,
 }
 
 /// E0900 for source `name`.
@@ -224,12 +235,7 @@ fn no_path(name: &str) -> LayoutError {
 type Painted = (Raster, Vec<GroupKind>, Vec<Vec<usize>>);
 
 /// Paint the board into a raster with groups (pads, via lands, areas).
-fn paint(
-    board: &Board,
-    dc: &DcConfig,
-    grid: Grid,
-    warnings: &mut Vec<String>,
-) -> Result<Painted, LayoutError> {
+fn paint(board: &Board, dc: &DcConfig, grid: Grid, warnings: &mut Vec<String>) -> Painted {
     let mut r = Raster::new(grid);
     let h = r.grid.h;
     let mut kinds: Vec<GroupKind> = Vec::new();
@@ -334,7 +340,7 @@ fn paint(
             kinds.push(GroupKind::Area(port.name.clone()));
             let lo = (from.0.min(to.0), from.1.min(to.1));
             let hi = (from.0.max(to.0), from.1.max(to.1));
-            if let Some((x0, x1, y0, y1)) = range_of(&r.grid, lo, hi) {
+            if let Some((x0, x1, y0, y1)) = r.grid.range(lo, hi) {
                 for iy in y0..=y1 {
                     for ix in x0..=x1 {
                         let c = r.grid.index(l, ix, iy);
@@ -358,22 +364,7 @@ fn paint(
             cells[*g as usize].push(c);
         }
     }
-    Ok((r, kinds, cells))
-}
-
-/// Cells whose centres lie in a box (areas).
-fn range_of(g: &Grid, lo: Pt, hi: Pt) -> Option<(usize, usize, usize, usize)> {
-    let r = |a: f64, b: f64, o: f64, n: usize| -> Option<(usize, usize)> {
-        let first = ((a - o) / g.h - 0.5).ceil().max(0.0);
-        let last = ((b - o) / g.h - 0.5).floor();
-        if last < 0.0 || first > last || first >= n as f64 {
-            return None;
-        }
-        Some((first as usize, (last as usize).min(n - 1)))
-    };
-    let (x0, x1) = r(lo.0, hi.0, g.origin.0, g.nx)?;
-    let (y0, y1) = r(lo.1, hi.1, g.origin.1, g.ny)?;
-    Some((x0, x1, y0, y1))
+    (r, kinds, cells)
 }
 
 /// Copper layers a via connects: all layers from its first to its last.
@@ -421,7 +412,7 @@ pub fn solve(
         }
     }
     let mut warnings = Vec::new();
-    let (r, kinds, group_cells) = paint(board, dc, grid, &mut warnings)?;
+    let (r, kinds, group_cells) = paint(board, dc, grid, &mut warnings);
     let grid = r.grid.clone();
     let temp = |c: usize| temperature.map_or(dc.temperature_c, |t| t[c]);
     let sheet = |c: usize| {
@@ -454,8 +445,8 @@ pub fn solve(
             continue;
         }
         let (_, ix, iy) = grid.split(c);
-        let right = (ix + 1 < grid.nx).then_some((c + 1, 0u8));
-        let down = (iy + 1 < grid.ny).then_some((c + grid.nx, 1u8));
+        let right = (ix + 1 < grid.nx).then_some((c + 1, Face::X));
+        let down = (iy + 1 < grid.ny).then_some((c + grid.nx, Face::Y));
         for (d, dir) in [right, down].into_iter().flatten() {
             if r.net[d] != r.net[c] {
                 continue;
@@ -514,7 +505,7 @@ pub fn solve(
                 g: 1.0 / res,
                 ca,
                 cb,
-                dir: 2,
+                dir: Face::Other,
             });
         }
     }
@@ -548,7 +539,7 @@ pub fn solve(
             g: 1.0 / e.resistance,
             ca: NONE as usize,
             cb: NONE as usize,
-            dir: 2,
+            dir: Face::Other,
         });
     }
 
@@ -691,7 +682,7 @@ pub fn solve(
         let f = e.g * (va - vb);
         out_flow[e.a] += f;
         out_flow[e.b] -= f;
-        if k < copper_edges && e.dir != 2 {
+        if k < copper_edges && e.dir != Face::Other {
             if e.a < ng {
                 copper_out[e.a] += f;
             }
@@ -706,15 +697,15 @@ pub fn solve(
             loss[e.cb] += p / 2.0;
             match e.dir {
                 // Flow in +x through the right face of ca and the left face of cb.
-                0 => {
+                Face::X => {
                     face[e.ca][1] = f;
                     face[e.cb][0] = f;
                 }
-                1 => {
+                Face::Y => {
                     face[e.ca][3] = f;
                     face[e.cb][2] = f;
                 }
-                _ => {}
+                Face::Other => {}
             }
         }
     }
@@ -869,8 +860,25 @@ pub fn run(
 }
 
 fn write_file(path: &Path, bytes: &[u8]) -> Result<(), LayoutError> {
+    write_coded(path, bytes, "E0904")
+}
+
+/// Write `bytes` to `path`; error `<code>: cannot write '<path>': <reason>` (E0904 of `dc`,
+/// E0942 of `field`).
+pub(crate) fn write_coded(
+    path: &Path,
+    bytes: &[u8],
+    code: &'static str,
+) -> Result<(), LayoutError> {
     std::fs::write(path, bytes)
-        .map_err(|e| LayoutError::input("E0904", format!("cannot write '{}': {e}", path.display())))
+        .map_err(|e| LayoutError::input(code, format!("cannot write '{}': {e}", path.display())))
+}
+
+/// Order by |current| descending, then by name in natural order (results lists).
+pub(crate) fn by_abs_current(a_i: f64, a_name: &str, b_i: f64, b_name: &str) -> std::cmp::Ordering {
+    b_i.abs()
+        .total_cmp(&a_i.abs())
+        .then(crate::info::natural_cmp(a_name, b_name))
 }
 
 /// `--loss-out`: one JSON header line, then the loss per cell as little-endian f64 in W,
@@ -945,10 +953,7 @@ pub fn results(s: &Solution, dc: &DcConfig) -> ToolOutput {
     let mut sources: Vec<&PortResult> = s.ports.iter().filter(|p| p.source).collect();
     let mut sinks: Vec<&PortResult> = s.ports.iter().filter(|p| !p.source).collect();
     let by_current = |a: &&PortResult, b: &&PortResult| {
-        b.current_a
-            .abs()
-            .total_cmp(&a.current_a.abs())
-            .then(crate::info::natural_cmp(&a.name, &b.name))
+        by_abs_current(a.current_a, &a.name, b.current_a, &b.name)
     };
     sources.sort_by(by_current);
     sinks.sort_by(by_current);
@@ -960,12 +965,7 @@ pub fn results(s: &Solution, dc: &DcConfig) -> ToolOutput {
         ])
     };
     let mut elements: Vec<&ElementResult> = s.elements.iter().collect();
-    elements.sort_by(|a, b| {
-        b.current_a
-            .abs()
-            .total_cmp(&a.current_a.abs())
-            .then(crate::info::natural_cmp(&a.name, &b.name))
-    });
+    elements.sort_by(|a, b| by_abs_current(a.current_a, &a.name, b.current_a, &b.name));
     let mut pads: Vec<&(String, f64)> = s.pads.iter().collect();
     pads.sort_by(|a, b| {
         b.1.total_cmp(&a.1)

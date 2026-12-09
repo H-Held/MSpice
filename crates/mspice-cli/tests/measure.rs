@@ -354,3 +354,81 @@ fn c19_c20_measurements_doc_links_and_codes() {
     let text = std::fs::read_to_string(copy).expect("copy");
     assert_eq!(broken_links(&text, base), ["nope/missing.md"]);
 }
+
+// Cleanup 084: requirements that had no CLI test yet (behaviour unchanged).
+
+#[test]
+fn failed_simulation_prints_no_table() {
+    // Two voltage sources in parallel: the run fails (singular matrix), not the import.
+    let mut s = Scratch::new();
+    let net = s.write(
+        &unique("par.cir"),
+        "t\nV1 a 0 DC 1\nV2 a 0 DC 2\nR1 a 0 1k\n.tran 10u 1m\n.meas tran x max v(a)\n.check x max=5\n.end\n",
+    );
+    let r = cli(&["run", &net]);
+    assert_eq!(r.code, 1, "stderr {}", r.err);
+    assert!(r.err.contains("simulation failed"), "{}", r.err);
+    assert!(
+        !r.err.contains(" | ") && !r.err.contains("E1001"),
+        "{}",
+        r.err
+    );
+}
+
+#[test]
+fn differential_voltage_source_current_and_alias() {
+    let mut s = Scratch::new();
+    let r = rc_with(
+        &mut s,
+        ".MEASURE TRAN Vr MAX V(in,out)\n.meas tran isrc min i(v1)\n.meas tran q integ i(r1)\n.meas tran vs integ v(out) from=10m to=20m",
+    );
+    assert_eq!(r.code, 0, "stderr {}", r.err);
+    // At the step the whole 5 V lies across R1.
+    near(value(&r.err, "vr"), 5.0, 0.01);
+    assert_eq!(row(&r.err, "vr")[2], "V");
+    // The source delivers 5 mA at the step; ngspice sign: negative into the + node.
+    near(value(&r.err, "isrc"), -5e-3, 0.01);
+    assert_eq!(row(&r.err, "isrc")[2], "A");
+    // Charge into C1: 5 uC.
+    near(value(&r.err, "q"), 5e-6, 0.01);
+    assert_eq!(row(&r.err, "q")[2], "A*s");
+    // 10 ms at (nearly) 5 V.
+    near(value(&r.err, "vs"), 0.05, 0.005);
+    assert_eq!(row(&r.err, "vs")[2], "V*s");
+}
+
+#[test]
+fn rms_pp_min_and_fall_cross_edges() {
+    let mut s = Scratch::new();
+    let net = s.write(
+        &unique("sq.cir"),
+        "t\nV1 a 0 pulse(0 5 0 1n 1n 250u 1m)\nR1 a 0 1k\n.tran 1u 10m\n\
+         .meas tran r rms v(a)\n.meas tran p pp v(a)\n.meas tran lo min v(a)\n\
+         .meas tran per trig v(a) val=2.5 fall=1 targ v(a) val=2.5 fall=2\n\
+         .meas tran half trig v(a) val=2.5 cross=1 targ v(a) val=2.5 cross=2\n.end\n",
+    );
+    let r = cli(&["run", &net]);
+    assert_eq!(r.code, 0, "stderr {}", r.err);
+    // 25 % at 5 V: rms 5 * sqrt(0.25) = 2.5 V.
+    near(value(&r.err, "r"), 2.5, 0.01);
+    near(value(&r.err, "p"), 5.0, 0.001);
+    assert!(value(&r.err, "lo").abs() < 1e-9);
+    // Period from fall to fall, high time from rise to fall.
+    near(value(&r.err, "per"), 1e-3, 0.001);
+    near(value(&r.err, "half"), 250e-6, 0.001);
+}
+
+#[test]
+fn check_twice_and_window_before_start_are_e1002() {
+    let mut s = Scratch::new();
+    let r = rc_with(
+        &mut s,
+        ".meas tran vmax max v(out)\n.check vmax max=6\n.check vmax min=1",
+    );
+    expect_error(&r, "error E1002: .check vmax: checked twice (lines 7, 8)");
+    let net = s.write(
+        &unique("start.cir"),
+        "t\nV1 a 0 DC 1\nR1 a 0 1k\n.tran 10u 5m 1m\n.meas tran a max v(a) from=0.5m\n.end\n",
+    );
+    expect_error(&cli(&["run", &net]), "error E1002: .meas a: empty window");
+}

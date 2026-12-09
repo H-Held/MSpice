@@ -235,6 +235,18 @@ fn layer_of(item: &Sx) -> Option<&str> {
     item.child("layer").and_then(|l| l.str_arg(0))
 }
 
+/// A `segment` (`mid` `None`) or `arc` track: width, layer and net of `item`.
+fn track(item: &Sx, start: Pt, end: Pt, mid: Option<Pt>) -> Track {
+    Track {
+        start,
+        end,
+        mid,
+        width: item.child("width").and_then(|w| w.num(0)).unwrap_or(0.0),
+        layer: layer_of(item).unwrap_or("").to_owned(),
+        net: net_of(item),
+    }
+}
+
 fn parse_board(root: &Sx, version: i64) -> Board {
     let mut b = Board {
         version,
@@ -279,28 +291,14 @@ fn parse_board(root: &Sx, version: i64) -> Board {
             }
             Some("segment") => {
                 if let (Some(start), Some(end)) = (item.point("start"), item.point("end")) {
-                    b.tracks.push(Track {
-                        start,
-                        end,
-                        mid: None,
-                        width: item.child("width").and_then(|w| w.num(0)).unwrap_or(0.0),
-                        layer: layer_of(item).unwrap_or("").to_owned(),
-                        net: net_of(item),
-                    });
+                    b.tracks.push(track(item, start, end, None));
                 }
             }
             Some("arc") => {
                 if let (Some(start), Some(mid), Some(end)) =
                     (item.point("start"), item.point("mid"), item.point("end"))
                 {
-                    b.tracks.push(Track {
-                        start,
-                        end,
-                        mid: Some(mid),
-                        width: item.child("width").and_then(|w| w.num(0)).unwrap_or(0.0),
-                        layer: layer_of(item).unwrap_or("").to_owned(),
-                        net: net_of(item),
-                    });
+                    b.tracks.push(track(item, start, end, Some(mid)));
                 }
             }
             Some("via") => {

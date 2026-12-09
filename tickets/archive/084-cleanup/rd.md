@@ -1,6 +1,6 @@
 # 084 - Cleanup after 045, 032, 036, 046, 054
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (review and refactor of 5 tickets, behaviour must stay the same)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket")

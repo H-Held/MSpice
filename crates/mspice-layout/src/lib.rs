@@ -214,14 +214,10 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
         )));
     }
     if opts.tool == "info" && (opts.loss_out.is_some() || opts.png.is_some()) {
-        return Err(LayoutError {
-            code: "E0706",
-            message: format!(
-                "--loss-out and --png are options of the tool dc, not '{}'",
-                opts.tool
-            ),
-            exit: EXIT_USAGE,
-        });
+        return Err(usage(format!(
+            "--loss-out and --png are options of the tool dc, not '{}'",
+            opts.tool
+        )));
     }
     let entries = cfg.entries_for(&opts.tool, opts.group.as_deref())?;
     let (out, direction): (ToolOutput, fn(&str) -> Direction) = match opts.tool.as_str() {
@@ -273,19 +269,14 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
         opts.group.as_deref().map_or(J::Null, J::str),
     );
     let mut warnings = out.warnings.clone();
-    let full = J::Obj({
-        let mut d = doc.clone();
-        d.insert("results".to_owned(), out.results.clone());
-        d.insert("findings".to_owned(), J::Arr(out.findings.clone()));
-        d.insert("detail".to_owned(), J::str("full"));
-        d.insert("truncated".to_owned(), J::Bool(false));
-        d.insert("hint".to_owned(), J::Null);
-        d.insert(
-            "warnings".to_owned(),
-            J::Arr(warnings.iter().map(|w| J::str(w)).collect()),
-        );
-        d
-    });
+    let full = with_body(
+        &doc,
+        out.results.clone(),
+        out.findings.clone(),
+        "full",
+        false,
+        &warnings,
+    );
 
     let base_path = baseline_path(&opts.board, &opts.tool, opts.group.as_deref());
     let mut results = out.results;
@@ -336,23 +327,14 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
             }
         }
     }
-    doc.insert("results".to_owned(), results);
-    doc.insert("findings".to_owned(), J::Arr(findings));
-    doc.insert("detail".to_owned(), J::str(opts.detail.as_str()));
-    doc.insert("truncated".to_owned(), J::Bool(truncated));
-    doc.insert(
-        "hint".to_owned(),
-        if truncated {
-            J::str(SUMMARY_HINT)
-        } else {
-            J::Null
-        },
+    let doc = with_body(
+        &doc,
+        results,
+        findings,
+        opts.detail.as_str(),
+        truncated,
+        &warnings,
     );
-    doc.insert(
-        "warnings".to_owned(),
-        J::Arr(warnings.iter().map(|w| J::str(w)).collect()),
-    );
-    let doc = J::Obj(doc);
 
     if opts.save_baseline {
         let save = || -> std::io::Result<()> {
@@ -402,6 +384,35 @@ fn percent(base: f64, now: f64) -> Option<f64> {
     Some((now - base) / base.abs() * 100.0)
 }
 
+/// The output document: `doc` plus results, findings, detail, truncated, hint and warnings.
+fn with_body(
+    doc: &BTreeMap<String, J>,
+    results: J,
+    findings: Vec<J>,
+    detail: &str,
+    truncated: bool,
+    warnings: &[String],
+) -> J {
+    let mut d = doc.clone();
+    d.insert("results".to_owned(), results);
+    d.insert("findings".to_owned(), J::Arr(findings));
+    d.insert("detail".to_owned(), J::str(detail));
+    d.insert("truncated".to_owned(), J::Bool(truncated));
+    d.insert(
+        "hint".to_owned(),
+        if truncated {
+            J::str(SUMMARY_HINT)
+        } else {
+            J::Null
+        },
+    );
+    d.insert(
+        "warnings".to_owned(),
+        J::Arr(warnings.iter().map(|w| J::str(w)).collect()),
+    );
+    J::Obj(d)
+}
+
 /// `{baseline, now, delta, delta_percent, trend}` for one value (R6).
 fn compared(
     base: Option<&J>,
@@ -412,7 +423,6 @@ fn compared(
 ) -> J {
     let b = base.and_then(J::as_f64);
     let n = now.and_then(J::as_f64);
-    let both_int = matches!((base, now), (Some(J::Int(_)), Some(J::Int(_))));
     let (delta, pct, trend) = match (b, n) {
         (Some(b), Some(n)) => {
             let pct = percent(b, n);
@@ -427,7 +437,7 @@ fn compared(
                 },
             };
             let delta = match (base, now) {
-                (Some(J::Int(x)), Some(J::Int(y))) if both_int => J::Int(y - x),
+                (Some(J::Int(x)), Some(J::Int(y))) => J::Int(y - x),
                 _ => J::Num(n - b),
             };
             (delta, J::opt_num(pct), trend)

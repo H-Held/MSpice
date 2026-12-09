@@ -51,7 +51,7 @@ eda as optional parts by checkbox (PRODUCT_PLAN "Installer", Henry
 - R6: Uninstall removes every installed file of every chosen part. Projects,
   libraries and settings of the user stay.
 - R7: No network access during install. Everything is in the installer or
-  next to it.
+  next to it (exception after install: the ESP32-S3 ROM of emu#018 R10).
 - R8: Unattended mode for tests and companies: Windows `/S /COMPONENTS=emu`,
   Linux `install.sh --yes --with emu`; same result as the dialog.
 - R9: Per-user install without admin rights is possible (Windows:
@@ -104,8 +104,10 @@ library they link (from their `THIRD_PARTY.md`).
 - 2026-12-09: Henry: one main installer for MSpice and Studio, emu and eda
   optional by checkbox; it uses the emu package of emu#018 and has the emu
   licence matrix as a requirement.
-- 2026-12-09: Windows installer tool Inno Setup (own free licence, no runtime
-  in the installed result) `(assumed)`; NSIS (zlib) is the alternative.
-  Decide when the ticket becomes ready.
-- 2026-12-09: the installer lives in this repository under `installer/`
-  (PRODUCT_PLAN: main installer outside mspice-eda) `(assumed)`.
+- 2026-12-09: Henry: Windows installer tool Inno Setup (own free licence, no
+  runtime in the installed result).
+- 2026-12-09: Henry: the installer lives in this repository under
+  `installer/` (PRODUCT_PLAN: main installer outside mspice-eda).
+- 2026-12-09: Henry: emu#018 does not ship the ESP32-S3 ROM until its terms
+  are settled; emu downloads it on first start (emu#018 R10). The installer
+  works offline (R7); offline, `esp32s3` needs `ESP32S3_ROM_PATH`.

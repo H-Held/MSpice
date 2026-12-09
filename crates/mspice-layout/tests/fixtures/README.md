@@ -43,3 +43,18 @@ R2.1 (29.175, 10), R2.2 (30.825, 10).
 
 15 footprints R1 to R15 (0603) at x = 5 + 3k, y = 10; 30 pads, none with a
 net; Edge.Cuts rectangle 50 x 20 mm; no tracks, vias, zones.
+
+## strip.kicad_pcb, fan_sym.kicad_pcb, fan_asym.kicad_pcb (MSpice#036)
+
+Built by `python3 make_fixtures.py strip fan_sym fan_asym`. One net each, own
+footprints with one rectangular SMD pad on F.Cu, no stackup (35 um copper).
+
+- `strip`: pads J1 (2.5, 5) and J2 (57.5, 5), 5 x 5 mm; track (2.5, 5) to
+  (57.5, 5), width 5 mm, F.Cu; Edge.Cuts 60 x 10 mm. Copper between the inner
+  pad edges: 50 x 5 mm, so `R = ρ·L/(W·t)` = 1.678e-8 * 0.05 / (0.005 *
+  35e-6) = 4.794 mOhm.
+- `fan_sym`: square zone 0 to 40 mm on F.Cu, filled by KiCad (solid pad
+  connection; fill 0.5 mm inside the edge); input pad J1 at (20, 20), outputs
+  J2 (20, 3), J3 (37, 20), J4 (20, 37), J5 (3, 20), all 4 x 4 mm.
+- `fan_asym`: same, input pad J1 at (20, 10), near J2.
+

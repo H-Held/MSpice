@@ -13,3 +13,4 @@
 | 048 | Cleanup after 001 to 007 | done | 2026-12-08 | dev | [SUMMARY](048-cleanup/SUMMARY.md) |
 | 045 | Trace log for tool calls and runs (`mspice-trace`) | done | 2026-12-09 | dev | [SUMMARY](045-trace-log/SUMMARY.md) |
 | 032 | Layout analysis core: read `.kicad_pcb`, config file, baseline compare | done | 2026-12-09 | dev | [SUMMARY](032-layout-analysis-core/SUMMARY.md) |
+| 036 | PCB copper: DC current distribution and voltage drop | done | 2026-12-09 | dev | [SUMMARY](036-pcb-dc-current/SUMMARY.md) |

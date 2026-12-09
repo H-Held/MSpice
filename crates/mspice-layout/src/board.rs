@@ -111,6 +111,9 @@ pub struct Zone {
     pub outline: Vec<Pt>,
     /// Keepout / rule area instead of a copper zone.
     pub rule_area: bool,
+    /// Copper as KiCad filled it: `(filled_polygon (layer ..) (pts ..))`, per layer. Empty
+    /// when the zone was never filled (MSpice#036 then uses the outline).
+    pub fills: Vec<(String, Vec<Pt>)>,
 }
 
 /// Everything 032 reads from a board.
@@ -404,11 +407,24 @@ fn parse_zone(item: &Sx) -> Zone {
             }
         }
     }
+    let fills = item
+        .children("filled_polygon")
+        .filter_map(|f| {
+            let layer = layer_of(f)?.to_owned();
+            let pts = f
+                .child("pts")?
+                .children("xy")
+                .filter_map(|x| Some((x.num(0)?, x.num(1)?)))
+                .collect::<Vec<Pt>>();
+            (pts.len() >= 3).then_some((layer, pts))
+        })
+        .collect();
     Zone {
         net: net_of(item),
         layers: layers_of(item),
         outline,
         rule_area: item.child("keepout").is_some() || item.child("rule_area").is_some(),
+        fills,
     }
 }
 

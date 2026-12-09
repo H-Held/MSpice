@@ -38,7 +38,7 @@ const USAGE_TEXT: &str = "Usage:
   mspice [--trace <dir>] <command>
   mspice run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
   mspice layout <tool> <board.kicad_pcb> [options]
-                                   analyse a saved KiCad 10 board (tools: info)
+                                   analyse a saved KiCad 10 board (tools: info, dc)
   mspice trace stats <file|dir> [--json]
                                    calls, answer sizes, times and errors per tool
   mspice trace compare <old> <new> [--json] [--fail-above <percent>]
@@ -61,6 +61,8 @@ Options of layout (docs/api/layout.md):
   --detail full|summary full (default) or totals, findings and the worst 10 entries
   --save-baseline       save the result as baseline next to the board
   --compare             compare with the saved baseline
+  --loss-out <file>     dc: loss per grid cell (JSON header line, then f64 values)
+  --png <file>          dc: image of the current density per copper layer
 
 Exit codes: 0 success, 1 netlist or simulation error, 2 invalid command line.
 layout: 0 run ok (findings are not errors), 1 input or config error, 2 invalid

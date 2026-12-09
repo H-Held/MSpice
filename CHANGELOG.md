@@ -42,6 +42,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Layout tool `dc`: DC current distribution and voltage drop in the copper
+  of the saved board (`mspice layout dc <board>`): grid per copper layer,
+  pads as ideal conductors, via barrels, parts between pads, sources and
+  sinks by pad or area (`[[dc_source]]`, `[[dc_sink]]`, `[[dc_element]]`),
+  currents, pad voltages, largest current density, copper loss,
+  `--loss-out` (loss per cell) and `--png`; temperature per cell through the
+  API. Codes E0900 to E0904 (MSpice#036). (Y)
 - Layout analysis on the saved KiCad 10 board, new crate `mspice-layout`:
   `mspice layout info <board.kicad_pcb>` (counts, board size, layers, nets,
   footprints, zones), config `mspice-layout.toml` with entries and groups,

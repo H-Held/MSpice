@@ -40,6 +40,79 @@ pub struct Config {
     pub same_percent: f64,
     pub entries: Vec<Entry>,
     pub groups: Vec<Group>,
+    /// `[dc]`, `[[dc_source]]`, `[[dc_sink]]`, `[[dc_element]]` (MSpice#036).
+    pub dc: DcConfig,
+}
+
+/// Default cell size of the copper grid (MSpice#036 R1).
+pub const DC_GRID_MM: f64 = 0.25;
+/// Default via plating thickness.
+pub const DC_PLATING_UM: f64 = 25.0;
+/// Default copper temperature.
+pub const DC_TEMPERATURE_C: f64 = 20.0;
+/// Default limit of solver steps.
+pub const DC_MAX_ITERATIONS: usize = 100_000;
+
+/// Where a source or sink touches the copper.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DcPlace {
+    /// `pad = "REF.PAD"`: the whole pad (all its copper layers).
+    Pad(String),
+    /// `layer`, `from = [x, y]`, `to = [x, y]`: every copper cell of that layer in the box.
+    Area {
+        layer: String,
+        from: (f64, f64),
+        to: (f64, f64),
+    },
+}
+
+/// `[[dc_source]]` or `[[dc_sink]]`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DcPort {
+    pub name: String,
+    pub place: DcPlace,
+    /// Source: injected current in A.
+    pub current: Option<f64>,
+    /// Source: fixed voltage. Sink: voltage of the node it goes to (default 0 V).
+    pub voltage: Option<f64>,
+    /// Sink: resistance to its node in ohm; `None`: the pad is held at `voltage`.
+    pub resistance: Option<f64>,
+    pub line: usize,
+}
+
+/// `[[dc_element]]`: a part between two pads.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DcElement {
+    pub name: String,
+    pub pads: [String; 2],
+    pub resistance: f64,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DcConfig {
+    pub grid_mm: f64,
+    pub plating_um: f64,
+    pub temperature_c: f64,
+    /// Most solver steps before E0902.
+    pub max_iterations: usize,
+    pub sources: Vec<DcPort>,
+    pub sinks: Vec<DcPort>,
+    pub elements: Vec<DcElement>,
+}
+
+impl Default for DcConfig {
+    fn default() -> Self {
+        DcConfig {
+            grid_mm: DC_GRID_MM,
+            plating_um: DC_PLATING_UM,
+            temperature_c: DC_TEMPERATURE_C,
+            max_iterations: DC_MAX_ITERATIONS,
+            sources: Vec::new(),
+            sinks: Vec::new(),
+            elements: Vec::new(),
+        }
+    }
 }
 
 /// Tools with a config section and the keys of their entries.
@@ -55,6 +128,7 @@ impl Config {
             same_percent: SAME_PERCENT,
             entries: Vec::new(),
             groups: Vec::new(),
+            dc: DcConfig::default(),
         }
     }
 
@@ -98,6 +172,23 @@ impl Config {
             for r in &e.refs {
                 if board.footprint(r).is_none() {
                     return Err(unknown("ref", r));
+                }
+            }
+        }
+        let dc_ports = self.dc.sources.iter().chain(&self.dc.sinks);
+        for p in dc_ports {
+            match &p.place {
+                DcPlace::Pad(a) if board.pad(a).is_none() => return Err(unknown("pad", a)),
+                DcPlace::Area { layer, .. } if !board.copper_layers().any(|l| &l.name == layer) => {
+                    return Err(unknown("layer", layer))
+                }
+                _ => {}
+            }
+        }
+        for e in &self.dc.elements {
+            for a in &e.pads {
+                if board.pad(a).is_none() {
+                    return Err(unknown("pad", a));
                 }
             }
         }
@@ -200,15 +291,75 @@ pub fn load(explicit: Option<&Path>, board: &Path) -> Result<Config, LayoutError
                     }
                 }
             }
+            "dc" => {
+                let t = table(&path, &top.value, "dc")?;
+                for e in &t.entries {
+                    let line = e.key_span.start.line;
+                    if e.key == "max_iterations" {
+                        cfg.dc.max_iterations = e
+                            .value
+                            .as_i64()
+                            .filter(|v| *v >= 1)
+                            .map(|v| v as usize)
+                            .ok_or_else(|| {
+                                invalid(&path, line, "max_iterations must be an integer >= 1")
+                            })?;
+                        continue;
+                    }
+                    let (slot, what) = match e.key.as_str() {
+                        "grid_mm" => (&mut cfg.dc.grid_mm, "grid_mm must be a number > 0"),
+                        "plating_um" => (&mut cfg.dc.plating_um, "plating_um must be a number > 0"),
+                        "temperature_c" => (
+                            &mut cfg.dc.temperature_c,
+                            "temperature_c must be a number > -234",
+                        ),
+                        other => return Err(unknown_key(&path, other, line)),
+                    };
+                    let min = if e.key == "temperature_c" {
+                        -234.0
+                    } else {
+                        0.0
+                    };
+                    *slot = e
+                        .value
+                        .as_f64()
+                        .filter(|v| v.is_finite() && *v > min)
+                        .ok_or_else(|| invalid(&path, line, what))?;
+                }
+            }
+            "dc_source" | "dc_sink" => {
+                let source = top.key == "dc_source";
+                for t in tables(&path, &top.value, &top.key)? {
+                    let port = dc_port(&path, t, source)?;
+                    if source {
+                        cfg.dc.sources.push(port);
+                    } else {
+                        cfg.dc.sinks.push(port);
+                    }
+                }
+            }
+            "dc_element" => {
+                for t in tables(&path, &top.value, "dc_element")? {
+                    cfg.dc.elements.push(dc_element(&path, t)?);
+                }
+            }
             other => return Err(unknown_key(&path, other, top.key_span.start.line)),
         }
     }
     let mut seen = BTreeSet::new();
+    let dc_names = cfg
+        .dc
+        .sources
+        .iter()
+        .chain(&cfg.dc.sinks)
+        .map(|p| (&p.name, p.line))
+        .chain(cfg.dc.elements.iter().map(|e| (&e.name, e.line)));
     for (name, line) in cfg
         .entries
         .iter()
         .map(|e| (&e.name, e.line))
         .chain(cfg.groups.iter().map(|g| (&g.name, g.line)))
+        .chain(dc_names)
     {
         if !seen.insert(name.clone()) {
             return Err(invalid(&path, line, &format!("name '{name}' used twice")));
@@ -282,5 +433,145 @@ fn str_list(path: &Path, t: &Table, key: &str) -> Result<Vec<String>, LayoutErro
             .map(|i| i.as_str().map(str::to_owned).ok_or_else(err))
             .collect(),
         _ => Err(err()),
+    }
+}
+
+const PORT_KEYS: [&str; 8] = [
+    "name",
+    "pad",
+    "layer",
+    "from",
+    "to",
+    "current",
+    "voltage",
+    "resistance",
+];
+
+/// One `[[dc_source]]` (`source`) or `[[dc_sink]]`.
+fn dc_port(path: &Path, t: &Table, source: bool) -> Result<DcPort, LayoutError> {
+    for k in &t.entries {
+        if !PORT_KEYS.contains(&k.key.as_str()) {
+            return Err(unknown_key(path, &k.key, k.key_span.start.line));
+        }
+    }
+    let line = t.span.start.line;
+    let kind = if source { "dc_source" } else { "dc_sink" };
+    let name = req_str(path, t, "name", line)?;
+    let place = match (t.get("pad"), t.get("layer")) {
+        (Some(_), None) => DcPlace::Pad(req_str(path, t, "pad", line)?),
+        (None, Some(_)) => DcPlace::Area {
+            layer: req_str(path, t, "layer", line)?,
+            from: point(path, t, "from", line)?,
+            to: point(path, t, "to", line)?,
+        },
+        _ => {
+            return Err(invalid(
+                path,
+                line,
+                &format!("{kind} '{name}' needs 'pad' or 'layer' with 'from' and 'to'"),
+            ))
+        }
+    };
+    let current = number(path, t, "current")?;
+    let voltage = number(path, t, "voltage")?;
+    let resistance = number(path, t, "resistance")?;
+    if source {
+        if current.is_some() == voltage.is_some() {
+            return Err(invalid(
+                path,
+                line,
+                &format!("dc_source '{name}' needs either 'current' or 'voltage'"),
+            ));
+        }
+        if resistance.is_some() {
+            return Err(invalid(
+                path,
+                line,
+                &format!("dc_source '{name}' has no 'resistance'"),
+            ));
+        }
+    } else if current.is_some() {
+        return Err(invalid(
+            path,
+            line,
+            &format!("dc_sink '{name}' has no 'current'"),
+        ));
+    }
+    if resistance.is_some_and(|r| r <= 0.0) {
+        return Err(invalid(path, line, "resistance must be > 0"));
+    }
+    Ok(DcPort {
+        name,
+        place,
+        current,
+        voltage: if source {
+            voltage
+        } else {
+            voltage.or(Some(0.0))
+        },
+        resistance,
+        line,
+    })
+}
+
+fn dc_element(path: &Path, t: &Table) -> Result<DcElement, LayoutError> {
+    for k in &t.entries {
+        if !["name", "pads", "resistance"].contains(&k.key.as_str()) {
+            return Err(unknown_key(path, &k.key, k.key_span.start.line));
+        }
+    }
+    let line = t.span.start.line;
+    let name = req_str(path, t, "name", line)?;
+    let pads = str_list(path, t, "pads")?;
+    let [a, b] = <[String; 2]>::try_from(pads).map_err(|_| {
+        invalid(
+            path,
+            line,
+            &format!("dc_element '{name}' needs 'pads' with two pads"),
+        )
+    })?;
+    let resistance = number(path, t, "resistance")?
+        .filter(|r| *r > 0.0)
+        .ok_or_else(|| {
+            invalid(
+                path,
+                line,
+                &format!("dc_element '{name}' needs 'resistance' > 0"),
+            )
+        })?;
+    Ok(DcElement {
+        name,
+        pads: [a, b],
+        resistance,
+        line,
+    })
+}
+
+fn number(path: &Path, t: &Table, key: &str) -> Result<Option<f64>, LayoutError> {
+    match t.get(key) {
+        None => Ok(None),
+        Some(n) => n
+            .as_f64()
+            .filter(|v| v.is_finite())
+            .map(Some)
+            .ok_or_else(|| {
+                invalid(
+                    path,
+                    n.span.start.line,
+                    &format!("'{key}' must be a number"),
+                )
+            }),
+    }
+}
+
+fn point(path: &Path, t: &Table, key: &str, line: usize) -> Result<(f64, f64), LayoutError> {
+    let err = |l: usize| invalid(path, l, &format!("'{key}' must be [x, y] in mm"));
+    let n = t.get(key).ok_or_else(|| err(line))?;
+    match n.as_array() {
+        Some([x, y]) => match (x.as_f64(), y.as_f64()) {
+            (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Ok((x, y)),
+            _ => Err(err(n.span.start.line)),
+        },
+        _ => Err(err(n.span.start.line)),
     }
 }

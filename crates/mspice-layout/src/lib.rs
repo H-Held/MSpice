@@ -12,9 +12,11 @@
 
 pub mod board;
 pub mod config;
+pub mod dc;
 pub mod geom;
 pub mod info;
 pub mod json;
+pub mod png;
 pub mod sexpr;
 pub mod sha256;
 
@@ -25,7 +27,7 @@ use std::path::{Path, PathBuf};
 use json::{fmt4, J};
 
 /// Tools of `mspice layout`.
-pub const TOOLS: [&str; 1] = ["info"];
+pub const TOOLS: [&str; 2] = ["info", "dc"];
 /// Entries kept per list with `--detail summary`.
 pub const SUMMARY_ENTRIES: usize = 10;
 /// Hint in a shortened answer.
@@ -39,6 +41,8 @@ pub const EXIT_OK: i32 = 0;
 pub const EXIT_INPUT: i32 = 1;
 /// Exit code: `--compare` without baseline.
 pub const EXIT_NO_BASELINE: i32 = 2;
+/// Exit code: option that the tool does not have.
+pub const EXIT_USAGE: i32 = 2;
 
 /// Error with code `E07xx` and exit code (R7). Text: `error <code>: <message>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -109,6 +113,10 @@ pub struct Options {
     pub save_baseline: bool,
     pub compare: bool,
     pub detail: Detail,
+    /// `dc`: loss per cell file (`--loss-out`).
+    pub loss_out: Option<PathBuf>,
+    /// `dc`: current density image (`--png`).
+    pub png: Option<PathBuf>,
 }
 
 impl Options {
@@ -122,6 +130,8 @@ impl Options {
             save_baseline: false,
             compare: false,
             detail: Detail::Full,
+            loss_out: None,
+            png: None,
         }
     }
 }
@@ -165,9 +175,29 @@ pub fn run(opts: &Options) -> Result<Outcome, LayoutError> {
     let (board, bytes) = board::read(&opts.board)?;
     let cfg = config::load(opts.config.as_deref(), &opts.board)?;
     cfg.check_names(&board)?;
+    if opts.tool != "dc" && (opts.loss_out.is_some() || opts.png.is_some()) {
+        return Err(LayoutError {
+            code: "E0706",
+            message: format!(
+                "--loss-out and --png are options of the tool dc, not '{}'",
+                opts.tool
+            ),
+            exit: EXIT_USAGE,
+        });
+    }
     let entries = cfg.entries_for(&opts.tool, opts.group.as_deref())?;
-    let out = info::run(&board, &entries);
-    let direction = info::direction;
+    let (out, direction): (ToolOutput, fn(&str) -> Direction) = match opts.tool.as_str() {
+        "dc" => (
+            dc::run(
+                &board,
+                &cfg.dc,
+                opts.loss_out.as_deref(),
+                opts.png.as_deref(),
+            )?,
+            dc::direction,
+        ),
+        _ => (info::run(&board, &entries), info::direction),
+    };
 
     let mut doc = BTreeMap::new();
     doc.insert("tool".to_owned(), J::str(&opts.tool));

@@ -26,6 +26,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- Sparse LU refactor treats a NaN below the pivot (from `inf - inf` in the
+  update) as a bad pivot, so the solver re-analyses and falls back to dense
+  LU instead of failing with `non-finite MNA result` (MSpice#052). (Z)
 - Golden test on Linux: strict list of the 4 known deviations with ceilings
   instead of a red CI job (TC-044-1, until MSpice#009). (Z)
 - CLI golden test expects the platform path separator (TC-001-1). (Z)

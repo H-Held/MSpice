@@ -2,7 +2,7 @@
 
 Measure values on the transient result and put limits on them, so that a CI
 job fails when the circuit misses its spec. Ticket: MSpice#054. Report files
-(JSON, JUnit) come with MSpice#055.
+(JSON, JUnit): [report.md](report.md) (MSpice#055).
 
 ```spice
 * RC low-pass, tau 1 ms, 5 V step at 1 ms

@@ -37,10 +37,15 @@ fn row(o: &Outcome) -> [String; 6] {
 }
 
 /// Evaluate the measurements and write warnings and the table to `err` (nothing without
-/// `.meas`). Returns [`EXIT_CHECK`] with a last line `error E1001: ...` when a check failed.
-pub(crate) fn report(measures: &[Measure], result: &SimResult, err: &mut dyn Write) -> i32 {
+/// `.meas`). Returns [`EXIT_CHECK`] with a last line `error E1001: ...` when a check failed,
+/// and the outcomes for the report files (MSpice#055).
+pub(crate) fn report(
+    measures: &[Measure],
+    result: &SimResult,
+    err: &mut dyn Write,
+) -> (i32, Vec<Outcome>) {
     if measures.is_empty() {
-        return EXIT_OK;
+        return (EXIT_OK, Vec::new());
     }
     let outcomes = evaluate(measures, result);
     for o in &outcomes {
@@ -66,6 +71,15 @@ pub(crate) fn report(measures: &[Measure], result: &SimResult, err: &mut dyn Wri
             .collect();
         let _ = writeln!(err, "{}", cells.join(" | ").trim_end());
     }
+    if outcomes.iter().all(|o| o.verdict != Verdict::Fail) {
+        return (EXIT_OK, outcomes);
+    }
+    let _ = writeln!(err, "error E1001: {}", failed_text(&outcomes));
+    (EXIT_CHECK, outcomes)
+}
+
+/// `<n> of <m> checks failed` (E1001).
+pub(crate) fn failed_text(outcomes: &[Outcome]) -> String {
     let checks = outcomes
         .iter()
         .filter(|o| o.verdict != Verdict::Unchecked)
@@ -74,9 +88,10 @@ pub(crate) fn report(measures: &[Measure], result: &SimResult, err: &mut dyn Wri
         .iter()
         .filter(|o| o.verdict == Verdict::Fail)
         .count();
-    if failed == 0 {
-        return EXIT_OK;
-    }
-    let _ = writeln!(err, "error E1001: {failed} of {checks} checks failed");
-    EXIT_CHECK
+    format!("{failed} of {checks} checks failed")
+}
+
+/// Number with 6 significant digits, `-` when absent (table, report texts).
+pub(crate) fn number(v: Option<f64>) -> String {
+    num(v)
 }

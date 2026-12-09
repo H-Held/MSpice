@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/H-Held/MSpice/docs/api/report.schema.json",
+  "title": "MSpice run report 1.0 (mspice run --report json)",
+  "type": "object",
+  "required": ["report_version", "mspice", "netlist", "status", "duration_ms", "measurements", "errors"],
+  "additionalProperties": false,
+  "properties": {
+    "report_version": { "type": "string", "enum": ["1.0"] },
+    "mspice": { "type": "string" },
+    "netlist": { "type": "string" },
+    "status": { "type": "string", "enum": ["ok", "failed", "error"] },
+    "duration_ms": { "type": "integer", "minimum": 0 },
+    "measurements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "value", "unit", "min", "max", "result"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "value": { "type": ["number", "null"] },
+          "unit": { "type": "string", "enum": ["V", "A", "V*s", "A*s", "s", "%"] },
+          "min": { "type": ["number", "null"] },
+          "max": { "type": ["number", "null"] },
+          "result": { "type": "string", "enum": ["PASS", "FAIL", "-"] }
+        }
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  }
+}

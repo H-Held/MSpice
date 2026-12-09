@@ -42,6 +42,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Run report files: `mspice run --report json <file>` (schema
+  `docs/api/report.schema.json`) and `--report junit <file>` (one testcase per
+  `.check`), also on failed checks and errors; codes E1010 to E1014,
+  `docs/api/report.md` (MSpice#055). (Y)
 - Measurements and checks for CI: `.meas tran` (`max`, `min`, `avg`, `rms`,
   `pp`, `integ`, `find`, `trig`/`targ`, `duty`) and `.check <name> min= max=`
   in the netlist; table on standard error, exit code 3 and

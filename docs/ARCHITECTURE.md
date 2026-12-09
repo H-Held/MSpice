@@ -52,7 +52,7 @@ API and skip the netlist layer; most tests do this.
 | mspice-spice | `expr` | Expression parser, constant folding, compilation to a flat tape, evaluation on `f64`, double-double and `Dual<N>`. |
 | mspice-spice | `import` | Mapping of a flattened netlist onto `Circuit` and `Settings`; `.meas`/`.check` parsing. |
 | mspice-spice | `measure` | Evaluation of `.meas tran` on a `SimResult`, `.check` verdicts (MSpice#054). |
-| mspice-cli | | The `mspice` command line tool, callable in-process for tests. |
+| mspice-cli | | The `mspice` command line tool, callable in-process for tests; run report files (`report`, MSpice#055). |
 | mspice-layout | | Layout analysis of saved KiCad 10 boards: own s-expression reader, board model, config, stable JSON, baseline compare; tool `dc` (module `dc`: copper grid, conjugate gradients, PNG writer); tool `field` (module `field`: hotspots, PNG per layer, HTML viewer with inline JavaScript); see [api/layout.md](api/layout.md). |
 | mspice-trace | | Trace log of tool calls (JSON lines), `stats` and `compare`; see [api/trace.md](api/trace.md). |
 

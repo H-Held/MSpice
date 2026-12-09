@@ -39,8 +39,7 @@ counts.
 | 041 | [Timing tolerance per communication protocol (UART, I2C, SPI, CAN, LIN, USB)](041-comm-timing-tolerance/rd.md) | ready | hard | - | dev | none |
 | 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 (done) |
 | 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
-| 046 | [Current flow on the board as vector field, interactive viewer](046-current-field-viewer/rd.md) | in-progress | hard | DennisPockrandt | dev | 036 (done) |
-| 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046, 049 |
+| 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046 (done), 049 |
 | 049 | [PEEC: high-frequency current distribution on the board (R + jωL)](049-peec-hf-current/rd.md) | ready | expert | - | dev | 036 (done) |
 | 050 | [Reject non-finite NMOS, diode and LED parameters](050-finite-device-parameters/rd.md) | ready | easy | - | dev | none |
 | 051 | [Probed behavioural current source without function keeps current columns aligned](051-probed-bi-without-function/rd.md) | ready | easy | - | dev | none |
@@ -81,9 +80,10 @@ counts.
 - 020: version info. Needed by 021, eda#006, studio#007.
 - 029: stepwise engine. Start of 030 and 031.
 - 033, 035: layout tools on top of 032 (merged 2026-12-09).
-- 036 merged 2026-12-09: `mspice layout dc`. 037, 046, 049 can start.
-  Board physics order (Henry, 2026-12-08): 046 (current field viewer) next,
-  then 037 (thermal, same viewer). 047 (HF/EMC) after 046 and 049 (PEEC).
+- 036 merged 2026-12-09: `mspice layout dc`. 037, 049 can start.
+- 046 merged 2026-12-09: `mspice layout field` (current flow viewer).
+  Board physics order (Henry, 2026-12-08): 037 (thermal, same viewer) next.
+  047 (HF/EMC) after 049 (PEEC).
 - 041: timing tolerance per protocol. Used later by SIL-01.
 - 044 merged 2026-12-08: Linux CI green again.
 - 048 merged 2026-12-08: cleanup, 23 findings fixed, no behaviour change.
@@ -114,7 +114,7 @@ counts.
 - 053: main installer (Henry, 2026-12-09); needs emu#018 (prebuilt emulator
   package) and 020; no release before the "Joint installer" question in
   `docs/OPEN_QUESTIONS.md` is settled.
-- 047: needs 046 and 049.
+- 047: needs 049 (046 merged).
 - 030: needs 029. 031: needs 029, 030, 018 and 019. 031 may end deferred by its
   own hit-rate measurement (R1).
 

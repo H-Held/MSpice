@@ -1,6 +1,6 @@
 # 046 - Current flow on the board as vector field, interactive viewer
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (field post-processing, streamlines, self-contained interactive HTML, AI summary)
 - Task: none
 - Requested by: Henry

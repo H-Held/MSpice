@@ -1,28 +1,15 @@
-# 046 - Progress
+# 046 - Summary
 
-Updated: 2026-12-09
-
-## State
-
-Code, tests and docs done; all tests pass locally (Linux, release). Next:
-CI on the ticket branch (Windows uses Chrome or Edge for the viewer
-checks), then SUMMARY and merge. Screenshot: `fan_asym-view.png` (click on
-the input pad J1, 64 streamlines).
-
-Done:
-
-- `dc::Solution` (036) gets `jx`, `jy`, `cell_net`, `nets`, `cell_group`,
-  `groups` (pad, via land, area with its current into the copper). 036
-  results unchanged.
-- `crates/mspice-layout/src/field/`: `mod.rs` (reference, hotspots, JSON,
-  PNG per layer, viewer data), `viewer.html` (CSP `default-src 'none'`),
-  `viewer.js` (own code, no library).
-- Config `[field]` (`ref_net`, `via_limit_a`, `neck_factor`); CLI
-  `mspice layout field`, `--view`, `--ref-net`, `--png <dir>`.
-- Fixtures `plane_slot`, `plane_plain`, `tracks_only` (KiCad 10 API).
-- Docs: `docs/api/layout.md` (tool `field`, E0940 to E0942; note on 036 R3
-  mV/mW as Henry agreed 2026-12-09), CHANGELOG, `crates/README.md`,
-  ARCHITECTURE, fixtures README.
+- Result: done. Tool `mspice layout field`: current flow on the board from
+  the `dc` solution. Self-contained HTML viewer without network (potential
+  as colour, current density arrows, click info, streamlines from pads and
+  vias across layers), hotspots in the JSON (largest |J|, overloaded vias,
+  necks), `--png <dir>` per layer, `--ref-net`. Codes E0940 to E0942.
+  Screenshot: [fan_asym-view.png](fan_asym-view.png).
+- Merged into: `dev`
+- Version impact: Y
+- Last complete progress: `PROGRESS.md` on the ticket branch (`db0eb04`),
+  replaced by this summary.
 
 ## Decisions and assumptions
 
@@ -53,6 +40,11 @@ Done:
 
 ## Tests
 
+CI run 48372030484: fmt + clippy + test on ubuntu-latest (Chrome) and
+windows-latest (Chrome or Edge), the 17 field tests included; cargo deny:
+success.
+
+
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 816 passed, 4 ignored |
@@ -75,10 +67,8 @@ Runtime `field fan_asym --json --view` (release, median of 5): 333 ms.
 
 - TC-046-1: `unknown_tool_is_an_error` expects `(tools: info, dc, field)`.
 
-## Open questions
+## Open points
 
-None.
-
-## Next step
-
-Push, CI green on Windows and Linux, SUMMARY, merge.
+- Assumptions a) to e) of the mail to Henry (2026-12-09): E0941, E0942,
+  1 mm spacing, neck factor and slot fixture, log arrows, `--png` directory.
+- 037 (thermal) can show its temperature in this viewer.

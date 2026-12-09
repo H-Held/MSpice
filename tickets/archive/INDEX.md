@@ -14,3 +14,4 @@
 | 045 | Trace log for tool calls and runs (`mspice-trace`) | done | 2026-12-09 | dev | [SUMMARY](045-trace-log/SUMMARY.md) |
 | 032 | Layout analysis core: read `.kicad_pcb`, config file, baseline compare | done | 2026-12-09 | dev | [SUMMARY](032-layout-analysis-core/SUMMARY.md) |
 | 036 | PCB copper: DC current distribution and voltage drop | done | 2026-12-09 | dev | [SUMMARY](036-pcb-dc-current/SUMMARY.md) |
+| 046 | Current flow on the board as vector field, interactive viewer | done | 2026-12-09 | dev | [SUMMARY](046-current-field-viewer/SUMMARY.md) |

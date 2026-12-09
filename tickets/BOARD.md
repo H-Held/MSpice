@@ -67,6 +67,20 @@ counts.
 | 073 | [Product website with downloads on GitHub Pages](073-download-website/rd.md) | ready | medium | - | dev | none |
 | 074 | [Live session: change values while the simulation runs](074-live-session-rpc/rd.md) | blocked | expert | - | dev | 029 (`advance_to`, snapshot, restore on `dev`) |
 | 075 | [Trace log as HTML page (`mspice trace ... --html`)](075-trace-html-report/rd.md) | ready | easy | - | dev | none (045 done) |
+| 076 | [Getting started guide](076-getting-started/rd.md) | ready | easy | - | dev | none |
+| 077 | [Release archives of MSpice with checksums](077-release-archives/rd.md) | ready | medium | - | dev | none |
+
+## Releases
+
+Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
+([plan](../docs/RELEASE_0.2.0.md)). Order: cleanup ticket, then open-release
+"Must" tickets (critical path first), then any `ready` ticket.
+
+- 0.1.0 Must: 020, 050, 051, 052, **054 → 055 → 056**, 059, 061, 073, 076, 077.
+  Nice: 003, 068, 069, 075.
+- 0.2.0 Must: 010, **029 → 057 → 058**, 043, 053. Nice: 060, 062, 070.
+  Start 029 and 057 now (longest path).
+- Later: all other open tickets.
 
 ## Can start now
 
@@ -98,6 +112,7 @@ counts.
 - New 2026-12-09 (Henry): 054 (start of CI pack), 059, 060, 061, 062, 064,
   068, 069, 070, 072, 073, 075. Order for release 0.1.0:
   [docs/RELEASE_0.1.0.md](../docs/RELEASE_0.1.0.md).
+- 076, 077: new 2026-12-09, release 0.1.0.
 
 ## Waiting (and why)
 

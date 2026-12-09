@@ -9,7 +9,7 @@
 - Branch: ticket/073-website
 - Merge into: dev
 - Needs: none
-- Related: 053 (installer asset), 059, studio#013 (screenshots), 056
+- Related: 077, studio#016, emu#018 (0.1.0 assets), 053 (installer asset, 0.2.0), 059, studio#013 (screenshots), 056
 - Decision: Henry, 2026-12-09 (website requested; `.github/` workflow allowed for this ticket)
 - Version impact: Z
 
@@ -23,9 +23,10 @@ what it does, pictures, download with checksum, docs.
 - R1: Static site in `site/` (plain HTML and CSS, no build tool or a single
   static generator binary pinned in the workflow). Pages: Home, Features,
   Download, Docs (links into repositories), Licence.
-- R2: Download page lists the latest release of MSpice (main installer),
-  mspice-studio, mspice-emu, mspice-eda with version, size, SHA-256 and link
-  to the GitHub release asset. Data from `site/releases.json`, updated by
+- R2: Download page lists the latest release of MSpice, mspice-studio,
+  mspice-emu, mspice-eda: every asset (0.1.0: per-repository archives of
+  077, studio#016, emu#018; main installer of 053 from 0.2.0) with version,
+  size, SHA-256 and link to the GitHub release asset. Data from `site/releases.json`, updated by
   the release steps (not fetched at page load).
 - R3: Workflow `.github/workflows/pages.yml`: deploys `site/` on push to
   `main` only, with `actions/deploy-pages` (pinned by commit SHA).

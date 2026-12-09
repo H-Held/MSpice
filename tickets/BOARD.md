@@ -74,6 +74,7 @@ counts.
 | 081 | [Exact time steps for linear subcircuits (matrix exponential), measure first](081-exact-linear-steps/rd.md) | ready | expert | - | dev | none |
 | 082 | [Golden tests from exact Laplace solutions](082-analytic-golden-tests/rd.md) | ready | medium | - | dev | none |
 | 083 | [Periodic steady state by harmonic balance (`.hb`)](083-harmonic-balance/rd.md) | ready | expert | - | dev | none |
+| 084 | [Cleanup after 045, 032, 036, 046, 054](084-cleanup/rd.md) | ready | medium | - | dev | none |
 
 ## Releases
 
@@ -142,6 +143,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 Same files, no `Needs`: 007, 008, 011, 018, 029 change the transient loop or
 `linear_solver.rs`. Merge early, coordinate through `PROGRESS.md`.
+- 054 merged 2026-12-09: 5 merged tickets since 048, cleanup 084 is due (takes priority over new feature tickets).
 - 055: ready (054 merged 2026-12-09). 056, 071: need 055.
 - 057: needs 029. 058: needs 057 and emu#020. 074: needs 029.
 - 063: needs 062. 065: needs 061. 066, 067: need 065.

@@ -77,6 +77,11 @@ counts.
 | 084 | [Cleanup after 045, 032, 036, 046, 054](084-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 085 | [Layout tool: Kelvin sense check for shunts (tap position, symmetry, sense pair)](085-layout-kelvin-sense/rd.md) | ready | hard | - | dev | none (032 done) |
 | 086 | [Kelvin sense error in percent from `layout dc` (shunts, voltage taps, feedback)](086-kelvin-error-dc/rd.md) | blocked | hard | - | dev | 085 (`[[kelvin]]` config and taps on `dev`) |
+| 087 | [Trace redaction: `Authorization` values and home paths inside other paths](087-trace-redaction-fixes/rd.md) | ready | easy | - | dev | none |
+| 088 | [Trace record of the CLI matches what the command did](088-trace-cli-record-fields/rd.md) | ready | easy | - | dev | none |
+| 089 | [Layout `--compare`: unchanged is `same`; all lists compared and cut](089-layout-compare-precision-lists/rd.md) | ready | medium | - | dev | none |
+| 090 | [Layout `dc`: via inside a pad joins the layers](090-dc-via-in-pad/rd.md) | ready | medium | - | dev | none |
+| 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | draft | easy | - | dev | Henry: decision R2 |
 
 ## Releases
 
@@ -123,6 +128,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 - 076, 077: new 2026-12-09, release 0.1.0.
 - 078, 081, 082, 083: new 2026-12-09, release later (Henry): Laplace
   source, exact linear steps (measure first), analytic golden tests, harmonic balance.
+- 087 to 091: bugs found by cleanup 084 (2026-12-09). 090 (via in pad gives E0900) matters most for real boards.
 - 085: new 2026-12-09 (Henry): Kelvin sense check for shunts. After cleanup 084.
 
 ## Waiting (and why)

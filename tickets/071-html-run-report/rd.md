@@ -1,6 +1,6 @@
 # 071 - HTML report of a simulation run
 
-- Status: blocked
+- Status: ready
 - Difficulty: medium (one self-contained HTML file, SVG plots, escaping)
 - Task: none
 - Requested by: Henry
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/071-html-report
 - Merge into: dev
-- Needs: 055 (report data model on `dev`)
+- Needs: 055 (done)
 - Related: 075 (trace HTML, same template), 060, 070
 - Decision: none
 - Version impact: Y

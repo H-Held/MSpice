@@ -1,6 +1,6 @@
 # 056 - GitHub Action and Docker image for circuit tests in CI
 
-- Status: blocked
+- Status: ready
 - Difficulty: medium (release download with checksum, composite action, Dockerfile)
 - Task: none
 - Requested by: Henry
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/056-ci-action-docker
 - Merge into: dev
-- Needs: 055 (`--report junit` on `dev`)
+- Needs: 055 (done)
 - Related: 053 (release assets and SHA-256), 073 (website links the action)
 - Decision: none
 - Version impact: Y

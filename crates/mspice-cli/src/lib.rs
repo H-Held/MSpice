@@ -19,6 +19,7 @@
 mod csv;
 mod layout_cmd;
 mod measure_cmd;
+mod report;
 mod trace_cmd;
 
 use std::fs::File;
@@ -57,6 +58,8 @@ Global options:
 Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
+  --report json|junit <file>
+                        also write a run report (docs/api/report.md); may repeat
   Measurements in the netlist (docs/api/measurements.md): .meas tran <name> ...
   (max, min, avg, rms, pp, integ, find, trig/targ, duty) and .check <name>
   [min=<v>] [max=<v>]; table on standard error, exit code 3 when a .check fails.
@@ -160,6 +163,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut netlist = String::new();
     let mut output = String::new();
     let mut opt = ImportOptions::default();
+    let mut reports: Vec<(report::Format, String)> = Vec::new();
     let mut k = 0;
     while k < args.len() {
         let a = args[k].as_str();
@@ -169,6 +173,26 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 Some(file) => output = file.clone(),
                 None => return usage_error(err, &format!("option {a} needs a file name")),
             }
+        } else if a == "--report" {
+            let (Some(format), Some(path)) = (args.get(k + 1), args.get(k + 2)) else {
+                return usage_error(err, "option --report needs a format and a file name");
+            };
+            let Some(format) = report::Format::parse(format) else {
+                return report::usage_code(
+                    err,
+                    "E1010",
+                    &format!("unknown report format '{format}'; known: json, junit"),
+                );
+            };
+            if reports.iter().any(|(_, p)| p == path) {
+                return report::usage_code(
+                    err,
+                    "E1014",
+                    &format!("--report path {path} given twice"),
+                );
+            }
+            reports.push((format, path.clone()));
+            k += 2;
         } else if a == "--fixed-step" {
             opt.adaptive = false;
         } else if a.starts_with('-') {
@@ -183,23 +207,65 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     if netlist.is_empty() {
         return usage_error(err, "run needs a netlist file");
     }
-
-    if File::open(&netlist).is_err() {
-        let _ = writeln!(err, "mspice: error: cannot read '{netlist}'");
-        return EXIT_INPUT;
+    let started = std::time::Instant::now();
+    let run = simulate(&netlist, &output, &opt, out, err);
+    if reports.is_empty() {
+        return run.code;
     }
-    let flat = load_spice_file(
-        &netlist,
-        &ReadOptions::default(),
-        &FlattenOptions::default(),
-    );
-    let simulation = match build_simulation(&flat, &opt) {
+    let doc = report::Report::new(&netlist, &run, started.elapsed());
+    let mut code = run.code;
+    for (format, path) in &reports {
+        if let Err(e) = report::write(&doc, *format, path) {
+            let _ = writeln!(err, "mspice: error E1011: cannot write report {path}: {e}");
+            code = EXIT_INPUT;
+        }
+    }
+    code
+}
+
+/// Outcome of one `run`: exit code, measurements, errors with their codes (report files).
+pub(crate) struct RunOutcome {
+    pub code: i32,
+    pub outcomes: Vec<mspice_spice::measure::Outcome>,
+    pub errors: Vec<(String, String)>,
+}
+
+impl RunOutcome {
+    fn error(code: &str, message: String) -> Self {
+        Self {
+            code: EXIT_INPUT,
+            outcomes: Vec::new(),
+            errors: vec![(code.to_owned(), message)],
+        }
+    }
+}
+
+/// Read, import and simulate `netlist`; CSV to `out` or `output`, table to `err`.
+fn simulate(
+    netlist: &str,
+    output: &str,
+    opt: &ImportOptions,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> RunOutcome {
+    if File::open(netlist).is_err() {
+        let _ = writeln!(err, "mspice: error: cannot read '{netlist}'");
+        return RunOutcome::error(report::INPUT, format!("cannot read '{netlist}'"));
+    }
+    let flat = load_spice_file(netlist, &ReadOptions::default(), &FlattenOptions::default());
+    let simulation = match build_simulation(&flat, opt) {
         Ok(s) => s,
         Err(e) => {
+            let mut errors = Vec::new();
             for d in e.diagnostics() {
                 let _ = writeln!(err, "{}", d.format());
+                errors.push(report::diagnostic(d));
             }
-            return EXIT_INPUT;
+            return RunOutcome {
+                code: EXIT_INPUT,
+                outcomes: Vec::new(),
+                errors,
+            };
         }
     };
     for w in &simulation.warnings {
@@ -210,22 +276,32 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         Ok(r) => r,
         Err(e) => {
             let _ = writeln!(err, "{netlist}: error: simulation failed: {}", e.message());
-            return EXIT_INPUT;
+            return RunOutcome::error(report::RUN, format!("simulation failed: {}", e.message()));
         }
     };
     if output.is_empty() {
         // Like the C++ tool, a failing standard output is not checked.
         let _ = write_csv(&result, simulation.start, out);
     } else {
-        let written = File::create(&output).and_then(|f| {
+        let written = File::create(output).and_then(|f| {
             let mut w = BufWriter::new(f);
             write_csv(&result, simulation.start, &mut w)?;
             w.flush()
         });
         if written.is_err() {
             let _ = writeln!(err, "mspice: error: cannot write '{output}'");
-            return EXIT_INPUT;
+            return RunOutcome::error(report::RUN, format!("cannot write '{output}'"));
         }
     }
-    measure_cmd::report(&simulation.measures, &result, err)
+    let (code, outcomes) = measure_cmd::report(&simulation.measures, &result, err);
+    let errors = if code == EXIT_CHECK {
+        vec![("E1001".to_owned(), measure_cmd::failed_text(&outcomes))]
+    } else {
+        Vec::new()
+    };
+    RunOutcome {
+        code,
+        outcomes,
+        errors,
+    }
 }

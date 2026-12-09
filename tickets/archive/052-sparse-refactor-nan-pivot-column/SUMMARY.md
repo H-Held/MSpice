@@ -1,15 +1,10 @@
-# 052 - Progress
+# 052 - Summary
 
-Updated: 2026-12-09
-
-## State
-
-Done locally; next: CI, SUMMARY, merge.
-
-- `crates/mspice-core/src/sim/sparse_lu.rs` (`refactor`): flag `finite` over
-  the pivot and all candidates of the column; not finite = `bad pivot` (R1).
-  `f64::max` skipped NaN before.
-- `crates/mspice-core/tests/sparse_refactor_nan.rs` (new): C1 to C3.
+- Result: done. `SparseLu::refactor` treats a non-finite candidate below the pivot as `bad pivot`; the solver falls back like for any bad pivot.
+- Merged into: `dev`
+- Version impact: Z
+- Last complete progress: `PROGRESS.md` on the ticket branch (`3e5fb46`),
+  replaced by this summary.
 
 ## Decisions and assumptions
 
@@ -26,6 +21,10 @@ Done locally; next: CI, SUMMARY, merge.
 
 ## Tests
 
+CI run 48424490593: fmt + clippy + test on ubuntu-latest and
+windows-latest, cargo deny: success.
+
+
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 871 passed, 4 ignored (golden test included) |
@@ -36,10 +35,6 @@ Done locally; next: CI, SUMMARY, merge.
 
 None.
 
-## Open questions
+## Open points
 
 None.
-
-## Next step
-
-Push, CI, SUMMARY, merge.

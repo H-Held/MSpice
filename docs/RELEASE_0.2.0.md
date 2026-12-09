@@ -41,6 +41,6 @@ Critical path in **bold**. Waves 1 and 2 may run during 0.1.0.
 
 ## Later (0.3.0 and after)
 
-Analyses 064–067, 063, 071, 072, 074, part chain 011–017, MCP 021–028,
+Analyses 064–067, 063, 071, 072, 074, Laplace and model tools 078–083, part chain 011–017, MCP 021–028,
 layout physics 033–049, studio 005, 006, 012, eda 002–004. Built and merged
 any time; release lists come with their plans.

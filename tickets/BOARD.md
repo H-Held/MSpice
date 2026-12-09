@@ -69,6 +69,12 @@ counts.
 | 075 | [Trace log as HTML page (`mspice trace ... --html`)](075-trace-html-report/rd.md) | ready | easy | - | dev | none (045 done) |
 | 076 | [Getting started guide](076-getting-started/rd.md) | ready | easy | - | dev | none |
 | 077 | [Release archives of MSpice with checksums](077-release-archives/rd.md) | ready | medium | - | dev | none |
+| 078 | [Laplace controlled sources (`laplace=`)](078-laplace-source/rd.md) | ready | hard | - | dev | none |
+| 079 | [Vector fitting: rational models from frequency data](079-vector-fitting/rd.md) | blocked | expert | - | dev | 078 (Laplace source on `dev`, carries the result) |
+| 080 | [Model order reduction (PRIMA) for PEEC board networks](080-prima-reduction/rd.md) | blocked | expert | - | dev | 049 (PEEC RLC network of a board on `dev`) |
+| 081 | [Exact time steps for linear subcircuits (matrix exponential), measure first](081-exact-linear-steps/rd.md) | ready | expert | - | dev | none |
+| 082 | [Golden tests from exact Laplace solutions](082-analytic-golden-tests/rd.md) | ready | medium | - | dev | none |
+| 083 | [Periodic steady state by harmonic balance (`.hb`)](083-harmonic-balance/rd.md) | ready | expert | - | dev | none |
 
 ## Releases
 
@@ -113,6 +119,8 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
   068, 069, 070, 072, 073, 075. Order for release 0.1.0:
   [docs/RELEASE_0.1.0.md](../docs/RELEASE_0.1.0.md).
 - 076, 077: new 2026-12-09, release 0.1.0.
+- 078, 081, 082, 083: new 2026-12-09, release later (Henry): Laplace
+  source, exact linear steps (measure first), analytic golden tests, harmonic balance.
 
 ## Waiting (and why)
 
@@ -138,6 +146,7 @@ Same files, no `Needs`: 007, 008, 011, 018, 029 change the transient loop or
 - 055: needs 054. 056, 071: need 055.
 - 057: needs 029. 058: needs 057 and emu#020. 074: needs 029.
 - 063: needs 062. 065: needs 061. 066, 067: need 065.
+- 079: needs 078. 080: needs 049.
 
 ## Stale locks
 

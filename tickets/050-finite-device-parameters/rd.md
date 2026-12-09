@@ -1,10 +1,10 @@
 # 050 - Reject non-finite NMOS, diode and LED parameters
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (input checks, tests)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket": bug found by 048)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/050-finite-device-parameters
 - Merge into: dev

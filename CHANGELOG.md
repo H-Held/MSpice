@@ -42,6 +42,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- GitHub Action (`action.yml`, downloads the release archive and checks its
+  SHA-256, runs every netlist of a glob with JUnit and JSON reports, output
+  `failed`) and `Dockerfile` (Rust 1.100.0, `--locked`, Debian slim with only
+  `mspice`) for circuit tests in CI; examples in `examples/ci/`, guide
+  `docs/ci.md` (MSpice#056). (Y)
 - Run report files: `mspice run --report json <file>` (schema
   `docs/api/report.schema.json`) and `--report junit <file>` (one testcase per
   `.check`), also on failed checks and errors; codes E1010 to E1014,

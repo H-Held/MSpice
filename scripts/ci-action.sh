@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+# Copyright 2026 The MSpice Authors
+#
+# Body of the GitHub Action (action.yml, MSpice#056). Inputs by environment:
+#   MSPICE_VERSION     release to download (default latest)
+#   MSPICE_NETLISTS    glob(s) of netlists, required
+#   MSPICE_REPORT_DIR  report directory (default mspice-reports)
+#   MSPICE_BINARY      mspice binary; set: no download
+#   MSPICE_RELEASE_URL base of the release downloads (default GitHub Releases of
+#                      H-Held/MSpice; tests use a file:// copy with the same layout)
+#   GH_TOKEN           optional, for the GitHub API (version latest)
+# Writes failed=<n> to $GITHUB_OUTPUT when set. Exit 1 when a netlist failed.
+set -euo pipefail
+
+say() { echo "mspice-action: $*" >&2; }
+fail() { say "$*"; exit 1; }
+
+repo_url="https://github.com/H-Held/MSpice"
+version="${MSPICE_VERSION:-latest}"
+report_dir="${MSPICE_REPORT_DIR:-mspice-reports}"
+binary="${MSPICE_BINARY:-}"
+globs="${MSPICE_NETLISTS:-}"
+[ -n "$globs" ] || fail "input netlists is required"
+
+# Netlists first: a wrong glob fails before any download.
+shopt -s globstar nullglob
+netlists=()
+for g in $globs; do
+  netlists+=($g)
+done
+shopt -u nullglob
+[ "${#netlists[@]}" -gt 0 ] || fail "no netlist matches '$globs'"
+declare -A seen=()
+for n in "${netlists[@]}"; do
+  name="$(basename "${n%.*}")"
+  if [ -n "${seen[$name]:-}" ]; then
+    fail "two netlists named '$name' ($n, ${seen[$name]}); reports would overwrite each other"
+  fi
+  seen[$name]="$n"
+done
+
+if [ -z "$binary" ]; then
+  if [ "$(uname -s)" != "Linux" ] || [ "$(uname -m)" != "x86_64" ]; then
+    fail "only Linux x86_64 runners are supported"
+  fi
+  base="${MSPICE_RELEASE_URL:-$repo_url/releases/download}"
+  if [ "$version" = "latest" ]; then
+    if [ -n "${MSPICE_RELEASE_URL:-}" ]; then
+      version="$(curl -fsSL "$base/latest/VERSION" 2>/dev/null)" ||
+        fail "release latest not found"
+    else
+      auth=()
+      [ -n "${GH_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GH_TOKEN")
+      version="$(curl -fsSL "${auth[@]}" https://api.github.com/repos/H-Held/MSpice/releases/latest |
+        sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n 1)" || true
+      [ -n "$version" ] || fail "release latest not found"
+    fi
+  fi
+  version="${version#v}"
+  asset="mspice-$version-x86_64-unknown-linux-gnu.tar.gz"
+  work="$(mktemp -d)"
+  trap 'rm -rf "$work"' EXIT
+  curl -fsSL -o "$work/$asset" "$base/v$version/$asset" ||
+    fail "release $version not found"
+  curl -fsSL -o "$work/SHA256SUMS" "$base/v$version/SHA256SUMS" ||
+    fail "release $version not found"
+  want="$(awk -v a="$asset" '$2 == a || $2 == "*" a { print $1 }' "$work/SHA256SUMS")"
+  have="$(sha256sum "$work/$asset" | cut -d' ' -f1)"
+  if [ -z "$want" ] || [ "$want" != "$have" ]; then
+    fail "checksum mismatch for $asset"
+  fi
+  mkdir "$work/x"
+  tar -xzf "$work/$asset" -C "$work/x"
+  binary="$(find "$work/x" -type f -name mspice | head -n 1)"
+  [ -n "$binary" ] || fail "no mspice binary in $asset"
+  chmod +x "$binary"
+fi
+[ -x "$binary" ] || fail "binary '$binary' is not an executable file"
+
+mkdir -p "$report_dir"
+"$binary" --version >&2
+failed=0
+for n in "${netlists[@]}"; do
+  name="$(basename "${n%.*}")"
+  code=0
+  "$binary" run "$n" -o "$report_dir/$name.csv" \
+    --report junit "$report_dir/$name.xml" \
+    --report json "$report_dir/$name.json" || code=$?
+  if [ "$code" -ne 0 ]; then
+    failed=$((failed + 1))
+    say "$n: exit code $code"
+  fi
+done
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "failed=$failed" >>"$GITHUB_OUTPUT"
+fi
+echo "mspice-action: ${#netlists[@]} netlists, $failed failed" >&2
+[ "$failed" -eq 0 ] || exit 1

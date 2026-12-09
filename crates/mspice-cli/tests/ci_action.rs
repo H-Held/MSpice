@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! MSpice#056: links of `docs/ci.md` (C8, C10, C11) and the self-test of the action script
+//! (C1 to C5). The action supports Linux x86_64 runners only (ticket scope), so the
+//! self-test runs on Linux.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+
+/// Relative links of a markdown text that do not exist next to `base`.
+fn broken_links(text: &str, base: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for (p, _) in text.match_indices("](") {
+        let rest = &text[p + 2..];
+        let Some(end) = rest.find(')') else { continue };
+        let target = rest[..end].split('#').next().unwrap_or("");
+        if target.is_empty() || target.contains("://") {
+            continue;
+        }
+        if !base.join(target).exists() {
+            out.push(target.to_owned());
+        }
+    }
+    out
+}
+
+fn doc() -> (String, PathBuf) {
+    let path = Path::new(ROOT).join("docs/ci.md");
+    let text = fs::read_to_string(&path).expect("docs/ci.md");
+    (text, path.parent().expect("docs").to_owned())
+}
+
+#[test]
+fn c8_c10_ci_doc_links_exist() {
+    let (text, base) = doc();
+    assert_eq!(broken_links(&text, &base), Vec::<String>::new());
+    for need in [
+        "| 0 |",
+        "| 1 |",
+        "| 2 |",
+        "| 3 |",
+        "GitLab",
+        "docker run",
+        "uses: H-Held/MSpice",
+    ] {
+        assert!(text.contains(need), "missing {need}");
+    }
+}
+
+#[test]
+fn c11_broken_link_is_found_and_named() {
+    let (text, base) = doc();
+    let broken = format!("{text}\nSee [x](../nope/missing.md).\n");
+    assert_eq!(broken_links(&broken, &base), ["../nope/missing.md"]);
+}
+
+#[test]
+fn action_files_exist_outside_github_dir() {
+    // C9 is a git check; here: the action and examples are where the ticket puts them.
+    for f in [
+        "action.yml",
+        "Dockerfile",
+        ".dockerignore",
+        "scripts/ci-action.sh",
+        "examples/ci/pass/rc.cir",
+        "examples/ci/fail/rc_slow.cir",
+        "examples/ci/selftest.sh",
+    ] {
+        assert!(Path::new(ROOT).join(f).is_file(), "missing {f}");
+    }
+    let action = fs::read_to_string(Path::new(ROOT).join("action.yml")).expect("action.yml");
+    for need in [
+        "using: composite",
+        "version:",
+        "netlists:",
+        "report-dir:",
+        "binary:",
+        "failed:",
+    ] {
+        assert!(action.contains(need), "action.yml: missing {need}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn c1_to_c5_action_selftest() {
+    let out = std::process::Command::new("bash")
+        .arg(Path::new(ROOT).join("examples/ci/selftest.sh"))
+        .arg(env!("CARGO_BIN_EXE_mspice"))
+        .output()
+        .expect("bash");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "selftest failed:\n{err}");
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "selftest ok");
+}

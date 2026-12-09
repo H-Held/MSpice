@@ -37,6 +37,19 @@ target/release/mspice-libcheck check library/
 Details, the command line usage and the supported netlist subset are in
 [crates/README.md](crates/README.md).
 
+## Circuit tests in CI
+
+Put `.meas` and `.check` lines into the netlist; `mspice run` exits with 3
+when a check fails and writes JUnit XML and JSON reports. In GitHub Actions:
+
+```yaml
+- uses: H-Held/MSpice@v0.1.0
+  with:
+    netlists: circuits/**/*.cir
+```
+
+Docker image, GitLab CI and exit codes: [docs/ci.md](docs/ci.md).
+
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. Please read

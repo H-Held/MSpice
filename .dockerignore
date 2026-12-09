@@ -1,0 +1,6 @@
+# Build context of the Dockerfile (MSpice#056): sources only.
+target
+target-*
+**/target
+.git
+dist

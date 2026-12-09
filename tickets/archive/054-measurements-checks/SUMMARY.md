@@ -1,26 +1,13 @@
-# 054 - Progress
+# 054 - Summary
 
-Updated: 2026-12-09
-
-## State
-
-Code, tests and docs done; all tests pass locally (Linux, release). Next:
-CI on the ticket branch, then SUMMARY and merge.
-
-Done:
-
-- `mspice-spice`: `import/measure.rs` parses `.meas tran` / `.measure tran`
-  and `.check` (E1002 to E1004) after `.tran`, looks up the signals after the
-  elements (E1000); new public module `measure` (types, `evaluate`).
-  `Simulation::measures` new.
-- `mspice-core`: `Circuit::node_names()`, `Circuit::current_names()` (the
-  names a run will report; the transient uses the same function).
-- `mspice-cli`: `measure_cmd.rs` (warnings, table, E1001), `EXIT_CHECK = 3`,
-  usage text. `push_g` (C `%.*g`) next to `push_g10`.
-- `Diagnostic::format`: message starting with `Exxxx:` gives
-  `error Exxxx: ...` (`<file>:<line>: error E1000: ...`).
-- Docs: `docs/api/measurements.md`, CHANGELOG, `crates/README.md`,
-  ARCHITECTURE.
+- Result: done. `.meas tran` (`max`, `min`, `avg`, `rms`, `pp`, `integ`,
+  `find`, `trig`/`targ`, `duty`) and `.check` in the netlist; table on
+  standard error, exit code 3 and `error E1001` on a failed check; CSV
+  unchanged. Codes E1000 to E1004, `docs/api/measurements.md`.
+- Merged into: `dev`
+- Version impact: Y
+- Last complete progress: `PROGRESS.md` on the ticket branch (`9b22278`),
+  replaced by this summary.
 
 ## Decisions and assumptions
 
@@ -47,6 +34,10 @@ Done:
 
 ## Tests
 
+CI run 48383393672: fmt + clippy + test on ubuntu-latest and
+windows-latest, cargo deny: success.
+
+
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 839 passed, 4 ignored |
@@ -70,10 +61,9 @@ and `crossings_count_by_direction`.
 
 None.
 
-## Open questions
+## Open points
 
-None.
-
-## Next step
-
-Push, CI green, SUMMARY, merge. Then 055 (report files).
+- Assumptions to confirm by Henry: `i(...)` only for V, L, B, LED and
+  resistors; one `.check` per measurement; `trig`/`targ` over the whole
+  `.tran` range.
+- 055 (report files) can start.

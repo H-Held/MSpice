@@ -22,7 +22,7 @@ document. Ticket questions to Henry go to [decisions/](../decisions/README.md).
 | D3 | Repository and licence of `mspice-kicad` (language decided: Rust) | own repository under the MSpice licence (protobuf with `prost`, transport with an `nng` binding, both permissively licensed) | INT-10 |
 | D4 | Company prefix for library ids | `<company>_*` next to `generic_*` | library SPEC, VERSIONING |
 | D7 | Default AI provider and model in the chat, cost limits per session | no default; user chooses; configurable token/cost limit with warning | KICAD_FORK.md section 9 |
-| D8 | First release: when to tag v0.1.0 and what it contains | old proposal (after RST-02, with the C++ engine as reference) is outdated: the C++ engine is removed. New proposal needed | VERSIONING |
+| D8 | First release: when to tag v0.1.0 and what it contains | **Decided (Henry, 2026-12-09):** first tag `v0.1.0` in all four repositories (eda: `mspice-eda-v0.1.0`), content and order in [RELEASE_0.1.0.md](RELEASE_0.1.0.md) | VERSIONING |
 | D9 | Documentation hosting (GitHub Pages or only Markdown in the repository) | Markdown first, Pages once the API exists | - |
 | D10 | Status of the old internal tickets (013 superseded, tickets in review) | close or mark superseded | internal repository |
 

@@ -46,6 +46,28 @@ counts.
 | 051 | [Probed behavioural current source without function keeps current columns aligned](051-probed-bi-without-function/rd.md) | ready | easy | - | dev | none |
 | 052 | [Sparse LU refactor rejects a NaN below the pivot](052-sparse-refactor-nan-pivot-column/rd.md) | ready | medium | - | dev | none |
 | 053 | [Main installer: MSpice and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020, legal question "Joint installer" |
+| 054 | [Measurements with limits, PASS/FAIL for CI](054-measurements-checks/rd.md) | ready | hard | - | dev | none |
+| 055 | [Run report as JSON and JUnit XML](055-run-report-json-junit/rd.md) | blocked | medium | - | dev | 054 (measurement and check results on `dev`) |
+| 056 | [GitHub Action and Docker image for circuit tests in CI](056-ci-action-docker/rd.md) | blocked | medium | - | dev | 055 (`--report junit` on `dev`) |
+| 057 | [SIL-01 engine side: co-simulation with mspice-emu endpoint](057-sil01-emulator-coupling/rd.md) | blocked | expert | - | dev | 029 (`advance_to`, snapshot, restore on `dev`) |
+| 058 | [Example: ESP32-S3 demo circuit with firmware co-simulation](058-example-esp32-demo/rd.md) | blocked | medium | - | dev | 057 (`--cosim`, `--events` on `dev`); emu#020 (demo firmware on emu `dev`) |
+| 059 | [Basic examples: RC, buck converter, LED PWM, op-amp](059-examples-basic/rd.md) | ready | easy | - | dev | none |
+| 060 | [FFT of transient results: spectrum, THD, SNR, SINAD, SFDR, ENOB](060-fft-analysis/rd.md) | ready | hard | - | dev | none |
+| 061 | [DC operating point analysis `.op`](061-operating-point/rd.md) | ready | medium | - | dev | none |
+| 062 | [Parameter step `.step`](062-parameter-step/rd.md) | ready | medium | - | dev | none |
+| 063 | [Tolerance analysis: Monte Carlo and worst case](063-monte-carlo-worst-case/rd.md) | blocked | hard | - | dev | 062 (step runner on `dev`) |
+| 064 | [DC sweep `.dc`](064-dc-sweep/rd.md) | ready | hard | - | dev | none |
+| 065 | [AC small-signal analysis `.ac`](065-ac-analysis/rd.md) | blocked | expert | - | dev | 061 (operating point API on `dev`) |
+| 066 | [Noise analysis `.noise`](066-noise-analysis/rd.md) | blocked | expert | - | dev | 065 (AC solver on `dev`) |
+| 067 | [Pole-zero analysis `.pz` and loop gain](067-pole-zero/rd.md) | blocked | expert | - | dev | 065 (small-signal stamps on `dev`) |
+| 068 | [Layout: IPC-2221 trace width check from `layout dc` currents](068-layout-ipc-check/rd.md) | ready | medium | - | dev | none (036 done) |
+| 069 | [CLI calculators `mspice calc`](069-cli-calculators/rd.md) | ready | easy | - | dev | none |
+| 070 | [Part ratings: voltage, current, power limits and violation count](070-part-ratings-warnings/rd.md) | ready | hard | - | dev | none |
+| 071 | [HTML report of a simulation run](071-html-run-report/rd.md) | blocked | medium | - | dev | 055 (report data model on `dev`) |
+| 072 | [Import LTspice schematics (`.asc`)](072-ltspice-asc-import/rd.md) | ready | hard | - | dev | none |
+| 073 | [Product website with downloads on GitHub Pages](073-download-website/rd.md) | ready | medium | - | dev | none |
+| 074 | [Live session: change values while the simulation runs](074-live-session-rpc/rd.md) | blocked | expert | - | dev | 029 (`advance_to`, snapshot, restore on `dev`) |
+| 075 | [Trace log as HTML page (`mspice trace ... --html`)](075-trace-html-report/rd.md) | ready | easy | - | dev | none (045 done) |
 
 ## Can start now
 
@@ -73,6 +95,9 @@ counts.
 - 032 merged 2026-12-09: layout analysis core `mspice-layout`,
   `mspice layout info`, config, baseline compare.
 - 043: protocol draft code for emulator errors. Start of emu#010.
+- New 2026-12-09 (Henry): 054 (start of CI pack), 059, 060, 061, 062, 064,
+  068, 069, 070, 072, 073, 075. Order for release 0.1.0:
+  [docs/RELEASE_0.1.0.md](../docs/RELEASE_0.1.0.md).
 
 ## Waiting (and why)
 
@@ -95,6 +120,9 @@ counts.
 
 Same files, no `Needs`: 007, 008, 011, 018, 029 change the transient loop or
 `linear_solver.rs`. Merge early, coordinate through `PROGRESS.md`.
+- 055: needs 054. 056, 071: need 055.
+- 057: needs 029. 058: needs 057 and emu#020. 074: needs 029.
+- 063: needs 062. 065: needs 061. 066, 067: need 065.
 
 ## Stale locks
 

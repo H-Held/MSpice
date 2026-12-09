@@ -41,6 +41,7 @@ name = "mspice-cli"
 version = "0.1.0"
 dependencies = [
  "mspice-core",
+ "mspice-layout",
  "mspice-spice",
 ]
 
@@ -49,6 +50,14 @@ name = "mspice-core"
 version = "0.1.0"
 dependencies = [
  "mspice-math",
+]
+
+[[package]]
+name = "mspice-layout"
+version = "0.1.0"
+dependencies = [
+ "mspice-libformat",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,6 +1,6 @@
 # Ticket board
 
-Last updated: 2026-12-08. Rules: [README.md](README.md). Only the state on `dev`
+Last updated: 2026-12-09. Rules: [README.md](README.md). Only the state on `dev`
 counts.
 
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
@@ -18,7 +18,7 @@ counts.
 | 018 | [Steady-state and recurring-pattern detection](018-steady-state-detection/rd.md) | ready | hard | - | dev | none |
 | 019 | [Progress output `--progress=json` with pattern and cache info](019-progress-json-patterns/rd.md) | blocked | medium | - | dev | 018 |
 | 020 | [MSpice version and API version for compatibility checks](020-version-api/rd.md) | ready | medium | - | dev | none |
-| 021 | [mspice-kicad core: MCP server, KiCad connection, security, version check](021-kicad-mcp-core/rd.md) | blocked | expert | - | dev | 020, 045 |
+| 021 | [mspice-kicad core: MCP server, KiCad connection, security, version check](021-kicad-mcp-core/rd.md) | blocked | expert | - | dev | 020 |
 | 022 | [MCP tools: edit the PCB](022-mcp-pcb-edit/rd.md) | blocked | hard | - | dev | 021 |
 | 023 | [MCP tools: images of schematic sheets and PCB areas](023-mcp-render/rd.md) | blocked | hard | - | dev | 021 |
 | 024 | [MCP tools: run KiCad DRC and ERC](024-mcp-checks/rd.md) | blocked | medium | - | dev | 021 |
@@ -41,7 +41,6 @@ counts.
 | 041 | [Timing tolerance per communication protocol (UART, I2C, SPI, CAN, LIN, USB)](041-comm-timing-tolerance/rd.md) | ready | hard | - | dev | none |
 | 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 |
 | 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
-| 045 | [Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats](045-trace-log/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 046 | [Current flow on the board as vector field, interactive viewer](046-current-field-viewer/rd.md) | blocked | hard | - | dev | 036 |
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046, 049 |
 | 049 | [PEEC: high-frequency current distribution on the board (R + jωL)](049-peec-hf-current/rd.md) | blocked | expert | - | dev | 036 |
@@ -69,7 +68,8 @@ counts.
 - 005 and 009 merged 2026-12-08: engine uses `mspice-math`, golden data
   from C++ with the same maths; golden 73/73 on Linux and Windows, Linux
   list of 044 removed.
-- 045 early (Henry, 2026-12-08): trace of tool calls; 021 needs it.
+- 045 merged 2026-12-09: trace log `mspice-trace`, `--trace`, `trace stats`,
+  `trace compare`.
 - 043: protocol draft code for emulator errors. Start of emu#010.
 
 ## Waiting (and why)
@@ -77,7 +77,7 @@ counts.
 - 011: needs 010. 012: needs 011. 013: needs 012.
 - 014, 015, 016: need 011 and 012. 017: needs 014 and 016.
 - 019: needs 018.
-- 021: needs 020 and 045. 022, 023, 024: need 021.
+- 021: needs 020 (045 merged 2026-12-09). 022, 023, 024: need 021.
 - 025: needs 021, and INT-01 and INT-09 on `dev` (no tickets yet).
 - 026: needs 021 and eda#004. 027: needs 022 and 026. 028: needs 021 and
   eda#002.

@@ -51,6 +51,7 @@ API and skip the netlist layer; most tests do this.
 | mspice-spice | `expr` | Expression parser, constant folding, compilation to a flat tape, evaluation on `f64`, double-double and `Dual<N>`. |
 | mspice-spice | `import` | Mapping of a flattened netlist onto `Circuit` and `Settings`. |
 | mspice-cli | | The `mspice` command line tool, callable in-process for tests. |
+| mspice-trace | | Trace log of tool calls (JSON lines), `stats` and `compare`; see [api/trace.md](api/trace.md). |
 
 ## Transient solver
 

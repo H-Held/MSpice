@@ -1,6 +1,6 @@
 # 045 - Trace log for tool calls and runs (`mspice-trace`): size, tokens, time, stats
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (small crate, JSONL format, redaction, stats and compare commands)
 - Task: none
 - Requested by: Henry

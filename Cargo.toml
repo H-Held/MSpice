@@ -10,6 +10,7 @@ members = [
     "crates/mspice-libcheck",
     "crates/mspice-math",
     "crates/mspice-layout",
+    "crates/mspice-trace",
 ]
 
 [workspace.package]

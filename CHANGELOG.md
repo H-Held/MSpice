@@ -33,6 +33,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   signed power like `f64::powf`, not NaN. (Z)
 - LTE statistics output in English: `LTE-limit`. (Z)
 - CI builds clippy, tests and the library check with `--locked`. (Z)
+- `serde`, `serde_core`, `serde_derive` 1.0.229 -> 1.0.230: 1.0.229 was
+  yanked (`cargo deny` was red). (Z)
 - `serde_json` 1.0.154 -> 1.0.157: fixes RUSTSEC-2026-0649, -0650, -0659
   (`cargo deny` was red). (Z)
 - CI: Rust 1.100.0 and cargo-deny 0.22.2 pinned, timeouts, weekly run for new
@@ -40,6 +42,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Trace log of tool calls, new crate `mspice-trace`: `mspice --trace <dir>`
+  or env `MSPICE_TRACE` writes one JSON line per call (arguments redacted,
+  answer size, estimated tokens, time, error); `mspice trace stats` and
+  `mspice trace compare [--fail-above <percent>]`. Rule for `detail`, paging
+  and `truncated` in `docs/api/trace.md` (MSpice#045). (Y)
 - New crate `mspice-math`: `exp`, `ln`, `ln_1p`, `powf`, `sin`, `cos`,
   `atan`, `tanh`, `sinh`, `cosh`, `cbrt` with the same result bits on every
   system and CPU (no FMA, no runtime path). Used by the engine since

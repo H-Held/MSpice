@@ -20,8 +20,8 @@ order); CI wiring comes later.
   its own archive and keeps the others, so run both and upload one file.
 - Same commit and same toolchain give byte-identical archives: sorted
   entries, time stamps = commit time, fixed owner and modes, gzip without
-  name and time. The build remaps the source path (`--remap-path-prefix`),
-  so the binary holds no path of the build machine.
+  name and time. The build remaps the source and cargo registry paths
+  (`--remap-path-prefix`), so the binary holds no path of the build machine.
 - The scripts stop with exit 1 and write nothing when:
   - the working tree has changes: `package: working tree not clean`
   - `HEAD` has a tag `v...` that is not the Cargo version:

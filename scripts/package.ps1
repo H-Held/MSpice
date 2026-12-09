@@ -37,8 +37,10 @@ $time = [DateTimeOffset]::FromUnixTimeSeconds($epoch)
 $binary = $env:MSPICE_PACKAGE_BINARY
 if (-not $binary) {
     $old = $env:RUSTFLAGS
-    # Path prefix remapped: no local paths of the build machine in the binary.
-    $env:RUSTFLAGS = "$old --remap-path-prefix=$root=mspice".Trim()
+    # Paths remapped (sources, cargo registry): no local paths of the build machine in
+    # the binary (release profile keeps line tables for backtraces).
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+    $env:RUSTFLAGS = "$old --remap-path-prefix=$cargoHome=cargo --remap-path-prefix=$root=mspice".Trim()
     cargo build --release --locked -p mspice-cli
     $build = $LASTEXITCODE
     $env:RUSTFLAGS = $old

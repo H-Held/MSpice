@@ -28,8 +28,10 @@ epoch="$(git log -1 --format=%ct)"
 
 binary="${MSPICE_PACKAGE_BINARY:-}"
 if [ -z "$binary" ]; then
-  # Path prefix remapped: no local paths of the build machine in the binary.
-  RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$root=mspice" \
+  # Paths remapped (sources, cargo registry): no local paths of the build machine in
+  # the binary (release profile keeps line tables for backtraces).
+  cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+  RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$cargo_home=cargo --remap-path-prefix=$root=mspice" \
     cargo build --release --locked -p mspice-cli
   binary="target/release/mspice"
 fi

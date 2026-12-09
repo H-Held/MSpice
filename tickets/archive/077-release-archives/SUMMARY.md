@@ -1,19 +1,10 @@
-# 077 - Progress
+# 077 - Summary
 
-Updated: 2026-12-09
-
-## State
-
-Done locally; next: CI, SUMMARY, merge.
-
-Done:
-
-- `scripts/package.sh` (Linux `.tar.gz`), `scripts/package.ps1` (Windows
-  `.zip`), `dist/` in `.gitignore`, `docs/RELEASING.md`, CHANGELOG.
-- `crates/mspice-cli/tests/package.rs`: runs the script of the running system
-  (`package.sh` on Linux CI, `package.ps1` on Windows CI) in a scratch git
-  repository; doc link checks. Link helper moved to `tests/support` (also
-  used by the 056 test).
+- Result: done. `scripts/package.sh` (Linux tar.gz), `scripts/package.ps1` (Windows zip), `dist/SHA256SUMS`, byte-identical archives, guide `docs/RELEASING.md`.
+- Merged into: `dev`
+- Version impact: Z
+- Last complete progress: `PROGRESS.md` on the ticket branch (`630b75d`),
+  replaced by this summary.
 
 ## Decisions and assumptions
 
@@ -35,6 +26,10 @@ Done:
   info is ticket 020.
 
 ## Tests
+
+CI run 48423379619: fmt + clippy + test on ubuntu-latest and
+windows-latest, cargo deny: success.
+
 
 | Command | Result |
 |---|---|
@@ -64,10 +59,8 @@ left that a customer setup could miss.
 
 None (helper moved, tests unchanged).
 
-## Open questions
+## Open points
 
-None.
-
-## Next step
-
-Push, CI, SUMMARY, merge.
+- C2 with a real MSVC build on a Windows machine (CI runs `package.ps1` with the test binary).
+- First release: run the 056 action once against the real archive.
+- `mspice --version` prints `0.1.0-dev` (fixed text); ticket 020.

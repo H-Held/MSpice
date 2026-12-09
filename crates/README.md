@@ -8,6 +8,7 @@ tool `mspice` and the part library validator `mspice-libcheck`.
 | [mspice-core](mspice-core/) | Circuit, MNA assembly, linear solvers, devices, transient engine |
 | [mspice-spice](mspice-spice/) | SPICE lexer, netlist reader and flattener, expressions, import onto `mspice-core` |
 | [mspice-cli](mspice-cli/) | Binary `mspice` |
+| [mspice-trace](mspice-trace/) | Trace log of tool calls (see [docs/api/trace.md](../docs/api/trace.md)) |
 | [mspice-libformat](mspice-libformat/) | Part library data model, TOML loading, validation |
 | [mspice-libcheck](mspice-libcheck/) | Binary `mspice-libcheck` (see [library/README.md](../library/README.md)) |
 
@@ -69,7 +70,10 @@ cargo deny check
 ## Command line usage
 
 ```text
+mspice [--trace <dir>] <command>
 mspice run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
+mspice trace stats <file|dir> [--json]
+mspice trace compare <old> <new> [--json] [--fail-above <percent>]
 mspice --version                 print the version
 mspice --help                    print the help
 
@@ -77,6 +81,9 @@ Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
 ```
+
+`--trace <dir>` (or env `MSPICE_TRACE=<dir>`) records every call as a JSON line; format and
+the two `trace` commands: [docs/api/trace.md](../docs/api/trace.md).
 
 Example netlist `rc.cir` (an RC low-pass with a time constant of 1 ms driven by a 1 V step).
 As in every SPICE netlist, the first line is the title and is not read as an element.

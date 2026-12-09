@@ -76,6 +76,7 @@ counts.
 | 089 | [Layout `--compare`: unchanged is `same`; all lists compared and cut](089-layout-compare-precision-lists/rd.md) | ready | medium | - | dev | none |
 | 090 | [Layout `dc`: via inside a pad joins the layers](090-dc-via-in-pad/rd.md) | ready | medium | - | dev | none |
 | 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | draft | easy | - | dev | Henry: decision R2 |
+| 092 | [Cleanup after 055, 056, 050, 077, 051](092-cleanup/rd.md) | ready | medium | - | dev | none |
 
 ## Releases
 
@@ -122,6 +123,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 - 076, 077: new 2026-12-09, release 0.1.0.
 - 078, 081, 082, 083: new 2026-12-09, release later (Henry): Laplace
   source, exact linear steps (measure first), analytic golden tests, harmonic balance.
+- 092: cleanup after 055, 056, 050, 077, 051 (created 2026-12-09). Next by the release order.
 - 087 to 091: bugs found by cleanup 084 (2026-12-09). 090 (via in pad gives E0900) matters most for real boards.
 - 085: new 2026-12-09 (Henry): Kelvin sense check for shunts. After cleanup 084.
 

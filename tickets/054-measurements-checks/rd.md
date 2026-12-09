@@ -1,10 +1,10 @@
 # 054 - Measurements with limits, PASS/FAIL for CI
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (expression on result curves, trigger/target logic, exact exit codes)
 - Task: INT-09 (part: test verdicts)
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/054-measurements-checks
 - Merge into: dev

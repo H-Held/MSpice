@@ -45,7 +45,7 @@ counts.
 | 051 | [Probed behavioural current source without function keeps current columns aligned](051-probed-bi-without-function/rd.md) | ready | easy | - | dev | none |
 | 052 | [Sparse LU refactor rejects a NaN below the pivot](052-sparse-refactor-nan-pivot-column/rd.md) | ready | medium | - | dev | none |
 | 053 | [Main installer: MSpice and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020, legal question "Joint installer" |
-| 054 | [Measurements with limits, PASS/FAIL for CI](054-measurements-checks/rd.md) | ready | hard | - | dev | none |
+| 054 | [Measurements with limits, PASS/FAIL for CI](054-measurements-checks/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
 | 055 | [Run report as JSON and JUnit XML](055-run-report-json-junit/rd.md) | blocked | medium | - | dev | 054 (measurement and check results on `dev`) |
 | 056 | [GitHub Action and Docker image for circuit tests in CI](056-ci-action-docker/rd.md) | blocked | medium | - | dev | 055 (`--report junit` on `dev`) |
 | 057 | [SIL-01 engine side: co-simulation with mspice-emu endpoint](057-sil01-emulator-coupling/rd.md) | blocked | expert | - | dev | 029 (`advance_to`, snapshot, restore on `dev`) |

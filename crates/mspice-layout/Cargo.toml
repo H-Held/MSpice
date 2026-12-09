@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+# Copyright 2026 The MSpice Authors
+[package]
+name = "mspice-layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+mspice-libformat = { path = "../mspice-libformat" }
+mspice-math = { path = "../mspice-math" }
+serde_json = "1"

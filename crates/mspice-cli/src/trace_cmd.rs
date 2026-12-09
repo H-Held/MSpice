@@ -7,7 +7,7 @@ use std::io::Write;
 use std::path::Path;
 
 use mspice_trace::stats::{self, Loaded};
-use mspice_trace::{apply_config, Trace, TraceOptions};
+use mspice_trace::{apply_config, Detail, Trace, TraceOptions};
 use serde_json::Value;
 
 use crate::{usage_error, EXIT_INPUT, EXIT_OK};
@@ -75,7 +75,9 @@ pub(crate) fn tool_name(args: &[String]) -> String {
         [] => "help".to_owned(),
         [a, ..] if a == "--help" || a == "-h" => "help".to_owned(),
         [a, ..] if a == "--version" => "version".to_owned(),
-        [a, sub, ..] if a == "trace" && !sub.starts_with('-') => format!("trace {sub}"),
+        [a, sub, ..] if (a == "trace" || a == "layout") && !sub.starts_with('-') => {
+            format!("{a} {sub}")
+        }
         [a, ..] => a.clone(),
     }
 }
@@ -91,6 +93,17 @@ pub(crate) fn traced(
 ) -> i32 {
     let argv = Value::Array(args.iter().map(|a| Value::String(a.clone())).collect());
     let mut call = trace.call(&tool_name(args), &argv);
+    if args.first().is_some_and(|a| a == "layout") {
+        // Layout tools default to `full` on the CLI (MSpice#032 R8).
+        let summary = args
+            .windows(2)
+            .any(|w| w[0] == "--detail" && w[1] == "summary");
+        call.detail(if summary {
+            Detail::Summary
+        } else {
+            Detail::Full
+        });
+    }
     let code;
     {
         let store = trace.stores_results();

@@ -2,8 +2,9 @@
 // Copyright 2026 The MSpice Authors
 //! `mspice` command line front end (port of `engine/apps/cli`), callable in-process.
 //!
-//! Commands: `run [-o file] [--fixed-step] <netlist>`, `trace stats`, `trace compare`,
-//! `--version`, `--help`; global option `--trace <dir>` (or env `MSPICE_TRACE`). Exit codes:
+//! Commands: `run [-o file] [--fixed-step] <netlist>`, `layout <tool> <board>`, `trace stats`,
+//! `trace compare`, `--version`, `--help`; global option `--trace <dir>` (or env
+//! `MSPICE_TRACE`). Exit codes:
 //! [`EXIT_OK`] (0), [`EXIT_INPUT`] (1: netlist or simulation error), [`EXIT_USAGE`] (2).
 //!
 //! ```
@@ -15,6 +16,7 @@
 //! ```
 
 mod csv;
+mod layout_cmd;
 mod trace_cmd;
 
 use std::fs::File;
@@ -35,6 +37,8 @@ pub const EXIT_USAGE: i32 = 2;
 const USAGE_TEXT: &str = "Usage:
   mspice [--trace <dir>] <command>
   mspice run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
+  mspice layout <tool> <board.kicad_pcb> [options]
+                                   analyse a saved KiCad 10 board (tools: info)
   mspice trace stats <file|dir> [--json]
                                    calls, answer sizes, times and errors per tool
   mspice trace compare <old> <new> [--json] [--fail-above <percent>]
@@ -50,7 +54,17 @@ Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
 
+Options of layout (docs/api/layout.md):
+  --config <file>       config file (default: mspice-layout.toml next to the board)
+  --group <name>        only the entries of this config group
+  --json                one JSON object instead of text
+  --detail full|summary full (default) or totals, findings and the worst 10 entries
+  --save-baseline       save the result as baseline next to the board
+  --compare             compare with the saved baseline
+
 Exit codes: 0 success, 1 netlist or simulation error, 2 invalid command line.
+layout: 0 run ok (findings are not errors), 1 input or config error, 2 invalid
+command line or --compare without baseline.
 ";
 
 /// Banner and usage text on `out` (no arguments, `--help`, `-h`).
@@ -115,13 +129,14 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             EXIT_OK
         }
         [cmd, rest @ ..] if cmd == "run" => run_command(rest, out, err),
+        [cmd, rest @ ..] if cmd == "layout" => layout_cmd::layout_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "trace" => trace_cmd::trace_command(rest, out, err),
         [cmd, ..] => usage_error(err, &format!("unknown command '{cmd}'")),
     }
 }
 
 /// Usage error: message plus a hint, exit code 2.
-fn usage_error(err: &mut dyn Write, msg: &str) -> i32 {
+pub(crate) fn usage_error(err: &mut dyn Write, msg: &str) -> i32 {
     let _ = writeln!(err, "mspice: error: {msg}");
     let _ = writeln!(err, "Run 'mspice --help' for usage.");
     EXIT_USAGE

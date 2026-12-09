@@ -1,0 +1,20 @@
+(kicad_pcb (version 20211014) (generator pcbnew)
+
+  (general
+    (thickness 1.6)
+  )
+
+  (paper "A4")
+  (layers
+    (0 "F.Cu" signal)
+    (31 "B.Cu" signal)
+    (44 "Edge.Cuts" user)
+  )
+
+  (net 0 "")
+  (net 1 "GND")
+
+  (gr_line (start 0 0) (end 10 0) (layer "Edge.Cuts") (width 0.1) (tstamp 3c3d1b8e-0000-4000-8000-000000000001))
+  (segment (start 1 1) (end 5 1) (width 0.25) (layer "F.Cu") (net 1) (tstamp 3c3d1b8e-0000-4000-8000-000000000002))
+
+)

@@ -1,6 +1,6 @@
 # 035 - Layout tool: "Mikado" crossings of straight connections
 
-- Status: blocked
+- Status: ready
 - Difficulty: medium (geometry, minimum spanning tree per net, width rules)
 - Task: none
 - Requested by: Henry

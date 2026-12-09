@@ -12,3 +12,4 @@
 | 009 | Engine uses own maths library, new golden data from C++ with the same maths | done | 2026-12-08 | ticket/005-math-library, then dev | [SUMMARY](009-math-engine-switch/SUMMARY.md) |
 | 048 | Cleanup after 001 to 007 | done | 2026-12-08 | dev | [SUMMARY](048-cleanup/SUMMARY.md) |
 | 045 | Trace log for tool calls and runs (`mspice-trace`) | done | 2026-12-09 | dev | [SUMMARY](045-trace-log/SUMMARY.md) |
+| 032 | Layout analysis core: read `.kicad_pcb`, config file, baseline compare | done | 2026-12-09 | dev | [SUMMARY](032-layout-analysis-core/SUMMARY.md) |

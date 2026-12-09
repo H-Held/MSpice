@@ -9,6 +9,7 @@ members = [
     "crates/mspice-libformat",
     "crates/mspice-libcheck",
     "crates/mspice-math",
+    "crates/mspice-layout",
     "crates/mspice-trace",
 ]
 

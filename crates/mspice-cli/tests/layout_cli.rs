@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! `mspice layout` on the command line (MSpice#032): options, exit codes (R7), trace (R8).
+
+mod support;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::Value;
+
+const FIXTURES: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../mspice-layout/tests/fixtures"
+);
+
+fn fixture(name: &str) -> String {
+    Path::new(FIXTURES)
+        .join(name)
+        .to_string_lossy()
+        .into_owned()
+}
+
+struct Dir(PathBuf);
+
+impl Dir {
+    fn new(name: &str) -> Self {
+        let p =
+            std::env::temp_dir().join(format!("mspice-cli-layout-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).expect("scratch directory");
+        Self(p)
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn cli(args: &[&str]) -> (i32, String, String) {
+    let args: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = mspice_cli::run_with_trace_env(&args, None, &mut out, &mut err);
+    (
+        code,
+        String::from_utf8(out).expect("UTF-8"),
+        String::from_utf8(err).expect("UTF-8"),
+    )
+}
+
+#[test]
+fn c1_info_json_through_the_binary() {
+    let out = Command::new(env!("CARGO_BIN_EXE_mspice"))
+        .args([
+            "layout",
+            "info",
+            &fixture("two_layer_small.kicad_pcb"),
+            "--json",
+        ])
+        .output()
+        .expect("run mspice");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let golden = fs::read_to_string(fixture("two_layer_small.info.json")).expect("golden");
+    assert_eq!(String::from_utf8_lossy(&out.stdout), golden);
+}
+
+#[test]
+fn options_reach_the_tool() {
+    let (code, out, err) = cli(&[
+        "layout",
+        "info",
+        &fixture("thirty_findings.kicad_pcb"),
+        "--detail",
+        "summary",
+        "--json",
+    ]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let v: Value = serde_json::from_str(&out).expect("JSON");
+    assert_eq!(
+        (&v["truncated"], &v["detail"]),
+        (&Value::Bool(true), &Value::from("summary"))
+    );
+    let (code, out, _) = cli(&["layout", "info", &fixture("two_layer_small.kicad_pcb")]);
+    assert_eq!(code, 0);
+    assert!(
+        out.starts_with("layout info: two_layer_small.kicad_pcb (detail full)\n"),
+        "{out}"
+    );
+}
+
+#[test]
+fn exit_codes_and_error_lines() {
+    let d = Dir::new("exit");
+    let missing = d.0.join("missing.kicad_pcb");
+    let (code, out, err) = cli(&["layout", "info", &missing.to_string_lossy()]);
+    assert_eq!((code, out.as_str()), (1, ""));
+    assert!(
+        err.starts_with(&format!(
+            "error E0700: cannot read board '{}': ",
+            missing.display()
+        )),
+        "{err}"
+    );
+    let (code, _, err) = cli(&["layout", "info", &fixture("kicad6_board.kicad_pcb")]);
+    assert_eq!(code, 1);
+    assert!(
+        err.ends_with("is not a KiCad 10 board (version 20211014)\n"),
+        "{err}"
+    );
+
+    let board = d.0.join("b.kicad_pcb");
+    fs::copy(fixture("two_layer_small.kicad_pcb"), &board).expect("copy");
+    let b = board.to_string_lossy();
+    let (code, _, err) = cli(&["layout", "info", &b, "--compare"]);
+    assert_eq!(code, 2);
+    assert!(
+        err.starts_with("error E0704: no baseline at '")
+            && err.ends_with("'; run with --save-baseline first\n"),
+        "{err}"
+    );
+    let (code, _, err) = cli(&["layout", "info", &b, "--save-baseline"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let (code, _, err) = cli(&["layout", "info", &b, "--compare", "--json"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+}
+
+#[test]
+fn layout_usage_errors() {
+    let b = fixture("two_layer_small.kicad_pcb");
+    let hint = "Run 'mspice --help' for usage.\n";
+    for (args, msg) in [
+        (
+            vec!["layout"],
+            "layout needs a tool and a board file: mspice layout <tool> <board.kicad_pcb>",
+        ),
+        (
+            vec!["layout", "info"],
+            "layout needs a tool and a board file: mspice layout <tool> <board.kicad_pcb>",
+        ),
+        (
+            vec!["layout", "info", b.as_str(), "extra"],
+            "layout needs a tool and a board file: mspice layout <tool> <board.kicad_pcb>",
+        ),
+        (
+            vec!["layout", "info", b.as_str(), "--detail", "all"],
+            "--detail must be 'full' or 'summary', got 'all'",
+        ),
+        (
+            vec!["layout", "info", b.as_str(), "--detail"],
+            "option --detail needs a value",
+        ),
+        (
+            vec!["layout", "info", b.as_str(), "--config"],
+            "option --config needs a value",
+        ),
+        (
+            vec!["layout", "info", b.as_str(), "--group"],
+            "option --group needs a value",
+        ),
+        (
+            vec!["layout", "info", b.as_str(), "--fast"],
+            "unknown option '--fast'",
+        ),
+    ] {
+        let (code, out, err) = cli(&args);
+        assert_eq!((code, out.as_str()), (2, ""), "{args:?}");
+        assert_eq!(err, format!("mspice: error: {msg}\n{hint}"), "{args:?}");
+    }
+}
+
+#[test]
+fn help_lists_layout() {
+    let (code, out, _) = cli(&["--help"]);
+    assert_eq!(code, 0);
+    for s in [
+        "mspice layout <tool> <board.kicad_pcb>",
+        "--save-baseline",
+        "--compare",
+        "--detail full|summary",
+        "--group <name>",
+    ] {
+        assert!(out.contains(s), "help misses {s}");
+    }
+}
+
+#[test]
+fn trace_records_layout_tool_and_detail() {
+    let d = Dir::new("trace");
+    let t = d.0.to_string_lossy().into_owned();
+    let b = fixture("two_layer_small.kicad_pcb");
+    let (code, _, _) = cli(&["--trace", &t, "layout", "info", &b, "--detail", "summary"]);
+    assert_eq!(code, 0);
+    let (code, _, _) = cli(&["--trace", &t, "layout", "info", &b]);
+    assert_eq!(code, 0);
+    let mut recs: Vec<Value> = Vec::new();
+    for e in fs::read_dir(&d.0).expect("dir").filter_map(Result::ok) {
+        for l in fs::read_to_string(e.path()).expect("read").lines() {
+            recs.push(serde_json::from_str(l).expect("JSON line"));
+        }
+    }
+    recs.sort_by_key(|r| r["t_start"].as_str().unwrap_or("").to_owned());
+    assert_eq!(recs.len(), 2);
+    assert_eq!(
+        (&recs[0]["tool"], &recs[0]["detail"]),
+        (&Value::from("layout info"), &Value::from("summary"))
+    );
+    assert_eq!(recs[1]["detail"], "full");
+    assert!(recs[1]["result_bytes"].as_u64().is_some_and(|n| n > 100));
+}

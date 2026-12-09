@@ -15,6 +15,7 @@ workspace = true
 [dependencies]
 mspice-core = { path = "../mspice-core" }
 mspice-spice = { path = "../mspice-spice" }
+mspice-layout = { path = "../mspice-layout" }
 mspice-trace = { path = "../mspice-trace" }
 serde_json = "1"
 

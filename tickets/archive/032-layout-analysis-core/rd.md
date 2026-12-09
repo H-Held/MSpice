@@ -1,6 +1,6 @@
 # 032 - Layout analysis core: read `.kicad_pcb`, config file, baseline compare
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (own reader for the KiCad 10 board format, geometry base, stable JSON for humans and AI)
 - Task: none
 - Requested by: Henry

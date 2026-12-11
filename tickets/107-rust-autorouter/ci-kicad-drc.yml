@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+# Copyright 2026 The MSpice Authors
+#
+# Proposal (MSpice#107), not active: .github/ is protected. Henry may add this job to
+# .github/workflows/rust.yml. It runs the KiCad DRC acceptance tests of mspice-route
+# (crates/mspice-route/tests/kicad_drc.rs, ignored without kicad-cli) with KiCad 10.
+  kicad-drc:
+    name: route acceptance with kicad-cli (KiCad 10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Install KiCad 10
+        run: |
+          sudo add-apt-repository --yes ppa:kicad/kicad-10.0-releases
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends kicad
+      - name: Install Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
+      - name: KiCad DRC of the routed reference boards
+        run: cargo test -p mspice-route --release --locked --test kicad_drc -- --ignored

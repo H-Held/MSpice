@@ -39,3 +39,14 @@
   count of 7 golden cases (MOS mirrors, LED ladders: their sharp bends count
   as jumps), although every value matched. Rejected: golden data must not
   change. The kept version acts only where the run failed before.
+
+## Full run
+
+- Stacked on 118, before merging the newest `origin/dev`: 1195 passed,
+  0 failed, 8 ignored; `cargo fmt --check` ok; clippy (Rust 1.100, Docker)
+  ok. After `git merge origin/dev` (only tests and docs of 121, 123 changed):
+  the changed tests (`mech_cli`, `protocol_uart`, `mspice-trace`) and the
+  tests of 117 and 118 pass.
+- 118 C4 (`--fixed-step --max-steps 100000000 r2_step_limit.cir`) needs this
+  fix; run started on this branch, result in the 119 report (about 8e7 steps
+  on the loaded machine).

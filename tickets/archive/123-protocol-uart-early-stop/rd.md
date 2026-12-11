@@ -1,10 +1,10 @@
 # 123 - Protocol draft: multi-byte `uart` input after an early stop
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (one rule in the draft, one example)
 - Task: none
 - Requested by: Lucas (ultrasonic board simulation of 2026-12-11)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/123-protocol-uart-early-stop
 - Merge into: dev

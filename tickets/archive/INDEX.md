@@ -31,3 +31,4 @@
 | 073 | Product website with downloads on GitHub Pages | done | 2026-12-11 | dev | [SUMMARY](073-download-website/SUMMARY.md) |
 | 094 | Cleanup after 020, 059, 061, 076, 073 | done | 2026-12-11 | dev | [SUMMARY](094-cleanup/SUMMARY.md) |
 | 095 | Review of 061 and 073: E1040 text, licence page | done | 2026-12-11 | dev | [SUMMARY](095-review-061-073/SUMMARY.md) |
+| 115 | One version source: `Cargo.toml` `0.1.0-dev`, text and JSON from it | done | 2026-12-11 | dev | [SUMMARY](115-version-from-cargo/SUMMARY.md) |

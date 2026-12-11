@@ -7,7 +7,7 @@ Rules for all version numbers: [VERSIONING.md](../VERSIONING.md).
 ## Command line
 
 ```sh
-mspice --version          # MSpice 0.1.0-dev
+mspice --version          # MSpice 0.1.0 (a build of dev: MSpice 0.1.0-dev)
 mspice --version --json   # one JSON line, exit code 0
 ```
 
@@ -18,14 +18,15 @@ mspice --version --json   # one JSON line, exit code 0
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | string | always `mspice` |
-| `version` | string | SemVer of the release, from `Cargo.toml` |
+| `version` | string | SemVer from `Cargo.toml` (`[workspace.package] version`), the only version source; `-dev` on `dev` (MSpice#115) |
 | `api` | string | API version `MAJOR.MINOR` of the C ABI and the JSON-RPC API |
 | `protocol` | integer | highest co-simulation protocol version (SIL-00) supported; `0` while SIL-00 has no code in MSpice |
 | `library_format` | string | library format `MAJOR.MINOR` the library validator reads |
 
 - Field order is not fixed. New fields may be added; clients ignore unknown
   fields.
-- `mspice --version` without `--json` keeps its text `MSpice <version>`.
+- `mspice --version` without `--json` keeps its text `MSpice <version>`, with
+  the same `<version>` as the JSON field.
 - Other arguments after `--version` are a usage error (exit code 2).
 
 ## Compatibility rule
@@ -96,5 +97,7 @@ Response:
 {"jsonrpc": "2.0", "id": 2, "mspice_api": "0.1", "error": {"code": -32010, "message": "incompatible versions: mspice-kicad 1.2.0 needs MSpice api 1.0, found api 0.1 (MSpice 0.1.0). Update MSpice or mspice-kicad."}}
 ```
 
-The examples show MSpice 0.1.0. A test (`crates/mspice-cli/tests/version.rs`)
-checks them against the build: update them with each release.
+The examples show release 0.1.0; a build of `dev` reports `0.1.0-dev` in
+the same places. A test (`crates/mspice-cli/tests/version.rs`) checks them
+against the build with `-dev` removed: update them with each minor or major
+release (a patch release changes only `Cargo.toml`).

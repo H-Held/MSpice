@@ -1,10 +1,10 @@
 # 116 - Cleanup after 095, 115, 104, 096, 097, 100, 103, 107, 109
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (review and refactor of 9 tickets, behaviour must stay the same)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket")
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/116-cleanup
 - Merge into: dev

@@ -11,7 +11,8 @@
 //! - **short**, two-pin part: the part is replaced by [`SHORT_OHMS`]. Multi-pin part: one
 //!   fault per pin pair on different nets, [`SHORT_OHMS`] added between the two pins.
 //! - **drift**: value × (1 + d) and value × (1 − d) for R, L, C and independent V and I
-//!   sources (DC value, pulse and sine levels, PWL values).
+//!   sources (DC value, pulse and sine levels, PWL values, levels of interference
+//!   functions such as `mains` `rms`).
 //!
 //! A replaced part keeps its name, so `i(<part>)` in a `.meas` still finds it (as a
 //! resistor current). MOSFET bulk must stay on the source net (importer rule), so a
@@ -156,10 +157,26 @@ fn drifts(e: &FlatElement) -> bool {
     matches!(e.kind, 'r' | 'c' | 'l' | 'v' | 'i')
 }
 
-/// Percent as text: `20`, `5.5`.
+/// Percent as text: `20`, `5.5`, `7`. Rounded to 12 significant digits, so the fraction
+/// `7 / 100` shows `7`, not `7.000000000000001` (MSpice#127).
 fn percent(d: f64) -> String {
-    format!("{}", d * 100.0)
+    let p = d * 100.0;
+    let rounded: f64 = format!("{p:.11e}").parse().unwrap_or(p);
+    format!("{rounded}")
 }
+
+/// Level keys of the interference source functions (`docs/parts/interference.md`) with
+/// their default (`None`: required). Drift scales only these; frequencies, times, seeds,
+/// harmonic orders and percentages stay (MSpice#127).
+const LEVEL_KEYS: &[(&str, &[(&str, Option<f64>)])] = &[
+    ("mains", &[("rms", Some(230.0))]),
+    ("eft", &[("level", None)]),
+    ("surge", &[("level", None)]),
+    ("esd", &[("level", None)]),
+    ("rfam", &[("level", None)]),
+    ("wifi", &[("amp", Some(1.0))]),
+    ("telegraph", &[("low", Some(0.0)), ("high", Some(1.0))]),
+];
 
 /// All faults of `parts` (indices into the elements, any order) of the kinds `kinds`, in a
 /// fixed order: parts in netlist order, per part open, short, drift; pins and pin pairs in
@@ -288,7 +305,8 @@ fn scaled(tok: &mut String, f: f64) {
 }
 
 /// Multiply the value of `e` by `f`: R, L, C value; V and I DC value, pulse `v1 v2`, sine
-/// `vo va`, PWL values. Text that is not a number stays (the importer reports it).
+/// `vo va`, PWL values, levels of interference functions ([`LEVEL_KEYS`]). Text that is not
+/// a number stays (the importer reports it).
 fn scale(e: &mut FlatElement, f: f64) {
     if matches!(e.kind, 'r' | 'c' | 'l') {
         if let Some(t) = e.args.first_mut() {
@@ -315,6 +333,11 @@ fn scale(e: &mut FlatElement, f: f64) {
                     }
                 }
             }
+            func if a.get(i + 1).map(String::as_str) == Some("(")
+                && LEVEL_KEYS.iter().any(|(name, _)| *name == func) =>
+            {
+                i = scale_levels(a, i, f);
+            }
             func @ ("pulse" | "sin" | "pwl") => {
                 let pwl = func == "pwl";
                 i += 1;
@@ -340,6 +363,52 @@ fn scale(e: &mut FlatElement, f: f64) {
             }
         }
     }
+}
+
+/// Scale the level keys of the interference function at `a[at]` (`name ( key = value ...
+/// )`) by `f`; a missing level key with a non-zero default is added with the scaled
+/// default. Returns the index after the closing parenthesis.
+fn scale_levels(a: &mut Vec<String>, at: usize, f: f64) -> usize {
+    let keys = LEVEL_KEYS
+        .iter()
+        .find(|(name, _)| *name == a[at])
+        .map_or(&[][..], |(_, keys)| *keys);
+    let mut seen = vec![false; keys.len()];
+    let mut i = at + 2;
+    while i < a.len() && a[i] != ")" {
+        let level = keys.iter().position(|(k, _)| *k == a[i]);
+        if a.get(i + 1).map(String::as_str) != Some("=") {
+            // Malformed: the importer reports it; leave the rest unchanged.
+            return a.len();
+        }
+        i += 2;
+        if a.get(i).map(String::as_str) == Some("(") {
+            // A list (`harm`, `dips`): never a level.
+            while i < a.len() && a[i] != ")" {
+                i += 1;
+            }
+            i += 1;
+            continue;
+        }
+        if let (Some(k), Some(tok)) = (level, a.get_mut(i)) {
+            scaled(tok, f);
+            seen[k] = true;
+        }
+        i += 1;
+    }
+    if i >= a.len() {
+        return a.len();
+    }
+    for (k, (key, default)) in keys.iter().enumerate() {
+        if let (false, Some(d)) = (seen[k], default) {
+            if *d != 0.0 {
+                let added = [(*key).to_owned(), "=".to_owned(), format!("{:e}", d * f)];
+                a.splice(i..i, added);
+                i += 3;
+            }
+        }
+    }
+    i + 1
 }
 
 #[cfg(test)]
@@ -450,6 +519,92 @@ mod tests {
         assert_eq!(args(6), ["sin", "(", "1.5e0", "3e0", "1k", ")"]);
         assert_eq!(args(8), ["pwl", "(", "0", "1.5e-3", "1", "3e-3", ")"]);
         assert_eq!(args(10), ["1.5e-6"]);
+    }
+
+    /// MSpice#127 R1: the label shows the percentage as given.
+    #[test]
+    fn drift_label_shows_the_percentage_as_given() {
+        let n = net("t\nV1 a 0 1\nR1 a 0 1k\n.end\n");
+        for (percent, up, down) in [
+            (7.0, "R1 drift +7%", "R1 drift -7%"),
+            (5.5, "R1 drift +5.5%", "R1 drift -5.5%"),
+            (0.1, "R1 drift +0.1%", "R1 drift -0.1%"),
+            (33.3, "R1 drift +33.3%", "R1 drift -33.3%"),
+            (99.99, "R1 drift +99.99%", "R1 drift -99.99%"),
+        ] {
+            let f = faults(&n, &[1], &[FaultKind::Drift], percent / 100.0);
+            assert_eq!(labels(&f), [up, down], "{percent}");
+        }
+    }
+
+    /// MSpice#127 R2: drift of an interference source scales only its level; harmonic
+    /// orders, percentages, phases, dips, frequency stay.
+    #[test]
+    fn drift_of_mains_scales_only_rms() {
+        let n = net(
+            "t\nV1 in 0 mains(rms=230 f=50 harm=(3 5 0) dips=(0.1 0.1 50))\nR1 in 0 1k\n.end\n",
+        );
+        let f = faults(&n, &[0], &[FaultKind::Drift], 0.2);
+        let args = |k: usize| apply(&n, &f[k]).elements[0].args.clone();
+        let want = |rms: &str| {
+            [
+                "mains", "(", "rms", "=", rms, "f", "=", "50", "harm", "=", "(", "3", "5", "0",
+                ")", "dips", "=", "(", "0.1", "0.1", "50", ")", ")",
+            ]
+            .map(str::to_owned)
+            .to_vec()
+        };
+        assert_eq!(args(0), want("2.76e2"));
+        assert_eq!(args(1), want("1.84e2"));
+    }
+
+    /// MSpice#127: negative of the old token-wise scaling: the harmonic order 3 became 3.6.
+    #[test]
+    fn drift_keeps_harmonic_orders() {
+        let n = net("t\nV1 in 0 mains(rms=230 harm=(3 5 0))\nR1 in 0 1k\n.end\n");
+        for fault in faults(&n, &[0], &[FaultKind::Drift], 0.2) {
+            let args = apply(&n, &fault).elements[0].args.clone();
+            let harm = args.iter().position(|t| t == "harm").expect("harm");
+            assert_eq!(args[harm + 2..harm + 7], ["(", "3", "5", "0", ")"]);
+        }
+    }
+
+    /// MSpice#127 R2: the level keys of every function; a missing level with a non-zero
+    /// default is added.
+    #[test]
+    fn drift_of_interference_functions_scales_their_levels() {
+        for (line, up) in [
+            ("mains(f=60)", "mains ( f = 60 rms = 2.76e2 )"),
+            (
+                "eft(level=1k rep=5k delay=1m)",
+                "eft ( level = 1.2e3 rep = 5k delay = 1m )",
+            ),
+            (
+                "surge(level=1k scale=1.06)",
+                "surge ( level = 1.2e3 scale = 1.06 )",
+            ),
+            ("esd(level=4k delay=1m)", "esd ( level = 4.8e3 delay = 1m )"),
+            (
+                "rfam(level=10 f=10meg fm=1k depth=0.8)",
+                "rfam ( level = 1.2e1 f = 10meg fm = 1k depth = 0.8 )",
+            ),
+            (
+                "wifi(burst=1m duty=30)",
+                "wifi ( burst = 1m duty = 30 amp = 1.2e0 )",
+            ),
+            (
+                "telegraph(seed=3 ton=1m toff=2m low=1 high=5)",
+                "telegraph ( seed = 3 ton = 1m toff = 2m low = 1.2e0 high = 6e0 )",
+            ),
+            (
+                "telegraph(seed=3 ton=1m toff=2m)",
+                "telegraph ( seed = 3 ton = 1m toff = 2m high = 1.2e0 )",
+            ),
+        ] {
+            let n = net(&format!("t\nV1 in 0 {line}\nR1 in 0 1k\n.end\n"));
+            let f = faults(&n, &[0], &[FaultKind::Drift], 0.2);
+            assert_eq!(apply(&n, &f[0]).elements[0].args.join(" "), up, "{line}");
+        }
     }
 
     #[test]

@@ -153,6 +153,88 @@ fn named_source_gets_faults() {
     );
 }
 
+/// MSpice#127 R1: `--drift 7` shows `7%` (not `7.000000000000001%`) in the table and the
+/// JSON; `--drift 5.5` shows `5.5%`.
+#[test]
+fn drift_label_shows_the_percentage_as_given() {
+    let mut s = Scratch::new();
+    let json = s.path("r.json");
+    let path = json.to_str().expect("path").to_owned();
+    for (d, up, down) in [("7", "+7%", "-7%"), ("5.5", "+5.5%", "-5.5%")] {
+        let r = robust(
+            &mut s,
+            DIVIDER,
+            &[
+                "--parts", "r1", "--faults", "drift", "--drift", d, "--json", &path,
+            ],
+        );
+        assert_eq!(r.code, 0, "{}", r.err);
+        assert_eq!(
+            rows(&r.out),
+            [
+                ("- baseline".to_owned(), "pass".to_owned()),
+                (format!("R1 drift {up}"), "pass".to_owned()),
+                (format!("R1 drift {down}"), "pass".to_owned()),
+            ]
+        );
+        let v = read_json(&json);
+        assert_eq!(v["variants"][0]["detail"], up);
+        assert_eq!(v["variants"][1]["detail"], down);
+    }
+    let _ = fs::remove_file(&json);
+}
+
+/// MSpice#127 R2: drift of a mains source with harmonics runs both variants (was E1341
+/// `harmonic order 3.6 must be an integer`); only the rms is scaled.
+#[test]
+fn drift_of_mains_with_harmonics_scales_the_rms() {
+    let netlist = "* mains into 1k
+V1 in 0 mains(rms=230 f=50 harm=(3 5 0))
+R1 in 0 1k
+.tran 20u 40m
+.meas tran vrms rms v(in)
+.check vrms min=225 max=235
+.end
+";
+    let mut s = Scratch::new();
+    let json = s.path("m.json");
+    let r = robust(
+        &mut s,
+        netlist,
+        &[
+            "--parts",
+            "v1",
+            "--faults",
+            "drift",
+            "--json",
+            json.to_str().expect("path"),
+        ],
+    );
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(
+        rows(&r.out),
+        [
+            ("- baseline", "pass"),
+            ("V1 drift +20%", "breaks: vrms"),
+            ("V1 drift -20%", "breaks: vrms"),
+        ]
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+    );
+    let v = read_json(&json);
+    let _ = fs::remove_file(&json);
+    // rms of the fundamental plus 5 % third harmonic: 230 * sqrt(1 + 0.05^2).
+    let base = v["baseline"]["measurements"][0]["value"]
+        .as_f64()
+        .expect("value");
+    for (k, f) in [(0, 1.2), (1, 0.8)] {
+        assert_eq!(v["variants"][k]["error"], Value::Null);
+        let x = v["variants"][k]["measurements"][0]["value"]
+            .as_f64()
+            .expect("value");
+        assert!((x / base - f).abs() < 1e-6, "{k}: {x} / {base}");
+    }
+}
+
 #[test]
 fn c3_drift_out_of_range_is_e1313() {
     let mut s = Scratch::new();

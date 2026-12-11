@@ -1,0 +1,16 @@
+# mspice-route reference boards (MSpice#107)
+
+No user data. Parts from the KiCad standard libraries, nets and positions
+invented. No tracks: the router adds them. Built with KiCad 10.0.8 `pcbnew` by
+`python3 make_boards.py [name ...]` in this folder (new UUIDs change the files).
+
+| File | Layers | Content | Checks |
+|---|---|---|---|
+| `small.kicad_pcb` + `.kicad_pro` | 2 | 40 x 30 mm; SOIC-8, five 0805, 1x4 header (THT); 8 nets; net class `Power` (0.5 mm) for VCC and GND | C1, C3, C6, C11, C12, C14, C15 |
+| `small_keepout.kicad_pcb` + `.kicad_pro` | 2 | `small` plus a keepout (tracks and vias not allowed) over R3 pad 1 | C4: OUT unrouted |
+| `dense.kicad_pcb` | 2 | 64 x 48 mm; four SOIC-14, two SOIC-16, 24 x 0805, two 1x8 headers; 55 nets (VCC, GND, 53 signal nets between nearby pins, seed 107) | C2, C7, C9, C10, C16 |
+| `four.kicad_pcb` | 4 | 50 x 40 mm; three SOIC-14, 12 x 0805, SMD only; GND zone on In1.Cu, VCC zone on In2.Cu (not filled); 30 nets (seed 4107). With `[route.layers]` In1/In2 `blocked` | C2, C5 |
+| `wall.kicad_pcb` | 4 | 30 x 20 mm; net X from J1 (5, 10) to J2 (25, 10); keepout wall on F.Cu and B.Cu (tracks not allowed, vias allowed) from x = 14 to 16 | C13 |
+
+KiCad's DRC (`kicad-cli pcb drc`, 10.0.8) on the unrouted boards: no errors,
+only unconnected items (and silkscreen warnings on `dense`).

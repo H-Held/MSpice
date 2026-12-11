@@ -101,6 +101,7 @@ dependencies = [
  "mspice-layout",
  "mspice-libformat",
  "mspice-math",
+ "mspice-route",
  "mspice-spice",
  "mspice-trace",
  "roxmltree",
@@ -142,6 +143,16 @@ dependencies = [
 [[package]]
 name = "mspice-math"
 version = "0.1.0-dev"
+
+[[package]]
+name = "mspice-route"
+version = "0.1.0-dev"
+dependencies = [
+ "mspice-layout",
+ "mspice-libformat",
+ "mspice-math",
+ "serde_json",
+]
 
 [[package]]
 name = "mspice-spice"

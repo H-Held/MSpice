@@ -1,10 +1,10 @@
 # 107 - Multicore autorouter in Rust (PathFinder) for KiCad boards: core
 
-- Status: in-progress
+- Status: done
 - Difficulty: expert (negotiated-congestion routing, design rules from KiCad, parallel passes, memory per net)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/107-rust-autorouter
 - Merge into: dev

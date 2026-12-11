@@ -5,7 +5,7 @@ have no third-party dependencies. The command line tool, the trace log, the
 layout analysis and the library crates use the crates below; `cargo deny check` enforces the licence allowlist in
 [deny.toml](deny.toml).
 
-## Rust crates (mspice-cli, mspice-trace, mspice-layout, mspice-libformat, mspice-libcheck)
+## Rust crates (mspice-cli, mspice-trace, mspice-layout, mspice-route, mspice-libformat, mspice-libcheck)
 
 Direct dependencies:
 
@@ -14,7 +14,7 @@ Direct dependencies:
 | toml_edit | 0.22.27 | MIT OR Apache-2.0 | Parses TOML for the library validator (`mspice-libformat`, default features off, `parse` only); through `mspice-libformat` also the layout config `mspice-layout.toml` (`mspice-layout`). |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | `mspice-trace` and `mspice-cli`: writes and reads the JSON lines of the trace log (MSpice#045). `mspice-layout`: reads baselines, escapes strings (MSpice#032). `mspice-libcheck`: dev-dependency of the tests only, reads the JSON output of the tool. |
 | roxmltree | 0.20.0 | MIT OR Apache-2.0 | `mspice-cli`: dev-dependency of the tests only; checks that the JUnit XML of `--report junit` is well-formed (MSpice#055). No dependencies of its own. |
-| ctrlc | 3.5.4 | MIT OR Apache-2.0 | `mspice-cli`: Ctrl+C ends `mspice report --watch` with exit 0 (MSpice#096). Small, widely used; no own `unsafe` signal code in MSpice. |
+| ctrlc | 3.5.4 | MIT OR Apache-2.0 | `mspice-cli`: Ctrl+C ends `mspice report --watch` with exit 0 (MSpice#096) and stops `mspice route`, which saves its state (MSpice#107). Small, widely used; no own `unsafe` signal code in MSpice. |
 
 The PDF of `mspice report` (MSpice#096) is written by own code
 (`crates/mspice-cli/src/pdf_report/`), with an own stroke font embedded as

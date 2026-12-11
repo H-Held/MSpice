@@ -88,6 +88,14 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   `--json` (`docs/api/mech.md`, `mech.schema.json`), one PNG per mode;
   errors E1330 to E1336. Validated against Navier (within 2 %) and free-free
   rigid modes (MSpice#103). (Y)
+- `mspice route <board.kicad_pcb>`: multicore PathFinder autorouter for KiCad 10
+  boards, new crate `mspice-route`. Net classes and custom rules, keepouts,
+  plane layers (`[route.layers]`), 45° smoothing, new board file
+  `<board>-routed.kicad_pcb`, progress per pass, `--resume` and Ctrl+C,
+  result independent of `--threads`. Codes E1360 to E1369. Based on Henry's
+  prototype (MSpice#107). (Y)
+- `mspice layout` skips the `[route]` section of `mspice-layout.toml`
+  (MSpice#107). (Z)
 - Website in `site/` (Home, Features, Download, Docs, Licence; plain HTML
   and CSS, no JavaScript) for GitHub Pages, deployed from `main` by
   `.github/workflows/pages.yml`; download table from `site/releases.json`;

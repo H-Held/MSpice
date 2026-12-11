@@ -1,0 +1,411 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! MSpice#107 eval checks without KiCad. The DRC here is the router's own geometric check
+//! (`check::check_board`); `kicad_drc.rs` runs `kicad-cli` on the same boards.
+
+mod common;
+
+use std::fs;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use common::{fixture, own_drc, route, route_text, segments, Dir, PLANES};
+use mspice_layout::sha256;
+use mspice_route::{run_with, Options, EXIT_INTERRUPTED, EXIT_OK, EXIT_UNROUTED};
+
+#[test]
+fn c1_c6_small_board_routes_completely_and_input_stays() {
+    let d = Dir::new("c1");
+    let board = d.copy("small.kicad_pcb");
+    let before = sha256::hex(&fs::read(&board).expect("read"));
+    let (r, text) = route_text(&Options::new(&board));
+    let r = r.expect("route");
+    assert_eq!(r.exit, EXIT_OK, "{text}");
+    assert!(r.unrouted.is_empty());
+    let out = d.path().join("small-routed.kicad_pcb");
+    assert_eq!(r.out, out);
+    assert!(out.is_file());
+    assert_eq!(sha256::hex(&fs::read(&board).expect("read")), before);
+    assert!(text.contains("route: pass 1: "), "{text}");
+    assert_eq!(own_drc(&out, None), Ok(()));
+    // The project file goes along, so KiCad checks the result with the same classes.
+    assert!(d.path().join("small-routed.kicad_pro").is_file());
+}
+
+#[test]
+fn c1_negative_own_drc_finds_an_unrouted_board() {
+    // The unrouted fixture has open nets: the check must not pass it.
+    let e = own_drc(&fixture("small.kicad_pcb"), None).expect_err("open nets");
+    assert!(e.contains("unconnected: [\""), "{e}");
+}
+
+#[test]
+fn c15_impossible_clearance_rule_fails_the_own_drc() {
+    let d = Dir::new("c15");
+    let board = d.copy("small.kicad_pcb");
+    let r = route(&Options::new(&board)).expect("route");
+    assert_eq!(own_drc(&r.out, None), Ok(()));
+    fs::write(
+        r.out.with_extension("kicad_dru"),
+        "(version 1)\n(rule \"far\" (constraint clearance (min 2mm)))\n",
+    )
+    .expect("rules");
+    let e = own_drc(&r.out, None).expect_err("2 mm clearance cannot hold");
+    assert!(e.contains("mm to copper of another net (need 2)"), "{e}");
+}
+
+#[test]
+fn c3_power_class_tracks_are_half_a_millimetre() {
+    let d = Dir::new("c3");
+    let board = d.copy("small.kicad_pcb");
+    let r = route(&Options::new(&board)).expect("route");
+    assert_eq!(r.exit, EXIT_OK);
+    let segs = segments(&r.out);
+    let power: Vec<_> = segs
+        .iter()
+        .filter(|s| s.2 == "VCC" || s.2 == "GND")
+        .collect();
+    assert!(!power.is_empty());
+    assert!(power.iter().all(|s| s.1 == 0.5), "{power:?}");
+    assert!(segs
+        .iter()
+        .filter(|s| s.2 != "VCC" && s.2 != "GND")
+        .all(|s| s.1 == 0.2));
+}
+
+#[test]
+fn c3_negative_without_project_file_all_tracks_use_the_default() {
+    let d = Dir::new("c3n");
+    let board = d.path().join("small.kicad_pcb");
+    fs::copy(fixture("small.kicad_pcb"), &board).expect("copy");
+    let r = route(&Options::new(&board)).expect("route");
+    let segs = segments(&r.out);
+    assert!(segs.iter().all(|s| s.1 == 0.2), "{segs:?}");
+}
+
+#[test]
+fn c4_keepout_around_a_pad_leaves_one_net_unrouted() {
+    let d = Dir::new("c4");
+    let board = d.copy("small_keepout.kicad_pcb");
+    let (r, text) = route_text(&Options::new(&board));
+    let r = r.expect("route");
+    assert_eq!(r.exit, EXIT_UNROUTED);
+    assert!(text.ends_with("route: 1 nets unrouted: OUT\n"), "{text}");
+    assert_eq!(r.unrouted.len(), 1);
+    assert_eq!(r.unrouted[0].reason, "no path to R3.1");
+    // The other nets are routed and clean.
+    let nets: std::collections::BTreeSet<String> =
+        segments(&r.out).into_iter().map(|s| s.2).collect();
+    for n in ["VCC", "GND", "IN", "N1", "OUT2", "EN", "FB"] {
+        assert!(nets.contains(n), "{n} missing");
+    }
+    assert!(!nets.contains("OUT"));
+    let (v, u) = mspice_route::check::check_board(&r.out, None).expect("check");
+    assert_eq!(v, vec![]);
+    assert_eq!(u, vec!["OUT".to_owned()]);
+}
+
+#[test]
+fn c13_blocked_inner_layer_leaves_the_wall_net_unrouted() {
+    let d = Dir::new("c13");
+    let board = d.copy("wall.kicad_pcb");
+    // Positive control: with In1.Cu and In2.Cu free, X goes under the wall.
+    let r = route(&Options::new(&board)).expect("route");
+    assert_eq!(r.exit, EXIT_OK);
+    assert!(segments(&r.out).iter().any(|s| s.0.starts_with("In")));
+    assert_eq!(own_drc(&r.out, None), Ok(()));
+    d.write("mspice-layout.toml", PLANES);
+    let (r, text) = route_text(&Options::new(&board));
+    let r = r.expect("route");
+    assert_eq!(r.exit, EXIT_UNROUTED);
+    assert!(text.ends_with("route: 1 nets unrouted: X\n"), "{text}");
+    assert!(segments(&r.out).iter().all(|s| !s.0.starts_with("In")));
+}
+
+#[test]
+fn c11_grid_limits() {
+    let d = Dir::new("c11");
+    let board = d.copy("small.kicad_pcb");
+    for g in [0.0, -0.1, 1.0001, f64::NAN] {
+        let mut o = Options::new(&board);
+        o.grid = g;
+        let e = route(&o).expect_err("bad grid");
+        assert_eq!(e.exit, 2);
+        assert_eq!(e.to_string(), "error E1361: --grid must be > 0 and ≤ 1 mm");
+    }
+    assert!(!d.path().join("small-routed.kicad_pcb").exists());
+}
+
+#[test]
+fn c12_missing_and_broken_boards() {
+    let d = Dir::new("c12");
+    let missing = d.path().join("missing.kicad_pcb");
+    let e = route(&Options::new(&missing)).expect_err("missing");
+    assert_eq!(e.exit, 1);
+    let prefix = format!("error E1360: cannot read board '{}': ", missing.display());
+    assert!(e.to_string().starts_with(&prefix), "{e}");
+    let old = d.write("old.kicad_pcb", "(kicad_pcb (version 20211014))");
+    assert_eq!(
+        route(&Options::new(&old)).expect_err("old").to_string(),
+        format!(
+            "error E1360: cannot read board '{}': not a KiCad 10 board (version 20211014)",
+            old.display()
+        )
+    );
+    let broken = d.write(
+        "broken.kicad_pcb",
+        "(kicad_pcb (version 20260206)\n(segment",
+    );
+    assert_eq!(
+        route(&Options::new(&broken))
+            .expect_err("broken")
+            .to_string(),
+        format!(
+            "error E1360: cannot read board '{}': line 2: 2 list(s) not closed",
+            broken.display()
+        )
+    );
+}
+
+#[test]
+fn c14_out_equal_to_input_is_refused() {
+    let d = Dir::new("c14");
+    let board = d.copy("small.kicad_pcb");
+    let before = fs::read(&board).expect("read");
+    let mut o = Options::new(&board);
+    o.out = Some(d.path().join(".").join("small.kicad_pcb"));
+    let e = route(&o).expect_err("same file");
+    assert_eq!(e.exit, 2);
+    assert_eq!(
+        e.to_string(),
+        "error E1363: --out must differ from the input board"
+    );
+    assert_eq!(fs::read(&board).expect("read"), before);
+}
+
+#[test]
+fn unknown_net_and_bad_config() {
+    let d = Dir::new("cfg");
+    let board = d.copy("small.kicad_pcb");
+    let mut o = Options::new(&board);
+    o.nets = Some(vec!["VCC".into(), "NOPE".into()]);
+    let e = route(&o).expect_err("net");
+    assert_eq!(
+        (e.exit, e.to_string()),
+        (2, "error E1364: unknown net 'NOPE'".to_owned())
+    );
+    let cfg = d.write(
+        "mspice-layout.toml",
+        "[route.layers]\n\"In7.Cu\" = \"blocked\"\n",
+    );
+    let e = route(&Options::new(&board)).expect_err("layer");
+    assert_eq!(
+        e.to_string(),
+        format!(
+            "error E1367: invalid config {}: unknown copper layer 'In7.Cu'",
+            cfg.display()
+        )
+    );
+    let cfg = d.write("mspice-layout.toml", "[route.layers]\n\"B.Cu\" = \"off\"\n");
+    assert_eq!(
+        route(&Options::new(&board)).expect_err("mode").to_string(),
+        format!(
+            "error E1367: invalid config {}:2: layer 'B.Cu' must be \"route\" or \"blocked\"",
+            cfg.display()
+        )
+    );
+    let cfg = d.write("mspice-layout.toml", "[route]\npasses = 3\n");
+    assert_eq!(
+        route(&Options::new(&board)).expect_err("key").to_string(),
+        format!(
+            "error E1367: invalid config {}:2: unknown key 'route.passes'",
+            cfg.display()
+        )
+    );
+    fs::remove_file(&cfg).expect("rm");
+    d.write(
+        "small.kicad_dru",
+        "(version 1)\n(rule \"x\" (constraint clearance (min 3furlong)))\n",
+    );
+    assert_eq!(
+        route(&Options::new(&board)).expect_err("dru").to_string(),
+        format!(
+            "error E1367: invalid rules {}: rule 'x': bad length '3furlong'",
+            d.path().join("small.kicad_dru").display()
+        )
+    );
+}
+
+#[test]
+fn nets_option_routes_only_the_listed_nets() {
+    let d = Dir::new("nets");
+    let board = d.copy("small.kicad_pcb");
+    let mut o = Options::new(&board);
+    o.nets = Some(vec!["EN".into(), "FB".into()]);
+    let r = route(&o).expect("route");
+    assert_eq!(r.exit, EXIT_OK);
+    let nets: std::collections::BTreeSet<String> =
+        segments(&r.out).into_iter().map(|s| s.2).collect();
+    assert_eq!(nets.into_iter().collect::<Vec<_>>(), vec!["EN", "FB"]);
+}
+
+#[test]
+fn c8_resume_with_the_state_of_another_board() {
+    let d = Dir::new("c8");
+    let small = d.copy("small.kicad_pcb");
+    let wall = d.copy("wall.kicad_pcb");
+    let mut o = Options::new(&small);
+    o.max_passes = 1;
+    route(&o).expect("one pass");
+    let state = d.path().join("small-routed.kicad_pcb.route-state");
+    assert!(state.is_file());
+    // Wall's state file name, small's content.
+    fs::copy(&state, d.path().join("wall-routed.kicad_pcb.route-state")).expect("copy");
+    let mut o = Options::new(&wall);
+    o.resume = true;
+    let e = route(&o).expect_err("other board");
+    assert_eq!(e.exit, 1);
+    assert_eq!(
+        e.to_string(),
+        "error E1362: route state belongs to another board (hash mismatch)"
+    );
+    assert!(!d.path().join("wall-routed.kicad_pcb").exists());
+    // Same board, other grid: E1368.
+    let mut o = Options::new(&small);
+    o.resume = true;
+    o.grid = 0.125;
+    assert_eq!(
+        route(&o).expect_err("grid").to_string(),
+        format!(
+            "error E1368: cannot use route state '{}': made with other options (grid, nets, layers or rules differ)",
+            state.display()
+        )
+    );
+    // Missing state.
+    fs::remove_file(&state).expect("rm");
+    let mut o = Options::new(&small);
+    o.resume = true;
+    let e = route(&o).expect_err("missing");
+    assert!(e.to_string().starts_with(&format!(
+        "error E1368: cannot use route state '{}': ",
+        state.display()
+    )));
+}
+
+#[test]
+fn interrupt_saves_the_state_and_writes_no_board() {
+    let d = Dir::new("stop");
+    let board = d.copy("small.kicad_pcb");
+    let stop = AtomicBool::new(false);
+    let mut err = Vec::new();
+    let r = run_with(&Options::new(&board), &mut err, &stop, &mut |st| {
+        if st.pass == 1 {
+            stop.store(true, Ordering::SeqCst);
+        }
+    })
+    .expect("run");
+    let text = String::from_utf8_lossy(&err);
+    assert_eq!(r.exit, EXIT_INTERRUPTED);
+    assert!(
+        text.contains("route: interrupted after pass 1; state saved to '"),
+        "{text}"
+    );
+    assert!(d
+        .path()
+        .join("small-routed.kicad_pcb.route-state")
+        .is_file());
+    assert!(!d.path().join("small-routed.kicad_pcb").exists());
+}
+
+#[test]
+fn json_result_and_progress_lines() {
+    let d = Dir::new("json");
+    let board = d.copy("small.kicad_pcb");
+    let mut o = Options::new(&board);
+    o.json = Some(d.path().join("r.json"));
+    o.progress_json = true;
+    let (r, text) = route_text(&o);
+    assert_eq!(r.expect("route").exit, 0);
+    let first = text.lines().next().expect("line");
+    let v: serde_json::Value = serde_json::from_str(first).expect("json line");
+    assert_eq!(v["pass"], 1);
+    assert!(v["conflicts"].is_u64() && v["open"].is_u64());
+    let j: serde_json::Value =
+        serde_json::from_slice(&fs::read(d.path().join("r.json")).expect("json")).expect("parse");
+    assert_eq!(j["nets_unrouted"], serde_json::json!([]));
+    assert_eq!(j["nets_routed"], 8);
+    assert!(j["tracks"].as_u64().unwrap_or(0) > 0);
+}
+
+/// Fast class: under 2 s each (release, median of 3, MSpice#107 SUMMARY.md).
+mod larger_boards {
+    use super::*;
+
+    #[test]
+    fn c2_dense_two_layer_board_routes_completely() {
+        let d = Dir::new("c2-dense");
+        let board = d.copy("dense.kicad_pcb");
+        let r = route(&Options::new(&board)).expect("route");
+        assert_eq!(r.exit, EXIT_OK, "{:?}", r.unrouted);
+        assert_eq!(own_drc(&r.out, None), Ok(()));
+    }
+
+    #[test]
+    fn c2_c5_four_layer_board_with_planes() {
+        let d = Dir::new("c2-four");
+        let board = d.copy("four.kicad_pcb");
+        d.write("mspice-layout.toml", PLANES);
+        let r = route(&Options::new(&board)).expect("route");
+        assert_eq!(r.exit, EXIT_OK, "{:?}", r.unrouted);
+        let segs = segments(&r.out);
+        assert!(!segs.is_empty());
+        assert!(segs.iter().all(|s| s.0 == "F.Cu" || s.0 == "B.Cu"), "C5");
+        // GND and VCC reach their planes through vias.
+        assert!(r.vias > 0);
+        assert_eq!(own_drc(&r.out, None), Ok(()));
+    }
+
+    #[test]
+    fn c9_result_does_not_depend_on_threads() {
+        let d = Dir::new("c9");
+        let board = d.copy("dense.kicad_pcb");
+        let mut outs = Vec::new();
+        for t in [1, 8] {
+            let mut o = Options::new(&board);
+            o.threads = t;
+            o.out = Some(d.path().join(format!("t{t}.kicad_pcb")));
+            route(&o).expect("route");
+            outs.push(fs::read(d.path().join(format!("t{t}.kicad_pcb"))).expect("read"));
+        }
+        assert!(outs[0] == outs[1], "outputs differ between 1 and 8 threads");
+    }
+
+    #[test]
+    fn c7_resume_after_pass_2_equals_an_uninterrupted_run() {
+        let d = Dir::new("c7");
+        let board = d.copy("dense.kicad_pcb");
+        let mut full = Options::new(&board);
+        full.out = Some(d.path().join("full.kicad_pcb"));
+        let r = route(&full).expect("route");
+        assert!(r.passes > 2, "needs more than 2 passes, got {}", r.passes);
+        let mut part = Options::new(&board);
+        part.out = Some(d.path().join("part.kicad_pcb"));
+        let stop = AtomicBool::new(false);
+        let mut err = Vec::new();
+        let r = run_with(&part, &mut err, &stop, &mut |st| {
+            if st.pass == 2 {
+                stop.store(true, Ordering::SeqCst);
+            }
+        })
+        .expect("run");
+        assert_eq!(r.exit, EXIT_INTERRUPTED);
+        part.resume = true;
+        let (r, text) = route_text(&part);
+        assert_eq!(r.expect("resume").exit, EXIT_OK);
+        assert!(text.starts_with("route: pass 3: "), "{text}");
+        assert!(
+            fs::read(d.path().join("full.kicad_pcb")).expect("full")
+                == fs::read(d.path().join("part.kicad_pcb")).expect("part"),
+            "resumed result differs"
+        );
+    }
+}

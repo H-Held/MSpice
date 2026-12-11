@@ -410,6 +410,8 @@ pub fn load(explicit: Option<&Path>, board: &Path) -> Result<Config, LayoutError
                     cfg.dc.elements.push(dc_element(&path, t)?);
                 }
             }
+            // `[route]` belongs to `mspice route` (MSpice#107), which checks it.
+            "route" => {}
             other => return Err(unknown_key(&path, other, top.key_span.start.line)),
         }
     }

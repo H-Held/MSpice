@@ -19,6 +19,7 @@ mspice-layout = { path = "../mspice-layout" }
 mspice-trace = { path = "../mspice-trace" }
 mspice-libformat = { path = "../mspice-libformat" }
 mspice-math = { path = "../mspice-math" }
+mspice-route = { path = "../mspice-route" }
 serde_json = "1"
 ctrlc = "3.5.4"
 

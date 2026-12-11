@@ -37,3 +37,4 @@
 | 097 | Protocol draft: capability and message power | done | 2026-12-11 | dev | [SUMMARY](097-protocol-power-message/SUMMARY.md) |
 | 100 | Robustness test: open, short, drift of one part at a time | done | 2026-12-11 | dev | [SUMMARY](100-robustness-fault-test/SUMMARY.md) |
 | 103 | Board eigenfrequencies: mspice mech modal | done | 2026-12-11 | dev | [SUMMARY](103-pcb-modal-analysis/SUMMARY.md) |
+| 107 | Rust autorouter: mspice route | done | 2026-12-11 | dev | [SUMMARY](107-rust-autorouter/SUMMARY.md) |

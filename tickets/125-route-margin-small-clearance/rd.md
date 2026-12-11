@@ -1,10 +1,10 @@
 # 125 - Route: grid margin too small when the required distance is below 0.875 grid
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium
 - Task: none
 - Requested by: cleanup 116 (bug found in review)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/125-route-margin-small-clearance
 - Merge into: dev

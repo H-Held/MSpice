@@ -87,25 +87,16 @@ counts.
 | 118 | [Transient: fixed limit of 3 million steps stops long switching runs](118-transient-step-limit/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 119 | [`--fixed-step`: small currents next to fast switching are wrong by a factor of 10](119-fixed-step-small-currents/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
 | 120 | [SPICE import: diode `rs`, BJT `rb`, `re`, `rc`](120-diode-bjt-series-resistance/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
-| 121 | [Test `c14_read_only_folder_is_e1333` fails when run as root](121-root-read-only-test/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 122 | [Build from source on Windows: name the toolchain and linker it needs](122-windows-build-prerequisites/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
-| 123 | [Protocol draft: multi-byte `uart` input after an early stop](123-protocol-uart-early-stop/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
-| 117 | [`--fixed-step`: a PULSE/PWL ramp into a B source with a threshold aborts](117-fixed-step-ramp-threshold/rd.md) | ready | medium | - | dev | none |
-| 118 | [Transient: fixed limit of 3 million steps stops long switching runs](118-transient-step-limit/rd.md) | ready | easy | - | dev | none |
-| 119 | [`--fixed-step`: small currents next to fast switching are wrong by a factor of 10](119-fixed-step-small-currents/rd.md) | ready | hard | - | dev | none |
-| 120 | [SPICE import: diode `rs`, BJT `rb`, `re`, `rc`](120-diode-bjt-series-resistance/rd.md) | ready | medium | - | dev | none |
-| 121 | [Test `c14_read_only_folder_is_e1333` fails when run as root](121-root-read-only-test/rd.md) | ready | easy | - | dev | none |
-| 122 | [Build from source on Windows: name the toolchain and linker it needs](122-windows-build-prerequisites/rd.md) | ready | easy | - | dev | none |
-| 123 | [Protocol draft: multi-byte `uart` input after an early stop](123-protocol-uart-early-stop/rd.md) | ready | easy | - | dev | none |
-| 124 | [Ctrl+C: one handler per process for `report --watch` and `route`](124-ctrl-c-one-handler/rd.md) | ready | easy | - | dev | none |
-| 125 | [Route: grid margin too small when the required distance is below 0.875 grid](125-route-margin-small-clearance/rd.md) | ready | medium | - | dev | none |
-| 126 | [Route: hang or panic on extreme input instead of an error](126-route-extreme-input/rd.md) | ready | medium | - | dev | none |
-| 127 | [Robust: drift label `7.000000000000001%` and drift of interference functions](127-robust-drift-label-and-functions/rd.md) | ready | easy | - | dev | none |
-| 128 | [Interference: EFT pulse index at a breakpoint is off by one](128-eft-pulse-at-breakpoint/rd.md) | ready | medium | - | dev | none |
-| 129 | [Interference: `telegraph` builds an unlimited point list](129-telegraph-size-limit/rd.md) | ready | easy | - | dev | none |
-| 130 | [Report: `--checks ""` says `all excluded`](130-report-empty-checks/rd.md) | ready | easy | - | dev | none |
-| 131 | [Ferrite bead: libcheck accepts 0 Hz in `z_vs_frequency`, the engine rejects it](131-bead-zero-frequency/rd.md) | ready | easy | - | dev | none |
-| 132 | [Version tests hard-code `0.1.0-dev`](132-version-tests-follow-cargo/rd.md) | ready | easy | - | dev | none |
+| 124 | [Ctrl+C: one handler per process for `report --watch` and `route`](124-ctrl-c-one-handler/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
+| 125 | [Route: grid margin too small when the required distance is below 0.875 grid](125-route-margin-small-clearance/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 126 | [Route: hang or panic on extreme input instead of an error](126-route-extreme-input/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 127 | [Robust: drift label `7.000000000000001%` and drift of interference functions](127-robust-drift-label-and-functions/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
+| 128 | [Interference: EFT pulse index at a breakpoint is off by one](128-eft-pulse-at-breakpoint/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 129 | [Interference: `telegraph` builds an unlimited point list](129-telegraph-size-limit/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
+| 130 | [Report: `--checks ""` says `all excluded`](130-report-empty-checks/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
+| 131 | [Ferrite bead: libcheck accepts 0 Hz in `z_vs_frequency`, the engine rejects it](131-bead-zero-frequency/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
+| 132 | [Version tests hard-code `0.1.0-dev`](132-version-tests-follow-cargo/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 
 ## Releases
 
@@ -214,3 +205,4 @@ Entries stay after archiving.
 - 061: TC-061-1, slow netlist of the 059 example check C7 (archived)
 - 095: TC-095-1 E1040 text `largest update`; TC-095-2 stricter licence page check
 - 115: TC-115-1 VERSION.md examples compared without `-dev`
+- 121: TC-121-1, TC-121-2 read-only tests skip with `skipped: folder writable (root?)` when run as root

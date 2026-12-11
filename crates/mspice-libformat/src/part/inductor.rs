@@ -358,11 +358,13 @@ impl PartChecker<'_> {
         where_: &str,
     ) -> Vec<(f64, f64)> {
         let mut out: Vec<(f64, f64)> = Vec::new();
-        let Some(a) = t.get(key).and_then(Node::as_array) else {
+        let Some(n) = t.get(key) else {
+            return out;
+        };
+        let Some(a) = n.as_array() else {
             return out;
         };
         if a.is_empty() {
-            let n = t.get(key).unwrap_or(&t.entries[0].value);
             let loc = self.ctx.at(n);
             let len = self.ctx.value_len(n);
             self.ctx.report(

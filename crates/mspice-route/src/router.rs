@@ -280,7 +280,7 @@ pub fn setup(p: &Problem, g: f64, selected: &[usize]) -> Setup {
                 bbox: bb,
             });
         }
-        let gap = 2.0 * r.via_drill / 2.0 + h2h;
+        let gap = r.via_drill + h2h;
         let gap = (gap + grid::margin(g, gap)) / g;
         nets.push(NetSetup {
             net: k,
@@ -641,16 +641,22 @@ impl Ctx<'_> {
                     continue;
                 }
                 let cost = len * (1.0 + self.hist[t]) * (1.0 + self.pres * f32::from(occ[t]));
-                relax(t, d + cost, st, h(tc), buf);
+                // `h` folds over all open groups: only for a step that improves `t`.
+                if d + cost < buf.dist[t] {
+                    relax(t, d + cost, st, h(tc), buf);
+                }
             }
             if (nr > 1 || zone_cells.is_some()) && allowed(vmap[c], net) {
                 let hv = (0..nr).map(|l| self.hist[l * n + c]).fold(0.0f32, f32::max);
                 let cost = s.via_cost * (1.0 + hv) * (1.0 + self.pres * f32::from(occv[c]));
+                let mut hc = None;
                 for l2 in 0..nr {
-                    if l2 == lr || !allowed(smap[l2 * n + c], net) {
+                    let t = l2 * n + c;
+                    if l2 == lr || !allowed(smap[t], net) || d + cost >= buf.dist[t] {
                         continue;
                     }
-                    relax(l2 * n + c, d + cost, st, h(c), buf);
+                    let hc = *hc.get_or_insert_with(|| h(c));
+                    relax(t, d + cost, st, hc, buf);
                 }
                 if zone_cells.is_some_and(|z| z[c]) {
                     relax(goal as usize, d + cost, st, 0.0, buf);
@@ -876,7 +882,12 @@ pub fn negotiate(
             // Conflicts of each result against the occupancy without the batch.
             let alone: Vec<usize> = results
                 .iter()
-                .map(|(idx, r)| {
+                .enumerate()
+                .map(|(pos, (idx, r))| {
+                    // The first result is never routed again (`pos > 0` below).
+                    if pos == 0 {
+                        return 0;
+                    }
                     let k = batch[*idx];
                     occ.stamp(s, k, r, true);
                     let c = occ.conflicts(s, k, r).len();

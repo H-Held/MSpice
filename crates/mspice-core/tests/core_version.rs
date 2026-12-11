@@ -33,7 +33,7 @@ fn version_form(text: &str) -> Result<(), String> {
 fn version_string() {
     let v = mspice_core::version::version();
     assert_eq!(v, env!("CARGO_PKG_VERSION"));
-    version_form(v).unwrap();
+    assert_eq!(version_form(v), Ok(()));
 }
 
 #[test]

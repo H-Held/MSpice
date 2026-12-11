@@ -6,7 +6,8 @@
 //! of half width `r` when its centre keeps `r + clearance + margin` from foreign copper. The
 //! margin covers the points between two cell centres: for a step of length `s <= g * sqrt 2`
 //! and a required distance `h`, the distance in the middle of the step is at least
-//! `sqrt((h + m)^2 - s^2 / 4) >= h` when `m >= g^2 / (4 h)` (parallelogram law). The same
+//! `sqrt((h + m)^2 - s^2 / 4) >= h` when `2 h m + m^2 >= g^2 / 2`, true for
+//! `m >= g^2 / (4 h)` and for the root `m = sqrt(h^2 + g^2 / 2) - h` (parallelogram law). The same
 //! bound holds between two routed tracks, because the distance of two segments is reached at
 //! an end point of one of them.
 
@@ -23,9 +24,13 @@ pub const BLOCKED: u16 = u16::MAX;
 pub const MAX_NETS: usize = (u16::MAX - 2) as usize;
 
 /// Distance margin for a required distance `h` on grid `g` (module docs), plus 2 um for
-/// KiCad's 1 nm rounding.
+/// KiCad's 1 nm rounding. `g^2 / (4 max(h, g))` covers `h >= 0.875 g` only; below, the root
+/// `sqrt(h^2 + g^2 / 2) - h` is larger and taken (MSpice#125: grid 0.1 mm, 0.15 mm track
+/// at a keepout, `h = 0.075 mm`, gave 0.027 mm instead of 0.0281 mm). Above `0.875 g` the
+/// first term is kept, so routes there stay as they were.
 pub fn margin(g: f64, h: f64) -> f64 {
-    g * g / (4.0 * h.max(g)) + 0.002
+    let root = (h * h + g * g / 2.0).sqrt() - h;
+    (g * g / (4.0 * h.max(g))).max(root) + 0.002
 }
 
 /// Owner after adding an item of `net` (`None`: no net, blocks all).
@@ -384,6 +389,33 @@ mod tests {
         assert!(n < 2 * 1_000_000_000_010 * 500_000_000_010, "{n}");
         assert_eq!(Grid::count(b, 1e-300, 1), None);
         assert_eq!(Grid::count(b, 1e-30, 1), None);
+    }
+
+    #[test]
+    fn margin_covers_the_middle_of_a_diagonal_step_for_small_distances() {
+        // MSpice#125: cell centres at distance h + margin from a point obstacle; the middle of
+        // a diagonal step between two of them keeps at least h (the 2 um rounding not counted).
+        for g in [0.05, 0.1, 0.25] {
+            for k in 1..=200 {
+                let h = g * f64::from(k) / 100.0;
+                let d = h + margin(g, h) - 0.002;
+                let mid = (d * d - g * g / 2.0).sqrt();
+                assert!(mid >= h * (1.0 - 1e-12), "g {g} h {h}: middle {mid}");
+            }
+        }
+        // The example of the ticket: grid 0.1 mm, h = 0.075 mm.
+        assert!((margin(0.1, 0.075) - 0.002 - 0.028_078).abs() < 1e-6);
+    }
+
+    #[test]
+    fn margin_is_unchanged_from_0_875_grid() {
+        for (g, h) in [(0.1, 0.088), (0.1, 0.1), (0.1, 0.3), (0.25, 0.4)] {
+            assert_eq!(
+                margin(g, h),
+                g * g / (4.0 * f64::max(h, g)) + 0.002,
+                "g {g} h {h}"
+            );
+        }
     }
 
     #[test]

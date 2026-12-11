@@ -31,6 +31,21 @@ fn c1_c6_small_board_routes_completely_and_input_stays() {
     assert!(d.path().join("small-routed.kicad_pro").is_file());
 }
 
+/// MSpice#125: 0.15 mm track at grid 0.1 mm past a keepout corner 0.074 mm from the straight
+/// line. The old margin let a diagonal step pass the corner 1 um too close; the safety check
+/// then dropped X (`clearance check failed`).
+#[test]
+fn keepout_corner_next_to_a_thin_track_routes_without_violation() {
+    let d = Dir::new("125-corner");
+    let board = d.copy("corner.kicad_pcb");
+    let (r, text) = route_text(&Options::new(&board));
+    let r = r.expect("route");
+    assert_eq!((r.exit, r.unrouted.len()), (EXIT_OK, 0), "{text}");
+    let out = d.path().join("corner-routed.kicad_pcb");
+    assert_eq!(own_drc(&out, None), Ok(()));
+    assert!(segments(&out).iter().all(|s| (s.1 - 0.15).abs() < 1e-9));
+}
+
 #[test]
 fn c1_negative_own_drc_finds_an_unrouted_board() {
     // The unrouted fixture has open nets: the check must not pass it.

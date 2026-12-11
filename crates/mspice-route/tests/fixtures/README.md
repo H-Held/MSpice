@@ -11,6 +11,7 @@ invented. No tracks: the router adds them. Built with KiCad 10.0.8 `pcbnew` by
 | `dense.kicad_pcb` | 2 | 64 x 48 mm; four SOIC-14, two SOIC-16, 24 x 0805, two 1x8 headers; 55 nets (VCC, GND, 53 signal nets between nearby pins, seed 107) | C2, C7, C9, C10, C16 |
 | `four.kicad_pcb` | 4 | 50 x 40 mm; three SOIC-14, 12 x 0805, SMD only; GND zone on In1.Cu, VCC zone on In2.Cu (not filled); 30 nets (seed 4107). With `[route.layers]` In1/In2 `blocked` | C2, C5 |
 | `wall.kicad_pcb` | 4 | 30 x 20 mm; net X from J1 (5, 10) to J2 (25, 10); keepout wall on F.Cu and B.Cu (tracks not allowed, vias allowed) from x = 14 to 16 | C13 |
+| `corner.kicad_pcb` + `.kicad_pro` | 2 | 20 x 20 mm; net X from J1 (5, 5) to J2 (15, 15), 0.15 mm track (`min_track_width` 0.15); keepout (tracks and vias not allowed) whose corner is 0.074 mm from the straight track, opposite the middle of a diagonal grid step | MSpice#125: no violation, X routed |
 
 KiCad's DRC (`kicad-cli pcb drc`, 10.0.8) on the unrouted boards: no errors,
 only unconnected items (and silkscreen warnings on `dense`).

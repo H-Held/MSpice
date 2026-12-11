@@ -34,6 +34,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `mspice route`: the grid margin covers the middle of a diagonal step also
+  for required distances below 0.875 grid (for example a 0.15 mm track at a
+  keepout on grid 0.1 mm). Before, such a step could come about 1 um too close
+  and the net was dropped with `clearance check failed`. Routes with larger
+  distances unchanged (MSpice#125). (Z)
 - `mspice route`: `--grid 1e-300` (and every grid with too many cells) is
   E1369 at once instead of hanging; above 2^128 cells the text says
   `grid has more than 340282366920938463463374607431768211455 cells`. A blind

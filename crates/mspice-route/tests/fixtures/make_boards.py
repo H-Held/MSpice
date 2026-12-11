@@ -258,7 +258,35 @@ def wall():
     return b
 
 
-def project(name, classes, patterns):
+def corner():
+    """2 layers, 20 x 20 mm: net X from J1 (5, 5) to J2 (15, 15), 0.15 mm track (corner.kicad_pro).
+    A keepout (tracks and vias not allowed) points its corner at the straight diagonal track:
+    0.074 mm from it, opposite the middle of the diagonal grid step from (10, 10) to
+    (10.1, 10.1) at grid 0.1 mm. Below half the track width (0.075 mm): MSpice#125."""
+    b = pcbnew.BOARD()
+    n = Nets(b)
+    for ref, x in [("J1", 5), ("J2", 15)]:
+        fp = pcbnew.FOOTPRINT(b)
+        fp.SetReference(ref)
+        p = pcbnew.PAD(fp)
+        p.SetNumber("1")
+        p.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+        p.SetShape(pcbnew.PADSTACK.ALL_LAYERS, pcbnew.PAD_SHAPE_RECT)
+        p.SetSize(pcbnew.PADSTACK.ALL_LAYERS, MM(1.0, 1.0))
+        p.SetLayerSet(p.SMDMask())
+        fp.Add(p)
+        fp.SetPosition(MM(x, x))
+        b.Add(fp)
+        p.SetNet(n("X"))
+    d = 0.074 / 2 ** 0.5
+    vx, vy = 10.05 + d, 10.05 - d
+    keepout(b, [pcbnew.F_Cu, pcbnew.B_Cu], [(vx, vy - 3), (vx + 3, vy - 3), (vx + 3, vy), (vx, vy)],
+            vias_allowed=False)
+    outline(b, 0, 0, 20, 20)
+    return b
+
+
+def project(name, classes, patterns, rules=None):
     """Minimal KiCad 10 project file with net classes."""
     data = {
         "meta": {"filename": name + ".kicad_pro", "version": 3},
@@ -268,6 +296,8 @@ def project(name, classes, patterns):
             "netclass_patterns": patterns,
         },
     }
+    if rules:
+        data["board"] = {"design_settings": {"rules": rules}}
     with open(name + ".kicad_pro", "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
@@ -284,6 +314,7 @@ BOARDS = {
     "dense": dense,
     "four": four,
     "wall": wall,
+    "corner": corner,
 }
 
 if __name__ == "__main__":
@@ -294,5 +325,7 @@ if __name__ == "__main__":
             project(name, [netclass("Default", 0.2), netclass("Power", 0.5)],
                     [{"netclass": "Power", "pattern": "VCC"},
                      {"netclass": "Power", "pattern": "GND"}])
+        if name == "corner":
+            project(name, [netclass("Default", 0.15)], [], {"min_track_width": 0.15})
         nets = {p.GetNetname() for f in board.GetFootprints() for p in f.Pads() if p.GetNetname()}
         print(name, len(list(board.GetFootprints())), "footprints,", len(nets), "nets")

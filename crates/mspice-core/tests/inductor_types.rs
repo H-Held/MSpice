@@ -302,6 +302,51 @@ fn bead_with_bad_table_is_rejected() {
     );
 }
 
+/// MSpice#131 R2: every library part with `z_vs_frequency` that passes the validator
+/// builds a `FerriteBead`.
+#[test]
+fn every_valid_library_bead_builds() {
+    let mut beads = 0;
+    for entry in std::fs::read_dir(library().join("parts")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) != Some("toml") {
+            continue;
+        }
+        let id = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let mut diags = Diagnostics::new();
+        let info = check_part_file(&path.to_string_lossy(), &id, &mut diags);
+        let Some(ind) = info.inductor.filter(|i| !i.z_vs_frequency.is_empty()) else {
+            continue;
+        };
+        assert_eq!(diags.errors(), 0, "{id} has errors");
+        FerriteBead::new(
+            &id,
+            &ind.z_vs_frequency,
+            &ind.z_vs_current,
+            ind.z_reference_frequency.unwrap_or(100e6),
+        )
+        .unwrap_or_else(|e| panic!("{id}: {}", e.message()));
+        beads += 1;
+    }
+    assert!(beads >= 1, "no bead in the library");
+}
+
+/// MSpice#131 R1: a table starting at 0 Hz fails the validator (E0033) and the engine.
+#[test]
+fn bead_at_zero_hertz_fails_validator_and_engine() {
+    let path = library().join("tests/invalid/E0033_bead_zero_frequency.toml");
+    let mut diags = Diagnostics::new();
+    let info = check_part_file(&path.to_string_lossy(), "generic_test_inductor", &mut diags);
+    assert_eq!(diags.errors(), 1);
+    // The validator drops the table on error.
+    assert!(info.inductor.unwrap().z_vs_frequency.is_empty());
+    let err = FerriteBead::new("FB1", &[(0.0, 5.0), (10e6, 40.0)], &[], 100e6).unwrap_err();
+    assert_eq!(
+        err.message(),
+        "FB1: bead tables need positive values and strictly increasing x"
+    );
+}
+
 // ---------------------------------------------------------------- C9, C1
 
 #[test]

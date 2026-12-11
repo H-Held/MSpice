@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_test_inductor"
+name = "Test inductor"
+version = "0.1.0"
+category = "passive/inductor"
+description = "Fixture for validator tests."
+author = "The MSpice Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+
+[part.source]
+kind = "estimate"
+title = "Validator test fixture"
+
+[[pins]]
+name = "p"
+role = "analog"
+
+[[pins]]
+name = "n"
+role = "analog"
+
+[[parameters]]
+name = "inductance"
+type = "real"
+unit = "H"
+default = "10 uH"
+
+[inductor]
+construction = "ferrite_bead"
+z_vs_frequency = [["0 Hz", "5 Ohm"], ["10 MHz", "40 Ohm"]]
+
+[model]
+kind = "primitive"
+element = "L"
+nodes = ["p", "n"]
+params = { l = "{inductance}" }
+
+[[tests]]
+name = "smoke"
+analysis = "op"
+
+[[tests.stimulus]]
+name = "i1"
+nodes = ["0", "p"]
+source = "current"
+waveform = "dc"
+value = "1 A"
+
+[[tests.stimulus]]
+name = "vn"
+nodes = ["n", "0"]
+source = "voltage"
+waveform = "dc"
+value = 0
+
+[[tests.expect]]
+probe = "V(p)"
+value = 0
+abs_tol = "1 mV"

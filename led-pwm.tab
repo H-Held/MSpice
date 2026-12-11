@@ -1,0 +1,4 @@
+name      | value      | unit | min    | max    | result
+ion       | 0.0102123  | A    | 0.009  | 0.011  | PASS
+iavg      | 0.00255448 | A    | 0.0022 | 0.0028 | PASS
+duty_gate | 25         | %    | 24.5   | 25.5   | PASS

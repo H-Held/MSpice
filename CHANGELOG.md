@@ -50,6 +50,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Examples `examples/rc-lowpass`, `buck-12v-to-5v`, `led-pwm`,
+  `opamp-inverting`: netlist with `.meas`/`.check` and README with expected
+  values; test `examples_run` runs all of them (MSpice#059). (Z)
 - `mspice --version --json`: version, API version (`0.1`), co-simulation
   protocol (`0`) and library format (`0.1`) as one JSON line. Rust:
   `mspice_core::version::VersionInfo`, `check_compat`, `API_VERSION`,

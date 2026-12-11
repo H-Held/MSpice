@@ -25,3 +25,4 @@
 | 052 | Sparse LU refactor rejects a NaN below the pivot | done | 2026-12-09 | dev | [SUMMARY](052-sparse-refactor-nan-pivot-column/SUMMARY.md) |
 | 092 | Cleanup after 055, 056, 050, 077, 051 | done | 2026-12-11 | dev | [SUMMARY](092-cleanup/SUMMARY.md) |
 | 020 | MSpice version and API version for compatibility checks | done | 2026-12-11 | dev | [SUMMARY](020-version-api/SUMMARY.md) |
+| 059 | Basic examples: RC, buck converter, LED PWM, op-amp | done | 2026-12-11 | dev | [SUMMARY](059-examples-basic/SUMMARY.md) |

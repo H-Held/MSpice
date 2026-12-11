@@ -18,7 +18,15 @@
   waveform), `telegraph_above_the_toggle_limit_is_e1341` (`ton=1n toff=1n`,
   `.tran 1n 1`: exact text, under 1 s).
 - `cargo test --release -p mspice-cli --test interference telegraph`: 2 passed.
-- Full run: see below.
+- Full run after merging `dev` (8a1721a):
+  `cargo test --workspace --release --locked --no-fail-fast`: 1182 passed,
+  1 failed, 8 ignored. The failure is `examples_run`
+  (`buck-12v-to-5v: run took longer than 10 s`), also on rerun, at load
+  average 73 to 80 on the shared machine. Not this change: the example has
+  no `telegraph`; CPU time of the run is the same with this branch and with
+  the 130/131 branches (1.31 s, 1.33 s, 1.34 s user; wall 9 to 24 s from
+  waiting for a CPU). To confirm in CI.
+- `cargo fmt --all --check` ok; clippy 1.100 (Docker) `-D warnings`: 0.
 
 ## Decisions
 

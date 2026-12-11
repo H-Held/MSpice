@@ -5,17 +5,9 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use mspice_route::{run, Options, STOP};
+use mspice_route::{run, Options};
 
-use crate::usage_error;
-
-/// Install the Ctrl+C handler once: it sets [`STOP`]; the router saves and stops.
-fn install_ctrl_c() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        let _ = ctrlc::set_handler(|| STOP.store(true, std::sync::atomic::Ordering::SeqCst));
-    });
-}
+use crate::{interrupt, usage_error};
 
 pub(crate) fn route_command(args: &[String], _out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let mut board: Option<&str> = None;
@@ -119,8 +111,9 @@ pub(crate) fn route_command(args: &[String], _out: &mut dyn Write, err: &mut dyn
         );
     };
     opts.board = PathBuf::from(board);
-    install_ctrl_c();
-    match run(&opts, err, &STOP) {
+    // Ctrl+C: the router saves the state and stops (exit 130).
+    let stop = interrupt::begin();
+    match run(&opts, err, stop) {
         Ok(r) => r.exit,
         Err(e) => {
             let _ = writeln!(err, "{e}");

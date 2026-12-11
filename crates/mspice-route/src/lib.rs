@@ -51,9 +51,6 @@ pub const DEFAULT_MAX_PASSES: usize = 60;
 /// Largest grid: route-layer cells over all routing layers.
 pub const MAX_STATES: usize = 200_000_000;
 
-/// Set by the Ctrl+C handler of the CLI; checked between batches.
-pub static STOP: AtomicBool = AtomicBool::new(false);
-
 /// Error with a code `E136x`. Text: `error <code>: <message>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteError {

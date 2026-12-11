@@ -17,6 +17,7 @@
 //! ```
 
 mod csv;
+mod interrupt;
 mod layout_cmd;
 mod measure_cmd;
 mod mech_cmd;
@@ -151,6 +152,13 @@ fn usage(out: &mut dyn Write, version: &str) -> i32 {
         "MSpice {version} - transient circuit simulator\n\n{USAGE_TEXT}"
     );
     EXIT_OK
+}
+
+/// Stop the running command as Ctrl+C does (MSpice#124): `report --watch` ends with exit 0,
+/// `route` saves its state and ends with exit 130. Without a running command no effect: the
+/// next command resets the flag at its start.
+pub fn request_stop() {
+    interrupt::request();
 }
 
 /// Run the command line tool on `args` (without the program name). Standard output goes to

@@ -34,6 +34,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `mspice route` and `mspice report --watch` share one Ctrl+C handler; each
+  command resets the stop flag at its start. In one process (callers of
+  `mspice_cli::run`) Ctrl+C now stops the running command, and a `route`
+  after an interrupted one routes normally. New `mspice_cli::request_stop`;
+  `mspice_route::STOP` removed (MSpice#124). (Z)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
   `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)

@@ -13,8 +13,7 @@ mod sources;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant, SystemTime};
 
 use project::Utc;
@@ -322,14 +321,8 @@ fn watch(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> i32 {
-    let stop = Arc::new(AtomicBool::new(false));
-    {
-        let stop = Arc::clone(&stop);
-        // One handler per process: a second `set_handler` (in-process callers, also after
-        // `mspice route`) is refused and the first handler stays; then Ctrl+C does not reach
-        // this flag (MSpice#124).
-        let _ = ctrlc::set_handler(move || stop.store(true, Ordering::SeqCst));
-    }
+    // The one Ctrl+C handler of the CLI (MSpice#124).
+    let stop = crate::interrupt::begin();
     let mut changed_at: Option<Instant> = None;
     while !stop.load(Ordering::SeqCst) {
         std::thread::sleep(POLL);

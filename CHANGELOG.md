@@ -10,6 +10,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 - `mspice mech modal` about 35 % and `mspice route` about 20 % less CPU time:
   eigen solver without bounds checks and per-iteration allocations, A*
   estimate only for improving steps; output byte-identical (MSpice#116). (Z)
+- Protocol draft: after an early stop, `uart` inputs are discarded per byte
+  (start bit after `t_e`) and the engine resends the remaining bytes as a new
+  `uart` message; example 11.5, checked by test `protocol_uart`. No wire
+  change, matches mspice-emu (MSpice#123). (Z)
 - One version source: `Cargo.toml` `0.1.0-dev` on `dev`; `mspice --version`, `--version --json` and the run report `mspice` field all show it (dev builds no longer report `0.1.0` in JSON). A release changes only `Cargo.toml`. (Z)
 - E1040 says `largest update <r>` instead of `last residual <r>`: the number
   is the largest scaled Newton update, not the KCL residual (MSpice#095). (Z)
@@ -34,6 +38,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- Tests: read-only folder tests no longer fail as root (Docker, CI); they
+  probe first and print `skipped: folder writable (root?)` (MSpice#121). (Z)
 - libcheck rejects a frequency `<= 0` in a ferrite bead `z_vs_frequency`
   (E0033); every bead that passes builds in the engine (MSpice#131). (Z)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite

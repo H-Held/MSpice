@@ -1,10 +1,10 @@
 # 104 - Interference sources: mains, odd mains loads, burst, surge, ESD, RF from a router
 
-- Status: ready
+- Status: in-progress
 - Difficulty: expert (standard waveforms must meet their tolerances; coupling networks; stiff time constants from ns to ms)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/104-interference-sources
 - Merge into: dev

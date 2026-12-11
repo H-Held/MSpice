@@ -213,6 +213,17 @@ and maps each used target pin to a circuit node and a mode.
 - **Speculative inputs.** After an early stop at `t_e`, the endpoint discards
   every pending input with `t > t_e`. The engine sends them again if still
   valid. Inputs with `t <= t_e` stay applied.
+- **`uart` inputs per byte.** For a `uart` input the rule above holds for each
+  byte, not for the message. Byte `k` (counted from `0`) starts at
+  `t + k * frame_ps` with `frame_ps = floor(frame_bits * 10^12 / baud)` and
+  `frame_bits` = 1 start bit + 8 data bits + 1 parity bit (`8E1`, `8O1`) +
+  1 or 2 stop bits (`8N1`: 10, `8E1`/`8O1`: 11, `8N2`: 11). After an early
+  stop at `t_e` the endpoint discards every byte whose start bit lies after
+  `t_e`; the earlier bytes stay applied, also a byte whose frame is still
+  running at `t_e`. A message whose last byte starts at or before `t_e` loses
+  nothing. If bytes were discarded and are still valid, the engine sends them
+  again as a new `uart` message with `t` = start of the first discarded byte
+  and the same `pin`, `baud` and `format`. Example: [11.5](#115-uart-input-cut-by-an-early-stop).
 - **Causality assumption.** An output event at `t` changes engine inputs only
   at times after `t`. Firmware activity after an output event has a later time
   stamp (at least one `resolution_ps` step).
@@ -871,6 +882,26 @@ After step 5 above, `t_acc` = 250000000. Endpoint sends
 start of the granted horizon 250000000 ps`. The `edge` is not applied, `t_acc`
 stays 250000000. Connection `closed`.
 
+### 11.5 `uart` input cut by an early stop
+
+Pin map as in [9.2](#92-pinmap) plus the RX pin
+`{"pin": "PD0", "node": "rx", "mode": "in", "v_il": 1.5, "v_ih": 3.0}`.
+`t_acc` = 800000000. 115200 bit/s, `8N1`: `frame_ps` =
+floor(10 * 10^12 / 115200) = 86805555. Bytes of the message: `72` at
+800000000, `105` at 886805555, `10` at 973611110.
+
+| # | Message | `t_acc` after | Why |
+|---|---|---|---|
+| 1 | `> uart {t: 800000000, pin: "PD0", baud: 115200, format: "8N1", data: [72, 105, 10]}` | 800000000 | input pending, 3 bytes |
+| 2 | `> advance {until: 1800000000}` | 800000000 | horizon `[800000000, 1800000000]` |
+| 3 | `< edge {t: 850000000, pin: "PB5", level: 1}` | 800000000 | first output event, `t_e` = 850000000 |
+| 4 | `< stopped {at: 850000000, reason: "event"}` | 850000000 | early stop; byte `72` (800000000) stays applied, `105` and `10` start after `t_e` and are discarded |
+| 5 | `> uart {t: 886805555, pin: "PD0", baud: 115200, format: "8N1", data: [105, 10]}` | 850000000 | engine resends the 2 discarded bytes from the start of `105`; `886805555 >= t_acc` |
+| 6 | `> advance {until: 1850000000}` | 850000000 | horizon `[850000000, 1850000000]` |
+
+With `t_e` = 973611110 (start of `10`) nothing is discarded: every byte starts
+at or before `t_e`.
+
 ## 12. Open points
 
 For the final version (SIL-00). Not blocking this draft.
@@ -894,4 +925,5 @@ Protocol version stays `0` for every change below.
 
 | Date | Ticket | Change |
 |---|---|---|
+| 2026-12-11 | MSpice#123 | Early stop and `uart` inputs: the discard rule of [section 7](#7-time-model) holds per byte (start bit after `t_e`), the engine resends the discarded bytes as a new `uart` message; example [11.5](#115-uart-input-cut-by-an-early-stop). Clarification, no wire change; matches mspice-emu |
 | 2026-12-11 | MSpice#097 | New capability `power` and message `power` ([9.14](#914-power)), endpoint to engine, output event. Additive: a side without `power` never sends it and agrees no `power` |

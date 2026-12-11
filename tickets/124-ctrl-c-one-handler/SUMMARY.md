@@ -26,6 +26,12 @@
   to the test process), elsewhere `request_stop`.
 - Fails on `dev` (code before the fix, same test file).
 
+- Full run (`cargo test --workspace --release --locked --no-fail-fast`,
+  Linux, `origin/dev` of 21:00 merged): 1177 passed, 0 failed, 8 ignored.
+  After merging the later `origin/dev` (121, 123; only CHANGELOG conflict):
+  `mspice-cli` tests again. fmt ok; clippy Rust 1.100 (Docker) ok.
+  Not verified: Windows and macOS (CI; there the test uses `request_stop`).
+
 ## Decisions
 
 - Real SIGINT in the test instead of a hook: tests the `ctrlc` path itself.

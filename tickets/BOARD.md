@@ -79,7 +79,6 @@ counts.
 | 101 | [Decoupling: manufacturer reference layout, per-pin assignment, DC-DC hot loop](101-decoupling-reference-layout/rd.md) | blocked | hard | - | dev | 034 |
 | 102 | [Decoupling: apply the manufacturer reference layout automatically](102-decoupling-apply-reference/rd.md) | blocked | hard | - | dev | 101, 022 |
 | 103 | [PCB eigenfrequencies (modal analysis) with component masses](103-pcb-modal-analysis/rd.md) | in-progress | expert | DennisPockrandt | dev | none (032 done) |
-| 104 | [Interference sources: mains, odd mains loads, burst, surge, ESD, RF from a router](104-interference-sources/rd.md) | in-progress | expert | DennisPockrandt | dev | none |
 | 105 | [Conducted emissions: LISN, receiver detectors, limit lines](105-conducted-emissions/rd.md) | blocked | hard | - | dev | 060 |
 | 106 | [Supply current follows the firmware: MCU power states, current peaks, tests](106-firmware-power-model/rd.md) | blocked | expert | - | dev | 057, 097 |
 | 107 | [Multicore autorouter in Rust (PathFinder) for KiCad boards: core](107-rust-autorouter/rd.md) | in-progress | expert | DennisPockrandt | dev | none (032 done) |

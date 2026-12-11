@@ -65,6 +65,5 @@ None.
 
 ## Open points
 
-- 2026-12-11: Henry confirmed that install blocks are not run and the
-  other assumptions above (reply via Dennis).
+- Henry: install blocks are not run (see decisions); confirm.
 - Later tickets add their sections (Studio: studio#008, studio#015).

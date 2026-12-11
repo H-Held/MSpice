@@ -83,6 +83,15 @@ New files `mspice-core/tests/operating_point.rs`,
 
 ## Open points
 
-- 2026-12-11: Henry confirmed the notice text and the other assumptions
-  above (reply via Dennis).
+- 2026-12-11: Henry confirmed by mail the notice text
+  (`pseudo-transient continuation`) and the other assumptions above, with
+  one change: E1040 reports the largest scaled Newton update, not the KCL
+  residual; the text says `largest update` (ticket 095).
+- Deviation from eval.md C5: C5 asks for `notice: op converged with gmin
+  stepping`; the engine has no gmin stepping, so the notice names the aid it
+  uses: `notice: op converged with pseudo-transient continuation`. Henry
+  confirmed this on 2026-12-11.
+- C7 (`examples.rs`, TC-061-1) still depends on machine speed; a check that
+  does not depend on run time is welcome in a later ticket (Henry,
+  2026-12-11).
 - `.nodeset`: later (out of scope).

@@ -46,3 +46,4 @@
 | 122 | Build from source on Windows: name the toolchain and linker it needs | done | 2026-12-11 | dev | [SUMMARY](122-windows-build-prerequisites/SUMMARY.md) |
 | 132 | Version tests hard-code 0.1.0-dev | done | 2026-12-11 | dev | [SUMMARY](132-version-tests-follow-cargo/SUMMARY.md) |
 | 126 | Route: hang or panic on extreme input instead of an error | done | 2026-12-11 | dev | [SUMMARY](126-route-extreme-input/SUMMARY.md) |
+| 130 | Report: --checks "" says all excluded | done | 2026-12-11 | dev | [SUMMARY](130-report-empty-checks/SUMMARY.md) |

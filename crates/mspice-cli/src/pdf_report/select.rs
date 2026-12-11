@@ -39,7 +39,8 @@ fn has_wildcard(p: &str) -> bool {
 /// and an exclude removes. `include` `None`: all checks.
 ///
 /// # Errors
-/// E1300 for an include pattern that matches no check; E1306 when nothing is left.
+/// E1300 for an include pattern that matches no check; E1306 when nothing is left (also
+/// for an empty `include`).
 pub(crate) fn select(
     checks: &[Check],
     include: Option<&[String]>,
@@ -73,9 +74,15 @@ pub(crate) fn select(
         chosen.push(k);
     }
     if chosen.is_empty() {
+        // `[report] checks = []` selects nothing; nothing was excluded (MSpice#130).
+        let why = if include.is_some_and(<[String]>::is_empty) {
+            "empty check list"
+        } else {
+            "all excluded"
+        };
         return Err(Failure::code(
             "E1306",
-            "report selects no check (all excluded)".to_owned(),
+            format!("report selects no check ({why})"),
         ));
     }
     Ok((chosen, notices))

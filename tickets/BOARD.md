@@ -105,7 +105,7 @@ counts.
 | 129 | [Interference: `telegraph` builds an unlimited point list](129-telegraph-size-limit/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 130 | [Report: `--checks ""` says `all excluded`](130-report-empty-checks/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 131 | [Ferrite bead: libcheck accepts 0 Hz in `z_vs_frequency`, the engine rejects it](131-bead-zero-frequency/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
-| 132 | [Version tests hard-code `0.1.0-dev`](132-version-tests-follow-cargo/rd.md) | ready | easy | - | dev | none |
+| 132 | [Version tests hard-code `0.1.0-dev`](132-version-tests-follow-cargo/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 
 ## Releases
 

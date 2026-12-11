@@ -74,6 +74,13 @@ Checks: C1 `c1_divider`, C2 `c2_diode_matches_the_transient_start`, C3/C8
 New files `mspice-core/tests/operating_point.rs`,
 `mspice-cli/tests/op.rs`.
 
+## Follow-up after merge
+
+- Windows CI on dev `9fb5a15`: `unwritable_op_out_is_an_error` failed with
+  "write netlist: path not found". Cause: all `Scratch` of one test process
+  shared one folder; a parallel test's `Drop` removed it when empty. Fix:
+  one folder per `Scratch` (`tests/support/mod.rs`); no expectation changed.
+
 ## Open points
 
 - Henry: confirm the notice text (`pseudo-transient continuation` instead of

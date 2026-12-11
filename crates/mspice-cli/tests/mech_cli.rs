@@ -299,7 +299,15 @@ fn c14_read_only_folder_is_e1333() {
     fs::create_dir_all(&png).expect("dir");
     fs::set_permissions(&png, fs::Permissions::from_mode(0o555)).expect("read-only");
     // Needs a user without root rights (root may write into read-only folders); the test
-    // above checks E1333 on every system.
+    // above checks E1333 on every system. MSpice#121 (TC-121-1): probe first and skip
+    // when the folder stays writable, e.g. `cargo test` as root in Docker.
+    let probe = PathBuf::from(&png).join("probe");
+    if fs::write(&probe, "x").is_ok() {
+        let _ = fs::remove_file(&probe);
+        fs::set_permissions(&png, fs::Permissions::from_mode(0o755)).expect("writable again");
+        println!("skipped: folder writable (root?)");
+        return;
+    }
     let r = cli(&["mech", "modal", &b, "--json", &json, "--png-dir", &png]);
     fs::set_permissions(&png, fs::Permissions::from_mode(0o755)).expect("writable again");
     assert_eq!(r.code, 1);

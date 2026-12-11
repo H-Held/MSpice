@@ -34,6 +34,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- Version tests compare with the Cargo version instead of `0.1.0-dev`, so a
+  release passes them (MSpice#132, TC-132-1). (none)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
   `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)

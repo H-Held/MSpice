@@ -1,10 +1,10 @@
 # 076 - Getting started guide
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (docs only, every command tested)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/076-getting-started
 - Merge into: dev

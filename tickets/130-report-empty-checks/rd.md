@@ -1,10 +1,10 @@
 # 130 - Report: `--checks ""` says `all excluded`
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 116 (bug found in review)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/130-report-empty-checks
 - Merge into: dev

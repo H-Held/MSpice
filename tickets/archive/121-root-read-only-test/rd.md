@@ -1,10 +1,10 @@
 # 121 - Test `c14_read_only_folder_is_e1333` fails when run as root
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (one test)
 - Task: none
 - Requested by: Lucas (ultrasonic board simulation of 2026-12-11)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/121-root-read-only-test
 - Merge into: dev

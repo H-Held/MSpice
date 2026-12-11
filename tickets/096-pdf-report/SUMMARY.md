@@ -1,19 +1,35 @@
-# 096 - Progress
+# 096 - Summary
 
-Updated: 2026-12-11 15:30 UTC
+## Result
 
-## State
+- `mspice report <project|netlist|folder> --pdf <file>`: PDF report, A4
+  portrait, PDF 1.7, own stroke font embedded as Type 3. Title page (project,
+  MSpice version, date UTC, Git commit, netlist, sources with file name and
+  time), summary table (check, kind, value, limit, PASS/FAIL), one page per
+  check with plot (axes with units, grid, legend) and netlist excerpt (R1).
+- Selection: `[report] checks`/`exclude` in `<name>.mspice.toml`, CLI
+  `--checks`/`--exclude` win; glob `*`, `?` (R2). Sources: run reports
+  (`--report json`), layout JSON, run CSV for waveforms (R3).
+- `--list-checks` (R4), `--watch` with 500 ms debounce (R5), `--date` for
+  byte-identical output (R6), docs in `docs/api/report.md` (R7).
+- Codes E1300 to E1307. Code: `crates/mspice-cli/src/pdf_report/`.
+- Version impact: Y. Last complete progress: `PROGRESS.md` at `ad6189b`.
 
-`mspice report` implemented: PDF writer, own font, sources, selection,
-`--list-checks`, `--watch`, docs. Tests C1 to C16 in
-`crates/mspice-cli/tests/pdf_report.rs`.
+## Tests
 
-## Next step
+- `cargo test --workspace --release --locked --no-fail-fast`: 993 passed,
+  0 failed, 4 ignored (before merging `dev`).
+- `crates/mspice-cli/tests/pdf_report.rs`: 23 passed (C1 to C16, E1301 to
+  E1307). C9/C10 10 of 10 runs green.
+- clippy Rust 1.100 (Docker): 0. `cargo fmt --check`: ok. `cargo deny
+  check`: ok. `pdfinfo`/`pdffonts`: A4, PDF 1.7, 2 Type 3 fonts `emb yes`.
+- Not checked locally: Windows; Ctrl+C test runs on Unix only.
 
-Push the branch, wait for green CI, then merge into `dev` (SUMMARY.md,
-archive, board, index). All eval checks pass locally.
+## Test changes
 
-## Decisions and assumptions
+None.
+
+## Decisions
 
 - 2026-12-11: PDF written by own code (no crate): PDF 1.7, uncompressed
   streams, own monospaced stroke font (95 ASCII glyphs) embedded as Type 3
@@ -75,31 +91,14 @@ archive, board, index). All eval checks pass locally.
 - 2026-12-11: New public API `Measure::signals()`, `Measure::function()`,
   `SignalRef` in `mspice-spice` (additive).
 
+
 ## Rejected approaches
 
 - Embedding a TrueType font: licence question (OFL not in allowlist).
 - Standard 14 fonts (Helvetica): not embedded, R1 asks for embedded fonts.
-- Re-simulating inside `mspice report`: contradicts E1302 and doubles run
-  time on every change.
+- Re-simulating inside `mspice report`: contradicts E1302, doubles run time.
 
-## Tests
+## Open points
 
-| Command | Result (summary line) |
-|---|---|
-| `cargo test --workspace --release --locked --no-fail-fast` | 993 passed, 0 failed, 4 ignored |
-| `cargo test --release -p mspice-cli --test pdf_report` | 23 passed (C1 to C16 and errors E1301 to E1307) |
-| C9, C10 10 times each (release) | 0 failures |
-| `cargo test -p mspice-cli --lib` | 19 passed (font, PDF xref, plot, dates, glob, sources) |
-| `cargo fmt --all --check` | ok |
-| clippy Rust 1.100 (Docker), `--workspace --all-targets -D warnings` | CLIPPY 0 |
-| `cargo deny check` | advisories ok, bans ok, licenses ok, sources ok |
-| `pdfinfo`, `pdffonts` on the RC example report | A4 595.28 x 841.89 pts, PDF 1.7; 2 Type 3 fonts, `emb yes` |
-
-## Test changes
-
-None.
-
-## Open problems
-
-- Push of the ticket branch was refused by the tool permission system in
-  this session; commits are local until a push is allowed.
+- `layout kelvin` (085) not on `dev` yet; C6 uses a synthetic kelvin JSON.
+- Robustness and tolerance sources follow when 063 defines its result file.

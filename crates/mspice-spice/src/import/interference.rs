@@ -139,6 +139,38 @@ impl SplitMix {
     }
 }
 
+/// Most toggles a `telegraph` source may have up to the `.tran` stop time (MSpice#129).
+/// Each toggle is 2 trace points of 16 bytes: the limit caps the trace at about 32 MB.
+/// The waveform is built before the run, so without a limit `ton=1n toff=1n` with
+/// `.tran 1n 1` would allocate about 2e9 points.
+const TELEGRAPH_MAX_TOGGLES: usize = 1_000_000;
+
+/// Toggle times of a `telegraph` source: start of each edge, below `stop`. Holds are
+/// exponentially distributed around `ton` / `toff` (starting off), at least `2 * edge`.
+fn telegraph_toggles(
+    seed: u64,
+    ton: f64,
+    toff: f64,
+    edge: f64,
+    stop: f64,
+) -> impl Iterator<Item = f64> {
+    let mut rng = SplitMix(seed);
+    let mut t = 0.0;
+    let mut on = false;
+    std::iter::from_fn(move || {
+        let mean = if on { ton } else { toff };
+        let hold = (-mspice_math::ln(rng.next()) * mean).max(2.0 * edge);
+        t += hold;
+        if t >= stop {
+            return None;
+        }
+        let at = t;
+        t += edge;
+        on = !on;
+        Some(at)
+    })
+}
+
 impl Importer<'_> {
     /// `key=value` arguments of `func` in parentheses from `args[*i]` on.
     fn keyword_args<'e>(e: &'e FlatElement, func: &'static str, i: &mut usize) -> Result<Args<'e>> {
@@ -365,20 +397,27 @@ impl Importer<'_> {
         // Edges take 1 % of the shorter mean time, at most 1 us.
         let edge = (0.01 * ton.min(toff)).min(1e-6);
         let stop = self.tran.stop;
-        let mut rng = SplitMix(seed as u64);
-        let mut t = 0.0;
-        let mut on = false;
+        let toggles = || telegraph_toggles(seed as u64, ton, toff, edge, stop);
+        // Count first (no allocation), then build (MSpice#129).
+        if toggles().take(TELEGRAPH_MAX_TOGGLES + 1).count() > TELEGRAPH_MAX_TOGGLES {
+            // Mean time per toggle: half a period plus the edge.
+            let expected = (stop / (0.5 * (ton + toff) + edge)).round();
+            let expected = expected.max((TELEGRAPH_MAX_TOGGLES + 1) as f64);
+            return bad(
+                p.e,
+                "telegraph",
+                format!(
+                    "more than {TELEGRAPH_MAX_TOGGLES} toggles up to the .tran stop time \
+                     (expected about {expected:.0}); use longer ton and toff or a shorter .tran"
+                ),
+            );
+        }
         w.trace.push(WavePoint {
             time: 0.0,
             volts: low,
         });
-        while t < stop {
-            let mean = if on { ton } else { toff };
-            let hold = (-mspice_math::ln(rng.next()) * mean).max(2.0 * edge);
-            t += hold;
-            if t >= stop {
-                break;
-            }
+        let mut on = false;
+        for t in toggles() {
             let (from, to) = if on { (high, low) } else { (low, high) };
             w.trace.push(WavePoint {
                 time: t,
@@ -388,7 +427,6 @@ impl Importer<'_> {
                 time: t + edge,
                 volts: to,
             });
-            t += edge;
             on = !on;
         }
         Ok(())

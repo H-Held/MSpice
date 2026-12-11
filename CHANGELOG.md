@@ -48,6 +48,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   or buried via on no copper layer is E1360 `via at (<x>, <y>): layers ...
   are not copper layers` instead of a panic. A panic in a routing worker
   reaches the caller instead of counting its nets as routed (MSpice#126). (Z)
+- `telegraph(...)` sources are limited to 1000000 toggles up to the `.tran`
+  stop time (E1341), checked before the trace is built; was an unlimited
+  allocation (MSpice#129). (Z)
 - Tests: read-only folder tests no longer fail as root (Docker, CI); they
   probe first and print `skipped: folder writable (root?)` (MSpice#121). (Z)
 - Version tests compare with the Cargo version instead of `0.1.0-dev`, so a

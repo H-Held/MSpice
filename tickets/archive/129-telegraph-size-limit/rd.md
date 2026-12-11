@@ -1,10 +1,10 @@
 # 129 - Interference: `telegraph` builds an unlimited point list
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 116 (bug found in review)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/129-telegraph-size-limit
 - Merge into: dev

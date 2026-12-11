@@ -286,6 +286,43 @@ fn invalid_interference_arguments_are_e1341() {
     }
 }
 
+/// MSpice#129: a telegraph with about 1000 toggles imports and runs; same seed, same
+/// waveform.
+#[test]
+fn telegraph_with_1000_toggles_runs() {
+    let body = "V1 l 0 telegraph(ton=10u toff=10u)\nR1 l 0 1k\n.tran 1u 10m";
+    let a = run_ok(body);
+    let v = a.col("v(l)");
+    let toggles = v
+        .windows(2)
+        .filter(|w| (w[0] < 0.5) != (w[1] < 0.5))
+        .count();
+    // Mean 10 us per toggle over 10 ms: about 990.
+    assert!((900..=1100).contains(&toggles), "{toggles} toggles");
+    assert_eq!(run_ok(body).col("v(l)"), v);
+}
+
+/// MSpice#129: more than 1e6 toggles up to the stop time is E1341, before any large
+/// allocation (`ton=1n toff=1n` over 1 s would be about 2e9 trace points).
+#[test]
+fn telegraph_above_the_toggle_limit_is_e1341() {
+    let start = std::time::Instant::now();
+    let (code, _, err) = run_with(
+        &library_path(),
+        "V1 l 0 telegraph(ton=1n toff=1n)\nR1 l 0 1k\n.tran 1n 1",
+    );
+    let took = start.elapsed();
+    assert_eq!(code, 1);
+    assert!(
+        err.ends_with(
+            ":3: error E1341: v1: telegraph: more than 1000000 toggles up to the .tran stop \
+             time (expected about 990099010); use longer ton and toff or a shorter .tran\n"
+        ),
+        "{err}"
+    );
+    assert!(took.as_secs_f64() < 1.0, "{took:?}");
+}
+
 // ---------------------------------------------------------------------------------------
 // R2: odd mains loads
 // ---------------------------------------------------------------------------------------

@@ -48,3 +48,4 @@
 | 126 | Route: hang or panic on extreme input instead of an error | done | 2026-12-11 | dev | [SUMMARY](126-route-extreme-input/SUMMARY.md) |
 | 130 | Report: --checks "" says all excluded | done | 2026-12-11 | dev | [SUMMARY](130-report-empty-checks/SUMMARY.md) |
 | 131 | Ferrite bead: libcheck accepts 0 Hz in z_vs_frequency, the engine rejects it | done | 2026-12-11 | dev | [SUMMARY](131-bead-zero-frequency/SUMMARY.md) |
+| 129 | Interference: telegraph builds an unlimited point list | done | 2026-12-11 | dev | [SUMMARY](129-telegraph-size-limit/SUMMARY.md) |

@@ -9,7 +9,7 @@ mod support;
 use std::fs;
 use std::path::Path;
 
-use mspice_core::version::{check_compat, API_VERSION, RPC_INCOMPATIBLE};
+use mspice_core::version::{check_compat, API_VERSION, PACKAGE_VERSION, RPC_INCOMPATIBLE};
 use serde_json::Value;
 use support::{cli, repo_doc, Scratch, ROOT};
 
@@ -147,11 +147,28 @@ fn rule(request: &Value) -> Result<(), (i64, String)> {
     check_compat(name, version, expect).map_err(|e| (i64::from(RPC_INCOMPATIBLE), e.to_string()))
 }
 
+/// `value` with the build version (`0.1.0-dev` on `dev`) replaced by its release form
+/// (`0.1.0`): the doc examples show the release, so a release changes only
+/// `Cargo.toml` (MSpice#115).
+fn as_release(value: Value) -> Value {
+    let release = PACKAGE_VERSION
+        .strip_suffix("-dev")
+        .unwrap_or(PACKAGE_VERSION);
+    let text = value.to_string().replace(PACKAGE_VERSION, release);
+    serde_json::from_str(&text).expect("JSON")
+}
+
 #[test]
 fn c8_c9_rpc_examples_follow_the_rule() {
+    // TC-115-1: the examples show the release version; the build version is
+    // compared without `-dev` (MSpice#115 R4: a release changes only Cargo.toml).
     let (text, _) = repo_doc("docs/api/VERSION.md");
     let cli_example = json_blocks(&text, "## Command line");
-    assert_eq!(cli_example[0], version_json(), "command line example");
+    assert_eq!(
+        cli_example[0],
+        as_release(version_json()),
+        "command line example"
+    );
 
     let blocks = json_blocks(&text, "### Valid example");
     assert_eq!(blocks.len(), 4, "request and response, valid and invalid");
@@ -164,12 +181,15 @@ fn c8_c9_rpc_examples_follow_the_rule() {
     // C8: the valid request passes and gets the object of R1.
     assert_eq!(rule(&blocks[0]), Ok(()));
     assert_eq!(blocks[0]["method"], "mspice.version");
-    assert_eq!(blocks[1]["result"], version_json());
+    assert_eq!(blocks[1]["result"], as_release(version_json()));
     // C9: the invalid request is refused with -32010 and the R3 text.
     let (code, message) = rule(&blocks[2]).expect_err("invalid example must fail");
     assert_eq!(code, -32010);
     assert_eq!(blocks[3]["error"]["code"], code);
-    assert_eq!(blocks[3]["error"]["message"], message.as_str());
+    assert_eq!(
+        blocks[3]["error"]["message"],
+        as_release(Value::String(message))
+    );
     assert!(blocks[3].get("result").is_none());
 }
 

@@ -5,8 +5,8 @@
 //!
 //! Supported elements: R, C, L, V, I (DC, PULSE, SIN, PWL), D, Q (NPN/PNP), M (level-1
 //! NMOS/PMOS), S (voltage-controlled switch), B (V= or I= expression), E and G (linear gain
-//! or value expression). Supported directives: `.tran`, `.options` (reltol, abstol, method),
-//! `.ic`, `.meas tran` and `.check` (see [`crate::measure`]). Everything else is rejected with an [`ImportError`] that names file, line and
+//! or value expression). Supported directives: `.tran`, `.op`, `.options` (reltol, abstol,
+//! method), `.ic`, `.meas tran` and `.check` (see [`crate::measure`]). Everything else is rejected with an [`ImportError`] that names file, line and
 //! element: unsupported input is never dropped silently. Nets without any DC path to ground
 //! are reported by name before the run, instead of a singular matrix.
 //!
@@ -70,6 +70,11 @@ pub struct Simulation {
     /// `.meas tran` lines with their `.check` limits, in netlist order (MSpice#054); see
     /// [`crate::measure::evaluate`].
     pub measures: Vec<crate::measure::Measure>,
+    /// The netlist has `.op`: DC operating point wanted (MSpice#061).
+    pub op: bool,
+    /// The netlist has `.tran`. Without it (only with `.op`) `settings` holds the defaults
+    /// plus `.options`, and only [`Circuit::operating_point`] applies.
+    pub transient: bool,
 }
 
 /// Map a flattened netlist onto a circuit.
@@ -100,6 +105,8 @@ pub fn build_simulation(netlist: &FlatNetlist, opt: &ImportOptions) -> Result<Si
             start: 0.0,
             warnings: Vec::new(),
             measures: Vec::new(),
+            op: false,
+            transient: false,
         },
         tran: Tran::default(),
         ic: Vec::new(),

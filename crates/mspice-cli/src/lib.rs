@@ -19,6 +19,7 @@
 mod csv;
 mod layout_cmd;
 mod measure_cmd;
+mod op_cmd;
 mod report;
 mod trace_cmd;
 
@@ -59,6 +60,9 @@ Global options:
 Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
+  --op-out <file>       also write the DC operating point as CSV (name,value,unit)
+  DC operating point: a netlist with .op and without .tran prints the CSV
+  name,value,unit (node voltages, voltage source currents) instead of the transient.
   --report json|junit <file>
                         also write a run report (docs/api/report.md); may repeat
   Measurements in the netlist (docs/api/measurements.md): .meas tran <name> ...
@@ -191,6 +195,7 @@ pub(crate) fn usage_error(err: &mut dyn Write, msg: &str) -> i32 {
 fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let mut netlist = String::new();
     let mut output = String::new();
+    let mut op_out = String::new();
     let mut opt = ImportOptions::default();
     let mut reports: Vec<(report::Format, String)> = Vec::new();
     let mut k = 0;
@@ -222,6 +227,12 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             }
             reports.push((format, path.clone()));
             k += 2;
+        } else if a == "--op-out" {
+            k += 1;
+            match args.get(k) {
+                Some(file) => op_out = file.clone(),
+                None => return usage_error(err, "option --op-out needs a file name"),
+            }
         } else if a == "--fixed-step" {
             opt.adaptive = false;
         } else if a.starts_with('-') {
@@ -237,7 +248,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         return usage_error(err, "run needs a netlist file");
     }
     let started = std::time::Instant::now();
-    let run = simulate(&netlist, &output, &opt, out, err);
+    let run = simulate(&netlist, &output, &op_out, &opt, out, err);
     if reports.is_empty() {
         return run.code;
     }
@@ -278,6 +289,7 @@ impl RunOutcome {
 fn simulate(
     netlist: &str,
     output: &str,
+    op_out: &str,
     opt: &ImportOptions,
     out: &mut dyn Write,
     err: &mut dyn Write,
@@ -301,6 +313,29 @@ fn simulate(
     for w in &simulation.warnings {
         let _ = writeln!(err, "{}", w.format_with("warning"));
     }
+    if !simulation.transient {
+        // `.op` alone (MSpice#061): the operating point CSV instead of the transient.
+        let op = match op_cmd::compute(&simulation, netlist, err) {
+            Ok(op) => op,
+            Err(failed) => return failed,
+        };
+        let text = op_cmd::csv(&op);
+        if output.is_empty() {
+            let _ = out.write_all(text.as_bytes());
+        } else if op_cmd::write_file(output, &text).is_err() {
+            let _ = writeln!(err, "mspice: error: cannot write '{output}'");
+            return RunOutcome::error(report::RUN, format!("cannot write '{output}'"));
+        }
+        if !op_out.is_empty() && op_cmd::write_file(op_out, &text).is_err() {
+            let _ = writeln!(err, "mspice: error: cannot write '{op_out}'");
+            return RunOutcome::error(report::RUN, format!("cannot write '{op_out}'"));
+        }
+        return RunOutcome {
+            code: EXIT_OK,
+            outcomes: Vec::new(),
+            errors: Vec::new(),
+        };
+    }
 
     let result = match simulation.circuit.run(&simulation.settings) {
         Ok(r) => r,
@@ -321,6 +356,16 @@ fn simulate(
         if written.is_err() {
             let _ = writeln!(err, "mspice: error: cannot write '{output}'");
             return RunOutcome::error(report::RUN, format!("cannot write '{output}'"));
+        }
+    }
+    if !op_out.is_empty() {
+        let op = match op_cmd::compute(&simulation, netlist, err) {
+            Ok(op) => op,
+            Err(failed) => return failed,
+        };
+        if op_cmd::write_file(op_out, &op_cmd::csv(&op)).is_err() {
+            let _ = writeln!(err, "mspice: error: cannot write '{op_out}'");
+            return RunOutcome::error(report::RUN, format!("cannot write '{op_out}'"));
         }
     }
     let (code, outcomes) = measure_cmd::report(&simulation.measures, &result, err);

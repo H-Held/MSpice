@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 The MSpice Authors
-//! Directives: `.tran`, `.options`, `.ic`; `.meas` and `.check` in [`super::measure`].
+//! Directives: `.tran`, `.op`, `.options`, `.ic`; `.meas` and `.check` in [`super::measure`].
 
-use mspice_core::sim::circuit::{LteMethod, Method};
+use mspice_core::sim::circuit::{LteMethod, Method, Settings};
 
 use super::diagnostic::{fail, Diagnostic, ImportError, Result};
 use super::values::{is_positive, number};
@@ -36,6 +36,20 @@ fn cpp_min(a: f64, b: f64) -> f64 {
     }
 }
 
+/// Step and Newton control of `.tran` (also for `.op` alone).
+fn step_control(s: &mut Settings, adaptive: bool) {
+    s.adaptive = adaptive;
+    if adaptive {
+        // SPICE-like step and Newton control (see Settings): one solve per step with a
+        // predictor error estimate, at most 10 Newton iterations per attempt (ITL4), an
+        // eightfold step cut after a failed attempt and an extrapolated Newton start.
+        s.lte_method = LteMethod::Predictor;
+        s.newton_max = 10;
+        s.newton_cut = 8.0;
+        s.predict_guess = true;
+    }
+}
+
 impl Importer<'_> {
     pub(super) fn directives(&mut self) -> Result<()> {
         let net = self.net;
@@ -51,6 +65,12 @@ impl Importer<'_> {
                     }
                 }
                 ".ic" => self.initial_conditions(d)?,
+                ".op" => {
+                    if let Some(extra) = d.tokens.get(1) {
+                        return fail(&d.loc, format!(".op: unexpected argument '{extra}'"));
+                    }
+                    self.sim.op = true;
+                }
                 _ => {
                     return fail(
                         &d.loc,
@@ -58,6 +78,18 @@ impl Importer<'_> {
                     )
                 }
             }
+        }
+        self.sim.transient = self.tran.present;
+        if !self.tran.present && self.sim.op && measures.is_empty() {
+            // `.op` alone (MSpice#061): default settings plus `.options`, Newton control
+            // as with `.tran`, so the values equal the transient start.
+            let s = &mut self.sim.settings;
+            if let Some(m) = method {
+                s.method = m;
+            }
+            s.operating_point = true;
+            step_control(s, self.opt.adaptive);
+            return Ok(());
         }
         if !self.tran.present {
             let file = self.net.files.first().cloned().unwrap_or_default();
@@ -83,16 +115,7 @@ impl Importer<'_> {
         s.stop = stop;
         s.max_step = max_step;
         s.operating_point = !uic;
-        s.adaptive = adaptive;
-        if adaptive {
-            // SPICE-like step and Newton control (see Settings): one solve per step with a
-            // predictor error estimate, at most 10 Newton iterations per attempt (ITL4), an
-            // eightfold step cut after a failed attempt and an extrapolated Newton start.
-            s.lte_method = LteMethod::Predictor;
-            s.newton_max = 10;
-            s.newton_cut = 8.0;
-            s.predict_guess = true;
-        }
+        step_control(s, adaptive);
         Ok(())
     }
 

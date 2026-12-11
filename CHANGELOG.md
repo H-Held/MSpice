@@ -50,6 +50,12 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- DC operating point: `.op` without `.tran` prints `name,value,unit` (node
+  voltages, voltage source currents); with `.tran`, `--op-out <file>` writes
+  it. Same values as the transient start (pseudo-transient continuation);
+  `notice: op converged with pseudo-transient continuation` when a direct
+  Newton solve fails; E1040 when it does not converge. Rust:
+  `Circuit::operating_point`. Doc `docs/api/operating-point.md` (MSpice#061). (Y)
 - Examples `examples/rc-lowpass`, `buck-12v-to-5v`, `led-pwm`,
   `opamp-inverting`: netlist with `.meas`/`.check` and README with expected
   values; test `examples_run` runs all of them (MSpice#059). (Z)

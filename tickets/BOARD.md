@@ -44,11 +44,10 @@ counts.
 | 057 | [SIL-01 engine side: co-simulation with mspice-emu endpoint](057-sil01-emulator-coupling/rd.md) | blocked | expert | - | dev | 029 (`advance_to`, snapshot, restore on `dev`) |
 | 058 | [Example: ESP32-S3 demo circuit with firmware co-simulation](058-example-esp32-demo/rd.md) | blocked | medium | - | dev | 057 (`--cosim`, `--events` on `dev`); emu#020 (demo firmware on emu `dev`) |
 | 060 | [FFT of transient results: spectrum, THD, SNR, SINAD, SFDR, ENOB](060-fft-analysis/rd.md) | ready | hard | - | dev | none |
-| 061 | [DC operating point analysis `.op`](061-operating-point/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 062 | [Parameter step `.step`](062-parameter-step/rd.md) | ready | medium | - | dev | none |
 | 063 | [Tolerance analysis: Monte Carlo and worst case](063-monte-carlo-worst-case/rd.md) | blocked | hard | - | dev | 062 (step runner on `dev`) |
 | 064 | [DC sweep `.dc`](064-dc-sweep/rd.md) | ready | hard | - | dev | none |
-| 065 | [AC small-signal analysis `.ac`](065-ac-analysis/rd.md) | blocked | expert | - | dev | 061 (operating point API on `dev`) |
+| 065 | [AC small-signal analysis `.ac`](065-ac-analysis/rd.md) | ready | expert | - | dev | 061 (done) |
 | 066 | [Noise analysis `.noise`](066-noise-analysis/rd.md) | blocked | expert | - | dev | 065 (AC solver on `dev`) |
 | 067 | [Pole-zero analysis `.pz` and loop gain](067-pole-zero/rd.md) | blocked | expert | - | dev | 065 (small-signal stamps on `dev`) |
 | 068 | [Layout: IPC-2221 trace width check from `layout dc` currents](068-layout-ipc-check/rd.md) | ready | medium | - | dev | none (036 done) |
@@ -149,7 +148,8 @@ Same files, no `Needs`: 007, 008, 011, 018, 029 change the transient loop or
 - 055 and 056 merged 2026-12-09: critical path of 0.1.0 done; 071 ready.
 - 051 merged 2026-12-09: 5 merged tickets since 084, cleanup 092 done 2026-12-11 (bug: 093).
 - 057: needs 029. 058: needs 057 and emu#020. 074: needs 029.
-- 063: needs 062. 065: needs 061. 066, 067: need 065.
+- 063: needs 062. 066, 067: need 065.
+- 061 merged 2026-12-11: `.op`, `Circuit::operating_point`. 065 ready.
 - 079: needs 078. 080: needs 049.
 - 086: needs 085 (`[[kelvin]]` config and taps).
 
@@ -169,3 +169,4 @@ Entries stay after archiving.
 - 006: TC-006-1, golden cases pin `LinearBackend::Dense` (archived)
 - 044: TC-044-1, Linux list in the golden test (archived; removed by 009 R10, done)
 - 009: TC-009-1 (`formula_ma` and `Scalar` test use `mspice_math`), TC-009-2 (new golden data, Linux list removed) (archived)
+- 061: TC-061-1, slow netlist of the 059 example check C7 (archived)

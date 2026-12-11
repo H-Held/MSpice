@@ -316,6 +316,9 @@ struct Engine<'a> {
     predict_guess: bool,
     /// Counters of the predictor diagnostics (per unknown).
     lte_hits: Vec<u32>,
+    /// Largest scaled Newton update and its unknown when the last step failed to
+    /// converge (MSpice#061, E1040); set only on that path.
+    newton_failure: Option<(f64, usize)>,
 }
 
 impl<'a> Engine<'a> {
@@ -618,6 +621,17 @@ impl<'a> Engine<'a> {
             }
         }
         self.log_step(input.t, h, scheme, *iterations - iterations_at_start, false);
+        // Failure path only: the largest scaled update of the last iteration (`guess` is
+        // the last solution, `solved` the one before) for the operating point error.
+        let mut largest = (0.0_f64, 0_usize);
+        for i in 0..n {
+            let scale = self.cfg.abs_tol + self.cfg.rel_tol * smax(guess[i].abs(), solved[i].abs());
+            let r = (guess[i] - solved[i]).abs() / scale;
+            if r > largest.0 || i == 0 {
+                largest = (r, i);
+            }
+        }
+        self.newton_failure = Some(largest);
         Err(Error::Solver(
             "Newton iteration failed; decrease max-step or relax tolerances".into(),
         ))
@@ -816,8 +830,25 @@ fn fixed6(v: f64) -> String {
     format!("{v:.6}")
 }
 
-/// Validate and run the transient. Public entry point is `Circuit::run`.
-pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
+/// Everything a run starts from (built by [`setup`]).
+struct Setup<'a> {
+    engine: Engine<'a>,
+    state: State,
+    /// Branch unknown per device (`usize::MAX` for none).
+    branch: Vec<usize>,
+    result: SimResult,
+    /// Unknowns: node voltages, then branch currents.
+    n: usize,
+    /// Node unknowns (without ground).
+    nodes: usize,
+    /// Unknowns of the local-error estimate.
+    lte_unknown: Vec<bool>,
+    /// Lower bound of the local-error norm per unknown.
+    lte_floor: Vec<f64>,
+}
+
+/// Validate the settings and build the engine and the start state of a run.
+fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
     if !(cfg.stop > 0.0 && cfg.max_step > 0.0 && cfg.abs_tol > 0.0 && cfg.rel_tol > 0.0) {
         return invalid("invalid solver settings");
     }
@@ -936,7 +967,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
     } else {
         File::create(&cfg.steplog).ok()
     };
-    let mut engine = Engine {
+    let engine = Engine {
         circuit: c,
         cfg,
         n,
@@ -958,46 +989,132 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
         newton_cut: cfg.newton_cut.max(1.5),
         predict_guess: cfg.predict_guess,
         lte_hits: vec![0; n],
+        newton_failure: None,
     };
-    let mut result = SimResult {
+    let result = SimResult {
         nodes: c.names.clone(),
         currents: c.current_names(),
         backend: "dense-LU".into(),
         ..SimResult::default()
     };
+    Ok(Setup {
+        engine,
+        state,
+        branch,
+        result,
+        n,
+        nodes,
+        lte_unknown,
+        lte_floor,
+    })
+}
 
-    if cfg.operating_point {
-        // Pseudo-transient continuation at frozen t = 0: backward-Euler steps with growing h.
-        engine.frozen = Some(0.0);
-        let mut op = state.clone();
-        let mut next = state.clone();
-        let mut ok = true;
-        let mut hk = 1e-9_f64;
-        while hk <= 1e6 * 1.0001 {
-            op.restart = true;
-            op.steps = 0;
-            match engine.step(&op, hk, &mut result.newton_iterations, &mut next) {
-                Ok(()) => std::mem::swap(&mut op, &mut next),
-                Err(Error::Solver(_)) => {
-                    ok = false;
-                    break;
-                }
-                Err(e) => return Err(e),
+/// DC operating point by pseudo-transient continuation at frozen t = 0: backward-Euler
+/// steps with growing h (the start of every transient with `operating_point`). On success
+/// `state` holds the operating point and `result.operating_point` is set. A solver error
+/// that stops the continuation is returned as `Ok(Err(..))`; other errors as `Err`.
+fn find_operating_point(
+    engine: &mut Engine<'_>,
+    state: &mut State,
+    result: &mut SimResult,
+) -> Result<std::result::Result<(), Error>> {
+    engine.frozen = Some(0.0);
+    let mut op = state.clone();
+    let mut next = state.clone();
+    let mut stopped = None;
+    let mut hk = 1e-9_f64;
+    while hk <= 1e6 * 1.0001 {
+        op.restart = true;
+        op.steps = 0;
+        engine.newton_failure = None;
+        match engine.step(&op, hk, &mut result.newton_iterations, &mut next) {
+            Ok(()) => std::mem::swap(&mut op, &mut next),
+            Err(e @ Error::Solver(_)) => {
+                stopped = Some(e);
+                break;
             }
-            op.t = 0.0;
-            hk *= 10f64.sqrt();
+            Err(e) => return Err(e),
         }
-        engine.frozen = None;
-        if ok {
-            state.x.clone_from(&op.x);
-            state.x2.clone_from(&op.x);
-            state.cap_current.iter_mut().for_each(|v| *v = 0.0);
-            state.junction_current.iter_mut().for_each(|v| *v = 0.0);
-            state.restart = true;
-            result.operating_point = true;
-        } else {
-            result.warning = "Operating point not found; transient starts from 0 V.".into();
+        op.t = 0.0;
+        hk *= 10f64.sqrt();
+    }
+    engine.frozen = None;
+    if let Some(e) = stopped {
+        return Ok(Err(e));
+    }
+    state.x.clone_from(&op.x);
+    state.x2.clone_from(&op.x);
+    state.cap_current.iter_mut().for_each(|v| *v = 0.0);
+    state.junction_current.iter_mut().for_each(|v| *v = 0.0);
+    state.restart = true;
+    result.operating_point = true;
+    Ok(Ok(()))
+}
+
+/// Result of [`operating_point`].
+pub(crate) enum OpRun {
+    /// Converged: `samples[0]` of the result holds the operating point; `direct` tells
+    /// whether a plain Newton solve converged too (no aid needed).
+    Converged { result: SimResult, direct: bool },
+    /// Newton did not converge: largest scaled update and its unknown (node index from 0
+    /// without ground, then branch currents).
+    NotConverged { residual: f64, unknown: usize },
+}
+
+/// DC operating point with the code of the transient start (MSpice#061): the same values
+/// as `samples[0]` of [`run`] with `operating_point`.
+pub(crate) fn operating_point(circuit: &Circuit, cfg: &Settings) -> Result<OpRun> {
+    // Direct Newton solve on its own engine: the continuation below stays bit-identical
+    // to the transient start.
+    let direct = {
+        let Setup {
+            mut engine,
+            state,
+            mut result,
+            ..
+        } = setup(circuit, cfg)?;
+        engine.frozen = Some(0.0);
+        let mut next = state.clone();
+        let mut probe = state;
+        probe.restart = true;
+        engine
+            .step(&probe, 1e6, &mut result.newton_iterations, &mut next)
+            .is_ok()
+    };
+    let Setup {
+        mut engine,
+        mut state,
+        branch,
+        mut result,
+        ..
+    } = setup(circuit, cfg)?;
+    match find_operating_point(&mut engine, &mut state, &mut result)? {
+        Ok(()) => {
+            record(circuit, &branch, &state, &mut result);
+            Ok(OpRun::Converged { result, direct })
         }
+        Err(e) => match engine.newton_failure {
+            Some((residual, unknown)) => Ok(OpRun::NotConverged { residual, unknown }),
+            None => Err(e),
+        },
+    }
+}
+
+/// Validate and run the transient. Public entry point is `Circuit::run`.
+pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
+    let c = circuit;
+    let Setup {
+        mut engine,
+        mut state,
+        branch,
+        mut result,
+        n,
+        nodes,
+        lte_unknown,
+        lte_floor,
+    } = setup(circuit, cfg)?;
+    if cfg.operating_point && find_operating_point(&mut engine, &mut state, &mut result)?.is_err() {
+        result.warning = "Operating point not found; transient starts from 0 V.".into();
     }
     record(c, &branch, &state, &mut result);
     // Step results; a state is swapped in on acceptance, never cloned.

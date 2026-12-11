@@ -55,6 +55,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `mspice run --max-steps <n>` (MSpice#118): step limit of a transient run.
+  Default: the larger of 3 000 000 and `100 * tstop / maximum step` instead
+  of a fixed 3 000 000; long switching runs finish. Error text names the
+  limit, the time reached and the option. `Settings::max_steps`,
+  `Settings::step_limit` (docs/api/transient.md). (Y)
 - Interference sources (MSpice#104): source functions `mains` (harmonics,
   dips), `eft`, `surge`, `esd`, `rfam`, `wifi`, `telegraph` for V and I
   elements; subcircuit library `library/spice/interference.lib` with mains

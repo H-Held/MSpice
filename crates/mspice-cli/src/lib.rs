@@ -48,7 +48,8 @@ const USAGE_TEXT: &str = "Usage:
                                    calls, answer sizes, times and errors per tool
   mspice trace compare <old> <new> [--json] [--fail-above <percent>]
                                    change of answer sizes per tool between two traces
-  mspice --version                 print the version
+  mspice --version [--json]        print the version; --json: version, api, protocol
+                                   and library format as JSON (docs/api/VERSION.md)
   mspice --help                    print this help
 
 Global options:
@@ -144,11 +145,39 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             let _ = writeln!(out, "MSpice {version}");
             EXIT_OK
         }
+        [a, rest @ ..] if a == "--version" => version_json(rest, out, err),
         [cmd, rest @ ..] if cmd == "run" => run_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "layout" => layout_cmd::layout_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "trace" => trace_cmd::trace_command(rest, out, err),
         [cmd, ..] => usage_error(err, &format!("unknown command '{cmd}'")),
     }
+}
+
+/// `mspice --version --json` (MSpice#020): one JSON line with the version numbers.
+/// Any other argument after `--version` is a usage error.
+fn version_json(rest: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    if let Some(bad) = rest
+        .iter()
+        .enumerate()
+        .find(|(k, a)| *k > 0 || a.as_str() != "--json")
+        .map(|(_, a)| a)
+    {
+        return if bad.starts_with('-') {
+            usage_error(err, &format!("unknown option '{bad}'"))
+        } else {
+            usage_error(err, &format!("unexpected argument '{bad}'"))
+        };
+    }
+    let v = mspice_core::version::VersionInfo::current();
+    let json = serde_json::json!({
+        "name": v.name,
+        "version": v.version,
+        "api": v.api,
+        "protocol": v.protocol,
+        "library_format": v.library_format,
+    });
+    let _ = writeln!(out, "{json}");
+    EXIT_OK
 }
 
 /// Usage error: message plus a hint, exit code 2.

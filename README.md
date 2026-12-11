@@ -50,6 +50,17 @@ when a check fails and writes JUnit XML and JSON reports. In GitHub Actions:
 
 Docker image, GitLab CI and exit codes: [docs/ci.md](docs/ci.md).
 
+## Compatibility
+
+Other programs (Studio, emulators, KiCad connection, installer) compare these
+numbers. `mspice --version --json` prints them; rules in
+[docs/VERSIONING.md](docs/VERSIONING.md), API field in
+[docs/api/VERSION.md](docs/api/VERSION.md).
+
+| MSpice | api | protocol | library format |
+|---|---|---|---|
+| 0.1.0 | 0.1 | 0 (no co-simulation yet) | 0.1 |
+
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. Please read

@@ -164,7 +164,7 @@ need no task. V28c was replaced by V39.
 | INT-10 | `mspice-kicad` process: KiCad IPC API client, JSON-RPC API, MCP server | 4 | open | INT-01, RST-04 | KiCad fork plan |
 | INT-11 | Event channel in the fork and activity log (fallbacks: polling, file diff) | 4 | open | INT-10 | KiCad fork plan |
 | INT-13 | Watch mode: user watches the AI edit live (follow view, narration, step mode, undo) | 4 | open | INT-10, INT-11 | KiCad fork plan |
-| INT-14 | Engine API specification (C ABI and JSON-RPC, versioned) | 4 | open | RST-04 | open questions |
+| INT-14 | Engine API specification (C ABI and JSON-RPC, versioned) | 4 | in progress | RST-04 | open questions |
 | INT-15 | Security of local servers (API, MCP): token authentication, edit permissions | 4 | open | INT-10 | open questions |
 | INT-12 | Git from the editor and the AI (semantic diff of KiCad files, commit, pull, push) | 4 | open | INT-10 | KiCad fork plan |
 | SIL-00 | Open co-simulation protocol (specification and conformance tests) | 7 | open | - | mspice-emu plan |

@@ -216,14 +216,15 @@ fn inline_netlists_report_their_errors() {
         1,
         &format!("{p}:3: error: d1: model not defined\n"),
     );
+    // MSpice#120 (TC-120-1): `rs` is supported now; `kf` (flicker noise) is still not.
     let p = net(
         "cli_param.cir",
-        "V1 a 0 1\nR1 a b 1k\nD1 b 0 DX\n.model DX D(is=1e-14 rs=2)\n.tran 1u 1m\n",
+        "V1 a 0 1\nR1 a b 1k\nD1 b 0 DX\n.model DX D(is=1e-14 kf=2)\n.tran 1u 1m\n",
     );
     expect_error(
         &cli(&["run", &p]),
         1,
-        &format!("{p}:4: error: d1: model parameter 'rs' of model 'dx' is not supported\n"),
+        &format!("{p}:4: error: d1: model parameter 'kf' of model 'dx' is not supported\n"),
     );
     let p = net("cli_neg.cir", "V1 a 0 1\nR1 a 0 -5\n.tran 1u 1m\n");
     expect_error(

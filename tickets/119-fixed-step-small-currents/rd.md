@@ -1,10 +1,10 @@
 # 119 - `--fixed-step`: small currents next to fast switching are wrong by a factor of 10
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (cause unknown, needs measurement against ngspice first)
 - Task: none
 - Requested by: Lucas (ultrasonic board simulation of 2026-12-11)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/119-fixed-step-small-currents
 - Merge into: dev

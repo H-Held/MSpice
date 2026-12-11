@@ -308,3 +308,33 @@ fn usage_errors_and_help() {
         "mspice: error: option -o needs a file name\nRun 'mspice --help' for usage.\n",
     );
 }
+
+/// MSpice#120 C4: a negative series resistance is an import error, exit 1; a valid one
+/// runs and adds the internal node column.
+#[test]
+fn series_resistance_of_models_through_the_cli() {
+    let mut s = Scratch::new();
+    let p = s.write(
+        "cli_rs_neg.cir",
+        "* test\nV1 a 0 1\nR1 a b 1k\nD1 b 0 DX\n.model DX D(is=1e-14 rs=-1)\n.tran 1u 1m\n",
+    );
+    expect_error(
+        &cli(&["run", &p]),
+        1,
+        &format!(
+            "{p}:4: error: d1: model parameter 'rs' of model 'dx' must be finite and not negative\n"
+        ),
+    );
+    let p = s.write(
+        "cli_rs.cir",
+        "* test\nV1 a 0 1\nR1 a b 1k\nD1 b 0 DX\n.model DX D(is=1e-14 rs=2)\n.tran 1u 10u\n",
+    );
+    let csv = s.write("cli_rs.csv", "");
+    let r = cli(&["run", &p, "-o", &csv]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    let out = std::fs::read_to_string(&csv).expect("csv");
+    assert!(
+        out.starts_with("time,v(a),v(b),v(d1#internal),i(v1)\n"),
+        "{out}"
+    );
+}

@@ -13,7 +13,8 @@ use super::values::{
 };
 use super::Importer;
 use crate::expr::{compile, CompileOptions, ControlKind};
-use crate::netlist::FlatElement;
+use crate::netlist::{FlatElement, FlatModel};
+use std::collections::BTreeMap;
 
 /// Thermal voltage at 300 K used by the diode and BJT stamps.
 const THERMAL_VOLTAGE: f64 = 0.02585;
@@ -95,6 +96,60 @@ impl Importer<'_> {
         }
     }
 
+    /// Series resistance `key` of model `m` (ohm, default 0): finite and not negative
+    /// (MSpice#120 R4).
+    fn series_ohms(
+        e: &FlatElement,
+        m: &FlatModel,
+        p: &BTreeMap<String, f64>,
+        key: &str,
+    ) -> Result<f64> {
+        let v = get(p, key, 0.0);
+        if v >= 0.0 && v.is_finite() {
+            Ok(v)
+        } else {
+            fail(
+                &e.loc,
+                format!(
+                    "{}: model parameter '{key}' of model '{}' must be finite and not negative",
+                    e.name, m.name
+                ),
+            )
+        }
+    }
+
+    /// Net the device terminal connects to behind a series resistance of `ohms` from `net`
+    /// (MSpice#120): `net` itself for `0`, otherwise the internal node `<element>#<suffix>`
+    /// (ngspice names) with a resistor to `net`. A netlist net of that name is an error.
+    fn behind_series(
+        &mut self,
+        e: &FlatElement,
+        net: &str,
+        ohms: f64,
+        suffix: &str,
+    ) -> Result<String> {
+        if ohms == 0.0 {
+            return Ok(net.to_owned());
+        }
+        let inner = format!("{}#{suffix}", e.name);
+        if self
+            .net
+            .elements
+            .iter()
+            .any(|x| x.nodes.iter().any(|n| *n == inner))
+        {
+            return fail(
+                &e.loc,
+                format!(
+                    "{}: net '{inner}' is reserved for the internal node of the series resistance",
+                    e.name
+                ),
+            );
+        }
+        core(e, self.sim.circuit.resistor(net, &inner, ohms))?;
+        Ok(inner)
+    }
+
     fn diode(&mut self, e: &FlatElement) -> Result<()> {
         let n = nodes(e, 2)?;
         let m = model(self.net, e, &["d"])?;
@@ -103,9 +158,10 @@ impl Importer<'_> {
             e,
             m,
             &[
-                "is", "n", "bv", "ibv", "nbv", "cjo", "cj0", "m", "vj", "fc", "tt",
+                "is", "n", "bv", "ibv", "nbv", "cjo", "cj0", "m", "vj", "fc", "tt", "rs",
             ],
         )?;
+        let rs = Self::series_ohms(e, m, &p, "rs")?;
         let d = DiodeParams {
             is: get(&p, "is", 1e-14),
             vt: get(&p, "n", 1.0) * THERMAL_VOLTAGE,
@@ -118,7 +174,15 @@ impl Importer<'_> {
             fc: get(&p, "fc", 0.5),
             tt: get(&p, "tt", 0.0),
         };
-        core(e, self.sim.circuit.diode_model(&n[0], &n[1], &d))
+        if rs > 0.0 {
+            // ngspice: `rs` between the anode and the internal node; the junction, its
+            // charge and the breakdown current sit behind it. Netlist nets first, so the
+            // internal node comes after them in the node order.
+            self.sim.circuit.node(&n[0]);
+            self.sim.circuit.node(&n[1]);
+        }
+        let anode = self.behind_series(e, &n[0], rs, "internal")?;
+        core(e, self.sim.circuit.diode_model(&anode, &n[1], &d))
     }
 
     fn bjt(&mut self, e: &FlatElement) -> Result<()> {
@@ -135,8 +199,12 @@ impl Importer<'_> {
             m,
             &[
                 "is", "bf", "br", "nf", "cje", "vje", "mje", "cjc", "vjc", "mjc", "fc", "tf", "tr",
+                "rb", "re", "rc",
             ],
         )?;
+        let rb = Self::series_ohms(e, m, &p, "rb")?;
+        let re = Self::series_ohms(e, m, &p, "re")?;
+        let rc = Self::series_ohms(e, m, &p, "rc")?;
         let b = BjtParams {
             is: get(&p, "is", 1e-16),
             bf: get(&p, "bf", 100.0),
@@ -153,10 +221,20 @@ impl Importer<'_> {
             tr: get(&p, "tr", 0.0),
         };
         let n = &e.nodes;
+        if rb > 0.0 || re > 0.0 || rc > 0.0 {
+            // Netlist nets first (order of the BJT stamp), internal nodes after them.
+            for k in [0, 2, 1] {
+                self.sim.circuit.node(&n[k]);
+            }
+        }
+        // ngspice names of the internal nodes; the junctions and charges sit behind them.
+        let c = self.behind_series(e, &n[0], rc, "collector")?;
+        let bn = self.behind_series(e, &n[1], rb, "base")?;
+        let en = self.behind_series(e, &n[2], re, "emitter")?;
         if m.model_type == "npn" {
-            core(e, self.sim.circuit.npn_model(&n[0], &n[1], &n[2], &b))
+            core(e, self.sim.circuit.npn_model(&c, &bn, &en, &b))
         } else {
-            core(e, self.sim.circuit.pnp_model(&n[0], &n[1], &n[2], &b))
+            core(e, self.sim.circuit.pnp_model(&c, &bn, &en, &b))
         }
     }
 

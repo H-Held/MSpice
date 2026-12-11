@@ -60,6 +60,6 @@ None. Existing test files unchanged; new file `mspice-cli/tests/version.rs`.
 
 ## Open points
 
-- Henry: confirm the assumptions above, mainly `0.1.0-dev` (text) next to
-  `0.1.0` (JSON) until a release drops `-dev`.
+- Henry 2026-12-11 (his answer): other assumptions confirmed; `0.1.0-dev`
+  text next to `0.1.0` JSON not accepted (two version sources) -> 115.
 - JSON-RPC server code: INT-14 (no ticket yet).

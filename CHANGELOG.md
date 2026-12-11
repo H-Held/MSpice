@@ -34,6 +34,12 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `mspice route`: `--grid 1e-300` (and every grid with too many cells) is
+  E1369 at once instead of hanging; above 2^128 cells the text says
+  `grid has more than 340282366920938463463374607431768211455 cells`. A blind
+  or buried via on no copper layer is E1360 `via at (<x>, <y>): layers ...
+  are not copper layers` instead of a panic. A panic in a routing worker
+  reaches the caller instead of counting its nets as routed (MSpice#126). (Z)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
   `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)

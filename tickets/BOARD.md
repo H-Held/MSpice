@@ -75,7 +75,7 @@ counts.
 | 089 | [Layout `--compare`: unchanged is `same`; all lists compared and cut](089-layout-compare-precision-lists/rd.md) | ready | medium | - | dev | none |
 | 090 | [Layout `dc`: via inside a pad joins the layers](090-dc-via-in-pad/rd.md) | ready | medium | - | dev | none |
 | 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | draft | easy | - | dev | Henry: decision R2 |
-| 092 | [Cleanup after 055, 056, 050, 077, 051](092-cleanup/rd.md) | ready | medium | - | dev | none |
+| 092 | [Cleanup after 055, 056, 050, 077, 051](092-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 
 ## Releases
 

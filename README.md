@@ -29,7 +29,17 @@ Related repositories: [mspice-studio](https://github.com/H-Held/mspice-studio) (
 ## Building
 
 Requirements: a stable Rust toolchain (1.80 or newer, from [rustup](https://rustup.rs/))
-on Windows or Linux (macOS should work but is not tested in CI).
+on Windows or Linux (macOS should work but is not tested in CI), and a linker:
+
+- Linux: a C compiler (`cc`, e.g. `build-essential`).
+- Windows x86_64: toolchain `stable-x86_64-pc-windows-msvc`
+  (`rustup default stable-msvc`) plus Visual Studio Build Tools with the
+  workload "Desktop development with C++" (MSVC linker `link.exe`).
+  `stable-x86_64-pc-windows-gnu` is not supported (needs `dlltool` from
+  MinGW-w64, not built in CI). Windows on ARM64 is not tested.
+
+A check command for both systems is in
+[Getting started, from source](docs/GETTING_STARTED.md#from-source).
 
 ```sh
 cargo build --release

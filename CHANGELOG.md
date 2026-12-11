@@ -7,6 +7,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- README and Getting started name the build needs per system: Windows
+  toolchain `stable-x86_64-pc-windows-msvc` with the Build Tools workload
+  "Desktop development with C++", GNU toolchain not supported, ARM64 not
+  tested; check commands for PowerShell and `sh` (MSpice#122). (Z)
 - One version source: `Cargo.toml` `0.1.0-dev` on `dev`; `mspice --version`, `--version --json` and the run report `mspice` field all show it (dev builds no longer report `0.1.0` in JSON). A release changes only `Cargo.toml`. (Z)
 - E1040 says `largest update <r>` instead of `last residual <r>`: the number
   is the largest scaled Newton update, not the KCL residual (MSpice#095). (Z)

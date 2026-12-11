@@ -37,7 +37,33 @@ On Windows, compare the printed hash with the line of the `.zip` in
 
 ### From source
 
-Needs Rust ([rustup.rs](https://rustup.rs)). In a clone of this repository:
+Needs Rust ([rustup.rs](https://rustup.rs)) and a linker:
+
+- Linux: a C compiler as linker (`cc`, e.g. package `build-essential` or
+  `gcc`).
+- Windows x86_64: toolchain `stable-x86_64-pc-windows-msvc` (rustup:
+  `rustup default stable-msvc`) and the Visual Studio Build Tools with the
+  workload "Desktop development with C++" (it brings the MSVC linker
+  `link.exe` and the Windows SDK). Without the workload the build stops with
+  `linker 'link.exe' not found`.
+- Windows with `stable-x86_64-pc-windows-gnu` is not supported: it also needs
+  `dlltool` from MinGW-w64 and is not built in CI. Windows on ARM64 is not
+  tested.
+
+Check before the first build (prints `ok:` or `missing:` per line):
+
+```sh install
+if command -v rustup >/dev/null; then echo "ok: toolchain $(rustup show active-toolchain)"; else echo "missing: rustup (see rustup.rs)"; fi
+if command -v cc >/dev/null; then echo "ok: linker cc"; else echo "missing: C compiler cc (package build-essential or gcc)"; fi
+```
+
+```powershell install
+if ((Get-Command rustup -ErrorAction SilentlyContinue) -and ((rustup show active-toolchain) -match 'x86_64-pc-windows-msvc')) { "ok: toolchain msvc" } else { "missing: rustup with toolchain stable-x86_64-pc-windows-msvc (run: rustup default stable-msvc)" }
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+if ((Test-Path $vswhere) -and (& $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)) { "ok: MSVC Build Tools" } else { "missing: Visual Studio Build Tools, workload 'Desktop development with C++'" }
+```
+
+Then build in a clone of this repository:
 
 ```sh install
 cargo build --release --locked -p mspice-cli

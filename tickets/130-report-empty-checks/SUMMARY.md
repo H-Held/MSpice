@@ -15,7 +15,12 @@
   text, exit 2, no PDF; `--checks v_tau` still selects one check),
   `empty_checks_in_project_gives_e1306_empty_list`.
 - `cargo test --release -p mspice-cli --test pdf_report`: 25 passed.
-- Full run: see below.
+- Full run after merging `dev` (7cac7f1):
+  `cargo test --workspace --release --locked --no-fail-fast`: 1182 passed,
+  1 failed, 8 ignored. The failure was `examples_run` (`buck-12v-to-5v: run
+  took longer than 10 s`) at load average about 70 (shared machine); rerun
+  `-p mspice-cli --test examples`: 9 passed.
+- `cargo fmt --all --check` ok; clippy 1.100 (Docker) `-D warnings`: 0.
 
 ## Decisions
 

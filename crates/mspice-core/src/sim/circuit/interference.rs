@@ -590,7 +590,7 @@ mod tests {
     fn pulse_starts(s: &Interference, delay: f64) -> Vec<f64> {
         let mut out = vec![delay];
         while out.len() < 2 * EFT_PULSES_PER_BURST as usize {
-            out.push(s.next_event(*out.last().unwrap()));
+            out.push(s.next_event(*out.last().expect("not empty")));
         }
         out
     }

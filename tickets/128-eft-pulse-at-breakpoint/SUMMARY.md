@@ -30,7 +30,10 @@ the first pulse, so they passed before.
   (rep 5 kHz and 100 kHz, delays 0, 1 ms, 12.3 ms, 150 starts each: right
   pulse and front limit), `eft_time_before_a_pulse_start_is_the_previous_pulse`
   (1 ns before: previous pulse; before the delay: none; step limit infinite).
-- Full run: see below.
+- Full run after merging `dev` (854d66d):
+  `cargo test --workspace --release --locked --no-fail-fast`: 1183 passed,
+  0 failed, 8 ignored.
+- `cargo fmt --all --check` ok; clippy 1.100 (Docker) `-D warnings`: 0.
 
 ## Decisions
 

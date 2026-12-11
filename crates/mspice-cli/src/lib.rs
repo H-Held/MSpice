@@ -2,7 +2,7 @@
 // Copyright 2026 The MSpice Authors
 //! `mspice` command line front end (port of `engine/apps/cli`), callable in-process.
 //!
-//! Commands: `run [-o file] [--fixed-step] <netlist>`, `robust <netlist>`, `layout <tool>
+//! Commands: `run [-o file] [--fixed-step] [--max-steps n] <netlist>`, `robust <netlist>`, `layout <tool>
 //! <board>`, `report`, `trace stats`, `trace compare`, `--version`, `--help`; global option
 //! `--trace <dir>` (or env `MSPICE_TRACE`). Exit codes:
 //! [`EXIT_OK`] (0), [`EXIT_INPUT`] (1: netlist or simulation error), [`EXIT_USAGE`] (2),
@@ -77,6 +77,8 @@ Global options:
 Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
+  --max-steps <n>       stop after n step attempts, n >= 1 (default: the larger of
+                        3000000 and 100 * tstop / maximum step)
   --op-out <file>       also write the DC operating point as CSV (name,value,unit)
   --report json|junit <file>
                         also write a run report (docs/api/report.md); may repeat
@@ -268,6 +270,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut op_out = String::new();
     let mut opt = ImportOptions::default();
     let mut reports: Vec<(report::Format, String)> = Vec::new();
+    let mut max_steps = None;
     let mut k = 0;
     while k < args.len() {
         let a = args[k].as_str();
@@ -305,6 +308,20 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             }
         } else if a == "--fixed-step" {
             opt.adaptive = false;
+        } else if a == "--max-steps" {
+            k += 1;
+            let Some(v) = args.get(k) else {
+                return usage_error(err, "option --max-steps needs a value");
+            };
+            match v.parse::<u64>() {
+                Ok(n) if n >= 1 => max_steps = Some(n),
+                _ => {
+                    return usage_error(
+                        err,
+                        &format!("--max-steps must be a whole number > 0, got '{v}'"),
+                    )
+                }
+            }
         } else if a.starts_with('-') {
             return usage_error(err, &format!("unknown option '{a}'"));
         } else if netlist.is_empty() {
@@ -318,7 +335,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         return usage_error(err, "run needs a netlist file");
     }
     let started = std::time::Instant::now();
-    let run = simulate(&netlist, &output, &op_out, &opt, out, err);
+    let run = simulate(&netlist, &output, &op_out, &opt, max_steps, out, err);
     if reports.is_empty() {
         return run.code;
     }
@@ -367,6 +384,7 @@ fn simulate(
     output: &str,
     op_out: &str,
     opt: &ImportOptions,
+    max_steps: Option<u64>,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> RunOutcome {
@@ -375,7 +393,7 @@ fn simulate(
         return RunOutcome::error(report::INPUT, format!("cannot read '{netlist}'"));
     }
     let flat = load_spice_file(netlist, &ReadOptions::default(), &FlattenOptions::default());
-    let simulation = match build_simulation(&flat, opt) {
+    let mut simulation = match build_simulation(&flat, opt) {
         Ok(s) => s,
         Err(e) => {
             let mut errors = Vec::new();
@@ -386,6 +404,7 @@ fn simulate(
             return RunOutcome::failed(errors);
         }
     };
+    simulation.settings.max_steps = max_steps;
     for w in &simulation.warnings {
         let _ = writeln!(err, "{}", w.format_with("warning"));
     }

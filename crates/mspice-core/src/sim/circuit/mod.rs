@@ -39,7 +39,9 @@ use std::ops::{Deref, DerefMut};
 
 pub use device::{Behaviour, BehaviourGrad};
 pub use interference::{Dip, Harmonic, Interference};
-pub use settings::{BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings};
+pub use settings::{
+    BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings, MIN_DEFAULT_STEPS,
+};
 pub use waveform::{WavePoint, Waveform};
 
 /// Largest control count that gets an exact dual-number gradient; larger expressions keep

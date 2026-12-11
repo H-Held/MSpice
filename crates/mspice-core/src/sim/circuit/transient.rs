@@ -1164,10 +1164,14 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
     let mut middle = state.clone();
     let mut h = cfg.max_step;
     let mut count = 0_u64;
+    let max_steps = cfg.step_limit();
     while state.t < cfg.stop - 1e-14 {
         count += 1;
-        if count > 3_000_000 {
-            return Err(Error::Solver("maximum step count exceeded".into()));
+        if count > max_steps {
+            return Err(Error::Solver(format!(
+                "maximum step count {max_steps} exceeded at t = {:.6e} s; raise it with --max-steps",
+                state.t
+            )));
         }
         let events_before = result.switch_events;
         let mut limit = cfg.stop - state.t;

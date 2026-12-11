@@ -75,6 +75,9 @@ pub struct Settings {
     pub lte_chgtol_cmax: f64,
     /// Diagnostics file for one CSV line per Newton attempt; empty disables it.
     pub steplog: String,
+    /// Largest number of step attempts of a transient run (MSpice#118); `None`: the
+    /// default of [`Settings::step_limit`].
+    pub max_steps: Option<u64>,
 }
 
 impl Default for Settings {
@@ -99,7 +102,33 @@ impl Default for Settings {
             lte_chgtol: 0.0,
             lte_chgtol_cmax: f64::INFINITY,
             steplog: String::new(),
+            max_steps: None,
         }
+    }
+}
+
+/// Smallest default step limit of a transient run (the fixed limit before MSpice#118).
+pub const MIN_DEFAULT_STEPS: u64 = 3_000_000;
+
+impl Settings {
+    /// Step attempts a transient run may make: `max_steps`, or else the larger of
+    /// [`MIN_DEFAULT_STEPS`] and `100 * stop / max_step` (saturating, MSpice#118).
+    ///
+    /// ```
+    /// use mspice_core::sim::circuit::Settings;
+    /// let s = Settings { stop: 8.0, max_step: 1e-7, ..Settings::default() };
+    /// assert_eq!(s.step_limit(), 8_000_000_000);
+    /// assert_eq!(Settings::default().step_limit(), 3_000_000);
+    /// assert_eq!(Settings { max_steps: Some(5), ..s }.step_limit(), 5);
+    /// ```
+    #[must_use]
+    pub fn step_limit(&self) -> u64 {
+        if let Some(n) = self.max_steps {
+            return n;
+        }
+        // `as` saturates: a huge ratio gives u64::MAX, NaN gives 0.
+        let scaled = (100.0 * self.stop / self.max_step).ceil() as u64;
+        scaled.max(MIN_DEFAULT_STEPS)
     }
 }
 

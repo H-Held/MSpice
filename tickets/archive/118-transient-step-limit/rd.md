@@ -1,10 +1,10 @@
 # 118 - Transient: fixed limit of 3 million steps stops long switching runs
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (one constant, one option, error text, docs)
 - Task: none
 - Requested by: Lucas (ultrasonic board simulation of 2026-12-11)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/118-transient-step-limit
 - Merge into: dev

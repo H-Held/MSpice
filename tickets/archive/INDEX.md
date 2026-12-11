@@ -51,3 +51,4 @@
 | 129 | Interference: telegraph builds an unlimited point list | done | 2026-12-11 | dev | [SUMMARY](129-telegraph-size-limit/SUMMARY.md) |
 | 125 | Route: grid margin too small when the required distance is below 0.875 grid | done | 2026-12-11 | dev | [SUMMARY](125-route-margin-small-clearance/SUMMARY.md) |
 | 124 | Ctrl+C: one handler per process for report --watch and route | done | 2026-12-11 | dev | [SUMMARY](124-ctrl-c-one-handler/SUMMARY.md) |
+| 118 | Transient: fixed limit of 3 million steps stops long switching runs | done | 2026-12-11 | dev | [SUMMARY](118-transient-step-limit/SUMMARY.md) |

@@ -98,6 +98,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   above 0 adds a series resistor and an internal node with the ngspice name
   (`d1#internal`, `q1#base` ...), also a CSV column; negative values are an
   import error. Matches ngspice within 0.5 % (MSpice#120, TC-120-1). (Y)
+- `mspice run --max-steps <n>` (MSpice#118): step limit of a transient run.
+  Default: the larger of 3 000 000 and `100 * tstop / maximum step` instead
+  of a fixed 3 000 000; long switching runs finish. Error text names the
+  limit, the time reached and the option. `Settings::max_steps`,
+  `Settings::step_limit` (docs/api/transient.md). (Y)
 - Interference sources (MSpice#104): source functions `mains` (harmonics,
   dips), `eft`, `surge`, `esd`, `rfam`, `wifi`, `telegraph` for V and I
   elements; subcircuit library `library/spice/interference.lib` with mains

@@ -1,10 +1,10 @@
 # 097 - Protocol draft: `power` message for firmware power states
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (spec text and conformance vectors only, but it fixes a protocol field set for three emulator back ends)
 - Task: SIL-00
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/097-protocol-power-message
 - Merge into: dev

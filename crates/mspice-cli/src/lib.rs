@@ -21,6 +21,7 @@ mod layout_cmd;
 mod measure_cmd;
 mod op_cmd;
 mod report;
+mod route_cmd;
 mod trace_cmd;
 
 use std::fs::File;
@@ -45,6 +46,9 @@ const USAGE_TEXT: &str = "Usage:
   mspice run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
   mspice layout <tool> <board.kicad_pcb> [options]
                                    analyse a saved KiCad 10 board (tools: info, dc, field)
+  mspice route <board.kicad_pcb> [options]
+                                   route the nets of a KiCad 10 board (PathFinder);
+                                   writes <board>-routed.kicad_pcb
   mspice trace stats <file|dir> [--json]
                                    calls, answer sizes, times and errors per tool
   mspice trace compare <old> <new> [--json] [--fail-above <percent>]
@@ -81,6 +85,19 @@ Options of layout (docs/api/layout.md):
   --png-dir <dir>       field: one image per copper layer in <dir>
   --view <file>         field: interactive HTML viewer of the current flow
   --ref-net <net>       field: net whose lowest voltage shows as 0 mV
+
+Options of route (docs/api/route.md):
+  --out <file>          output board (default <board>-routed.kicad_pcb; never the input)
+  --threads <n>         worker threads (default: all cores; result is the same for any n)
+  --grid <mm>           grid cell size, > 0 and <= 1 mm (default 0.1)
+  --nets <a,b,...>      route only these nets
+  --max-passes <n>      negotiation passes (default 60)
+  --json <file>         write the result as JSON
+  --progress text|json  progress lines on standard error (default text)
+  --resume              continue from <out>.route-state (saved after every pass and on Ctrl+C)
+  --config <file>       config with [route.layers] (default mspice-layout.toml next to the board)
+route: 0 all nets routed, 1 input error, 2 invalid command line, 3 nets unrouted
+(routed nets are written), 130 stopped by Ctrl+C (state saved).
 
 Exit codes: 0 success, 1 netlist or simulation error, 2 invalid command line,
 3 at least one .check failed.
@@ -152,6 +169,7 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         [a, rest @ ..] if a == "--version" => version_json(rest, out, err),
         [cmd, rest @ ..] if cmd == "run" => run_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "layout" => layout_cmd::layout_command(rest, out, err),
+        [cmd, rest @ ..] if cmd == "route" => route_cmd::route_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "trace" => trace_cmd::trace_command(rest, out, err),
         [cmd, ..] => usage_error(err, &format!("unknown command '{cmd}'")),
     }

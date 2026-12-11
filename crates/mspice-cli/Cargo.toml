@@ -17,6 +17,8 @@ mspice-core = { path = "../mspice-core" }
 mspice-spice = { path = "../mspice-spice" }
 mspice-layout = { path = "../mspice-layout" }
 mspice-trace = { path = "../mspice-trace" }
+mspice-route = { path = "../mspice-route" }
+ctrlc = "3.5"
 serde_json = "1"
 
 [[bin]]

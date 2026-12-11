@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+# Copyright 2026 The MSpice Authors
+[package]
+name = "mspice-route"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "PathFinder autorouter for KiCad 10 boards (MSpice#107)"
+
+[lints]
+workspace = true
+
+[dependencies]
+mspice-layout = { path = "../mspice-layout" }
+mspice-libformat = { path = "../mspice-libformat" }
+mspice-math = { path = "../mspice-math" }
+serde_json = "1"

@@ -198,3 +198,4 @@ Entries stay after archiving.
 - 061: TC-061-1, slow netlist of the 059 example check C7 (archived)
 - 095: TC-095-1 E1040 text `largest update`; TC-095-2 stricter licence page check
 - 115: TC-115-1 VERSION.md examples compared without `-dev`
+- 121: TC-121-1, TC-121-2 read-only tests skip with `skipped: folder writable (root?)` when run as root

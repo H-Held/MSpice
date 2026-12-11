@@ -43,6 +43,76 @@ pub struct Measure {
     pub(crate) loc: crate::netlist::SourceLoc,
 }
 
+/// A signal that a [`Measure`] reads, for plots of the PDF report (MSpice#096).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignalRef {
+    /// As written in the netlist, for example `v(out)`, `v(a,b)`, `i(r1)`.
+    pub text: String,
+    /// `true` for a voltage `v(...)`, `false` for a current `i(...)`.
+    pub voltage: bool,
+    /// Voltage: the nets (one or two). Current: the element name.
+    pub nets: Vec<String>,
+}
+
+impl Measure {
+    /// The function of the `.meas` line: `max`, `min`, `avg`, `rms`, `pp`, `integ`, `find`,
+    /// `trig/targ` or `duty`.
+    #[must_use]
+    pub fn function(&self) -> &'static str {
+        match &self.spec {
+            Spec::Stat { f, .. } => match f {
+                Stat::Max => "max",
+                Stat::Min => "min",
+                Stat::Avg => "avg",
+                Stat::Rms => "rms",
+                Stat::Pp => "pp",
+                Stat::Integ => "integ",
+            },
+            Spec::Find { .. } => "find",
+            Spec::Trig { .. } => "trig/targ",
+            Spec::Duty { .. } => "duty",
+        }
+    }
+
+    /// The signals of this measurement in the order of the `.meas` line, each once.
+    ///
+    /// ```
+    /// use mspice_spice::import::{build_simulation, ImportOptions};
+    /// use mspice_spice::netlist::{flatten, read_spice_text, FlattenOptions, ReadOptions};
+    ///
+    /// let deck = read_spice_text(
+    ///     "t\nV1 a 0 DC 2\nR1 a 0 1k\n.tran 1u 1m\n.meas tran va max v(a)\n.end\n",
+    ///     ".",
+    ///     "m.cir",
+    ///     &ReadOptions::default(),
+    /// );
+    /// let sim = build_simulation(&flatten(&deck, &FlattenOptions::default()), &ImportOptions::default())
+    ///     .expect("valid netlist");
+    /// let s = sim.measures[0].signals();
+    /// assert_eq!(s.len(), 1);
+    /// assert_eq!(s[0].text, "v(a)");
+    /// assert!(s[0].voltage);
+    /// ```
+    #[must_use]
+    pub fn signals(&self) -> Vec<SignalRef> {
+        let sigs: Vec<&Sig> = match &self.spec {
+            Spec::Stat { sig, .. } | Spec::Find { sig, .. } | Spec::Duty { sig, .. } => vec![sig],
+            Spec::Trig { trig, targ, .. } => vec![&trig.sig, &targ.sig],
+        };
+        let mut out: Vec<SignalRef> = Vec::new();
+        for s in sigs {
+            if out.iter().all(|o| o.text != s.text) {
+                out.push(SignalRef {
+                    text: s.text.clone(),
+                    voltage: s.volts,
+                    nets: s.nets.clone(),
+                });
+            }
+        }
+        out
+    }
+}
+
 /// Limits of one `.check` line (at least one of both is set).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Check {

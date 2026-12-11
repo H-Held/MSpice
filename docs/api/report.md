@@ -1,5 +1,8 @@
 # Run report files (`--report json|junit`)
 
+PDF report of chosen checks (`mspice report`): see
+[PDF report](#pdf-report-mspice-report) below.
+
 Results of `mspice run` as files for CI systems and AI: JSON with a versioned
 schema, and JUnit XML that GitHub, GitLab and Jenkins show as test results.
 Ticket: MSpice#055. Measurements and checks: [measurements.md](measurements.md).
@@ -98,3 +101,136 @@ Keys are sorted by name. Numbers are JSON numbers with full precision.
 | E1040 | operating point did not converge ([operating-point.md](operating-point.md)) | 1 |
 
 Errors with their own code (E1000, E1002 to E1004) keep it in the report.
+
+## PDF report (`mspice report`)
+
+Printable report per project: which checks ran, PASS/FAIL, values, limits,
+plots, netlist lines. Made from result files; it does not simulate.
+Regenerates itself with `--watch`. Ticket: MSpice#096.
+
+```sh
+mspice run circuit.cir -o circuit.csv --report json circuit.json
+mspice report circuit.cir --pdf report.pdf
+mspice report circuit.cir --list-checks
+mspice report circuit.cir --pdf report.pdf --watch
+```
+
+### Command line
+
+```text
+mspice report <project|netlist|folder> --pdf <file> [--checks <list>]
+              [--exclude <list>] [--date <ISO>] [--watch]
+mspice report <project|netlist|folder> --list-checks
+```
+
+| Option | Meaning |
+|---|---|
+| `<project>` | project file `<name>.mspice.toml` |
+| `<netlist>` | netlist; `<stem>.mspice.toml` next to it is read if it exists |
+| `<folder>` | its only `*.mspice.toml`; without one, its only `*.cir` or `*.sp` is the netlist |
+| `--pdf <file>` | write the report. Written to a temporary file in the same folder, then renamed: an old report stays unchanged when writing fails |
+| `--checks <list>` | comma separated names or patterns; wins over `[report] checks` |
+| `--exclude <list>` | comma separated names or patterns; wins over `[report] exclude` |
+| `--date <ISO>` | date on the title page, `YYYY-MM-DDTHH:MM:SSZ`; default now (UTC) |
+| `--watch` | after the first report, write it again when an input changes (below) |
+| `--list-checks` | print every selectable check, sorted by name: `<name><TAB><source file>`. Not with `--pdf` or `--watch` |
+
+Exit codes: 0 report written (also when checks FAIL), 1 error (codes below),
+2 invalid command line. One line `report: wrote <file> (<n> checks, <m> FAIL)`
+on standard output.
+
+### Project file
+
+`<name>.mspice.toml`. Only `netlist` and `[report]` are read here; other keys
+belong to other parts of the project file and are not checked.
+
+```toml
+netlist = "circuit.cir"          # relative to the project file
+
+[report]
+title = "Buck converter 12 V to 5 V"   # default: file name without .mspice.toml
+checks = ["vout*", "layout.kelvin.*"]  # default: all checks
+exclude = ["ripple"]
+sources = ["../results/board-dc.json"] # further result files
+```
+
+- `checks`, `exclude`: names or patterns. `*` any text, `?` one character,
+  everything else literal, case sensitive.
+- Every pattern in `checks` (or `--checks`) must match at least one check
+  (E1300).
+- A check that `checks` names without pattern and `exclude` matches is left
+  out with `notice: check '<name>' excluded` on standard error.
+- Unknown keys in `[report]`: E1304.
+
+### Check sources
+
+The project folder (folder of the project file or netlist) is searched for
+`*.json` files, without subfolders. JSON files of other tools are ignored.
+`[report] sources` adds files elsewhere; these must be readable results
+(E1305). The title page lists every source with file name and modification
+time (UTC).
+
+| Source | Made by | Checks |
+|---|---|---|
+| run report | `mspice run --report json <file>` ([above](#json)) | one per `.meas`: name as in the netlist; result `PASS`, `FAIL` or `-` (no `.check`); kind = function (`max`, `find`, `trig/targ`, ...), `meas` when the netlist is not readable. A run that stopped with an error: one check `run`, FAIL |
+| waveforms | `mspice run -o <file>`: `<report stem>.csv` next to the run report, else `<netlist stem>.csv` next to the netlist | none; curves of the plots |
+| layout result | `mspice layout <tool> <board> --json > <file>.json` ([layout.md](layout.md#json---json)) | `layout.<tool>`: number of findings, limit 0; one `layout.<tool>.<kind>.<item>` per finding, FAIL. With `--group`: `layout.<tool>.<group>...` |
+
+Robustness and tolerance results (MSpice#063) are not there yet; they are
+added as source when their result file exists.
+
+Names that occur in two sources get the source file stem as prefix
+(`rc.vmax`, `buck.vmax`). A run report older than its netlist is marked
+`(older than netlist)` on the title page. The netlist named in a run report
+is read relative to the report's folder; the project netlist wins when the
+file name is the same.
+
+### Content
+
+A4 portrait, PDF 1.7. Font: own stroke font of MSpice, embedded as Type 3
+font (ASCII; other characters print as `?`).
+
+- Title page: project name, MSpice version, date (UTC), Git commit when the
+  folder is in a Git checkout (read from `.git`, Git is not run), netlist,
+  number of checks, sources.
+- Summary: number, check, kind, value, limit `[min, max] unit` (`-` = no
+  limit), result.
+- One page per check: source, kind, value, limit, result, finding or error
+  text; plot; netlist excerpt (`.meas` and `.check` lines and the element
+  lines that name a measured net or element, at most 8).
+- Plot with waveforms (a CSV exists and has the signal): curves over time,
+  `time [s]`, `signal [V]` or `[A]`, grid, legend; for `max`, `min`, `avg`,
+  `rms` and `find` also the limits and the value as dashed lines. Else a
+  limit chart: value axis with unit, pass band, limits, value, grid, legend.
+  Findings have no number and no plot.
+- Same input gives the same bytes except the date (`--date` fixes it).
+
+### Watch (`--watch`)
+
+Watched: every file in the project folder (except the report), the project
+file, the netlist, every source. The files are polled every 100 ms. After a
+change and 500 ms without further change the report is written again, so it
+is new within 2 s after the last change. Each time one line:
+
+- `report: regenerated <file> (<n> checks, <m> FAIL)` on standard output;
+- or `report: regeneration failed: <error>` on standard error. The old PDF
+  stays unchanged; watching continues.
+
+When the first report fails, `mspice report` ends with exit 1. Ctrl+C ends
+watching with exit 0.
+
+### Codes of `mspice report`
+
+| Code | Text | Exit |
+|---|---|---|
+| E1300 | `error E1300: report check pattern '<p>' matches no check` | 1 |
+| E1301 | `error E1301: cannot write report '<file>': <os reason>` | 1, old report unchanged |
+| E1302 | `error E1302: no check results found; run the project first` | 1 (also `--list-checks`) |
+| E1303 | `error E1303: cannot read project '<path>': <reason>` (also `several project files (<a>, <b>)`), `error E1303: cannot read netlist '<path>': <reason>` | 1 |
+| E1304 | `error E1304: invalid project file <file>:<line>: <problem>` | 1 |
+| E1305 | `error E1305: cannot read report source '<file>': <reason>` (`[report] sources` only) | 1 |
+| E1306 | `error E1306: report selects no check (all excluded)` | 1 |
+| E1307 | `error E1307: invalid --date '<d>'; expected YYYY-MM-DDTHH:MM:SSZ` | 2 |
+
+An invalid netlist gives its own errors (E1000, ...) and exit 1. E1308 and
+E1309 are reserved.

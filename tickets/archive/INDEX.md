@@ -33,3 +33,4 @@
 | 095 | Review of 061 and 073: E1040 text, licence page | done | 2026-12-11 | dev | [SUMMARY](095-review-061-073/SUMMARY.md) |
 | 115 | One version source: `Cargo.toml` `0.1.0-dev`, text and JSON from it | done | 2026-12-11 | dev | [SUMMARY](115-version-from-cargo/SUMMARY.md) |
 | 104 | Interference sources: mains, odd mains loads, burst, surge, ESD, RF from a router | done | 2026-12-11 | dev | [SUMMARY](104-interference-sources/SUMMARY.md) |
+| 096 | PDF report of chosen checks with --watch | done | 2026-12-11 | dev | [SUMMARY](096-pdf-report/SUMMARY.md) |

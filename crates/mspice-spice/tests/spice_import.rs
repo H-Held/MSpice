@@ -320,3 +320,42 @@ fn ac_only_source_without_value_is_rejected() {
         "x.cir:4: error: v2: value missing"
     );
 }
+
+// ---- MSpice#096: signals and function of a measurement (PDF report) -------------------
+
+#[test]
+fn measure_signals_and_function_for_the_report() {
+    let text = "m\nV1 in 0 pulse(0 1 0 1u 1u 1m 2m)\nR1 in out 1k\nC1 out 0 1u\n.tran 1u 2m\n\
+                .meas tran a pp v(in,out)\n\
+                .meas tran b trig v(out) val=0.1 rise=1 targ v(out) val=0.9 rise=1\n\
+                .meas tran c avg i(v1)\n.end\n";
+    let sim = build(text, &ImportOptions::default()).expect("valid");
+    let m = &sim.measures;
+    assert_eq!(m[0].function(), "pp");
+    let s = m[0].signals();
+    assert_eq!(s.len(), 1);
+    assert_eq!(s[0].text, "v(in,out)");
+    assert_eq!(s[0].nets, ["in", "out"]);
+    assert!(s[0].voltage);
+    // Trigger and target on the same signal: listed once.
+    assert_eq!(m[1].function(), "trig/targ");
+    assert_eq!(m[1].signals().len(), 1);
+    assert_eq!(m[2].function(), "avg");
+    let s = m[2].signals();
+    assert!(!s[0].voltage, "current");
+    assert_eq!(s[0].nets, ["v1"]);
+}
+
+#[test]
+fn measure_signals_differ_for_trigger_and_target_on_other_signals() {
+    let text = "m\nV1 in 0 pulse(0 1 0 1u 1u 1m 2m)\nR1 in out 1k\nC1 out 0 1u\n.tran 1u 2m\n\
+                .meas tran d trig v(in) val=0.5 rise=1 targ v(out) val=0.5 rise=1\n.end\n";
+    let sim = build(text, &ImportOptions::default()).expect("valid");
+    let texts: Vec<String> = sim.measures[0]
+        .signals()
+        .into_iter()
+        .map(|s| s.text)
+        .collect();
+    assert_eq!(texts, ["v(in)", "v(out)"]);
+    assert_ne!(sim.measures[0].function(), "find");
+}

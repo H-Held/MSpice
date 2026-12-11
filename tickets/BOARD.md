@@ -89,7 +89,7 @@ counts.
 | 119 | [`--fixed-step`: small currents next to fast switching are wrong by a factor of 10](119-fixed-step-small-currents/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
 | 120 | [SPICE import: diode `rs`, BJT `rb`, `re`, `rc`](120-diode-bjt-series-resistance/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 121 | [Test `c14_read_only_folder_is_e1333` fails when run as root](121-root-read-only-test/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
-| 122 | [Build from source on Windows: name the toolchain and linker it needs](122-windows-build-prerequisites/rd.md) | ready | easy | - | dev | none |
+| 122 | [Build from source on Windows: name the toolchain and linker it needs](122-windows-build-prerequisites/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 123 | [Protocol draft: multi-byte `uart` input after an early stop](123-protocol-uart-early-stop/rd.md) | ready | easy | - | dev | none |
 
 ## Releases

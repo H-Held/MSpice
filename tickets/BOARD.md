@@ -17,8 +17,7 @@ counts.
 | 017 | [Motors as generators: DC, BLDC, e-scooter hub motor with regenerative braking](017-motor-generator-mode/rd.md) | blocked | expert | - | dev | 014, 016 |
 | 018 | [Steady-state and recurring-pattern detection](018-steady-state-detection/rd.md) | ready | hard | - | dev | none |
 | 019 | [Progress output `--progress=json` with pattern and cache info](019-progress-json-patterns/rd.md) | blocked | medium | - | dev | 018 |
-| 020 | [MSpice version and API version for compatibility checks](020-version-api/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
-| 021 | [mspice-kicad core: MCP server, KiCad connection, security, version check](021-kicad-mcp-core/rd.md) | blocked | expert | - | dev | 020 |
+| 021 | [mspice-kicad core: MCP server, KiCad connection, security, version check](021-kicad-mcp-core/rd.md) | ready | expert | - | dev | 020 (done) |
 | 022 | [MCP tools: edit the PCB](022-mcp-pcb-edit/rd.md) | blocked | hard | - | dev | 021 |
 | 023 | [MCP tools: images of schematic sheets and PCB areas](023-mcp-render/rd.md) | blocked | hard | - | dev | 021 |
 | 024 | [MCP tools: run KiCad DRC and ERC](024-mcp-checks/rd.md) | blocked | medium | - | dev | 021 |
@@ -41,7 +40,7 @@ counts.
 | 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | ready | medium | - | dev | none |
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046 (done), 049 |
 | 049 | [PEEC: high-frequency current distribution on the board (R + jωL)](049-peec-hf-current/rd.md) | ready | expert | - | dev | 036 (done) |
-| 053 | [Main installer: MSpice and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020, legal question "Joint installer" |
+| 053 | [Main installer: MSpice and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020 (done), legal question "Joint installer" |
 | 057 | [SIL-01 engine side: co-simulation with mspice-emu endpoint](057-sil01-emulator-coupling/rd.md) | blocked | expert | - | dev | 029 (`advance_to`, snapshot, restore on `dev`) |
 | 058 | [Example: ESP32-S3 demo circuit with firmware co-simulation](058-example-esp32-demo/rd.md) | blocked | medium | - | dev | 057 (`--cosim`, `--events` on `dev`); emu#020 (demo firmware on emu `dev`) |
 | 059 | [Basic examples: RC, buck converter, LED PWM, op-amp](059-examples-basic/rd.md) | ready | easy | - | dev | none |
@@ -98,7 +97,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 - 003
 - 010: library parts in the engine. Start of the part chain 011 to 017.
 - 018: pattern detection. Start of 019 and the cache chain.
-- 020: version info. Needed by 021, eda#006, studio#007.
+- 020 merged 2026-12-11: `mspice --version --json`, `check_compat`. 021 ready; eda#006, studio#007 can use it.
 - 029: stepwise engine. Start of 030 and 031.
 - 033, 035: layout tools on top of 032 (merged 2026-12-09).
 - 036 merged 2026-12-09: `mspice layout dc`. 037, 049 can start.
@@ -131,7 +130,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 - 011: needs 010. 012: needs 011. 013: needs 012.
 - 014, 015, 016: need 011 and 012. 017: needs 014 and 016.
 - 019: needs 018.
-- 021: needs 020 (045 merged 2026-12-09). 022, 023, 024: need 021.
+- 022, 023, 024: need 021.
 - 025: needs 021, and INT-01 and INT-09 on `dev` (no tickets yet).
 - 026: needs 021 and eda#004. 027: needs 022 and 026. 028: needs 021 and
   eda#002.

@@ -1,6 +1,6 @@
 # 021 - mspice-kicad core: MCP server, KiCad connection, security, version check
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (new process, MCP and IPC protocols, security, several repositories)
 - Task: INT-10, INT-15
 - Requested by: Henry

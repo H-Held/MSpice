@@ -102,14 +102,17 @@ pub struct BoardFile {
     pub root: Sx,
 }
 
+/// E1360 for `path`: `cannot read board '<file>': <why>`.
+pub fn board_error(path: &Path, why: String) -> RouteError {
+    RouteError::input(
+        "E1360",
+        format!("cannot read board '{}': {why}", path.display()),
+    )
+}
+
 /// Read and check a board (E1360).
 pub fn read_board(path: &Path) -> Result<BoardFile, RouteError> {
-    let fail = |why: String| {
-        RouteError::input(
-            "E1360",
-            format!("cannot read board '{}': {why}", path.display()),
-        )
-    };
+    let fail = |why: String| board_error(path, why);
     let bytes = std::fs::read(path).map_err(|e| fail(e.to_string()))?;
     let text = String::from_utf8_lossy(&bytes);
     let root = sexpr::parse(&text).map_err(fail)?;
@@ -475,7 +478,8 @@ impl Builder<'_> {
 }
 
 /// Build the problem from a parsed board, its rules and the layer modes (`blocked` names).
-pub fn build(root: &Sx, rules: Rules, blocked: &[String]) -> Problem {
+/// `Err`: the reason of an invalid item (E1360 with [`board_error`]).
+pub fn build(root: &Sx, rules: Rules, blocked: &[String]) -> Result<Problem, String> {
     let mut copper: Vec<String> = root
         .child("layers")
         .map(|ls| {
@@ -532,6 +536,13 @@ pub fn build(root: &Sx, rules: Rules, blocked: &[String]) -> Problem {
                 let names = layer_names(item);
                 let mut layers = b.layer_mask(&names);
                 if names.len() == 2 && (item.has_atom("blind") || item.has_atom("buried")) {
+                    if layers == 0 {
+                        // MSpice#126: mask 0 underflowed `63 - leading_zeros` below.
+                        return Err(format!(
+                            "via at ({}, {}): layers '{}', '{}' are not copper layers",
+                            c.0, c.1, names[0], names[1]
+                        ));
+                    }
                     let (lo, hi) = (layers.trailing_zeros(), 63 - layers.leading_zeros());
                     layers = (lo..=hi).fold(0, |m, k| m | (1 << k));
                 } else {
@@ -672,7 +683,7 @@ pub fn build(root: &Sx, rules: Rules, blocked: &[String]) -> Problem {
     }
     let mut warnings = rules.warnings.clone();
     warnings.append(&mut b.warnings);
-    Problem {
+    Ok(Problem {
         layers,
         nets,
         items: b.items,
@@ -683,7 +694,7 @@ pub fn build(root: &Sx, rules: Rules, blocked: &[String]) -> Problem {
         bbox: (lo, hi),
         rules,
         warnings,
-    }
+    })
 }
 
 impl Problem {

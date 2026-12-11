@@ -60,12 +60,37 @@ pub struct Grid {
 
 impl Grid {
     /// Grid over the board box with one free cell around it; origin on a multiple of `g`.
+    /// Call [`Grid::count`] first: on a very fine grid the cell numbers do not fit `usize`.
     pub fn new(bbox: (Pt, Pt), g: f64) -> Grid {
+        let (x0, y0, nx, ny) = Self::dims(bbox, g);
+        Grid {
+            x0,
+            y0,
+            g,
+            nx: nx as usize,
+            ny: ny as usize,
+        }
+    }
+
+    /// Origin and cell numbers per axis of [`Grid::new`], the numbers as `f64` (no overflow).
+    fn dims(bbox: (Pt, Pt), g: f64) -> (f64, f64, f64, f64) {
         let x0 = (bbox.0 .0 / g).floor() * g - g;
         let y0 = (bbox.0 .1 / g).floor() * g - g;
-        let nx = ((bbox.1 .0 - x0) / g).ceil() as usize + 2;
-        let ny = ((bbox.1 .1 - y0) / g).ceil() as usize + 2;
-        Grid { x0, y0, g, nx, ny }
+        let nx = ((bbox.1 .0 - x0) / g).ceil() + 2.0;
+        let ny = ((bbox.1 .1 - y0) / g).ceil() + 2.0;
+        (x0, y0, nx, ny)
+    }
+
+    /// Cells of [`Grid::new`] times `layers`, exact; `None` when the number does not fit
+    /// `u128` (MSpice#126: `--grid 1e-300` overflowed `usize` and hung).
+    pub fn count(bbox: (Pt, Pt), g: f64, layers: usize) -> Option<u128> {
+        let (_, _, nx, ny) = Self::dims(bbox, g);
+        // 2^64: above it `f64 as u64` saturates; both factors below it fit the product.
+        const LIMIT: f64 = 18_446_744_073_709_551_616.0;
+        if !(nx < LIMIT && ny < LIMIT) {
+            return None;
+        }
+        (nx as u128 * ny as u128).checked_mul(layers as u128)
     }
 
     pub fn cells(&self) -> usize {
@@ -346,6 +371,19 @@ mod tests {
             let excess = (h * h + s2 / 4.0).sqrt() - h;
             assert!(margin(g, h) >= excess, "g {g} h {h}");
         }
+    }
+
+    #[test]
+    fn cell_count_without_overflow() {
+        let b = ((0.0, 0.0), (1.0, 0.5));
+        assert_eq!(Grid::count(b, 0.1, 1), Some(13 * 8));
+        assert_eq!(Grid::count(b, 0.1, 4), Some(4 * 13 * 8));
+        // About 1e12 and 5e11 cells per axis: over `u32`, exact in `u128`.
+        let n = Grid::count(b, 1e-12, 2).expect("fits u128");
+        assert!(n > 2 * 1_000_000_000_000 * 500_000_000_000, "{n}");
+        assert!(n < 2 * 1_000_000_000_010 * 500_000_000_010, "{n}");
+        assert_eq!(Grid::count(b, 1e-300, 1), None);
+        assert_eq!(Grid::count(b, 1e-30, 1), None);
     }
 
     #[test]

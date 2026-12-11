@@ -21,3 +21,4 @@ compile_commands.json
 
 # Release archives (scripts/package.sh, MSpice#077)
 /dist/
+__pycache__/

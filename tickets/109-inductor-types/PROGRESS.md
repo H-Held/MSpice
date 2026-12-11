@@ -1,6 +1,6 @@
 # 109 - Progress
 
-Updated: 2026-12-11 15:30 UTC
+Updated: 2026-12-11 17:00 UTC
 
 ## State
 
@@ -26,7 +26,7 @@ Done:
 
 ## Next step
 
-Push branch (needs permission), CI, clippy in Docker, full test run, merge.
+Push branch (needs permission), then branch CI, SUMMARY.md, merge into `dev`.
 
 ## Decisions and assumptions
 
@@ -53,6 +53,10 @@ Push branch (needs permission), CI, clippy in Docker, full test run, merge.
 |---|---|
 | `cargo test --release -p mspice-core --test inductor_types` | ok. 13 passed |
 | `cargo test --release -p mspice-core --doc` | ok. 26 passed |
+| `cargo test --release -p mspice-libformat -p mspice-libcheck` | all ok (116 + 99 + 38 + ... ) |
+| `cargo fmt --all --check` | ok |
+| clippy Rust 1.100 in Docker, `-D warnings` | `CLIPPY 0` (after `116a989`) |
+| `cargo test --workspace --release` (all time classes) | 83 test binaries ok, 981 passed, 4 ignored, 0 failed |
 
 ## Test changes
 

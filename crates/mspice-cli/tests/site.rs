@@ -231,8 +231,8 @@ fn check_site(files: &BTreeMap<String, Vec<u8>>, repo_has: &dyn Fn(&str) -> bool
         let mut links = attrs(&html, "href");
         links.extend(attrs(&html, "src"));
         for l in &links {
-            if l.starts_with('#') {
-                let id = format!("id=\"{}\"", &l[1..]);
+            if let Some(anchor) = l.strip_prefix('#') {
+                let id = format!("id=\"{anchor}\"");
                 if !html.contains(&id) {
                     problems.push(format!("{name}: no anchor {l}"));
                 }

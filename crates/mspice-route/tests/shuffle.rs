@@ -12,8 +12,8 @@ use common::{route, Dir};
 use mspice_route::router::SHUFFLE_COMMITS;
 use mspice_route::Options;
 
-/// Over 2 s (release, median of 3, see PROGRESS.md).
-mod speed_medium {
+/// Fast class: under 2 s each (release, median of 3, MSpice#107 SUMMARY.md).
+mod larger_boards {
     use super::*;
 
     #[test]

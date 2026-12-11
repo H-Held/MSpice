@@ -336,8 +336,8 @@ fn json_result_and_progress_lines() {
     assert!(j["tracks"].as_u64().unwrap_or(0) > 0);
 }
 
-/// Over 2 s per test (release, median of 3, see PROGRESS.md).
-mod speed_medium {
+/// Fast class: under 2 s each (release, median of 3, MSpice#107 SUMMARY.md).
+mod larger_boards {
     use super::*;
 
     #[test]

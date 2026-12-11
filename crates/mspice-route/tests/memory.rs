@@ -10,8 +10,8 @@ use mspice_route::{check_peak, Options};
 
 const GIB: u64 = 1 << 30;
 
-/// Over 2 s (release, median of 3, see PROGRESS.md).
-mod speed_medium {
+/// Fast class: under 2 s each (release, median of 3, MSpice#107 SUMMARY.md).
+mod larger_boards {
     use super::*;
 
     #[test]
@@ -23,11 +23,13 @@ mod speed_medium {
         let r = route(&o).expect("route");
         let grid = r.json["grid_bytes"].as_u64().expect("grid_bytes");
         assert_eq!(check_peak(grid, GIB), Ok(()));
-        // Measured peak where the system reports it (Linux); the grid count everywhere.
-        if let Some(peak) = r.json["peak_rss_bytes"].as_u64() {
+        // Measured peak where the system reports it (Linux `VmHWM`); the grid count everywhere.
+        #[cfg(target_os = "linux")]
+        {
+            let peak = r.json["peak_rss_bytes"]
+                .as_u64()
+                .expect("Linux reports VmHWM");
             assert_eq!(check_peak(peak, GIB), Ok(()));
-        } else {
-            assert!(!cfg!(target_os = "linux"), "Linux must report VmHWM");
         }
     }
 }

@@ -5,7 +5,7 @@ have no third-party dependencies. The command line tool, the trace log, the
 layout analysis and the library crates use the crates below; `cargo deny check` enforces the licence allowlist in
 [deny.toml](deny.toml).
 
-## Rust crates (mspice-cli, mspice-trace, mspice-layout, mspice-libformat, mspice-libcheck)
+## Rust crates (mspice-cli, mspice-trace, mspice-layout, mspice-route, mspice-libformat, mspice-libcheck)
 
 Direct dependencies:
 
@@ -14,6 +14,7 @@ Direct dependencies:
 | toml_edit | 0.22.27 | MIT OR Apache-2.0 | Parses TOML for the library validator (`mspice-libformat`, default features off, `parse` only); through `mspice-libformat` also the layout config `mspice-layout.toml` (`mspice-layout`). |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | `mspice-trace` and `mspice-cli`: writes and reads the JSON lines of the trace log (MSpice#045). `mspice-layout`: reads baselines, escapes strings (MSpice#032). `mspice-libcheck`: dev-dependency of the tests only, reads the JSON output of the tool. |
 | roxmltree | 0.20.0 | MIT OR Apache-2.0 | `mspice-cli`: dev-dependency of the tests only; checks that the JUnit XML of `--report junit` is well-formed (MSpice#055). No dependencies of its own. |
+| ctrlc | 3.5.4 | MIT OR Apache-2.0 | `mspice-cli`: Ctrl+C handler of `mspice route` (MSpice#107); sets a flag, the router saves its state and stops. Signal handling needs `unsafe` code, which the workspace denies; this crate is the common safe wrapper. |
 
 Transitive dependencies of the direct dependencies (roxmltree has none):
 
@@ -28,6 +29,17 @@ Transitive dependencies of the direct dependencies (roxmltree has none):
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | memchr | 2.8.3 | Unlicense OR MIT |
 | zmij | 1.0.23 | MIT |
+| nix | 0.32.0 | MIT |
+| libc | 0.2.191 | MIT OR Apache-2.0 |
+| bitflags | 2.13.2 | MIT OR Apache-2.0 |
+| cfg-if | 1.0.5 | MIT OR Apache-2.0 |
+| cfg_aliases | 0.2.2 | MIT |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 |
+| windows-link | 0.2.1 | MIT OR Apache-2.0 |
+| objc2 | 0.6.5 | MIT |
+| objc2-encode | 4.1.0 | MIT |
+| block2 | 0.6.2 | MIT |
+| dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT |
 
 ## Ported source code (mspice-math)
 

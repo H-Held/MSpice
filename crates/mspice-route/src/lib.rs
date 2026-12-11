@@ -308,7 +308,7 @@ pub fn run_with(
     let state_path = opts.state_path();
     let mut neg = if opts.resume {
         let neg = state::load(&state_path, &board_sha, &fingerprint)?;
-        let total = setup.nr() * setup.cells() as usize;
+        let total = setup.nr() * setup.cells();
         let valid = neg.hist.len() == total
             && neg.routes.len() == setup.nets.len()
             && neg.to_route.iter().all(|&k| k < setup.nets.len())

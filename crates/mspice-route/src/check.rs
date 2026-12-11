@@ -121,7 +121,7 @@ pub fn violations(p: &Problem, tracks: &[TrackOut], vias: &[ViaOut]) -> Vec<Viol
     };
     let max_clr = objs
         .iter()
-        .map(|o| clr(o))
+        .map(&clr)
         .fold(rules.hole_to_hole.max(rules.hole_clearance), f64::max);
     let index = buckets(&objs, max_clr);
     let mut out = Vec::new();

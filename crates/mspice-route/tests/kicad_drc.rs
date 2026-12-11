@@ -12,8 +12,8 @@ mod common;
 use common::{kicad_drc, route, Dir, PLANES};
 use mspice_route::Options;
 
-fn routed(name: &str, planes: bool) -> (Dir, std::path::PathBuf) {
-    let d = Dir::new(&format!("kicad-{name}"));
+fn routed(name: &str, planes: bool, tag: &str) -> (Dir, std::path::PathBuf) {
+    let d = Dir::new(&format!("kicad-{tag}"));
     let board = d.copy(&format!("{name}.kicad_pcb"));
     if planes {
         d.write("mspice-layout.toml", PLANES);
@@ -30,21 +30,21 @@ mod speed_slow {
     #[test]
     #[ignore = "needs kicad-cli (KiCad 10)"]
     fn c1_small_board_passes_kicad_drc() {
-        let (_d, out) = routed("small", false);
+        let (_d, out) = routed("small", false, "c1");
         assert_eq!(kicad_drc(&out, false), Ok(()));
     }
 
     #[test]
     #[ignore = "needs kicad-cli (KiCad 10)"]
     fn c2_dense_board_passes_kicad_drc() {
-        let (_d, out) = routed("dense", false);
+        let (_d, out) = routed("dense", false, "c2-dense");
         assert_eq!(kicad_drc(&out, false), Ok(()));
     }
 
     #[test]
     #[ignore = "needs kicad-cli (KiCad 10)"]
     fn c2_four_layer_board_passes_kicad_drc() {
-        let (_d, out) = routed("four", true);
+        let (_d, out) = routed("four", true, "c2-four");
         // Plane zones are refilled around the new vias, as KiCad does on 'B'.
         assert_eq!(kicad_drc(&out, true), Ok(()));
     }
@@ -54,7 +54,7 @@ mod speed_slow {
     fn c15_impossible_clearance_rule_fails_the_acceptance() {
         // Route with the normal rules, then let KiCad check with a 2 mm clearance: the
         // acceptance helper must report errors.
-        let (d, out) = routed("small", false);
+        let (d, out) = routed("small", false, "c15");
         std::fs::write(
             out.with_extension("kicad_dru"),
             "(version 1)\n(rule \"far\" (constraint clearance (min 2mm)))\n",

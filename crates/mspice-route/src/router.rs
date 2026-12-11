@@ -57,6 +57,9 @@ pub struct Group {
     pub bbox: (usize, usize, usize, usize),
 }
 
+/// Stamp offsets `(dj, di)` around track cells and around via cells.
+pub type Stamp = (Vec<(i32, i32)>, Vec<(i32, i32)>);
+
 /// Per routed net: groups, probes, stamp discs.
 pub struct NetSetup {
     pub net: usize,
@@ -69,9 +72,9 @@ pub struct NetSetup {
     /// Cells where a via reaches the net's plane zone.
     pub zone: Option<Vec<bool>>,
     /// Stamp offsets per track probe: (track cells, via cells).
-    pub tstamp: Vec<(Vec<(i32, i32)>, Vec<(i32, i32)>)>,
+    pub tstamp: Vec<Stamp>,
     /// Stamp offsets per via probe: (track cells, via cells).
-    pub vstamp: Vec<(Vec<(i32, i32)>, Vec<(i32, i32)>)>,
+    pub vstamp: Vec<Stamp>,
     /// Hole distance between two own vias, in cells squared (same-net hole to hole).
     pub via_gap2: f64,
 }
@@ -545,20 +548,8 @@ const STEPS: [(i32, i32, f32); 8] = [
 
 /// Octile distance in cells from `(j, i)` to a box.
 fn octile(j: usize, i: usize, b: (usize, usize, usize, usize)) -> f32 {
-    let dx = if i < b.0 {
-        b.0 - i
-    } else if i > b.1 {
-        i - b.1
-    } else {
-        0
-    } as f32;
-    let dy = if j < b.2 {
-        b.2 - j
-    } else if j > b.3 {
-        j - b.3
-    } else {
-        0
-    } as f32;
+    let dx = (b.0.saturating_sub(i) + i.saturating_sub(b.1)) as f32;
+    let dy = (b.2.saturating_sub(j) + j.saturating_sub(b.3)) as f32;
     dx.max(dy) + (std::f32::consts::SQRT_2 - 1.0) * dx.min(dy)
 }
 
@@ -652,19 +643,17 @@ impl Ctx<'_> {
                 let cost = len * (1.0 + self.hist[t]) * (1.0 + self.pres * f32::from(occ[t]));
                 relax(t, d + cost, st, h(tc), buf);
             }
-            if nr > 1 || zone_cells.is_some() {
-                if allowed(vmap[c], net) {
-                    let hv = (0..nr).map(|l| self.hist[l * n + c]).fold(0.0f32, f32::max);
-                    let cost = s.via_cost * (1.0 + hv) * (1.0 + self.pres * f32::from(occv[c]));
-                    for l2 in 0..nr {
-                        if l2 == lr || !allowed(smap[l2 * n + c], net) {
-                            continue;
-                        }
-                        relax(l2 * n + c, d + cost, st, h(c), buf);
+            if (nr > 1 || zone_cells.is_some()) && allowed(vmap[c], net) {
+                let hv = (0..nr).map(|l| self.hist[l * n + c]).fold(0.0f32, f32::max);
+                let cost = s.via_cost * (1.0 + hv) * (1.0 + self.pres * f32::from(occv[c]));
+                for l2 in 0..nr {
+                    if l2 == lr || !allowed(smap[l2 * n + c], net) {
+                        continue;
                     }
-                    if zone_cells.is_some_and(|z| z[c]) {
-                        relax(goal as usize, d + cost, st, 0.0, buf);
-                    }
+                    relax(l2 * n + c, d + cost, st, h(c), buf);
+                }
+                if zone_cells.is_some_and(|z| z[c]) {
+                    relax(goal as usize, d + cost, st, 0.0, buf);
                 }
             }
         }
@@ -828,7 +817,6 @@ pub fn negotiate(
     on_pass: &mut dyn FnMut(&PassStats, &Negotiation) -> Result<(), crate::RouteError>,
 ) -> Result<End, crate::RouteError> {
     let n = s.cells();
-    let nr = s.nr();
     let mut occ = Occupancy::new(s);
     for (k, r) in neg.routes.iter().enumerate() {
         occ.stamp(s, k, r, true);
@@ -924,13 +912,13 @@ pub fn negotiate(
         let mut cells = 0usize;
         let mut open = 0usize;
         let mut all_conf: Vec<u32> = Vec::new();
-        for k in 0..s.nets.len() {
-            let cf = occ.conflicts(s, k, &neg.routes[k]);
+        for (k, route) in neg.routes.iter().enumerate() {
+            let cf = occ.conflicts(s, k, route);
             if !cf.is_empty() {
                 conflict_nets.push(k);
                 cells += cf.len();
             }
-            if !cf.is_empty() || !neg.routes[k].unreachable.is_empty() {
+            if !cf.is_empty() || !route.unreachable.is_empty() {
                 open += 1;
             }
             all_conf.extend(cf);
@@ -949,7 +937,6 @@ pub fn negotiate(
                 }
             }
         }
-        let _ = nr;
         neg.pass += 1;
         let key = (conflict_nets.len(), cells);
         if neg.best.as_ref().map_or(true, |b| key < b.key) {

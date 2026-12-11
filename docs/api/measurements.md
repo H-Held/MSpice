@@ -85,7 +85,7 @@ No `.meas`: no table. Netlist or simulation error: no table.
 | Code | Meaning |
 |---|---|
 | 0 | run ok, all checks pass (or no check) |
-| 1 | netlist error (also E1000, E1002 to E1004) or failed simulation |
+| 1 | netlist error (also E1000, E1002 to E1004), failed simulation, or operating point not converged (E1040, [operating-point.md](operating-point.md)) |
 | 2 | invalid command line |
 | 3 | run ok, at least one `.check` failed (E1001) |
 

@@ -61,6 +61,34 @@ pub struct Sample {
     pub amps: Vec<f64>,
 }
 
+/// DC operating point of a circuit (MSpice#061), from [`Circuit::operating_point`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct OperatingPoint {
+    /// Node potentials `(node name, volts)` without ground, in node order.
+    pub voltages: Vec<(String, f64)>,
+    /// Currents `(probe name, amperes)` of the probed voltage sources, in device order;
+    /// positive from the source's first node through the source to its second node.
+    pub currents: Vec<(String, f64)>,
+    /// Convergence aid that was needed: `None` when a direct Newton solve converged,
+    /// otherwise `pseudo-transient continuation`.
+    pub aid: Option<&'static str>,
+}
+
+/// Result of [`Circuit::operating_point`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum OpOutcome {
+    /// Converged.
+    Converged(OperatingPoint),
+    /// Newton did not converge: largest scaled update of the last iteration and the
+    /// unknown it belongs to (node name, or the probe name of a branch current).
+    NotConverged {
+        /// Largest `|update| / (abs_tol + rel_tol * |value|)` of the last iteration.
+        residual: f64,
+        /// Node name or branch probe name.
+        at: String,
+    },
+}
+
 /// Result of [`Circuit::run`]: nodes, probes, samples and numerical statistics.
 ///
 /// Named `SimResult` (not `Result`) so it does not shadow [`crate::Result`].
@@ -1035,6 +1063,82 @@ impl Circuit {
     /// step, or a violated voltage-source constraint (ill-conditioned matrix).
     pub fn run(&self, settings: &Settings) -> Result<SimResult> {
         transient::run(self, settings)
+    }
+
+    /// DC operating point with the same code and values as the start of [`Circuit::run`]
+    /// with [`Settings::operating_point`] (MSpice#061). Only the tolerances of `settings`
+    /// matter; `stop` and `max_step` must be valid as for a run.
+    ///
+    /// ```
+    /// use mspice_core::sim::circuit::{Circuit, OpOutcome, Settings, Waveform};
+    /// let mut c = Circuit::new();
+    /// let dc = Waveform { high: 10.0, ..Waveform::default() };
+    /// c.voltage("in", "0", dc, "i(v1)").unwrap();
+    /// c.resistor("in", "mid", 1e3).unwrap();
+    /// c.resistor("mid", "0", 1e3).unwrap();
+    /// let OpOutcome::Converged(op) = c.operating_point(&Settings::default()).unwrap() else {
+    ///     panic!("divider converges");
+    /// };
+    /// assert!((op.voltages[1].1 - 5.0).abs() < 1e-6);
+    /// assert!((op.currents[0].1 + 5e-3).abs() < 1e-9);
+    /// assert_eq!(op.aid, None);
+    /// ```
+    ///
+    /// # Errors
+    /// As [`Circuit::run`] (invalid settings, empty circuit, singular matrix); a Newton
+    /// solve that does not converge is [`OpOutcome::NotConverged`], not an error.
+    pub fn operating_point(&self, settings: &Settings) -> Result<OpOutcome> {
+        match transient::operating_point(self, settings)? {
+            transient::OpRun::Converged { result, direct } => {
+                let sample = &result.samples[0];
+                let voltages = self.names[1..]
+                    .iter()
+                    .cloned()
+                    .zip(sample.volts[1..].iter().copied())
+                    .collect();
+                let currents = self
+                    .devices
+                    .iter()
+                    .filter(|d| {
+                        matches!(
+                            d.kind(),
+                            Kind::Led | Kind::Bi | Kind::V | Kind::Bv | Kind::L
+                        ) && !d.probe.is_empty()
+                    })
+                    .zip(sample.amps.iter().copied())
+                    .filter(|(d, _)| d.kind() == Kind::V)
+                    .map(|(d, a)| (d.probe.clone(), a))
+                    .collect();
+                Ok(OpOutcome::Converged(OperatingPoint {
+                    voltages,
+                    currents,
+                    aid: (!direct).then_some("pseudo-transient continuation"),
+                }))
+            }
+            transient::OpRun::NotConverged { residual, unknown } => {
+                let nodes = self.names.len() - 1;
+                let at = if unknown < nodes {
+                    self.names[unknown + 1].clone()
+                } else {
+                    // Branch unknowns follow the nodes in device order (L, V, Bv).
+                    self.devices
+                        .iter()
+                        .filter(|d| matches!(d.kind(), Kind::L | Kind::V | Kind::Bv))
+                        .nth(unknown - nodes)
+                        .map_or_else(
+                            || format!("branch {}", unknown - nodes),
+                            |d| {
+                                if d.probe.is_empty() {
+                                    format!("branch {}", unknown - nodes)
+                                } else {
+                                    d.probe.clone()
+                                }
+                            },
+                        )
+                };
+                Ok(OpOutcome::NotConverged { residual, at })
+            }
+        }
     }
 
     /// Node names (index 0 is ground), as [`SimResult::nodes`] of a run will hold them.

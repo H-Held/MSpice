@@ -95,5 +95,6 @@ Keys are sorted by name. Numbers are JSON numbers with full precision.
 | E1012 | in the report: netlist error without own code (file not readable, invalid line) | 1 |
 | E1013 | in the report: simulation failed, or CSV file (`-o`) not writable | 1 |
 | E1014 | `mspice: error E1014: --report path <p> given twice` | 2, nothing written |
+| E1040 | operating point did not converge ([operating-point.md](operating-point.md)) | 1 |
 
 Errors with their own code (E1000, E1002 to E1004) keep it in the report.

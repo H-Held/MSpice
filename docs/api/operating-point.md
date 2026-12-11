@@ -1,0 +1,69 @@
+# DC operating point (`.op`)
+
+Node voltages and voltage source currents at DC: the first check of every
+circuit. Ticket: MSpice#061.
+
+```spice
+* Divider
+V1 in 0 10
+R1 in mid 1k
+R2 mid 0 1k
+.op
+.end
+```
+
+```text
+$ mspice run div.cir
+name,value,unit
+i(v1),-0.005000000012,A
+v(in),10,V
+v(mid),4.999999997,V
+```
+
+## Output
+
+- Netlist with `.op` and without `.tran`: `mspice run` prints the CSV
+  `name,value,unit` instead of the transient CSV (to standard output or
+  `-o <file>`).
+- Rows: every node voltage `v(<net>)` in V and every voltage source current
+  `i(<name>)` in A, sorted by name. Numbers with 10 significant digits, as in
+  the transient CSV.
+- Current sign as in the transient CSV: positive from the source's first node
+  through the source to its second node (the 10 V source of the divider
+  delivers 5 mA: `i(v1)` = −5 mA).
+- Netlist with `.op` and `.tran`: the transient as without `.op`.
+  `--op-out <file>` also writes the operating point CSV to `<file>`.
+  `--op-out` also works without `.op` in the netlist.
+- `.op` takes no arguments. `.meas` needs `.tran`.
+
+## Method and values
+
+The operating point uses the code of the transient start: backward-Euler
+steps at frozen t = 0 with h growing from 1 ns to 1e6 s (pseudo-transient
+continuation). `.op` gives exactly the values of the first transient row
+(t = 0) of the same netlist; `.options reltol abstol` apply to both.
+
+The engine first tries one direct Newton solve. When that fails and the
+continuation converges, standard error gets:
+
+```text
+notice: op converged with pseudo-transient continuation
+```
+
+## Errors
+
+| Case | Text on standard error | Exit code | Report code |
+|---|---|---|---|
+| Newton does not converge | `<netlist>: error E1040: operating point did not converge (last residual <r> at node <n>)` | 1 | E1040 |
+| Singular matrix, e.g. two voltage sources in parallel | `<netlist>: error: simulation failed: <engine message>` (as for the transient) | 1 | E1013 |
+| `.op` with an argument | `<file>:<line>: error: .op: unexpected argument '<arg>'` | 1 | E1012 |
+| `--op-out` without file name | `mspice: error: option --op-out needs a file name` | 2 | - |
+| `--op-out` file not writable | `mspice: error: cannot write '<file>'` | 1 | E1013 |
+
+- `<r>`: largest scaled Newton update `|Δx| / (abstol + reltol · |x|)` of the
+  last iteration. `<n>`: its node, or the probe name of a branch current
+  (`i(<source>)`).
+- Floating nodes are reported before the run, as for the transient.
+
+Rust: `mspice_core::sim::circuit::Circuit::operating_point`, result
+`OpOutcome::Converged(OperatingPoint)` or `OpOutcome::NotConverged`.

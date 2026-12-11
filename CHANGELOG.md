@@ -7,6 +7,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- README and Getting started name the build needs per system: Windows
+  toolchain `stable-x86_64-pc-windows-msvc` with the Build Tools workload
+  "Desktop development with C++", GNU toolchain not supported, ARM64 not
+  tested; check commands for PowerShell and `sh` (MSpice#122). (Z)
 - `mspice mech modal` about 35 % and `mspice route` about 20 % less CPU time:
   eigen solver without bounds checks and per-iteration allocations, A*
   estimate only for improving steps; output byte-identical (MSpice#116). (Z)
@@ -47,8 +51,16 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   stops with `source-ramp interpolation tolerance not reached`; the jump is
   placed to `1e-9` of the maximum step. Runs that worked before are
   bit-identical (MSpice#117). (Z)
+- `mspice route`: `--grid 1e-300` (and every grid with too many cells) is
+  E1369 at once instead of hanging; above 2^128 cells the text says
+  `grid has more than 340282366920938463463374607431768211455 cells`. A blind
+  or buried via on no copper layer is E1360 `via at (<x>, <y>): layers ...
+  are not copper layers` instead of a panic. A panic in a routing worker
+  reaches the caller instead of counting its nets as routed (MSpice#126). (Z)
 - Tests: read-only folder tests no longer fail as root (Docker, CI); they
   probe first and print `skipped: folder writable (root?)` (MSpice#121). (Z)
+- Version tests compare with the Cargo version instead of `0.1.0-dev`, so a
+  release passes them (MSpice#132, TC-132-1). (none)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
   `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)
@@ -78,6 +90,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   of a fixed 3 000 000; long switching runs finish. Error text names the
   limit, the time reached and the option. `Settings::max_steps`,
   `Settings::step_limit` (docs/api/transient.md). (Y)
+- SPICE import: diode `rs` and BJT `rb`, `re`, `rc` (ohm, default 0). A value
+  above 0 adds a series resistor and an internal node with the ngspice name
+  (`d1#internal`, `q1#base` ...), also a CSV column; negative values are an
+  import error. Matches ngspice within 0.5 % (MSpice#120, TC-120-1). (Y)
 - Interference sources (MSpice#104): source functions `mains` (harmonics,
   dips), `eft`, `surge`, `esd`, `rfam`, `wifi`, `telegraph` for V and I
   elements; subcircuit library `library/spice/interference.lib` with mains

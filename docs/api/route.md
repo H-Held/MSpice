@@ -46,7 +46,7 @@ Errors go to standard error, one line, exact text:
 
 | Code | Text |
 |---|---|
-| E1360 | `error E1360: cannot read board '<file>': <reason>`; reason also `not a KiCad 10 board (version <n>)` or `line <n>: <problem>` |
+| E1360 | `error E1360: cannot read board '<file>': <reason>`; reason also `not a KiCad 10 board (version <n>)`, `line <n>: <problem>` or `via at (<x>, <y>): layers '<a>', '<b>' are not copper layers` (blind or buried via) |
 | E1361 | `error E1361: --grid must be > 0 and ≤ 1 mm` |
 | E1362 | `error E1362: route state belongs to another board (hash mismatch)` |
 | E1363 | `error E1363: --out must differ from the input board`; input unchanged |
@@ -54,7 +54,7 @@ Errors go to standard error, one line, exact text:
 | E1366 | `error E1366: cannot write '<file>': <reason>` (output, state, JSON) |
 | E1367 | `error E1367: invalid config <file>:<line>: <problem>`, `error E1367: invalid config <file>: unknown copper layer '<layer>'`, `error E1367: cannot read config '<file>': <reason>`, `error E1367: invalid rules <file>: <problem>` (`.kicad_pro`, `.kicad_dru`) |
 | E1368 | `error E1368: cannot use route state '<file>': <reason>`; reasons: `made with other options (grid, nets, layers or rules differ)`, `not a route state file`, `file is cut off`, `file is damaged`, a read error |
-| E1369 | `error E1369: grid has <n> cells; raise --grid` (over 200 million cells on all routing layers), `error E1369: board has <n> nets; at most 65533 are supported` |
+| E1369 | `error E1369: grid has <n> cells; raise --grid` (over 200 million cells on all routing layers; `<n>` is `more than 340282366920938463463374607431768211455` when the count does not fit 128 bits), `error E1369: board has <n> nets; at most 65533 are supported` |
 
 E1365 is kept for MSpice#108 (`--stitch`).
 

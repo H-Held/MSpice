@@ -1,10 +1,10 @@
 # 122 - Build from source on Windows: name the toolchain and linker it needs
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (docs and one check in a script)
 - Task: none
 - Requested by: Lucas (ultrasonic board simulation of 2026-12-11)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/122-windows-build-prerequisites
 - Merge into: dev

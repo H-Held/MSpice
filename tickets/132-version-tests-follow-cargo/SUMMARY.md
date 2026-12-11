@@ -15,7 +15,12 @@
 - `cargo test --release -p mspice-core --test core_version`: 3 passed;
   `-p mspice-cli --test version`: 11 passed. Same with a local `0.1.0` in
   `Cargo.toml` (not committed).
-- Full run: see below.
+- Full run after merging `dev` (62904d0):
+  `cargo test --workspace --release --locked --no-fail-fast`: 1182 passed,
+  2 failed, 8 ignored; the 2 failures were `mspice-core` doc tests with
+  `No space left on device` in `/tmp` (shared RAM disk); rerun
+  `cargo test --release -p mspice-core --doc` with another `TMPDIR`: 27 passed.
+- `cargo fmt --all --check` ok; clippy 1.100 (Docker) `-D warnings`: 0.
 
 ## Test changes
 

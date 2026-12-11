@@ -2,7 +2,7 @@
 // Copyright 2026 The MSpice Authors
 //! `mspice` command line front end (port of `engine/apps/cli`), callable in-process.
 //!
-//! Commands: `run [-o file] [--fixed-step] <netlist>`, `layout <tool> <board>`, `trace stats`,
+//! Commands: `run [-o file] [--fixed-step] <netlist>`, `layout <tool> <board>`, `report`, `trace stats`,
 //! `trace compare`, `--version`, `--help`; global option `--trace <dir>` (or env
 //! `MSPICE_TRACE`). Exit codes:
 //! [`EXIT_OK`] (0), [`EXIT_INPUT`] (1: netlist or simulation error), [`EXIT_USAGE`] (2),
@@ -20,6 +20,7 @@ mod csv;
 mod layout_cmd;
 mod measure_cmd;
 mod op_cmd;
+mod pdf_report;
 mod report;
 mod trace_cmd;
 
@@ -45,6 +46,10 @@ const USAGE_TEXT: &str = "Usage:
   mspice run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
   mspice layout <tool> <board.kicad_pcb> [options]
                                    analyse a saved KiCad 10 board (tools: info, dc, field)
+  mspice report <project|netlist|folder> --pdf <file> [options]
+                                   PDF report of the check results (docs/api/report.md)
+  mspice report <project|netlist|folder> --list-checks
+                                   print the selectable checks with their source
   mspice trace stats <file|dir> [--json]
                                    calls, answer sizes, times and errors per tool
   mspice trace compare <old> <new> [--json] [--fail-above <percent>]
@@ -82,10 +87,21 @@ Options of layout (docs/api/layout.md):
   --view <file>         field: interactive HTML viewer of the current flow
   --ref-net <net>       field: net whose lowest voltage shows as 0 mV
 
+Options of report (docs/api/report.md):
+  --pdf <file>          write the PDF report (A4) to <file>
+  --checks <list>       comma separated names or patterns (*, ?) of the checks
+                        (wins over [report] checks of the project file)
+  --exclude <list>      checks to leave out (wins over [report] exclude)
+  --date <ISO>          date on the title page, YYYY-MM-DDTHH:MM:SSZ (default: now)
+  --watch               write the report again when an input changes; Ctrl+C ends
+  --list-checks         print every selectable check and its source, sorted
+
 Exit codes: 0 success, 1 netlist or simulation error, 2 invalid command line,
 3 at least one .check failed.
 layout: 0 run ok (findings are not errors), 1 input or config error, 2 invalid
 command line or --compare without baseline.
+report: 0 report written (also with FAIL checks), 1 input error or report not
+writable, 2 invalid command line.
 ";
 
 /// Banner and usage text on `out` (no arguments, `--help`, `-h`).
@@ -153,6 +169,7 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         [cmd, rest @ ..] if cmd == "run" => run_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "layout" => layout_cmd::layout_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "trace" => trace_cmd::trace_command(rest, out, err),
+        [cmd, rest @ ..] if cmd == "report" => pdf_report::report_command(rest, out, err),
         [cmd, ..] => usage_error(err, &format!("unknown command '{cmd}'")),
     }
 }

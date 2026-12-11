@@ -14,6 +14,11 @@ Direct dependencies:
 | toml_edit | 0.22.27 | MIT OR Apache-2.0 | Parses TOML for the library validator (`mspice-libformat`, default features off, `parse` only); through `mspice-libformat` also the layout config `mspice-layout.toml` (`mspice-layout`). |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | `mspice-trace` and `mspice-cli`: writes and reads the JSON lines of the trace log (MSpice#045). `mspice-layout`: reads baselines, escapes strings (MSpice#032). `mspice-libcheck`: dev-dependency of the tests only, reads the JSON output of the tool. |
 | roxmltree | 0.20.0 | MIT OR Apache-2.0 | `mspice-cli`: dev-dependency of the tests only; checks that the JUnit XML of `--report junit` is well-formed (MSpice#055). No dependencies of its own. |
+| ctrlc | 3.5.4 | MIT OR Apache-2.0 | `mspice-cli`: Ctrl+C ends `mspice report --watch` with exit 0 (MSpice#096). Small, widely used; no own `unsafe` signal code in MSpice. |
+
+The PDF of `mspice report` (MSpice#096) is written by own code
+(`crates/mspice-cli/src/pdf_report/`), with an own stroke font embedded as
+Type 3 font: no PDF crate, no font file.
 
 Transitive dependencies of the direct dependencies (roxmltree has none):
 
@@ -28,6 +33,17 @@ Transitive dependencies of the direct dependencies (roxmltree has none):
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | memchr | 2.8.3 | Unlicense OR MIT |
 | zmij | 1.0.23 | MIT |
+| nix | 0.32.0 | MIT (ctrlc, Unix only) |
+| libc | 0.2.191 | MIT OR Apache-2.0 (ctrlc through nix and dispatch2) |
+| bitflags | 2.13.2 | MIT OR Apache-2.0 (nix, dispatch2) |
+| cfg-if | 1.0.5 | MIT OR Apache-2.0 (nix) |
+| cfg_aliases | 0.2.2 | MIT (build dependency of nix) |
+| dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT (ctrlc, macOS only) |
+| block2 | 0.6.2 | MIT (dispatch2, macOS only) |
+| objc2 | 0.6.5 | MIT (dispatch2, macOS only) |
+| objc2-encode | 4.1.0 | MIT (objc2, macOS only) |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 (ctrlc, Windows only) |
+| windows-link | 0.2.1 | MIT OR Apache-2.0 (windows-sys) |
 
 ## Ported source code (mspice-math)
 

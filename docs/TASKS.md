@@ -35,7 +35,8 @@ Already in the engine and therefore not listed: SPICE reading with includes,
 `.lib`, `.param` and subcircuit flattening; mapping of `R`, `C`, `L`, `V`,
 `I`, `D`, `Q` (three nodes), `M` (level 1), `S`, `B`, `E`, `G`, `X`;
 `.tran` with and without `uic`, `.ic`, `.options reltol abstol method`;
-`mspice run` with CSV output; a report of nodes without a DC path to ground
+`mspice run` with CSV output; `mspice report` (PDF report of check results,
+MSpice#096); a report of nodes without a DC path to ground
 before the run; junction and diffusion charges of diodes and BJTs; the
 SPICE-like Newton profile (iteration limit, step cut, predictor) in
 `mspice run`.

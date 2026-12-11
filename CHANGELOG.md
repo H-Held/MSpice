@@ -54,6 +54,15 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `mspice report <project|netlist|folder> --pdf <file>`: PDF report (A4, PDF
+  1.7, own embedded font) of the check results of runs (`--report json`) and
+  layout results (`--json`): title page with version, date, Git commit and
+  sources; summary table; one page per check with plot and netlist lines.
+  Check selection by `[report] checks`/`exclude` in `<name>.mspice.toml` or
+  `--checks`/`--exclude`; `--list-checks`; `--watch` writes it again within
+  2 s after a change; `--date` for byte-identical output. Codes E1300 to
+  E1307 (MSpice#096). (Y)
+
 - Website in `site/` (Home, Features, Download, Docs, Licence; plain HTML
   and CSS, no JavaScript) for GitHub Pages, deployed from `main` by
   `.github/workflows/pages.yml`; download table from `site/releases.json`;

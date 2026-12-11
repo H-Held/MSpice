@@ -34,6 +34,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `telegraph(...)` sources are limited to 1000000 toggles up to the `.tran`
+  stop time (E1341), checked before the trace is built; was an unlimited
+  allocation (MSpice#129). (Z)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
   `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)

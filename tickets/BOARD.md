@@ -84,7 +84,7 @@ counts.
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 116 | [Cleanup after 095, 115, 104, 096, 097, 100, 103, 107, 109](116-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
-| 117 | [`--fixed-step`: a PULSE/PWL ramp into a B source with a threshold aborts](117-fixed-step-ramp-threshold/rd.md) | ready | medium | - | dev | none |
+| 117 | [`--fixed-step`: a PULSE/PWL ramp into a B source with a threshold aborts](117-fixed-step-ramp-threshold/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 118 | [Transient: fixed limit of 3 million steps stops long switching runs](118-transient-step-limit/rd.md) | ready | easy | - | dev | none |
 | 119 | [`--fixed-step`: small currents next to fast switching are wrong by a factor of 10](119-fixed-step-small-currents/rd.md) | ready | hard | - | dev | none |
 | 120 | [SPICE import: diode `rs`, BJT `rb`, `re`, `rc`](120-diode-bjt-series-resistance/rd.md) | ready | medium | - | dev | none |

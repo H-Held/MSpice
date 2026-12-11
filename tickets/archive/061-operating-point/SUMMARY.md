@@ -83,6 +83,6 @@ New files `mspice-core/tests/operating_point.rs`,
 
 ## Open points
 
-- Henry: confirm the notice text (`pseudo-transient continuation` instead of
-  `gmin stepping`) and the other assumptions above.
+- 2026-12-11: Henry confirmed the notice text and the other assumptions
+  above (reply via Dennis).
 - `.nodeset`: later (out of scope).

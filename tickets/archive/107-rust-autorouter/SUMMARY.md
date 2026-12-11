@@ -73,3 +73,11 @@ None.
 ## Version impact
 
 Y. Last complete PROGRESS.md: commit `92cb946`.
+
+## Merge note
+
+- 2026-12-11 (merge into dev with 096, 097, 100, 103, 109): `tests/doc.rs`
+  scanned every `E13nn` in `mspice-cli/src`; on dev that also finds the codes
+  of `robust` (E1310-E1315) and `mech` (E1331). The scan now takes only the
+  router range E1360-E1369. The test was new in this ticket, not on dev
+  before; its check (every router code has a row in `route.md`) is unchanged.

@@ -10,13 +10,14 @@ const DIRS: [&str; 2] = [
     concat!(env!("CARGO_MANIFEST_DIR"), "/../mspice-cli/src"),
 ];
 
-/// Every quoted `"E13nn"` or `error E13nn` in the sources, sorted.
+/// Every router code `E136n` in the sources (range E1360 to E1369 of MSpice#107),
+/// sorted. Other commands of `mspice-cli` have their own E13nn ranges.
 fn codes() -> Vec<String> {
     let mut v = Vec::new();
     for dir in DIRS {
         for e in fs::read_dir(dir).expect("src").filter_map(Result::ok) {
             let text = fs::read_to_string(e.path()).unwrap_or_default();
-            for (p, _) in text.match_indices("E13") {
+            for (p, _) in text.match_indices("E136") {
                 if let Some(code) = text.get(p..p + 5) {
                     if code[1..].chars().all(|c| c.is_ascii_digit()) {
                         v.push(code.to_owned());

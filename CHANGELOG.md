@@ -64,6 +64,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- SPICE import: diode `rs` and BJT `rb`, `re`, `rc` (ohm, default 0). A value
+  above 0 adds a series resistor and an internal node with the ngspice name
+  (`d1#internal`, `q1#base` ...), also a CSV column; negative values are an
+  import error. Matches ngspice within 0.5 % (MSpice#120, TC-120-1). (Y)
 - Interference sources (MSpice#104): source functions `mains` (harmonics,
   dips), `eft`, `surge`, `esd`, `rfam`, `wifi`, `telegraph` for V and I
   elements; subcircuit library `library/spice/interference.lib` with mains

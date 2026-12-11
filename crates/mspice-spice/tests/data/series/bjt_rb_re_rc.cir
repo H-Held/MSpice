@@ -1,0 +1,13 @@
+* MSpice#120: BJT output curve with rb = 10, re = 0.5, rc = 1 ohm, base
+* current 1 mA, collector voltage 0 to 2 V; the PNP mirrors the NPN.
+vce c 0 pwl(0 0 1m 2)
+ib 0 b 1m
+q1 c b 0 qn
+ecp cpx 0 c 0 -1
+vcp cpx cp 0
+ibp bp 0 1m
+q2 cp bp 0 qp
+.model qn npn is=1e-14 bf=100 br=2 rb=10 re=0.5 rc=1
+.model qp pnp is=1e-14 bf=80 br=2 rb=10 re=0.5 rc=1
+.tran 1u 1m 0 1u
+.end

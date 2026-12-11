@@ -86,7 +86,6 @@ counts.
 | 117 | [`--fixed-step`: a PULSE/PWL ramp into a B source with a threshold aborts](117-fixed-step-ramp-threshold/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 118 | [Transient: fixed limit of 3 million steps stops long switching runs](118-transient-step-limit/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 119 | [`--fixed-step`: small currents next to fast switching are wrong by a factor of 10](119-fixed-step-small-currents/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
-| 120 | [SPICE import: diode `rs`, BJT `rb`, `re`, `rc`](120-diode-bjt-series-resistance/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 122 | [Build from source on Windows: name the toolchain and linker it needs](122-windows-build-prerequisites/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 124 | [Ctrl+C: one handler per process for `report --watch` and `route`](124-ctrl-c-one-handler/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 125 | [Route: grid margin too small when the required distance is below 0.875 grid](125-route-margin-small-clearance/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
@@ -206,3 +205,4 @@ Entries stay after archiving.
 - 095: TC-095-1 E1040 text `largest update`; TC-095-2 stricter licence page check
 - 115: TC-115-1 VERSION.md examples compared without `-dev`
 - 121: TC-121-1, TC-121-2 read-only tests skip with `skipped: folder writable (root?)` when run as root
+- 120: TC-120-1 CLI error case uses diode `kf` instead of `rs`

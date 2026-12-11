@@ -1,0 +1,8 @@
+* MSpice#120: diode forward curve 1 mA to 3 A with rs = 0.05 ohm. The same
+* current then flows backwards through d2 in breakdown (bv) and its rs.
+i1 0 a pwl(0 1m 1m 3)
+d1 a m dpow
+d2 0 m dpow
+.model dpow d is=10n n=1.1 rs=0.05 bv=40 ibv=1m
+.tran 1u 1m 0 1u
+.end

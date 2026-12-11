@@ -65,7 +65,13 @@ Checks: C1 `c1_divider`, C2 `c2_diode_matches_the_transient_start`, C3/C8
 
 ## Test changes
 
-None. New files `mspice-core/tests/operating_point.rs`,
+- TC-061-1: `c7_too_long_run_fails_with_folder_and_time` (059) used one RC
+  stage as slow netlist; on the Linux CI runner it hit the engine step limit
+  (3e6) in under 1 s, dev CI red on `6e68fea`. Now a 40-stage RC ladder
+  (12 s locally); expectation and limit unchanged. Proof: with a 20 s limit
+  the test fails. See `docs/TEST_CHANGES.md`.
+
+New files `mspice-core/tests/operating_point.rs`,
 `mspice-cli/tests/op.rs`.
 
 ## Open points

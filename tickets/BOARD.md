@@ -169,3 +169,5 @@ Entries stay after archiving.
 - 006: TC-006-1, golden cases pin `LinearBackend::Dense` (archived)
 - 044: TC-044-1, Linux list in the golden test (archived; removed by 009 R10, done)
 - 009: TC-009-1 (`formula_ma` and `Scalar` test use `mspice_math`), TC-009-2 (new golden data, Linux list removed) (archived)
+
+- 061: TC-061-1, slow netlist of the 059 example check C7 (archived)

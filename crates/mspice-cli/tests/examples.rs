@@ -177,8 +177,15 @@ fn c6_every_example_has_a_check() {
 fn c7_too_long_run_fails_with_folder_and_time() {
     // 100 s of transient at 1 us steps: far beyond any limit. The limit is 1 s here
     // instead of 10 s to keep the test fast; same code path.
-    let slow = "* slow\nV1 a 0 sin(0 1 1k)\nR1 a b 1k\nC1 b 0 1u\n.tran 1u 100\n.meas tran v max v(b)\n.check v max=2\n.end\n";
-    let t = TempExamples::new("slow", &[("circuit.cir", slow), ("README.md", "x\n")]);
+    // TC-061-1: was one RC stage. The engine stops after 3e6 steps ("maximum step count
+    // exceeded"); one stage got there in 1.7 s locally and in under 1 s on the Linux CI
+    // runner. A 40-stage RC ladder needs 12 s locally for the same steps.
+    let mut slow = String::from("* slow\nV1 n0 0 sin(0 1 1k)\n");
+    for k in 0..40 {
+        slow.push_str(&format!("R{k} n{k} n{} 1k\nC{k} n{} 0 1u\n", k + 1, k + 1));
+    }
+    slow.push_str(".tran 1u 100\n.meas tran v max v(n40)\n.check v max=2\n.end\n");
+    let t = TempExamples::new("slow", &[("circuit.cir", &slow), ("README.md", "x\n")]);
     let started = Instant::now();
     assert_eq!(
         t.check(Duration::from_secs(1)),

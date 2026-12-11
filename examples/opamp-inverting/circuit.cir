@@ -1,0 +1,15 @@
+* MSpice example: inverting amplifier, gain -10 (Rf 100 kOhm / Rin 10 kOhm)
+* The op-amp is an ideal voltage-controlled voltage source with open-loop gain
+* 100000 (plain SPICE E element; no op-amp part model needed).
+VIN in 0 sin(0 0.1 1k)
+RIN in inm 10k
+RF inm out 100k
+E1 out 0 0 inm 100k
+.tran 1u 3m
+.meas tran vout_max max v(out) from=1m to=3m
+.meas tran vout_min min v(out) from=1m to=3m
+.meas tran vout_pp pp v(out) from=1m to=3m
+.check vout_pp min=1.99 max=2.01
+.check vout_max min=0.99 max=1.01
+.check vout_min min=-1.01 max=-0.99
+.end

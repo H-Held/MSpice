@@ -1,0 +1,15 @@
+* MSpice example: RC low-pass, R 1 kOhm, C 1 uF (tau = 1 ms), 5 V step at 1 ms
+V1 in 0 pulse(0 5 1m 1n 1n 1 2)
+R1 in out 1k
+C1 out 0 1u
+.tran 10u 10m
+* One time constant after the step: 5 V * (1 - 1/e) = 3.1606 V
+.meas tran v_tau find v(out) at=2m
+* 10 % to 90 % rise time: tau * ln(9) = 2.1972 ms
+.meas tran rise trig v(out) val=0.5 rise=1 targ v(out) val=4.5 rise=1
+* Final value after 9 tau
+.meas tran vfinal find v(out) at=10m
+.check v_tau min=3.13 max=3.19
+.check rise min=2.17m max=2.22m
+.check vfinal min=4.99 max=5.01
+.end

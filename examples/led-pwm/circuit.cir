@@ -1,0 +1,19 @@
+* MSpice example: LED dimmed by PWM through an N-channel MOSFET
+* 5 V supply, 300 Ohm series resistor, 1 kHz PWM with 25 % duty cycle.
+V1 vcc 0 5
+VPWM gate 0 pulse(0 5 0 1u 1u 249u 1m)
+RS vcc a 300
+* Red LED as diode model: about 1.9 V at 10 mA
+D1 a drain ledmod
+M1 drain gate 0 0 nmod
+.model ledmod d(is=1e-20 n=1.8)
+.model nmod nmos(vto=2 kp=0.5)
+.tran 1u 5m
+* LED current while on, average current, PWM duty cycle at the drain
+.meas tran ion max i(RS) from=4m to=5m
+.meas tran iavg avg i(RS) from=4m to=5m
+.meas tran duty_gate duty v(gate) val=2.5
+.check ion min=9m max=11m
+.check iavg min=2.2m max=2.8m
+.check duty_gate min=24.5 max=25.5
+.end

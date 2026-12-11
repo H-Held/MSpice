@@ -1,0 +1,4 @@
+name   | value     | unit | min     | max     | result
+v_tau  | 3.16062   | V    | 3.13    | 3.19    | PASS
+rise   | 0.0021972 | s    | 0.00217 | 0.00222 | PASS
+vfinal | 4.99938   | V    | 4.99    | 5.01    | PASS

@@ -229,7 +229,7 @@ fn not_converged_names_the_node() {
         "x",
         "0",
         &["x"],
-        Box::new(|v: &[f64]| (v[0] - 5.0).atan()),
+        Box::new(|v: &[f64]| mspice_math::atan(v[0] - 5.0)),
         "",
     )
     .unwrap();

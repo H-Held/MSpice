@@ -19,6 +19,8 @@ pub const SPICE_FIXTURES: &str = concat!(
 );
 /// Golden outputs of the C++ command line tool.
 pub const CLI_GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../engine-golden/cli");
+/// Repository root (docs, scripts, examples).
+pub const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 /// Malformed netlists used by the differential test.
 pub const MALFORMED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/malformed");
 
@@ -167,4 +169,11 @@ pub fn broken_links(text: &str, base: &Path) -> Vec<String> {
         }
     }
     out
+}
+
+/// Text of the markdown file `rel` under [`ROOT`] and its directory (base of its links).
+pub fn repo_doc(rel: &str) -> (String, PathBuf) {
+    let path = Path::new(ROOT).join(rel);
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{rel}: {e}"));
+    (text, path.parent().expect("doc directory").to_owned())
 }

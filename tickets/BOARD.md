@@ -1,6 +1,6 @@
 # Ticket board
 
-Last updated: 2026-12-09. Rules: [README.md](README.md). Only the state on `dev`
+Last updated: 2026-12-11. Rules: [README.md](README.md). Only the state on `dev`
 counts.
 
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
@@ -75,7 +75,7 @@ counts.
 | 089 | [Layout `--compare`: unchanged is `same`; all lists compared and cut](089-layout-compare-precision-lists/rd.md) | ready | medium | - | dev | none |
 | 090 | [Layout `dc`: via inside a pad joins the layers](090-dc-via-in-pad/rd.md) | ready | medium | - | dev | none |
 | 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | draft | easy | - | dev | Henry: decision R2 |
-| 092 | [Cleanup after 055, 056, 050, 077, 051](092-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 093 | [Action: report name of a netlist without extension in a dotted directory](093-action-report-name/rd.md) | ready | easy | - | dev | none |
 
 ## Releases
 
@@ -122,7 +122,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 - 076, 077: new 2026-12-09, release 0.1.0.
 - 078, 081, 082, 083: new 2026-12-09, release later (Henry): Laplace
   source, exact linear steps (measure first), analytic golden tests, harmonic balance.
-- 092: cleanup after 055, 056, 050, 077, 051 (created 2026-12-09). Next by the release order.
+- 093: bug found by cleanup 092 (2026-12-11): report name of the CI action.
 - 087 to 091: bugs found by cleanup 084 (2026-12-09). 090 (via in pad gives E0900) matters most for real boards.
 - 085: new 2026-12-09 (Henry): Kelvin sense check for shunts. After cleanup 084.
 
@@ -149,6 +149,7 @@ Same files, no `Needs`: 007, 008, 011, 018, 029 change the transient loop or
 `linear_solver.rs`. Merge early, coordinate through `PROGRESS.md`.
 - 054 merged 2026-12-09: 5 merged tickets since 048, cleanup 084 done 2026-12-09 (bugs: 087 to 091).
 - 055 and 056 merged 2026-12-09: critical path of 0.1.0 done; 071 ready.
+- 051 merged 2026-12-09: 5 merged tickets since 084, cleanup 092 done 2026-12-11 (bug: 093).
 - 057: needs 029. 058: needs 057 and emu#020. 074: needs 029.
 - 063: needs 062. 065: needs 061. 066, 067: need 065.
 - 079: needs 078. 080: needs 049.

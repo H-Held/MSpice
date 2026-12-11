@@ -231,12 +231,17 @@ pub(crate) struct RunOutcome {
 }
 
 impl RunOutcome {
-    fn error(code: &str, message: String) -> Self {
+    /// Run stopped before any measurement: exit code [`EXIT_INPUT`] with `errors`.
+    fn failed(errors: Vec<(String, String)>) -> Self {
         Self {
             code: EXIT_INPUT,
             outcomes: Vec::new(),
-            errors: vec![(code.to_owned(), message)],
+            errors,
         }
+    }
+
+    fn error(code: &str, message: String) -> Self {
+        Self::failed(vec![(code.to_owned(), message)])
     }
 }
 
@@ -261,11 +266,7 @@ fn simulate(
                 let _ = writeln!(err, "{}", d.format());
                 errors.push(report::diagnostic(d));
             }
-            return RunOutcome {
-                code: EXIT_INPUT,
-                outcomes: Vec::new(),
-                errors,
-            };
+            return RunOutcome::failed(errors);
         }
     };
     for w in &simulation.warnings {

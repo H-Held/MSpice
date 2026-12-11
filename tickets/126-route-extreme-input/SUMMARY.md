@@ -27,6 +27,11 @@
 - `worker_panic.rs` (own binary, process-wide hook): run panics with the
   hook message, no board written; without hook exit 0.
 
+- Full run (`cargo test --workspace --release --locked --no-fail-fast`,
+  Linux, after merging `origin/dev`): 1180 passed, 0 failed, 8 ignored.
+  `cargo fmt --all --check` ok; clippy Rust 1.100 (Docker) `-D warnings` ok.
+  Not verified: Windows and macOS (CI).
+
 ## Decisions
 
 - Via with no copper layer: input error E1360, not skip with notice. Reason:

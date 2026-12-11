@@ -8,7 +8,6 @@ mod support;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use support::ROOT;
@@ -98,19 +97,12 @@ fn c1_the_four_examples_exist() {
     }
 }
 
-static N: AtomicUsize = AtomicUsize::new(0);
-
 /// Temporary examples directory with one folder `name` holding `files`.
 struct TempExamples(PathBuf);
 
 impl TempExamples {
     fn new(name: &str, files: &[(&str, &str)]) -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "mspice-examples-{}-{}",
-            std::process::id(),
-            N.fetch_add(1, Ordering::Relaxed)
-        ));
-        let _ = fs::remove_dir_all(&dir);
+        let dir = support::unique_temp_dir("mspice-examples");
         let folder = dir.join(name);
         fs::create_dir_all(&folder).expect("folder");
         for (file, text) in files {

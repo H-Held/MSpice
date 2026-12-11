@@ -50,10 +50,11 @@ pub(crate) fn usage_code(err: &mut dyn Write, code: &str, msg: &str) -> i32 {
 /// `<file>:<line>: <message>`.
 pub(crate) fn diagnostic(d: &Diagnostic) -> (String, String) {
     let m = d.message.as_str();
-    let coded = m.len() > 6
-        && m.starts_with('E')
-        && m[1..5].bytes().all(|b| b.is_ascii_digit())
-        && m.as_bytes()[5] == b':';
+    // Byte compare: `E` and four ASCII digits, so `m[..5]` and `m[6..]` below are on
+    // char boundaries (a message like `E123ä` must not panic).
+    let b = m.as_bytes();
+    let coded =
+        b.len() > 6 && b[0] == b'E' && b[1..5].iter().all(u8::is_ascii_digit) && b[5] == b':';
     let (code, text) = if coded {
         (m[..5].to_owned(), m[6..].trim_start())
     } else {
@@ -272,6 +273,16 @@ mod tests {
             message: "no .tran".into(),
         };
         assert_eq!(diagnostic(&d), ("E1012".into(), "a.cir: no .tran".into()));
+    }
+
+    #[test]
+    fn diagnostic_with_multibyte_text_after_e_is_not_coded() {
+        let d = Diagnostic {
+            file: String::new(),
+            line: 0,
+            message: "E123\u{e4}: x".into(),
+        };
+        assert_eq!(diagnostic(&d), ("E1012".into(), "E123\u{e4}: x".into()));
     }
 
     fn outcome(name: &str, value: Option<f64>, check: Option<Check>, verdict: Verdict) -> Outcome {

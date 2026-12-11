@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_inductor_pot_core"
+name = "Inductor, pot core"
+version = "0.1.0"
+category = "passive/inductor"
+description = """
+Pot core: the ferrite encloses the winding almost completely. Very low stray
+field; gap in the center leg."""
+author = "The MSpice Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+tags = ["passive", "inductor", "pot_core"]
+
+[part.source]
+kind = "estimate"
+title = "Generic pot-core inductor; estimate"
+notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+
+[[pins]]
+name = "p"
+role = "analog"
+
+[[pins]]
+name = "n"
+role = "analog"
+
+[[parameters]]
+name = "inductance"
+type = "real"
+unit = "H"
+default = "100 uH"
+min = "1 pH"
+tolerance = { relative = 0.2, distribution = "uniform" }
+description = "Inductance at 0 A"
+
+[[parameters]]
+name = "dcr"
+type = "real"
+unit = "Ohm"
+default = "150 mOhm"
+min = "1 uOhm"
+feature = "dcr"
+description = "DC resistance of the winding"
+
+[inductor]
+construction = "pot_core"
+rated_current = "1 A"
+l_vs_current = [["0 A", "100 uH"], ["1 A", "96 uH"], ["1.5 A", "80 uH"], ["2 A", "55 uH"]]
+stray_dipole = "5e-6 m^2"
+stray_axis = "z"
+gap_position = "center_leg"
+gap_width_mm = 0.1
+
+[[features]]
+name = "dcr"
+description = "Winding resistance in series"
+default = true
+
+[model]
+kind = "subcircuit"
+internal_nodes = ["n1"]
+
+[[model.elements]]
+name = "L1"
+type = "L"
+nodes = ["p", "n1"]
+params = { l = "{inductance}" }
+
+[[model.elements]]
+name = "Rdcr"
+type = "R"
+nodes = ["n1", "n"]
+params = { r = "{dcr}" }
+feature = "dcr"
+when_disabled = "short"
+
+[[tests]]
+name = "rl_step"
+description = "1 V step through 10 Ohm plus 150 mOhm DCR; tau = 100 uH / 10.15 Ohm = 9.852 us"
+analysis = "tran"
+stop = "98.52 us"
+step = "98.52 ns"
+
+[[tests.elements]]
+name = "Rs"
+type = "R"
+nodes = ["vin", "p"]
+params = { r = "10 Ohm" }
+
+[[tests.stimulus]]
+name = "vstep"
+nodes = ["vin", "0"]
+source = "voltage"
+waveform = "pulse"
+v1 = 0
+v2 = "1 V"
+delay = 0
+rise = "9.852 ns"
+fall = "9.852 ns"
+width = "1 s"
+period = "2 s"
+
+[[tests.stimulus]]
+name = "vref"
+nodes = ["n", "0"]
+source = "voltage"
+waveform = "dc"
+value = 0
+
+[[tests.expect]]
+probe = "I(p)"
+at = "9.852 us"
+value = "62.28 mA"
+rel_tol = 0.02
+description = "1 V / 10.15 Ohm * (1 - 1/e)"
+
+[[tests.expect]]
+probe = "I(p)"
+at = "98.52 us"
+value = "98.52 mA"
+rel_tol = 0.01

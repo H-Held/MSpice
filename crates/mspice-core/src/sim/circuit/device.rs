@@ -121,6 +121,8 @@ pub(crate) struct Device {
     pub fr: Option<BehaviourRef>,
     /// Netlist-export instance index (`None`: top level).
     pub instance: Option<usize>,
+    /// Saturation curve of an `L` (MSpice#109); `None`: linear with `v` henries.
+    pub curve: Option<crate::magnetics::InductorCurve>,
 }
 
 impl Device {

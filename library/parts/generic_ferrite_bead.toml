@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_ferrite_bead"
+name = "Ferrite bead"
+version = "0.1.0"
+category = "passive/ferrite_bead"
+description = """
+Ferrite bead: resistive impedance at high frequency, nearly a short at DC.
+DC current saturates the ferrite and lowers the impedance strongly
+(`z_vs_current`, measured at 100 MHz). Model: DCR in series with L parallel R."""
+author = "The MSpice Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+tags = ["passive", "inductor", "ferrite_bead", "emc"]
+
+[part.source]
+kind = "estimate"
+title = "Generic 0603 bead; impedance values from the comparison in docs/parts/inductors.md"
+notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+
+[[pins]]
+name = "p"
+role = "analog"
+
+[[pins]]
+name = "n"
+role = "analog"
+
+[[parameters]]
+name = "inductance"
+type = "real"
+unit = "H"
+default = "0.5 uH"
+min = "1 pH"
+tolerance = { relative = 0.25, distribution = "uniform" }
+description = "Low-frequency inductance"
+
+[[parameters]]
+name = "resistance"
+type = "real"
+unit = "Ohm"
+default = "120 Ohm"
+min = "1 Ohm"
+tolerance = { relative = 0.25, distribution = "uniform" }
+description = "Parallel loss resistance (high-frequency impedance)"
+
+[[parameters]]
+name = "dcr"
+type = "real"
+unit = "Ohm"
+default = "50 mOhm"
+min = "1 uOhm"
+feature = "dcr"
+description = "DC resistance"
+
+[inductor]
+construction = "ferrite_bead"
+rated_current = "3 A"
+z_vs_frequency = [["1 MHz", "5 Ohm"], ["10 MHz", "40 Ohm"], ["100 MHz", "105 Ohm"], ["300 MHz", "120 Ohm"], ["1 GHz", "80 Ohm"]]
+z_reference_frequency = "100 MHz"
+z_vs_current = [["0 A", "105 Ohm"], ["0.5 A", "40 Ohm"], ["1 A", "15 Ohm"], ["2 A", "6 Ohm"], ["3 A", "4 Ohm"]]
+
+[[features]]
+name = "dcr"
+description = "DC resistance in series"
+default = true
+
+[model]
+kind = "subcircuit"
+internal_nodes = ["n1"]
+
+[[model.elements]]
+name = "L1"
+type = "L"
+nodes = ["p", "n1"]
+params = { l = "{inductance}" }
+
+[[model.elements]]
+name = "Rp"
+type = "R"
+nodes = ["p", "n1"]
+params = { r = "{resistance}" }
+
+[[model.elements]]
+name = "Rdcr"
+type = "R"
+nodes = ["n1", "n"]
+params = { r = "{dcr}" }
+feature = "dcr"
+when_disabled = "short"
+
+[[tests]]
+name = "dc_drop"
+description = "1 A DC through the bead: the inductor shorts Rp, only the 50 mOhm DCR drops 50 mV"
+analysis = "op"
+
+[[tests.stimulus]]
+name = "i1"
+nodes = ["0", "p"]
+source = "current"
+waveform = "dc"
+value = "1 A"
+
+[[tests.stimulus]]
+name = "vn"
+nodes = ["n", "0"]
+source = "voltage"
+waveform = "dc"
+value = 0
+
+[[tests.expect]]
+probe = "V(p)"
+value = "50 mV"
+abs_tol = "1 mV"

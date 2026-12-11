@@ -124,6 +124,9 @@ pub struct SimResult {
     pub backend: String,
     /// Warning text (empty if none).
     pub warning: String,
+    /// Notices of the run, at most one per device (MSpice#109: inductor current above the
+    /// last `l_vs_current` point).
+    pub notices: Vec<String>,
     /// True when [`Settings::operating_point`] found a DC solution.
     pub operating_point: bool,
 }
@@ -219,6 +222,29 @@ pub struct Circuit {
     pub(crate) initial: BTreeMap<usize, f64>,
     pub(crate) instances: Vec<Instance>,
     pub(crate) current_instance: Option<usize>,
+    /// Magnetic couplings of linear inductors (MSpice#109).
+    pub(crate) couplings: Vec<Coupling>,
+}
+
+/// Mutual inductance `m` between the inductors with device indices `l1` and `l2`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Coupling {
+    pub l1: usize,
+    pub l2: usize,
+    pub m: f64,
+}
+
+/// One winding of [`Circuit::coupled_inductors`]: terminals, inductance and current probe.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Winding<'a> {
+    /// Dotted terminal.
+    pub a: &'a str,
+    /// Other terminal.
+    pub b: &'a str,
+    /// Self-inductance in henries.
+    pub henries: f64,
+    /// Non-empty: report the winding current as `I(<probe>)`.
+    pub probe: &'a str,
 }
 
 /// `x` is a finite number above zero (device parameter checks, MSpice#050).
@@ -244,6 +270,7 @@ impl Circuit {
             initial: BTreeMap::new(),
             instances: Vec::new(),
             current_instance: None,
+            couplings: Vec::new(),
         }
     }
 
@@ -310,6 +337,88 @@ impl Circuit {
         d.v = henries;
         d.probe = probe.to_string();
         self.add(d);
+        Ok(())
+    }
+
+    /// Saturating inductor with the incremental inductance `curve` (MSpice#109); a non-empty
+    /// `probe` reports its current as `I(<probe>)`. A current above the last table point uses
+    /// the last inductance and adds one entry to [`SimResult::notices`].
+    ///
+    /// ```
+    /// use mspice_core::magnetics::InductorCurve;
+    /// use mspice_core::sim::circuit::{Circuit, Settings, Waveform};
+    /// // 1 V across 10 uH falling to 5 uH at 2 A: the current rises faster after 1 A.
+    /// let curve = InductorCurve::new("L1", &[(0.0, 10e-6), (1.0, 10e-6), (2.0, 5e-6)]).unwrap();
+    /// let mut c = Circuit::new();
+    /// c.voltage("a", "0", Waveform { low: 1.0, high: 1.0, ..Waveform::default() }, "").unwrap();
+    /// c.saturable_inductor("a", "0", curve, "L1").unwrap();
+    /// let s = Settings { stop: 10e-6, max_step: 10e-9, adaptive: false, ..Settings::default() };
+    /// let r = c.run(&s).unwrap();
+    /// // Flux 1 V * 10 us = 10 uWb is reached at exactly 1 A.
+    /// let i = r.samples.last().unwrap().amps[0];
+    /// assert!((i - 1.0).abs() < 1e-3, "{i}");
+    /// ```
+    ///
+    /// # Errors
+    /// None today; the curve was checked by [`InductorCurve::new`](crate::magnetics::InductorCurve::new).
+    pub fn saturable_inductor(
+        &mut self,
+        a: &str,
+        b: &str,
+        curve: crate::magnetics::InductorCurve,
+        probe: &str,
+    ) -> Result<()> {
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::L, na, nb);
+        d.v = curve.inductance(0.0);
+        d.curve = Some(curve);
+        d.probe = probe.to_string();
+        self.add(d);
+        Ok(())
+    }
+
+    /// Two magnetically coupled linear windings (MSpice#109): `v1 = L1 di1/dt + M di2/dt`,
+    /// `v2 = M di1/dt + L2 di2/dt` with `M = k sqrt(L1 L2)`. Currents flow from `a` to `b`
+    /// of each winding; `a` is the dotted end, so negative `k` is inverse coupling.
+    ///
+    /// ```
+    /// use mspice_core::sim::circuit::{Circuit, Settings, Waveform, Winding};
+    /// // 1 V on winding 1, winding 2 open through 1 MOhm: v2 = k sqrt(L2/L1) * 1 V.
+    /// let mut c = Circuit::new();
+    /// c.voltage("p", "0", Waveform { low: 1.0, high: 1.0, ..Waveform::default() }, "").unwrap();
+    /// let w1 = Winding { a: "p", b: "0", henries: 10e-6, probe: "" };
+    /// let w2 = Winding { a: "s", b: "0", henries: 40e-6, probe: "" };
+    /// c.coupled_inductors(w1, w2, 0.5).unwrap();
+    /// c.resistor("s", "0", 1e6).unwrap();
+    /// let s = Settings { stop: 1e-6, max_step: 1e-8, adaptive: false, ..Settings::default() };
+    /// let r = c.run(&s).unwrap();
+    /// let v2 = r.samples.last().unwrap().volts[2];
+    /// assert!((v2 - 1.0).abs() < 1e-3, "{v2}");
+    /// ```
+    ///
+    /// # Errors
+    /// Non-positive or non-finite inductance; `|k| >= 1`
+    /// (`error E1371: <probe1>: coupling k must satisfy |k| < 1`).
+    pub fn coupled_inductors(&mut self, w1: Winding<'_>, w2: Winding<'_>, k: f64) -> Result<()> {
+        if !(k.abs() < 1.0) {
+            let name = if w1.probe.is_empty() {
+                "coupled"
+            } else {
+                w1.probe
+            };
+            return invalid(format!(
+                "error E1371: {name}: coupling k must satisfy |k| < 1"
+            ));
+        }
+        if !(positive(w1.henries) && positive(w2.henries)) {
+            return invalid("inductor must be positive finite");
+        }
+        let l1 = self.devices.len();
+        self.inductor(w1.a, w1.b, w1.henries, w1.probe)?;
+        let l2 = self.devices.len();
+        self.inductor(w2.a, w2.b, w2.henries, w2.probe)?;
+        let m = k * (w1.henries * w2.henries).sqrt();
+        self.couplings.push(Coupling { l1, l2, m });
         Ok(())
     }
 

@@ -9,6 +9,7 @@ mod bench;
 mod checker;
 mod curves;
 mod features;
+mod inductor;
 mod info;
 mod model;
 mod params;
@@ -19,5 +20,8 @@ mod spec;
 mod state;
 
 pub use checker::check_part_file;
-pub use info::{NamedLoc, ParamInfo, PartInfo, PartRef};
+pub use inductor::{
+    modified_wheeler, CONSTRUCTIONS, GAP_POSITIONS, SPIRAL_SHAPES, STRAY_AXES, WINDING_RETURNS,
+};
+pub use info::{InductorInfo, NamedLoc, ParamInfo, PartInfo, PartRef, SpiralGeometry};
 pub use partset::check_part_set;

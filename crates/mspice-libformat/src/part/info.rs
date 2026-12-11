@@ -70,4 +70,44 @@ pub struct PartInfo {
     pub data_files: Vec<String>,
     /// File text with normalised line endings.
     pub content: String,
+    /// `[inductor]` values (MSpice#109), when the table is present.
+    pub inductor: Option<InductorInfo>,
+}
+
+/// Geometry of a PCB spiral (`construction = "pcb_spiral"`), lengths in metres.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SpiralGeometry {
+    /// `square`, `hexagonal` or `octagonal`.
+    pub shape: String,
+    pub turns: f64,
+    pub inner_diameter: f64,
+    pub outer_diameter: f64,
+    pub trace_width: f64,
+}
+
+/// Values of `[inductor]` (SPEC section 13.4). Tables are `(x, y)` pairs in SI units;
+/// entries with errors are left out.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InductorInfo {
+    pub construction: String,
+    /// Rated current in A.
+    pub rated_current: Option<f64>,
+    /// Incremental inductance (H) over DC current (A), falling.
+    pub l_vs_current: Vec<(f64, f64)>,
+    /// Coupling factor of the two windings (`coupled`), sign by dot convention.
+    pub coupling: Option<f64>,
+    /// Bead impedance magnitude (Ohm) over frequency (Hz) at 0 A.
+    pub z_vs_frequency: Vec<(f64, f64)>,
+    /// Bead impedance (Ohm) over DC current (A) at `z_reference_frequency`.
+    pub z_vs_current: Vec<(f64, f64)>,
+    pub z_reference_frequency: Option<f64>,
+    pub spiral: Option<SpiralGeometry>,
+    /// Distance to a ground plane below the spiral in m (for MSpice#110).
+    pub ground_plane_distance: Option<f64>,
+    /// Stray-field dipole moment per ampere in A*m^2/A = m^2 (for MSpice#110).
+    pub stray_dipole: Option<f64>,
+    pub stray_axis: Option<String>,
+    pub gap_position: Option<String>,
+    pub gap_width_mm: Option<f64>,
+    pub winding_return: Option<String>,
 }

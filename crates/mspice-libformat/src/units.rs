@@ -29,6 +29,7 @@ pub const KNOWN_UNITS: &[&str] = &[
     "rad/s",
     "rpm",
     "kg*m^2",
+    "m^2",
     "V*s/rad",
     "N*m/A",
     "N*m*s/rad",

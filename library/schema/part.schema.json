@@ -13,6 +13,7 @@
     "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameter" } },
     "features": { "type": "array", "items": { "$ref": "#/$defs/feature" } },
     "curves": { "type": "array", "items": { "$ref": "#/$defs/curve" } },
+    "inductor": { "$ref": "#/$defs/inductor" },
     "model": { "$ref": "#/$defs/model" },
     "tests": { "type": "array", "items": { "$ref": "#/$defs/test" } }
   },
@@ -25,7 +26,7 @@
       "enum": ["1", "%", "V", "A", "Ohm", "S", "F", "H", "W", "J", "C", "s", "Hz", "K", "degC", "m", "kg", "N",
                "N*m", "rad", "rad/s", "rpm", "kg*m^2", "V*s/rad", "N*m/A", "N*m*s/rad", "Ohm/m", "A/m", "1/m",
                "V/s", "V/sqrt(Hz)", "A/sqrt(Hz)", "K/W", "J/K", "V/K", "1/K", "1/K^2", "A/V^2", "1/V", "sqrt(V)",
-               "bit/s", "dB"]
+               "bit/s", "dB", "m^2"]
     },
     "value": {
       "description": "Number in the unit of the field, quantity string such as \"4.7 kOhm\", or expression \"{...}\" (SPEC 5.1).",
@@ -138,6 +139,37 @@
         "description": { "type": "string" },
         "default": { "type": "boolean" },
         "requires": { "type": "array", "items": { "$ref": "#/$defs/lower_name" } }
+      }
+    },
+    "xy_pairs": {
+      "type": "array", "minItems": 1,
+      "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/fixed_value" } }
+    },
+    "inductor": {
+      "description": "SPEC 13.4 (MSpice#109). Keys per construction are checked by the validator.",
+      "type": "object",
+      "required": ["construction"],
+      "additionalProperties": false,
+      "properties": {
+        "construction": { "enum": ["drum_unshielded", "drum_shielded", "toroid", "gapped_ferrite", "pot_core",
+                                   "coupled", "thin_film_chip", "multilayer_chip", "ferrite_bead", "pcb_spiral"] },
+        "rated_current": { "$ref": "#/$defs/fixed_value" },
+        "l_vs_current": { "$ref": "#/$defs/xy_pairs" },
+        "coupling": { "type": "number", "exclusiveMinimum": -1, "exclusiveMaximum": 1 },
+        "z_vs_frequency": { "$ref": "#/$defs/xy_pairs" },
+        "z_vs_current": { "$ref": "#/$defs/xy_pairs" },
+        "z_reference_frequency": { "$ref": "#/$defs/fixed_value" },
+        "turns": { "type": "number", "exclusiveMinimum": 0 },
+        "inner_diameter": { "$ref": "#/$defs/fixed_value" },
+        "outer_diameter": { "$ref": "#/$defs/fixed_value" },
+        "trace_width": { "$ref": "#/$defs/fixed_value" },
+        "spiral_shape": { "enum": ["square", "hexagonal", "octagonal"] },
+        "ground_plane_distance": { "$ref": "#/$defs/fixed_value" },
+        "stray_dipole": { "$ref": "#/$defs/fixed_value" },
+        "stray_axis": { "enum": ["x", "y", "z"] },
+        "gap_position": { "enum": ["center_leg", "outer_leg", "none"] },
+        "gap_width_mm": { "type": "number", "minimum": 0 },
+        "winding_return": { "enum": ["top", "outside"] }
       }
     },
     "curve": {

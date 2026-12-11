@@ -9,6 +9,7 @@ pub mod dual;
 pub mod error;
 pub mod ext;
 pub mod firmware;
+pub mod magnetics;
 pub mod sim;
 pub mod version;
 

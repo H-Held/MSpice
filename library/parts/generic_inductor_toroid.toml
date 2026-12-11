@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_inductor_toroid"
+name = "Inductor, toroid"
+version = "0.1.0"
+category = "passive/inductor"
+description = """
+Toroid on a powder core (distributed gap): soft saturation. The core
+keeps the field inside; the winding advancing once around the ring acts as
+one turn of the ring area, which is the stray field left."""
+author = "The MSpice Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+tags = ["passive", "inductor", "toroid"]
+
+[part.source]
+kind = "estimate"
+title = "Generic powder-core toroid; single-turn stray dipole = ring area, estimate"
+notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+
+[[pins]]
+name = "p"
+role = "analog"
+
+[[pins]]
+name = "n"
+role = "analog"
+
+[[parameters]]
+name = "inductance"
+type = "real"
+unit = "H"
+default = "22 uH"
+min = "1 pH"
+tolerance = { relative = 0.2, distribution = "uniform" }
+description = "Inductance at 0 A"
+
+[[parameters]]
+name = "dcr"
+type = "real"
+unit = "Ohm"
+default = "30 mOhm"
+min = "1 uOhm"
+feature = "dcr"
+description = "DC resistance of the winding"
+
+[inductor]
+construction = "toroid"
+rated_current = "3 A"
+l_vs_current = [["0 A", "22 uH"], ["1 A", "21 uH"], ["2 A", "19 uH"], ["3 A", "16.5 uH"], ["4 A", "13 uH"], ["5 A", "10 uH"]]
+stray_dipole = "1e-4 m^2"
+stray_axis = "z"
+gap_position = "none"
+winding_return = "outside"
+
+[[features]]
+name = "dcr"
+description = "Winding resistance in series"
+default = true
+
+[model]
+kind = "subcircuit"
+internal_nodes = ["n1"]
+
+[[model.elements]]
+name = "L1"
+type = "L"
+nodes = ["p", "n1"]
+params = { l = "{inductance}" }
+
+[[model.elements]]
+name = "Rdcr"
+type = "R"
+nodes = ["n1", "n"]
+params = { r = "{dcr}" }
+feature = "dcr"
+when_disabled = "short"
+
+[[tests]]
+name = "rl_step"
+description = "1 V step through 10 Ohm plus 30 mOhm DCR; tau = 22 uH / 10.03 Ohm = 2.193 us"
+analysis = "tran"
+stop = "21.93 us"
+step = "21.93 ns"
+
+[[tests.elements]]
+name = "Rs"
+type = "R"
+nodes = ["vin", "p"]
+params = { r = "10 Ohm" }
+
+[[tests.stimulus]]
+name = "vstep"
+nodes = ["vin", "0"]
+source = "voltage"
+waveform = "pulse"
+v1 = 0
+v2 = "1 V"
+delay = 0
+rise = "2.193 ns"
+fall = "2.193 ns"
+width = "1 s"
+period = "2 s"
+
+[[tests.stimulus]]
+name = "vref"
+nodes = ["n", "0"]
+source = "voltage"
+waveform = "dc"
+value = 0
+
+[[tests.expect]]
+probe = "I(p)"
+at = "2.193 us"
+value = "63.02 mA"
+rel_tol = 0.02
+description = "1 V / 10.03 Ohm * (1 - 1/e)"
+
+[[tests.expect]]
+probe = "I(p)"
+at = "21.93 us"
+value = "99.7 mA"
+rel_tol = 0.01

@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_inductor_pcb_spiral"
+name = "PCB spiral inductor"
+version = "0.1.0"
+category = "passive/inductor"
+description = """
+Square spiral etched on the board: 14 turns, 9.5 mm to 30 mm. Inductance
+from the geometry with the modified Wheeler formula (about 4.69 uH). A
+ground plane below lowers the inductance and the coupling to other loops."""
+author = "The MSpice Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+tags = ["passive", "inductor", "pcb_spiral"]
+
+[part.source]
+kind = "estimate"
+title = "Modified Wheeler formula, Mohan et al., IEEE JSSC 34 (10), 1999, eq. 1"
+notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+
+[[pins]]
+name = "p"
+role = "analog"
+
+[[pins]]
+name = "n"
+role = "analog"
+
+[[parameters]]
+name = "inductance"
+type = "real"
+unit = "H"
+default = "4.69 uH"
+min = "1 pH"
+tolerance = { relative = 0.1, distribution = "uniform" }
+description = "Inductance from the geometry (modified Wheeler)"
+
+[[parameters]]
+name = "dcr"
+type = "real"
+unit = "Ohm"
+default = "0.6 Ohm"
+min = "1 uOhm"
+feature = "dcr"
+description = "DC resistance of the trace (35 um copper, about 0.9 m long)"
+
+[inductor]
+construction = "pcb_spiral"
+turns = 14
+inner_diameter = "9.5 mm"
+outer_diameter = "30 mm"
+trace_width = "0.4 mm"
+spiral_shape = "square"
+ground_plane_distance = "1.5 mm"
+stray_dipole = "3e-3 m^2"
+stray_axis = "z"
+
+[[features]]
+name = "dcr"
+description = "Winding resistance in series"
+default = true
+
+[model]
+kind = "subcircuit"
+internal_nodes = ["n1"]
+
+[[model.elements]]
+name = "L1"
+type = "L"
+nodes = ["p", "n1"]
+params = { l = "{inductance}" }
+
+[[model.elements]]
+name = "Rdcr"
+type = "R"
+nodes = ["n1", "n"]
+params = { r = "{dcr}" }
+feature = "dcr"
+when_disabled = "short"
+
+[[tests]]
+name = "rl_step"
+description = "1 V step through 10 Ohm plus 600 mOhm DCR; tau = 4.69 uH / 10.6 Ohm = 442.5 ns"
+analysis = "tran"
+stop = "4.425 us"
+step = "4.425 ns"
+
+[[tests.elements]]
+name = "Rs"
+type = "R"
+nodes = ["vin", "p"]
+params = { r = "10 Ohm" }
+
+[[tests.stimulus]]
+name = "vstep"
+nodes = ["vin", "0"]
+source = "voltage"
+waveform = "pulse"
+v1 = 0
+v2 = "1 V"
+delay = 0
+rise = "0.4425 ns"
+fall = "0.4425 ns"
+width = "1 s"
+period = "2 s"
+
+[[tests.stimulus]]
+name = "vref"
+nodes = ["n", "0"]
+source = "voltage"
+waveform = "dc"
+value = 0
+
+[[tests.expect]]
+probe = "I(p)"
+at = "442.5 ns"
+value = "59.63 mA"
+rel_tol = 0.02
+description = "1 V / 10.6 Ohm * (1 - 1/e)"
+
+[[tests.expect]]
+probe = "I(p)"
+at = "4.425 us"
+value = "94.34 mA"
+rel_tol = 0.01

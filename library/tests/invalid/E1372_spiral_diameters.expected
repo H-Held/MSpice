@@ -1,0 +1,4 @@
+code: E1372
+message: generic_test_inductor: outer diameter must be larger than inner
+file: tests/invalid/E1372_spiral_diameters.toml
+line: 36

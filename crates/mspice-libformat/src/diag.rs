@@ -325,6 +325,21 @@ pub const CODES: &[CodeInfo] = &[
         severity: E,
         title: "dependency cycle",
     },
+    CodeInfo {
+        code: "E1370",
+        severity: E,
+        title: "inductance rises with current",
+    },
+    CodeInfo {
+        code: "E1371",
+        severity: E,
+        title: "coupling factor out of range",
+    },
+    CodeInfo {
+        code: "E1372",
+        severity: E,
+        title: "spiral outer diameter not above inner",
+    },
 ];
 
 /// Looks up a code, ignoring ASCII case.

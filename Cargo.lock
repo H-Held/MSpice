@@ -52,6 +52,7 @@ dependencies = [
 name = "mspice-core"
 version = "0.1.0"
 dependencies = [
+ "mspice-libformat",
  "mspice-math",
 ]
 

@@ -11,6 +11,7 @@ validator, generic parts, load models and guides.
 | [parts/](parts/) | Generic standard parts (`generic_*`) |
 | [parts/loads/](parts/loads/) | Consumers: addressable LED, 1-Wire sensor, fan, motors, LED strip, template |
 | [parts/noise/](parts/noise/) | Interference sources |
+| [spice/interference.lib](spice/interference.lib) | Mains, odd mains loads, burst, surge, ESD, RF and Wi-Fi coupling as SPICE subcircuits ([docs](../docs/parts/interference.md), MSpice#104) |
 | [../crates/mspice-libcheck/](../crates/mspice-libcheck/) | Validator `mspice-libcheck` (Rust; format and validation in [../crates/mspice-libformat/](../crates/mspice-libformat/)) |
 | [tests/](tests/) | Positive (`valid/`), negative (`invalid/`) and merge tests of the validator |
 | [docs/GUIDE_CREATE_PART.md](docs/GUIDE_CREATE_PART.md) | Writing a part by hand |

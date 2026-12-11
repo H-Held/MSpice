@@ -1,0 +1,587 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! Interference source waveforms (MSpice#104): mains with harmonics and dips, burst (EFT),
+//! the charging step of a surge combination wave generator, ESD contact discharge current,
+//! amplitude-modulated conducted RF and the envelope of a Wi-Fi burst.
+//!
+//! The pulse shapes follow the published parameters of the IEC 61000-4-x basic standards
+//! (rise time, duration, peak values); the formulas and constants below are our own fits to
+//! those parameters, see `docs/parts/interference.md`. Each waveform knows its time-step
+//! needs ([`Interference::step_limit`]) and its edges ([`Interference::next_event`]).
+//!
+//! ```
+//! use mspice_core::sim::circuit::{Interference, Waveform};
+//! let w = Waveform {
+//!     special: Some(Interference::mains(230.0, 50.0)),
+//!     ..Waveform::default()
+//! };
+//! // Peak of a 230 V RMS sine after a quarter period.
+//! assert!((w.at(0.005) - 230.0 * 2f64.sqrt()).abs() < 1e-9);
+//! ```
+
+use std::f64::consts::{SQRT_2, TAU};
+
+use crate::error::{invalid, Result};
+
+/// One harmonic of a mains source.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Harmonic {
+    /// Order (2 = 100 Hz on 50 Hz mains).
+    pub order: f64,
+    /// Amplitude in % of the fundamental.
+    pub percent: f64,
+    /// Phase in degrees.
+    pub phase: f64,
+}
+
+/// Voltage dip or interruption of a mains source.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Dip {
+    /// Start time in s.
+    pub start: f64,
+    /// Duration in s.
+    pub duration: f64,
+    /// Remaining voltage in % of the nominal voltage (0 = interruption).
+    pub residual: f64,
+}
+
+/// EFT pulse: double exponential, rise time constant in s (fit: 10-90 % rise 5 ns).
+pub const EFT_TAU_RISE: f64 = 3.290_973_991e-9;
+/// EFT pulse: decay time constant in s (fit: 50 % width 50 ns).
+pub const EFT_TAU_DECAY: f64 = 55.609_703_42e-9;
+/// EFT burst: pulses per burst (15 ms at 5 kHz, 0.75 ms at 100 kHz).
+pub const EFT_PULSES_PER_BURST: f64 = 75.0;
+/// EFT burst period in s.
+pub const EFT_BURST_PERIOD: f64 = 0.3;
+/// Rise of the surge charging step in s (fast against the 1.2 us front of the generator).
+pub const SURGE_STEP_RISE: f64 = 10e-9;
+/// ESD contact current: Heidler sum, parameters at 4 kV (first term amplitude in A).
+const ESD_I1: f64 = 16.6;
+const ESD_I2: f64 = 9.3;
+const ESD_TAU1: f64 = 1.1e-9;
+const ESD_TAU2: f64 = 2e-9;
+const ESD_TAU3: f64 = 12e-9;
+const ESD_TAU4: f64 = 37e-9;
+const ESD_N: f64 = 1.8;
+const ESD_REF_LEVEL: f64 = 4000.0;
+
+/// Interference waveform kind with its parameters (SI units).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Interference {
+    /// Mains voltage `sqrt(2) * rms * (sin(w t + phase) + sum of harmonics)`, scaled by the
+    /// residual voltage during dips.
+    Mains {
+        /// RMS value of the fundamental in V.
+        rms: f64,
+        /// Frequency in Hz.
+        freq: f64,
+        /// Phase of the fundamental in degrees.
+        phase: f64,
+        /// Harmonics.
+        harmonics: Vec<Harmonic>,
+        /// Dips and interruptions, sorted by start.
+        dips: Vec<Dip>,
+    },
+    /// Burst of fast transients (IEC 61000-4-4 style): 5/50 ns pulses with `rep` Hz inside
+    /// bursts of `burst` s, every `period` s; open-circuit peak `level`.
+    Eft {
+        /// Peak open-circuit voltage in V.
+        level: f64,
+        /// Pulse repetition frequency in Hz.
+        rep: f64,
+        /// Burst length in s.
+        burst: f64,
+        /// Burst period in s.
+        period: f64,
+        /// Start of the first burst in s.
+        delay: f64,
+    },
+    /// Charging step of a surge combination wave generator: `scale * level` after `delay`.
+    Surge {
+        /// Open-circuit peak voltage of the generator in V (the test level).
+        level: f64,
+        /// Step height per volt of level (set by the generator network).
+        scale: f64,
+        /// Time of the surge in s.
+        delay: f64,
+    },
+    /// ESD contact discharge current into a low-ohmic target (IEC 61000-4-2 style), in A.
+    Esd {
+        /// Charging voltage in V (the test level).
+        level: f64,
+        /// Time of the discharge in s.
+        delay: f64,
+    },
+    /// Conducted RF (IEC 61000-4-6 style): carrier `freq` with `depth` sine AM at `fm`.
+    RfAm {
+        /// RMS EMF of the unmodulated carrier in V.
+        level: f64,
+        /// Carrier frequency in Hz.
+        freq: f64,
+        /// Modulation frequency in Hz.
+        fm: f64,
+        /// Modulation depth 0 .. 1.
+        depth: f64,
+        /// Start in s.
+        delay: f64,
+    },
+    /// Envelope of a Wi-Fi burst: trapezoid of height `amp`, `burst` s long, `duty` 0 .. 1.
+    Wifi {
+        /// Envelope amplitude (V or A).
+        amp: f64,
+        /// Burst length in s.
+        burst: f64,
+        /// Duty cycle 0 .. 1 (period = burst / duty).
+        duty: f64,
+        /// Rise and fall time of the envelope in s.
+        rise: f64,
+        /// Start of the first burst in s.
+        delay: f64,
+    },
+}
+
+/// Tolerance for "an edge just reached is not hit again" (as [`super::Waveform::next_event`]).
+fn after(t: f64) -> f64 {
+    t + 1e-13 * 1.0_f64.max(t.abs())
+}
+
+/// Double exponential normalised to a peak of 1.
+fn double_exp(tau: f64, rise: f64, decay: f64) -> f64 {
+    if tau <= 0.0 {
+        return 0.0;
+    }
+    let peak_t = mspice_math::ln(decay / rise) * rise * decay / (decay - rise);
+    let norm = mspice_math::exp(-peak_t / decay) - mspice_math::exp(-peak_t / rise);
+    (mspice_math::exp(-tau / decay) - mspice_math::exp(-tau / rise)) / norm
+}
+
+/// One Heidler term `(x^n / (1 + x^n)) * exp(-t / tau_d) / k`, `x = t / tau_r`.
+fn heidler(t: f64, tau_r: f64, tau_d: f64, n: f64) -> f64 {
+    let k = mspice_math::exp(-(tau_r / tau_d) * mspice_math::powf(n * tau_d / tau_r, 1.0 / n));
+    let xn = mspice_math::powf(t / tau_r, n);
+    xn / (1.0 + xn) * mspice_math::exp(-t / tau_d) / k
+}
+
+/// ESD contact current in A at time `tau` after the discharge, for 4 kV.
+fn esd_current_4kv(tau: f64) -> f64 {
+    if tau <= 0.0 {
+        return 0.0;
+    }
+    ESD_I1 * heidler(tau, ESD_TAU1, ESD_TAU2, ESD_N)
+        + ESD_I2 * heidler(tau, ESD_TAU3, ESD_TAU4, ESD_N)
+}
+
+impl Interference {
+    /// Mains source with `rms` volts at `freq` hertz, no harmonics, no dips.
+    #[must_use]
+    pub fn mains(rms: f64, freq: f64) -> Self {
+        Self::Mains {
+            rms,
+            freq,
+            phase: 0.0,
+            harmonics: Vec::new(),
+            dips: Vec::new(),
+        }
+    }
+
+    /// Name of the source function (`mains`, `eft`, `surge`, `esd`, `rfam`, `wifi`).
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Mains { .. } => "mains",
+            Self::Eft { .. } => "eft",
+            Self::Surge { .. } => "surge",
+            Self::Esd { .. } => "esd",
+            Self::RfAm { .. } => "rfam",
+            Self::Wifi { .. } => "wifi",
+        }
+    }
+
+    /// Start of the EFT pulse that is active at `t` (the last one at or before `t`).
+    fn eft_pulse_start(rep: f64, burst: f64, period: f64, delay: f64, t: f64) -> Option<f64> {
+        if t < delay {
+            return None;
+        }
+        let b = ((t - delay) / period).floor();
+        let burst_start = delay + b * period;
+        let pulses = (burst * rep).round().max(1.0);
+        let j = ((t - burst_start) * rep).floor().min(pulses - 1.0);
+        Some(burst_start + j / rep)
+    }
+
+    /// Value at time `t`.
+    #[must_use]
+    pub fn at(&self, t: f64) -> f64 {
+        match self {
+            Self::Mains {
+                rms,
+                freq,
+                phase,
+                harmonics,
+                dips,
+            } => {
+                let w = TAU * freq * t;
+                let mut v = mspice_math::sin(w + phase.to_radians());
+                for h in harmonics {
+                    v += h.percent / 100.0 * mspice_math::sin(h.order * w + h.phase.to_radians());
+                }
+                let mut factor = 1.0;
+                for d in dips {
+                    if t >= d.start && t < d.start + d.duration {
+                        factor = d.residual / 100.0;
+                    }
+                }
+                SQRT_2 * rms * v * factor
+            }
+            Self::Eft {
+                level,
+                rep,
+                burst,
+                period,
+                delay,
+            } => match Self::eft_pulse_start(*rep, *burst, *period, *delay, t) {
+                Some(start) => level * double_exp(t - start, EFT_TAU_RISE, EFT_TAU_DECAY),
+                None => 0.0,
+            },
+            Self::Surge {
+                level,
+                scale,
+                delay,
+            } => {
+                let tau = t - delay;
+                if tau <= 0.0 {
+                    0.0
+                } else if tau < SURGE_STEP_RISE {
+                    level * scale * tau / SURGE_STEP_RISE
+                } else {
+                    level * scale
+                }
+            }
+            Self::Esd { level, delay } => level / ESD_REF_LEVEL * esd_current_4kv(t - delay),
+            Self::RfAm {
+                level,
+                freq,
+                fm,
+                depth,
+                delay,
+            } => {
+                let tau = t - delay;
+                if tau < 0.0 {
+                    return 0.0;
+                }
+                SQRT_2
+                    * level
+                    * (1.0 + depth * mspice_math::sin(TAU * fm * tau))
+                    * mspice_math::sin(TAU * freq * tau)
+            }
+            Self::Wifi {
+                amp,
+                burst,
+                duty,
+                rise,
+                delay,
+            } => {
+                if *duty <= 0.0 || t < *delay {
+                    return 0.0;
+                }
+                if *duty >= 1.0 {
+                    let tau = t - delay;
+                    return if tau < *rise { amp * tau / rise } else { *amp };
+                }
+                let period = burst / duty;
+                let tau = (t - delay) % period;
+                if tau < *rise {
+                    amp * tau / rise
+                } else if tau < *burst {
+                    *amp
+                } else if tau < burst + rise {
+                    amp * (1.0 - (tau - burst) / rise)
+                } else {
+                    0.0
+                }
+            }
+        }
+    }
+
+    /// Next edge after `t` that the solver must hit (infinity if none).
+    #[must_use]
+    pub fn next_event(&self, t: f64) -> f64 {
+        let a = after(t);
+        match self {
+            Self::Mains { dips, .. } => {
+                let mut next = f64::INFINITY;
+                for d in dips {
+                    for edge in [d.start, d.start + d.duration] {
+                        if edge > a && edge < next {
+                            next = edge;
+                        }
+                    }
+                }
+                next
+            }
+            Self::Eft {
+                rep,
+                burst,
+                period,
+                delay,
+                ..
+            } => {
+                if a < *delay {
+                    return *delay;
+                }
+                let b = ((a - delay) / period).floor();
+                let burst_start = delay + b * period;
+                let pulses = (burst * rep).round().max(1.0);
+                let j = ((a - burst_start) * rep).floor() + 1.0;
+                if j < pulses {
+                    burst_start + j / rep
+                } else {
+                    burst_start + period
+                }
+            }
+            Self::Surge { delay, .. } => [*delay, delay + SURGE_STEP_RISE]
+                .into_iter()
+                .find(|&e| e > a)
+                .unwrap_or(f64::INFINITY),
+            Self::Esd { delay, .. } | Self::RfAm { delay, .. } => {
+                if a < *delay {
+                    *delay
+                } else {
+                    f64::INFINITY
+                }
+            }
+            Self::Wifi {
+                burst,
+                duty,
+                rise,
+                delay,
+                ..
+            } => {
+                if *duty <= 0.0 {
+                    return f64::INFINITY;
+                }
+                if a < *delay {
+                    return *delay;
+                }
+                if *duty >= 1.0 {
+                    let e = delay + rise;
+                    return if e > a { e } else { f64::INFINITY };
+                }
+                let period = burst / duty;
+                let start = delay + ((a - delay) / period).floor() * period;
+                for edge in [
+                    start + rise,
+                    start + burst,
+                    start + burst + rise,
+                    start + period,
+                ] {
+                    if edge > a {
+                        return edge;
+                    }
+                }
+                start + period
+            }
+        }
+    }
+
+    /// Characteristic rise time in s: the time-step limit is a fraction of it.
+    #[must_use]
+    pub fn rise_time(&self) -> f64 {
+        match self {
+            Self::Eft { .. } => 5e-9,
+            Self::Surge { .. } => 1.2e-6,
+            Self::Esd { .. } => 0.8e-9,
+            Self::RfAm { freq, .. } => 0.25 / freq,
+            Self::Mains { .. } | Self::Wifi { .. } => f64::INFINITY,
+        }
+    }
+
+    /// Largest step needed while a pulse is active: `rise_time / 5`.
+    #[must_use]
+    pub fn fine_step(&self) -> f64 {
+        self.rise_time() / 5.0
+    }
+
+    /// Largest time step the solver may take at time `t` (infinity: no limit). Fine steps
+    /// cover the pulse front, coarser steps the tail; between pulses there is no limit.
+    #[must_use]
+    pub fn step_limit(&self, t: f64) -> f64 {
+        let fine = self.fine_step();
+        match self {
+            Self::Mains { .. } | Self::Wifi { .. } => f64::INFINITY,
+            Self::RfAm { delay, .. } => {
+                if t + fine >= *delay {
+                    fine
+                } else {
+                    f64::INFINITY
+                }
+            }
+            Self::Eft {
+                rep,
+                burst,
+                period,
+                delay,
+                ..
+            } => match Self::eft_pulse_start(*rep, *burst, *period, *delay, t) {
+                Some(start) => pulse_window(t - start, fine, 20e-9, 600e-9, 10e-9),
+                None => f64::INFINITY,
+            },
+            Self::Surge { delay, .. } => pulse_window(t - delay, fine, 5e-6, 200e-6, 2e-6),
+            Self::Esd { delay, .. } => pulse_window(t - delay, fine, 5e-9, 300e-9, 2e-9),
+        }
+    }
+
+    /// Check the parameters.
+    ///
+    /// # Errors
+    /// [`crate::Error::InvalidArgument`] for non-finite or out-of-range values.
+    pub fn validate(&self) -> Result<()> {
+        let ok = match self {
+            Self::Mains {
+                rms,
+                freq,
+                phase,
+                harmonics,
+                dips,
+            } => {
+                rms.is_finite()
+                    && freq.is_finite()
+                    && *freq > 0.0
+                    && phase.is_finite()
+                    && harmonics.iter().all(|h| {
+                        h.order.is_finite()
+                            && h.order >= 1.0
+                            && h.percent.is_finite()
+                            && h.percent >= 0.0
+                            && h.phase.is_finite()
+                    })
+                    && dips.iter().all(|d| {
+                        d.start.is_finite()
+                            && d.start >= 0.0
+                            && d.duration.is_finite()
+                            && d.duration > 0.0
+                            && (0.0..=100.0).contains(&d.residual)
+                    })
+            }
+            Self::Eft {
+                level,
+                rep,
+                burst,
+                period,
+                delay,
+            } => {
+                level.is_finite()
+                    && rep.is_finite()
+                    && *rep > 0.0
+                    && burst.is_finite()
+                    && *burst > 0.0
+                    && period.is_finite()
+                    && *period >= *burst
+                    && delay.is_finite()
+                    && *delay >= 0.0
+            }
+            Self::Surge {
+                level,
+                scale,
+                delay,
+            } => level.is_finite() && scale.is_finite() && delay.is_finite() && *delay >= 0.0,
+            Self::Esd { level, delay } => level.is_finite() && delay.is_finite() && *delay >= 0.0,
+            Self::RfAm {
+                level,
+                freq,
+                fm,
+                depth,
+                delay,
+            } => {
+                level.is_finite()
+                    && freq.is_finite()
+                    && *freq > 0.0
+                    && fm.is_finite()
+                    && *fm >= 0.0
+                    && (0.0..=1.0).contains(depth)
+                    && delay.is_finite()
+                    && *delay >= 0.0
+            }
+            Self::Wifi {
+                amp,
+                burst,
+                duty,
+                rise,
+                delay,
+            } => {
+                amp.is_finite()
+                    && burst.is_finite()
+                    && *burst > 0.0
+                    && (0.0..=1.0).contains(duty)
+                    && rise.is_finite()
+                    && *rise >= 0.0
+                    && (*duty >= 1.0 || *duty <= 0.0 || burst + rise <= burst / duty)
+                    && delay.is_finite()
+                    && *delay >= 0.0
+            }
+        };
+        if ok {
+            Ok(())
+        } else {
+            invalid(format!("invalid {} parameters", self.name()))
+        }
+    }
+}
+
+/// Step limit `tau` after a pulse start: `fine` up to `fine_len`, `coarse` up to `len`,
+/// none afterwards (and none before the pulse).
+fn pulse_window(tau: f64, fine: f64, fine_len: f64, len: f64, coarse: f64) -> f64 {
+    if tau < -fine {
+        f64::INFINITY
+    } else if tau < fine_len {
+        fine
+    } else if tau < len {
+        coarse
+    } else {
+        f64::INFINITY
+    }
+}
+
+/// C `printf("%.6g", v)`, for messages about interference sources.
+#[must_use]
+pub fn format_g6(v: f64) -> String {
+    super::describe::format_g(v, 6)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn eft_shape_has_5_ns_rise_and_50_ns_width() {
+        let n = 20_000;
+        let ys: Vec<f64> = (0..n)
+            .map(|k| double_exp(k as f64 * 0.02e-9, EFT_TAU_RISE, EFT_TAU_DECAY))
+            .collect();
+        let first =
+            |lvl: f64| ys.iter().position(|&y| y >= lvl).expect("crossing") as f64 * 0.02e-9;
+        let peak = ys.iter().cloned().fold(0.0, f64::max);
+        assert!((peak - 1.0).abs() < 1e-6);
+        let rise = first(0.9) - first(0.1);
+        assert!((rise - 5e-9).abs() < 0.1e-9, "{rise}");
+        let ip = ys.iter().position(|&y| y >= peak - 1e-12).expect("peak");
+        let fall = ys[ip..].iter().position(|&y| y < 0.5).expect("tail") + ip;
+        let width = fall as f64 * 0.02e-9 - first(0.5);
+        assert!((width - 50e-9).abs() < 0.2e-9, "{width}");
+    }
+
+    #[test]
+    fn invalid_wifi_duty_is_rejected() {
+        let w = Interference::Wifi {
+            amp: 1.0,
+            burst: 1e-3,
+            duty: 1.5,
+            rise: 0.0,
+            delay: 0.0,
+        };
+        assert_eq!(
+            w.validate().expect_err("invalid").to_string(),
+            "invalid wifi parameters"
+        );
+    }
+}

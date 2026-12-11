@@ -25,6 +25,7 @@
 
 pub mod describe;
 pub mod device;
+pub mod interference;
 pub mod settings;
 pub mod transient;
 pub mod waveform;
@@ -37,6 +38,7 @@ use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 
 pub use device::{Behaviour, BehaviourGrad};
+pub use interference::{Dip, Harmonic, Interference};
 pub use settings::{BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings};
 pub use waveform::{WavePoint, Waveform};
 

@@ -1,0 +1,151 @@
+* SPDX-License-Identifier: CC-BY-4.0
+* MSpice interference library (MSpice#104): mains, odd mains loads, burst (EFT),
+* surge, ESD, conducted RF and Wi-Fi near-field coupling, as SPICE subcircuits.
+* Use: .include <path>/library/spice/interference.lib
+* Parameters, standards and model limits: docs/parts/interference.md.
+* Pulse shapes follow the published parameters of IEC 61000-4-2, -4-4, -4-5
+* and -4-6 (rise time, duration, peak, impedance); the networks and constants
+* are our own fits to these parameters, not copies of the standards.
+
+* ---------------------------------------------------------------------------
+* Mains source: rms V at f Hz behind rs + ls (assumed reference impedance
+* 0.4 Ohm + 0.8 mH). Harmonics h3, h5, h7 in % of the fundamental (phase 0).
+* One dip: dip_start (s), dip_dur (s), dip_res (% remaining; 0 = interruption;
+* the default 100 % means no dip). More harmonics or dips: use the mains()
+* source function directly (docs/parts/interference.md).
+* ---------------------------------------------------------------------------
+.subckt generic_mains_source l n params: rms=230 f=50 rs=0.4 ls=0.8m h3=0 h5=0 h7=0
++ dip_start=0 dip_dur=1m dip_res=100
+V1 src n mains(rms={rms} f={f} harm=(3 {h3} 0 5 {h5} 0 7 {h7} 0) dips=({dip_start} {dip_dur} {dip_res}))
+R1 src x {rs}
+L1 x l {ls}
+.ends generic_mains_source
+
+* ---------------------------------------------------------------------------
+* Odd mains loads. v and f: rated mains voltage and frequency, p: rated power.
+* All loads assume a mains voltage that starts at phase 0 at t = 0.
+* ---------------------------------------------------------------------------
+
+* Phase-angle (leading-edge) dimmer with a lamp: the triac fires alpha degrees
+* after each zero crossing and stops at the next one. alpha = 0: full lamp.
+.subckt generic_dimmer_lamp l n params: p=60 v=230 f=50 alpha=90
+Vfire fire 0 pulse(0 1 {alpha/(360*f)} 1n 1n {max(1/(2*f)-alpha/(360*f)-2n, 1n)} {1/(2*f)})
+Rfire fire 0 1meg
+B1 l n i={v(fire)*v(l,n)*p/(v*v)}
+.ends generic_dimmer_lamp
+
+* Switch-mode supply: input snubber (cx with rx), bridge rectifier, bulk
+* capacitor c, constant power p behind it (resistive below vmin, so that
+* start-up converges).
+.subckt generic_smps_load l n params: p=50 c=100u vmin=50 rdiode=0.05 cx=100n rx=47
+Cx l xs {cx}
+Rx xs n {rx}
+D1 l1 pos dbridge
+D2 n1 pos dbridge
+D3 neg l1 dbridge
+D4 neg n1 dbridge
+Rl l l1 {rdiode}
+Rn n n1 {rdiode}
+Cb pos neg {c}
+Rbleed pos neg 470k
+B1 pos neg i={v(pos,neg) > vmin ? p/v(pos,neg) : v(pos,neg)*p/(vmin*vmin)}
+.model dbridge d(is=1e-9 n=1.5 cjo=50p)
+.ends generic_smps_load
+
+* Motor start: switched on at ton, inrush k times the rated current decaying
+* with time constant tau (resistive equivalent; no power factor).
+.subckt generic_motor_inrush l n params: p=1k v=230 k=6 tau=0.1 ton=0
+Von on 0 pulse(0 1 {ton} 1u 1u 1e6 2e6)
+Ron on 0 1meg
+B1 l n i={v(on)*v(l,n)*p/(v*v)*(1+(k-1)*exp(-max(time-ton,0)/tau))}
+.ends generic_motor_inrush
+
+* Compressor (fridge, heat pump): on for ton, off for toff, starting at delay;
+* every start draws k times the rated current, decaying with tau.
+.subckt generic_compressor l n params: p=150 v=230 k=5 tau=0.15 ton=10 toff=20 delay=0
+Von on 0 pulse(0 1 {delay} 1u 1u {ton} {ton+toff})
+Ron on 0 1meg
+B1 l n i={v(on)*v(l,n)*p/(v*v)*(1+(k-1)*exp(-(time-delay-(ton+toff)*floor((time-delay)/(ton+toff)))/tau))}
+.ends generic_compressor
+
+* Randomly switching load: resistive load of rated power p that switches on and
+* off at random, mean on time ton and off time toff (exponential), seeded.
+.subckt generic_random_load l n params: p=500 v=230 ton=1 toff=2 seed=1
+Von on 0 telegraph(seed={seed} ton={ton} toff={toff})
+Ron on 0 1meg
+B1 l n i={v(on)*v(l,n)*p/(v*v)}
+.ends generic_random_load
+
+* ---------------------------------------------------------------------------
+* Burst (EFT, IEC 61000-4-4 style): 5/50 ns pulses, open-circuit peak level,
+* 50 Ohm source impedance; rep = 5 kHz or 100 kHz, 75 pulses per burst,
+* burst period 300 ms. Coupling network for power ports: 33 nF.
+* ---------------------------------------------------------------------------
+.subckt generic_eft_generator out ret params: level=1k rep=5k delay=0
+V1 int ret eft(level={level} rep={rep} delay={delay})
+R1 int out 50
+.ends generic_eft_generator
+
+.subckt generic_eft_cdn out ret params: level=1k rep=5k delay=0
+X1 int ret generic_eft_generator level={level} rep={rep} delay={delay}
+Cc int out 33n
+.ends generic_eft_cdn
+
+* ---------------------------------------------------------------------------
+* Surge (IEC 61000-4-5 style) combination wave generator: 1.2/50 us
+* open-circuit voltage with peak level, 8/20 us short-circuit current with peak
+* level / 2 Ohm. Network fitted to the front and duration times (MSpice#104):
+* energy capacitor cc (charged by the surge() step), rs1, lr, rm, rs2.
+* Coupling: line-line 18 uF (2 Ohm total), line-earth 10 Ohm + 9 uF (12 Ohm).
+* ---------------------------------------------------------------------------
+.subckt generic_surge_generator out ret params: level=1k delay=0
+V1 chg ret surge(level={level} scale=1.0604 delay={delay})
+Cc chg b 5.930u
+Rs1 b ret 20.15
+Lr b c 10.87u
+Rm c out 0.8141
+Rs2 out ret 26.15
+.ends generic_surge_generator
+
+.subckt generic_surge_cdn_ll out ret params: level=1k delay=0
+X1 int ret generic_surge_generator level={level} delay={delay}
+Cc int out 18u
+.ends generic_surge_cdn_ll
+
+.subckt generic_surge_cdn_le out ret params: level=1k delay=0
+X1 int ret generic_surge_generator level={level} delay={delay}
+Rc int x 10
+Cc x out 9u
+.ends generic_surge_cdn_le
+
+* ---------------------------------------------------------------------------
+* ESD contact discharge (IEC 61000-4-2 style): current into a 2 Ohm target
+* with first peak 3.75 A/kV, rise 0.8 ns, 2 A/kV at 30 ns and 1 A/kV at 60 ns.
+* Norton source with 330 Ohm (discharge resistor); into 2 Ohm 0.6 % less.
+* ---------------------------------------------------------------------------
+.subckt generic_esd_generator out ret params: level=4k delay=0
+I1 ret out esd(level={level} delay={delay})
+R1 out ret 330
+.ends generic_esd_generator
+
+* ---------------------------------------------------------------------------
+* Conducted RF (IEC 61000-4-6 style): carrier f (150 kHz to 80 MHz), level =
+* RMS EMF of the unmodulated carrier, depth AM at fm, behind 150 Ohm.
+* ---------------------------------------------------------------------------
+.subckt generic_rf_cdn out ret params: level=3 f=10meg fm=1k depth=0.8
+V1 int ret rfam(level={level} f={f} fm={fm} depth={depth})
+R1 int out 150
+.ends generic_rf_cdn
+
+* ---------------------------------------------------------------------------
+* Wi-Fi router near a trace: envelope model of the 2.4 GHz carrier (amplitude,
+* not the instantaneous carrier). The trace runs from tin to tout; ref is the
+* reference (ground) of the trace. Inductive coupling: series EMF with
+* amplitude 2 pi f m i_ant; capacitive coupling: injected current with
+* amplitude 2 pi f cm v_ant into tout. Bursts of length burst, duty in %.
+* ---------------------------------------------------------------------------
+.subckt generic_wifi_coupling tin tout ref params: v_ant=10 i_ant=50m cm=0.1p m=1n f=2.4g
++ burst=1m duty=30 rise=1u delay=0
+Vm tin tout wifi(amp={2*pi*f*m*i_ant} burst={burst} duty={duty} rise={rise} delay={delay})
+Ic ref tout wifi(amp={2*pi*f*cm*v_ant} burst={burst} duty={duty} rise={rise} delay={delay})
+.ends generic_wifi_coupling

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 The MSpice Authors
-//! Source waveforms: DC, PULSE (with optional count), SIN and piecewise-linear traces.
+//! Source waveforms: DC, PULSE (with optional count), SIN, piecewise-linear traces and the
+//! interference sources of [`super::interference`].
 
+use super::interference::Interference;
 use crate::error::{invalid, Result};
 
 /// Timestamped trace vertex; duplicate timestamps encode instantaneous jumps.
@@ -55,6 +57,8 @@ pub struct Waveform {
     pub damping: f64,
     /// Phase in degrees.
     pub phase: f64,
+    /// Interference waveform (MSpice#104); when set, it alone gives the value.
+    pub special: Option<Interference>,
 }
 
 /// `2 * pi` as in the C++ source.
@@ -64,6 +68,9 @@ impl Waveform {
     /// Value at physical time `t` in seconds.
     #[must_use]
     pub fn at(&self, t: f64) -> f64 {
+        if let Some(s) = &self.special {
+            return s.at(t);
+        }
         if !self.trace.is_empty() {
             // First vertex strictly after t (std::upper_bound).
             let idx = self.trace.partition_point(|p| p.time <= t);
@@ -116,6 +123,9 @@ impl Waveform {
     /// Next waveform vertex or edge after `t` for breakpoint placement (infinity if none).
     #[must_use]
     pub fn next_event(&self, t: f64) -> f64 {
+        if let Some(s) = &self.special {
+            return s.next_event(t);
+        }
         if !self.trace.is_empty() {
             let after = t + 1e-15_f64.max(t.abs() * 1e-12);
             let idx = self.trace.partition_point(|p| p.time <= after);
@@ -159,12 +169,27 @@ impl Waveform {
         }
     }
 
+    /// Largest time step the solver may take at `t` (infinity: no limit). Only interference
+    /// sources limit the step (fast pulse fronts, RF carriers).
+    #[must_use]
+    pub fn step_limit(&self, t: f64) -> f64 {
+        self.special
+            .as_ref()
+            .map_or(f64::INFINITY, |s| s.step_limit(t))
+    }
+
     /// Validate the parameters (shared by voltage and current sources).
     ///
     /// # Errors
     /// [`crate::Error::InvalidArgument`] with the C++ message for invalid traces, pulse timing,
     /// pulse counts and sine parameters.
     pub fn validate(&self) -> Result<()> {
+        if let Some(s) = &self.special {
+            if self.pulse || self.sine || !self.trace.is_empty() {
+                return invalid("interference source excludes pulse, sine and trace");
+            }
+            return s.validate();
+        }
         if !self.trace.is_empty() {
             let mut last = -1.0_f64;
             for point in &self.trace {

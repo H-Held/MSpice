@@ -3,7 +3,8 @@
 //! Map a flattened SPICE netlist onto a [`Circuit`] and transient [`Settings`] (port of
 //! `engine/src/io/spice_import.cpp`).
 //!
-//! Supported elements: R, C, L, V, I (DC, PULSE, SIN, PWL), D, Q (NPN/PNP), M (level-1
+//! Supported elements: R, C, L, V, I (DC, PULSE, SIN, PWL; interference functions `mains`,
+//! `eft`, `surge`, `esd`, `rfam`, `wifi`, `telegraph`), D, Q (NPN/PNP), M (level-1
 //! NMOS/PMOS), S (voltage-controlled switch), B (V= or I= expression), E and G (linear gain
 //! or value expression). Supported directives: `.tran`, `.op`, `.options` (reltol, abstol,
 //! method), `.ic`, `.meas tran` and `.check` (see [`crate::measure`]). Everything else is rejected with an [`ImportError`] that names file, line and
@@ -30,6 +31,7 @@ mod behaviour;
 mod diagnostic;
 mod directives;
 mod elements;
+mod interference;
 mod measure;
 mod nets;
 mod sources;
@@ -67,6 +69,9 @@ pub struct Simulation {
     pub start: f64,
     /// Non-fatal notes (e.g. an ignored AC specification).
     pub warnings: Vec<Diagnostic>,
+    /// Informational notices (MSpice#104): e.g. a test level outside the standard's levels,
+    /// or a maximum step the solver reduces near fast pulses.
+    pub notices: Vec<Diagnostic>,
     /// `.meas tran` lines with their `.check` limits, in netlist order (MSpice#054); see
     /// [`crate::measure::evaluate`].
     pub measures: Vec<crate::measure::Measure>,
@@ -104,6 +109,7 @@ pub fn build_simulation(netlist: &FlatNetlist, opt: &ImportOptions) -> Result<Si
             settings: Settings::default(),
             start: 0.0,
             warnings: Vec::new(),
+            notices: Vec::new(),
             measures: Vec::new(),
             op: false,
             transient: false,

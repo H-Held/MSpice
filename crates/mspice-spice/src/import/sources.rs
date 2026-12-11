@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 The MSpice Authors
-//! Source waveforms of V and I elements: DC, AC (ignored), PULSE, SIN and PWL.
+//! Source waveforms of V and I elements: DC, AC (ignored), PULSE, SIN, PWL and the interference
+//! functions of [`super::interference`].
 
 use mspice_core::sim::circuit::{WavePoint, Waveform};
 
@@ -77,6 +78,13 @@ impl Importer<'_> {
                     "sin" => self.sine(e, &args, &mut w)?,
                     _ => self.pwl(e, &args, &mut w)?,
                 }
+            } else if super::interference::FUNCTIONS.contains(&tok) {
+                if shaped {
+                    return fail(&e.loc, format!("{}: more than one source function", e.name));
+                }
+                shaped = true;
+                i += 1;
+                self.interference(e, tok, &mut i, &mut w)?;
             } else if matches!(tok, "exp" | "sffm" | "am" | "trnoise" | "trrandom") {
                 return fail(
                     &e.loc,

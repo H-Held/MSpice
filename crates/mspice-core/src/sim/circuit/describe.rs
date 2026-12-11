@@ -121,7 +121,9 @@ pub(crate) fn describe_json(c: &Circuit) -> String {
                 } else {
                     let w = &p.wave;
                     value = w.at(0.0);
-                    wave = if !w.trace.is_empty() {
+                    wave = if let Some(s) = &w.special {
+                        s.name()
+                    } else if !w.trace.is_empty() {
                         "pwl"
                     } else if w.sine {
                         "sin"

@@ -1149,6 +1149,12 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
             }
         }
         let mut dt = smin(h, limit);
+        // Interference sources (MSpice#104) need fine steps on their pulse fronts.
+        for d in &c.devices {
+            if d.kind() == Kind::V || (d.kind() == Kind::I && d.shaped) {
+                dt = smin(dt, d.wave.step_limit(state.t));
+            }
+        }
         // As ngspice after a breakpoint: the first-order restart step is kept short.
         if state.restart && state.steps > 0 {
             dt = smin(dt, smax(0.1 * h, cfg.max_step * 1e-6));

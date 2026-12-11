@@ -7,6 +7,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- E1040 says `largest update <r>` instead of `last residual <r>`: the number
+  is the largest scaled Newton update, not the KCL residual (MSpice#095). (Z)
+- Website licence page: mspice-eda `GPL-3.0-or-later`; full Commons Clause
+  sentence; "not for resale" only for simulator and Studio (MSpice#095). (Z)
 - Engine, SPICE import, CLI and library validator rewritten in Rust. The C++
   engine and validator are removed. (X)
 - Engine: no `n x n` matrix copies and no allocations per time step in the

@@ -71,7 +71,6 @@ counts.
 | 090 | [Layout `dc`: via inside a pad joins the layers](090-dc-via-in-pad/rd.md) | ready | medium | - | dev | none |
 | 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | draft | easy | - | dev | Henry: decision R2 |
 | 093 | [Action: report name of a netlist without extension in a dotted directory](093-action-report-name/rd.md) | ready | easy | - | dev | none |
-| 095 | [Review of 061 and 073: E1040 text, licence page](095-review-061-073/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 
 ## Releases
 
@@ -170,3 +169,4 @@ Entries stay after archiving.
 - 044: TC-044-1, Linux list in the golden test (archived; removed by 009 R10, done)
 - 009: TC-009-1 (`formula_ma` and `Scalar` test use `mspice_math`), TC-009-2 (new golden data, Linux list removed) (archived)
 - 061: TC-061-1, slow netlist of the 059 example check C7 (archived)
+- 095: TC-095-1 E1040 text `largest update`; TC-095-2 stricter licence page check

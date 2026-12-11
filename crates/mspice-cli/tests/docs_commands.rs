@@ -17,7 +17,6 @@ mod support;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use support::ROOT;
 
@@ -25,7 +24,7 @@ use support::ROOT;
 const PLACEHOLDERS: [&str; 3] = ["coming soon", "TODO", "TBD"];
 
 fn guide() -> String {
-    fs::read_to_string(Path::new(ROOT).join("docs/GETTING_STARTED.md")).expect("guide")
+    support::repo_doc("docs/GETTING_STARTED.md").0
 }
 
 /// One fenced code block.
@@ -93,10 +92,7 @@ fn shell_lang() -> &'static str {
 
 /// New empty temp folder with a copy of `examples/`.
 fn work_dir() -> PathBuf {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let k = NEXT.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("mspice-docs-{}-{k}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    let dir = support::unique_temp_dir("mspice-docs");
     copy_dir(&Path::new(ROOT).join("examples"), &dir.join("examples"));
     dir
 }
@@ -318,19 +314,6 @@ fn c6_c7_readme_links_the_guide_at_the_top() {
 
 #[test]
 fn guide_links_resolve() {
-    let g = guide();
-    let docs = Path::new(ROOT).join("docs");
-    let mut missing = Vec::new();
-    for part in g.split("](").skip(1) {
-        let Some(end) = part.find(')') else { continue };
-        let target = &part[..end];
-        if target.starts_with("http") {
-            continue;
-        }
-        let path = target.split('#').next().unwrap_or("");
-        if !docs.join(path).exists() {
-            missing.push(target.to_owned());
-        }
-    }
-    assert_eq!(missing, Vec::<String>::new());
+    let (g, base) = support::repo_doc("docs/GETTING_STARTED.md");
+    assert_eq!(support::broken_links(&g, &base), Vec::<String>::new());
 }

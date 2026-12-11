@@ -160,12 +160,14 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
 /// `mspice --version --json` (MSpice#020): one JSON line with the version numbers.
 /// Any other argument after `--version` is a usage error.
 fn version_json(rest: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    if let Some(bad) = rest
-        .iter()
-        .enumerate()
-        .find(|(k, a)| *k > 0 || a.as_str() != "--json")
-        .map(|(_, a)| a)
-    {
+    // Only `--json` may follow; else the first argument that is not it.
+    let bad = match rest {
+        [json] if json == "--json" => None,
+        [json, extra, ..] if json == "--json" => Some(extra),
+        [other, ..] => Some(other),
+        [] => None,
+    };
+    if let Some(bad) = bad {
         return if bad.starts_with('-') {
             usage_error(err, &format!("unknown option '{bad}'"))
         } else {
@@ -285,6 +287,12 @@ impl RunOutcome {
     }
 }
 
+/// Error of a CSV file (`-o`, `--op-out`) that cannot be written.
+fn cannot_write(err: &mut dyn Write, path: &str) -> RunOutcome {
+    let _ = writeln!(err, "mspice: error: cannot write '{path}'");
+    RunOutcome::error(report::RUN, format!("cannot write '{path}'"))
+}
+
 /// Read, import and simulate `netlist`; CSV to `out` or `output`, table to `err`.
 fn simulate(
     netlist: &str,
@@ -323,12 +331,10 @@ fn simulate(
         if output.is_empty() {
             let _ = out.write_all(text.as_bytes());
         } else if op_cmd::write_file(output, &text).is_err() {
-            let _ = writeln!(err, "mspice: error: cannot write '{output}'");
-            return RunOutcome::error(report::RUN, format!("cannot write '{output}'"));
+            return cannot_write(err, output);
         }
         if !op_out.is_empty() && op_cmd::write_file(op_out, &text).is_err() {
-            let _ = writeln!(err, "mspice: error: cannot write '{op_out}'");
-            return RunOutcome::error(report::RUN, format!("cannot write '{op_out}'"));
+            return cannot_write(err, op_out);
         }
         return RunOutcome {
             code: EXIT_OK,
@@ -354,8 +360,7 @@ fn simulate(
             w.flush()
         });
         if written.is_err() {
-            let _ = writeln!(err, "mspice: error: cannot write '{output}'");
-            return RunOutcome::error(report::RUN, format!("cannot write '{output}'"));
+            return cannot_write(err, output);
         }
     }
     if !op_out.is_empty() {
@@ -364,8 +369,7 @@ fn simulate(
             Err(failed) => return failed,
         };
         if op_cmd::write_file(op_out, &op_cmd::csv(&op)).is_err() {
-            let _ = writeln!(err, "mspice: error: cannot write '{op_out}'");
-            return RunOutcome::error(report::RUN, format!("cannot write '{op_out}'"));
+            return cannot_write(err, op_out);
         }
     }
     let (code, outcomes) = measure_cmd::report(&simulation.measures, &result, err);

@@ -45,6 +45,16 @@ pub fn cli(args: &[&str]) -> Run {
     }
 }
 
+/// New path `<temp>/<tag>-<process>-<n>`, unique per call (tests run in parallel threads
+/// of one process); an old folder of that name is removed. Not created.
+pub fn unique_temp_dir(tag: &str) -> PathBuf {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let k = NEXT.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("{tag}-{}-{k}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    dir
+}
+
 /// Scratch directory of one test process; netlists written by tests go here.
 pub struct Scratch {
     dir: PathBuf,
@@ -56,9 +66,7 @@ impl Scratch {
     /// shared directory was removed by one test's `Drop` while another wrote into it
     /// (seen on the Windows runner, dev `9fb5a15`).
     pub fn new() -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let k = NEXT.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("mspice-cli-test-{}-{k}", std::process::id()));
+        let dir = unique_temp_dir("mspice-cli-test");
         fs::create_dir_all(&dir).expect("scratch directory");
         Self {
             dir,

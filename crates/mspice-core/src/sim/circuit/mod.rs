@@ -1125,16 +1125,9 @@ impl Circuit {
                         .iter()
                         .filter(|d| matches!(d.kind(), Kind::L | Kind::V | Kind::Bv))
                         .nth(unknown - nodes)
-                        .map_or_else(
-                            || format!("branch {}", unknown - nodes),
-                            |d| {
-                                if d.probe.is_empty() {
-                                    format!("branch {}", unknown - nodes)
-                                } else {
-                                    d.probe.clone()
-                                }
-                            },
-                        )
+                        .map(|d| d.probe.clone())
+                        .filter(|p| !p.is_empty())
+                        .unwrap_or_else(|| format!("branch {}", unknown - nodes))
                 };
                 Ok(OpOutcome::NotConverged { residual, at })
             }

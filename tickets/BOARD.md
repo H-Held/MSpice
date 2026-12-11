@@ -87,7 +87,6 @@ counts.
 | 118 | [Transient: fixed limit of 3 million steps stops long switching runs](118-transient-step-limit/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 119 | [`--fixed-step`: small currents next to fast switching are wrong by a factor of 10](119-fixed-step-small-currents/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
 | 124 | [Ctrl+C: one handler per process for `report --watch` and `route`](124-ctrl-c-one-handler/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
-| 125 | [Route: grid margin too small when the required distance is below 0.875 grid](125-route-margin-small-clearance/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 127 | [Robust: drift label `7.000000000000001%` and drift of interference functions](127-robust-drift-label-and-functions/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 128 | [Interference: EFT pulse index at a breakpoint is off by one](128-eft-pulse-at-breakpoint/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 

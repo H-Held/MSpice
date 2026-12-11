@@ -113,10 +113,15 @@ fn buckets(objs: &[Obj], grow: f64) -> BTreeMap<(i64, i64), Vec<usize>> {
 pub fn violations(p: &Problem, tracks: &[TrackOut], vias: &[ViaOut]) -> Vec<Violation> {
     let objs = objects(p, tracks, vias);
     let rules = &p.rules;
+    // Once, not per object: `default_clearance` matches the net patterns.
+    let default_clr = rules.default_clearance();
+    let keepouts: Vec<Shape> = p
+        .keepouts
+        .iter()
+        .map(|k| Shape::Polygon { pts: k.pts.clone() })
+        .collect();
     let clr = |o: &Obj| -> f64 {
-        let net = o
-            .net
-            .map_or(rules.default_clearance(), |k| p.nets[k].rule.clearance);
+        let net = o.net.map_or(default_clr, |k| p.nets[k].rule.clearance);
         net.max(o.clearance.max(0.0))
     };
     let max_clr = objs
@@ -136,13 +141,10 @@ pub fn violations(p: &Problem, tracks: &[TrackOut], vias: &[ViaOut]) -> Vec<Viol
             if oa.hole.is_none() && 2.0 * r < rules.min_track_width - TOL {
                 bad(format!("track width {} below the minimum", 2.0 * r));
             }
-            for k in &p.keepouts {
+            for (k, poly) in p.keepouts.iter().zip(&keepouts) {
                 let forbidden = if oa.hole.is_some() { k.vias } else { k.tracks };
-                if forbidden && k.layers & oa.layers != 0 {
-                    let poly = Shape::Polygon { pts: k.pts.clone() };
-                    if poly.seg_dist(*s, *e) - r < -TOL {
-                        bad("copper in a keepout".to_owned());
-                    }
+                if forbidden && k.layers & oa.layers != 0 && poly.seg_dist(*s, *e) - r < -TOL {
+                    bad("copper in a keepout".to_owned());
                 }
             }
             for (x, y) in &p.edges {

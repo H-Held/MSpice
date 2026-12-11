@@ -390,11 +390,6 @@ pub fn modal(opts: &ModalOptions) -> Result<ModalOutcome, LayoutError> {
         }
     }
 
-    let file_name = |p: &Path| {
-        p.file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default()
-    };
     let has_cfg = !cfg.sha256.is_empty();
     let modes_json: Vec<J> = results
         .iter()
@@ -498,10 +493,7 @@ fn text(
     total_kg: f64,
     modes: &[ModeResult],
 ) -> String {
-    let name = board
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let name = file_name(board);
     let mut out = format!("mech modal: {name}\n");
     out.push_str(&format!(
         "material: E {} GPa, nu {}, rho {} kg/m3, thickness {} mm\n",
@@ -630,6 +622,13 @@ fn color(t: f64) -> [u8; 3] {
     };
     let mix = |e: f64| (255.0 + (e - 255.0) * a).round().clamp(0.0, 255.0) as u8;
     [mix(end[0]), mix(end[1]), mix(end[2])]
+}
+
+/// Last part of `p` as text; empty when there is none.
+fn file_name(p: &Path) -> String {
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

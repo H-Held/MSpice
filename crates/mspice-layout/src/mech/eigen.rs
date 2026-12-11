@@ -51,13 +51,14 @@ impl Band {
             let lo = i.saturating_sub(self.b);
             let row = &self.a[i * (self.b + 1)..(i + 1) * (self.b + 1)];
             let off = self.b - (i - lo);
+            let xi = x[i];
             let mut s = 0.0;
-            for (k, j) in (lo..i).enumerate() {
-                let v = row[off + k];
-                s += v * x[j];
-                y[j] += v * x[i];
+            // Slices instead of indices: no bounds check per entry; same order of operations.
+            for ((v, xj), yj) in row[off..self.b].iter().zip(&x[lo..i]).zip(&mut y[lo..i]) {
+                s += v * xj;
+                *yj += v * xi;
             }
-            y[i] += s + row[self.b] * x[i];
+            y[i] += s + row[self.b] * xi;
         }
     }
 
@@ -83,8 +84,8 @@ impl Band {
                 let mut s = l[i * w + (j + b - i)];
                 let ri = i * w + (k0 + b - i);
                 let rj = j * w + (k0 + b - j);
-                for t in 0..(j - k0) {
-                    s -= l[ri + t] * l[rj + t];
+                for (a, c) in l[ri..ri + (j - k0)].iter().zip(&l[rj..rj + (j - k0)]) {
+                    s -= a * c;
                 }
                 if i == j {
                     if !(s > 0.0 && s.is_finite()) {
@@ -116,8 +117,8 @@ impl Chol {
             let lo = i.saturating_sub(b);
             let mut s = x[i];
             let r = i * w + (lo + b - i);
-            for (t, j) in (lo..i).enumerate() {
-                s -= self.l[r + t] * x[j];
+            for (a, xj) in self.l[r..r + (i - lo)].iter().zip(&x[lo..i]) {
+                s -= a * xj;
             }
             x[i] = s / self.l[i * w + b];
         }
@@ -126,12 +127,16 @@ impl Chol {
             x[i] = v;
             let lo = i.saturating_sub(b);
             let r = i * w + (lo + b - i);
-            for (t, j) in (lo..i).enumerate() {
-                x[j] -= self.l[r + t] * v;
+            for (a, xj) in self.l[r..r + (i - lo)].iter().zip(&mut x[lo..i]) {
+                *xj -= a * v;
             }
         }
     }
 }
+
+/// Sweep limit of [`jacobi`]. It returns the last state without an error when the limit is
+/// reached; the subspace iteration then goes on with the next step.
+const JACOBI_SWEEPS: usize = 100;
 
 /// Eigenvalues and eigenvectors of a dense symmetric matrix (row-major `q x q`), cyclic Jacobi.
 /// Returns `(values, vectors)`; column `k` of `vectors` (row-major) belongs to `values[k]`.
@@ -141,7 +146,7 @@ pub fn jacobi(a: &[f64], q: usize) -> (Vec<f64>, Vec<f64>) {
     for i in 0..q {
         v[i * q + i] = 1.0;
     }
-    for _sweep in 0..100 {
+    for _sweep in 0..JACOBI_SWEEPS {
         let mut off = 0.0;
         let mut diag = 0.0;
         for i in 0..q {
@@ -188,7 +193,8 @@ pub fn jacobi(a: &[f64], q: usize) -> (Vec<f64>, Vec<f64>) {
 /// Lowest eigenpair search failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EigenError {
-    /// `K - sigma M` or the projected mass matrix is not positive definite.
+    /// `K - sigma M` is not positive definite, or a column of the subspace stays dependent
+    /// (or not finite) in the Gram-Schmidt step after 3 restarts.
     NotDefinite,
     /// No convergence after this many iterations.
     NoConvergence(usize),
@@ -240,6 +246,10 @@ pub fn lowest(
     }
     let mut prev: Vec<f64> = vec![f64::INFINITY; q];
     let mut tmp = vec![0.0; n];
+    // Work buffers of every iteration, allocated once: `M x` of the finished columns and the
+    // next `X`.
+    let mut mx: Vec<Vec<f64>> = vec![vec![0.0; n]; q];
+    let mut nx: Vec<Vec<f64>> = vec![vec![0.0; n]; q];
     for _iter in 0..MAX_ITERATIONS {
         // Xbar = (K - sigma M)^-1 M X.
         for col in &mut x {
@@ -250,7 +260,6 @@ pub fn lowest(
         // M-orthonormal by Gram-Schmidt, twice. Rigid body modes have the same shifted value,
         // so after the first solve many columns point almost the same way; a Cholesky of the
         // projected mass matrix fails there (seen for a free-free board).
-        let mut mx: Vec<Vec<f64>> = Vec::with_capacity(q);
         for j in 0..q {
             let mut fresh = 0;
             loop {
@@ -259,6 +268,7 @@ pub fn lowest(
                 let (ready, rest) = x.split_at_mut(j);
                 let col = &mut rest[0];
                 for _pass in 0..2 {
+                    // `ready` has `j` columns, so only the first `j` of `mx` take part.
                     for (xi, mi) in ready.iter().zip(&mx) {
                         let r = dot(mi, col);
                         for t in 0..n {
@@ -274,7 +284,7 @@ pub fn lowest(
                 if norm > 1e-10 * before && norm > 0.0 {
                     x[j].iter_mut().for_each(|v| *v /= norm);
                     tmp.iter_mut().for_each(|v| *v /= norm);
-                    mx.push(tmp.clone());
+                    mx[j].copy_from_slice(&tmp);
                     break;
                 }
                 // Column lies in the span of the others: start it again.
@@ -299,9 +309,9 @@ pub fn lowest(
         // New X = Xbar Q, sorted by eigenvalue.
         let mut order: Vec<usize> = (0..q).collect();
         order.sort_by(|&a, &b| vals[a].total_cmp(&vals[b]));
-        let mut nx: Vec<Vec<f64>> = vec![vec![0.0; n]; q];
         for (c, &o) in order.iter().enumerate() {
             let out = &mut nx[c];
+            out.fill(0.0);
             for (r, col) in x.iter().enumerate() {
                 let f = vecs[r * q + o];
                 if f != 0.0 {
@@ -311,7 +321,7 @@ pub fn lowest(
                 }
             }
         }
-        x = nx;
+        std::mem::swap(&mut x, &mut nx);
         let sorted: Vec<f64> = order.iter().map(|&o| vals[o]).collect();
         let done = (0..p)
             .all(|i| (sorted[i] - prev[i]).abs() <= TOL * sorted[i].abs() + ABS_TOL * sigma.abs());

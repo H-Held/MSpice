@@ -74,13 +74,15 @@ as in WORKFLOW.md.
 | `cargo test --release -p mspice-route --test kicad_drc -- --ignored` (KiCad 10.0.8) | 4 passed (small, dense, four: 0 errors 0 unconnected; C15 detects errors) |
 | `cargo test --release -p mspice-cli --test route_cli` | 7 passed |
 | `cargo test --release -p mspice-layout --test config_baseline` | passed (new test for `[route]`) |
+| `cargo test --workspace --release --locked --no-fail-fast` | 999 passed, 0 failed, 8 ignored (4 old + 4 KiCad DRC) |
 | `cargo fmt --all --check` | ok |
 | clippy 1.100 in Docker, `-D warnings` | CLIPPY 0 |
 | `cargo deny --locked check` | advisories ok, bans ok, licenses ok, sources ok |
 
 Time classes (release, median of 3, machine under load 25 to 50): all route, CLI,
 shuffle and memory tests under 2 s (largest: four-layer 1.47 s, C7 1.01 s, C16
-1.01 s, C9 0.98 s): fast class. KiCad DRC tests: see SUMMARY.
+1.01 s, C9 0.98 s): fast class. KiCad DRC tests (`kicad_drc.rs`): C15 2.34 s, C1 2.50 s,
+dense 13.22 s, four-layer 31.39 s: medium class (`speed_medium`).
 
 ## Test changes
 

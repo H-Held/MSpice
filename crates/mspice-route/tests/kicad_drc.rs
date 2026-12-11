@@ -23,8 +23,8 @@ fn routed(name: &str, planes: bool, tag: &str) -> (Dir, std::path::PathBuf) {
     (d, r.out)
 }
 
-/// Over 60 s each under load (KiCad start and DRC).
-mod speed_slow {
+/// Medium class: 2.3 to 31 s each (release, median of 3, KiCad 10.0.8 start and DRC).
+mod speed_medium {
     use super::*;
 
     #[test]

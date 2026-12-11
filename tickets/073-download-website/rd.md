@@ -1,10 +1,10 @@
 # 073 - Product website with downloads on GitHub Pages
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (static site, Pages workflow, links to releases)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/073-website
 - Merge into: dev

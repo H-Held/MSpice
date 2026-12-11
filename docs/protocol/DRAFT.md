@@ -13,7 +13,8 @@ Contents: [Terms](#1-terms) · [Transport](#2-transport) ·
 [Handshake](#5-handshake) · [Pin map](#6-pin-map) ·
 [Time model](#7-time-model) · [States](#8-states) ·
 [Messages](#9-messages) · [Errors](#10-errors) ·
-[Worked examples](#11-worked-examples) · [Open points](#12-open-points)
+[Worked examples](#11-worked-examples) · [Open points](#12-open-points) ·
+[Draft changes](#13-draft-changes)
 
 ## 1. Terms
 
@@ -24,7 +25,7 @@ Contents: [Terms](#1-terms) · [Transport](#2-transport) ·
 | target | One microcontroller model an endpoint can run, for example `scripted`, `atmega328p` |
 | accepted time `t_acc` | Time up to which the endpoint has run and the engine has accepted. Starts at `0` |
 | horizon | Interval `[t_acc, until]` granted by one `advance` |
-| output event | `edge`, `pwm`, `pulses` or `uart` sent by the endpoint |
+| output event | `edge`, `pwm`, `pulses`, `uart` or `power` sent by the endpoint |
 | input | `edge` or `uart` sent by the engine |
 | ps | picosecond, 10^-12 s |
 
@@ -156,6 +157,7 @@ Capabilities in protocol version 0:
 | `sample` | `sample`, `value` |
 | `uart` | `uart` |
 | `checkpoint` | `checkpoint`, `restore` |
+| `power` | `power` |
 
 `hello`, `pinmap`, `advance`, `stopped`, `edge`, `bye` need no capability.
 Unknown capability names are ignored (not an error), so that a newer side can
@@ -237,7 +239,7 @@ Both sides track the same state. A message not allowed in the current state:
 | `hello_sent` | engine sent `hello` | - | `hello`, `bye` |
 | `ready` | endpoint `hello` received | `pinmap`, `bye` | `bye` |
 | `idle` | `pinmap` sent; `stopped` received; `checkpoint` or `restore` reply received | `advance`, `edge`, `uart`, `checkpoint`, `restore`, `bye` | `bye` |
-| `running` | `advance` sent | `value` (only while a `sample` is open), `bye` | `edge`, `pwm`, `pulses`, `uart`, `sample`, `stopped`, `bye` |
+| `running` | `advance` sent | `value` (only while a `sample` is open), `bye` | `edge`, `pwm`, `pulses`, `uart`, `power`, `sample`, `stopped`, `bye` |
 | `saving` | `checkpoint` sent | `bye` | `checkpoint`, `bye` |
 | `restoring` | `restore` sent | `bye` | `restore`, `bye` |
 | `closed` | `bye` sent or received, error, connection lost | - | - |
@@ -248,7 +250,7 @@ Both sides track the same state. A message not allowed in the current state:
 
 ## 9. Messages
 
-13 messages. Directions: E = engine, P = endpoint.
+14 messages. Directions: E = engine, P = endpoint.
 
 ### 9.1 `hello`
 
@@ -578,6 +580,93 @@ Example:
 }
 ```
 
+### 9.14 `power`
+
+Direction: P to E. Capability `power`. State `running`. No pin. Reports that
+the firmware changed the power state of one part of the microcontroller, for
+example sleep, a clock change or a radio transmit. It is an output event:
+[time model](#7-time-model) rules as for `edge` (early stop, `P0003`,
+`P0007`, non-decreasing times).
+
+| Field | Type | Required | Unit | Limits | Meaning |
+|---|---|---|---|---|---|
+| `type` | text | yes | - | `"power"` | message type |
+| `t` | uint | yes | ps | see [time model](#7-time-model) | time of the change |
+| `domain` | text | yes | - | 1 to 32 bytes | part of the microcontroller, for example `cpu`, `radio`, `flash`, `adc` |
+| `state` | text | yes | - | 1 to 32 bytes | new state of `domain`, for example `active`, `light_sleep`, `deep_sleep`, `tx`, `rx`, `idle` |
+| `clock_hz` | uint | no | Hz | at least 1 | clock of `domain` from `t` on |
+| `detail` | text | no | - | 0 to 64 bytes | extra data for the current lookup, for example `tx_power_dbm=20` |
+
+- `domain` and `state` are free text, not a fixed list, so that a new target
+  needs no protocol change. The endpoint documents the pairs of its targets.
+- Engine use: the engine maps the pair `domain`/`state` (and `clock_hz`,
+  `detail` where the part's data uses them) to supply currents from the
+  library data of the microcontroller part. A pair the library data does not
+  know gives one notice in the engine per pair and session; the current of
+  that `domain` stays as before. An unknown pair is never a protocol error.
+- A `domain` keeps its state until the next `power` for the same `domain`.
+  Two `power` messages for the same `domain` at the same `t`: the later one
+  wins. Messages for different domains are independent.
+- Errors, checked in this order: state (`P0008`, for example `power` before
+  `pinmap` or from the engine), capability (`P0009`), fields (`P0004` for a
+  missing, unknown or wrongly typed field, `P0010` for a limit), time
+  (`P0003`, `P0007`). `P0010` reasons: `must not be empty`, `must be at most
+  32 bytes` (`detail`: 64), `must be greater than 0`. A negative `clock_hz`
+  is not a `uint`: `P0004` (wrong type, [section 4](#4-data-model)).
+
+Example:
+
+```json
+{
+  "type": "power",
+  "t": 1000,
+  "domain": "cpu",
+  "state": "light_sleep",
+  "clock_hz": 80000000
+}
+```
+
+Invalid examples (JSON lines, horizon `[0, 2000]`, `>` and `<` as in
+[10.1](#101-invalid-examples)). The same cases are the conformance vectors in
+[conformance/power.jsonl](conformance/power.jsonl).
+
+`P0009`. Agreed capabilities without `power`:
+
+```text
+< {"type":"power","t":1000,"domain":"cpu","state":"light_sleep","clock_hz":80000000}
+> {"type":"bye","reason":"error","code":"P0009","text":"message 'power' needs capability 'power', which was not agreed"}
+```
+
+`P0010`. Empty `domain`, `domain` of 33 bytes, `state` of 33 bytes,
+`clock_hz` 0:
+
+```text
+< {"type":"power","t":1000,"domain":"","state":"active"}
+> {"type":"bye","reason":"error","code":"P0010","text":"invalid value for 'domain' in 'power': must not be empty"}
+< {"type":"power","t":1000,"domain":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","state":"active"}
+> {"type":"bye","reason":"error","code":"P0010","text":"invalid value for 'domain' in 'power': must be at most 32 bytes"}
+< {"type":"power","t":1000,"domain":"cpu","state":"sssssssssssssssssssssssssssssssss"}
+> {"type":"bye","reason":"error","code":"P0010","text":"invalid value for 'state' in 'power': must be at most 32 bytes"}
+< {"type":"power","t":1000,"domain":"cpu","state":"active","clock_hz":0}
+> {"type":"bye","reason":"error","code":"P0010","text":"invalid value for 'clock_hz' in 'power': must be greater than 0"}
+```
+
+`P0003` and `P0007`. `t_acc` 500, horizon end 2000:
+
+```text
+< {"type":"power","t":400,"domain":"radio","state":"tx"}
+> {"type":"bye","reason":"error","code":"P0003","text":"time 400 ps is before the start of the granted horizon 500 ps"}
+< {"type":"power","t":2001,"domain":"radio","state":"tx"}
+> {"type":"bye","reason":"error","code":"P0007","text":"time 2001 ps is after the end of the granted horizon 2000 ps"}
+```
+
+`P0008`. `power` before `pinmap`:
+
+```text
+< {"type":"power","t":0,"domain":"cpu","state":"active"}
+> {"type":"bye","reason":"error","code":"P0008","text":"unexpected message 'power' in state 'ready'"}
+```
+
 ## 10. Errors
 
 Protocol codes `P0001` to `P0013`. Own range, separate from the engine
@@ -796,4 +885,13 @@ For the final version (SIL-00). Not blocking this draft.
   extensions without a new version.
 - Endpoint running ahead with its own rollback (mspice-emu stage E5) needs
   `checkpoint`/`restore` in both directions or a new message.
-- Conformance suite and scripted fake endpoint: SIL-00, later tickets.
+- Conformance suite and scripted fake endpoint: SIL-00, later tickets. First
+  vectors: [conformance/power.jsonl](conformance/power.jsonl).
+
+## 13. Draft changes
+
+Protocol version stays `0` for every change below.
+
+| Date | Ticket | Change |
+|---|---|---|
+| 2026-12-11 | MSpice#097 | New capability `power` and message `power` ([9.14](#914-power)), endpoint to engine, output event. Additive: a side without `power` never sends it and agrees no `power` |

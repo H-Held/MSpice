@@ -5,6 +5,8 @@ endpoints (emulators, hardware adapters).
 
 - [DRAFT.md](DRAFT.md): **draft**, protocol version 0. May still change. Not
   final until task SIL-00 in [TASKS.md](../TASKS.md) is done.
+- [conformance/](conformance/README.md): conformance vectors (JSON lines)
+  for the draft.
 
 The draft replaces the message set in the plan of the
 [mspice-emu](https://github.com/H-Held/mspice-emu) repository.

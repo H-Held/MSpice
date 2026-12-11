@@ -54,6 +54,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Protocol draft: capability and message `power` (DRAFT 9.14): the endpoint
+  reports power state changes per domain (`domain`, `state`, optional
+  `clock_hz`, `detail`); additive, draft version stays `0`. Conformance
+  vectors `docs/protocol/conformance/power.jsonl`, checked by test
+  `protocol_draft` (MSpice#097). (Y)
 - Website in `site/` (Home, Features, Download, Docs, Licence; plain HTML
   and CSS, no JavaScript) for GitHub Pages, deployed from `main` by
   `.github/workflows/pages.yml`; download table from `site/releases.json`;

@@ -145,6 +145,8 @@ fn rms(t: &[f64], y: &[f64], from: f64, to: f64) -> f64 {
 /// Total harmonic distortion of `y` with fundamental `f` over whole periods in
 /// `[from, from + periods / f]`: harmonics 2 to 40 against the fundamental (DFT after
 /// linear resampling).
+// Test-side analysis only: std maths is fine here (no simulation result depends on it).
+#[allow(clippy::disallowed_methods)]
 fn thd(t: &[f64], y: &[f64], f: f64, from: f64, periods: usize) -> f64 {
     let n = 4096 * periods;
     let span = periods as f64 / f;
@@ -407,7 +409,7 @@ fn eft_into_50_ohm_meets_iec_61000_4_4() {
     assert_eq!(eft_failures(&t, 2000.0), Vec::<String>::new());
 }
 
-/// R3: EFT burst at 100 kHz: 75 pulses in 0.75 ms, 10 us apart; the next burst after 300 ms.
+/// R3: EFT burst at 100 kHz: 75 pulses in 0.75 ms, 10 us apart; the next burst 300 ms later.
 #[test]
 fn eft_burst_structure_at_100_khz() {
     let t = run_ok("X1 o 0 generic_eft_generator level=1k rep=100k\nRl o 0 50\n.tran 1u 301m");
@@ -418,12 +420,9 @@ fn eft_burst_structure_at_100_khz() {
         starts.push(x);
         k = time.partition_point(|&s| s <= x + 1e-6);
     }
-    assert_eq!(
-        starts.len(),
-        76,
-        "75 pulses plus the first of the next burst"
-    );
+    assert_eq!(starts.len(), 150, "two bursts of 75 pulses");
     assert!((starts[1] - starts[0] - 10e-6).abs() < 0.1e-6);
+    assert!((starts[74] - 0.74e-3).abs() < 0.1e-6, "{}", starts[74]);
     assert!((starts[75] - 0.3).abs() < 0.1e-6, "{}", starts[75]);
 }
 
@@ -526,7 +525,7 @@ fn esd_level_2_into_2_ohm_meets_iec_61000_4_2() {
     let time = t.col("time");
     let i: Vec<f64> = t.col("v(o)").iter().map(|v| v / 2.0).collect();
     let p = pulse(time, &i, false);
-    let t10 = crossing(time, &i, 0.1 * p.peak, 0, true).unwrap();
+    let t10 = crossing(time, &i, 0.1 * p.peak, 0, true).expect("value");
     let at = |x: f64| t.at("v(o)", t10 + x) / 2.0;
     let f = failures(vec![
         within("ESD first peak", p.peak, 15.0, 0.15),
@@ -625,7 +624,7 @@ fn wifi_capacitive_coupling() {
     );
     // The injected current sees both ends of the trace: 50 Ohm || 50 Ohm.
     let amp = 2.0 * std::f64::consts::PI * 2.4e9 * 0.1e-12 * 10.0 * 25.0;
-    let last = *t.col("v(b)").last().unwrap();
+    let last = *t.col("v(b)").last().expect("value");
     assert!((last - amp).abs() < 1e-3 * amp, "{last} {amp}");
 }
 

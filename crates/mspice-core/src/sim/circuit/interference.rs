@@ -558,13 +558,14 @@ mod tests {
         let ys: Vec<f64> = (0..n)
             .map(|k| double_exp(k as f64 * 0.02e-9, EFT_TAU_RISE, EFT_TAU_DECAY))
             .collect();
-        let first = |lvl: f64| ys.iter().position(|&y| y >= lvl).unwrap() as f64 * 0.02e-9;
+        let first =
+            |lvl: f64| ys.iter().position(|&y| y >= lvl).expect("crossing") as f64 * 0.02e-9;
         let peak = ys.iter().cloned().fold(0.0, f64::max);
         assert!((peak - 1.0).abs() < 1e-6);
         let rise = first(0.9) - first(0.1);
         assert!((rise - 5e-9).abs() < 0.1e-9, "{rise}");
-        let ip = ys.iter().position(|&y| y >= peak - 1e-12).unwrap();
-        let fall = ys[ip..].iter().position(|&y| y < 0.5).unwrap() + ip;
+        let ip = ys.iter().position(|&y| y >= peak - 1e-12).expect("peak");
+        let fall = ys[ip..].iter().position(|&y| y < 0.5).expect("tail") + ip;
         let width = fall as f64 * 0.02e-9 - first(0.5);
         assert!((width - 50e-9).abs() < 0.2e-9, "{width}");
     }
@@ -579,7 +580,7 @@ mod tests {
             delay: 0.0,
         };
         assert_eq!(
-            w.validate().unwrap_err().to_string(),
+            w.validate().expect_err("invalid").to_string(),
             "invalid wifi parameters"
         );
     }

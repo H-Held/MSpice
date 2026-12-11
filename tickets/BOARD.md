@@ -71,6 +71,22 @@ counts.
 | 090 | [Layout `dc`: via inside a pad joins the layers](090-dc-via-in-pad/rd.md) | ready | medium | - | dev | none |
 | 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | draft | easy | - | dev | Henry: decision R2 |
 | 093 | [Action: report name of a netlist without extension in a dotted directory](093-action-report-name/rd.md) | ready | easy | - | dev | none |
+| 096 | [PDF report with chosen checks and automatic regeneration](096-pdf-report/rd.md) | ready | hard | - | dev | none (055 done) |
+| 097 | [Protocol draft: `power` message for firmware power states](097-protocol-power-message/rd.md) | ready | medium | - | dev | none |
+| 098 | [20-bit power monitor with I²C (compatible INA228), full simulation](098-ina228-power-monitor-i2c/rd.md) | blocked | expert | - | dev | 010, 011 |
+| 099 | [20-bit power monitor with SPI (compatible INA229)](099-ina229-power-monitor-spi/rd.md) | blocked | hard | - | dev | 098 |
+| 100 | [Robustness test: open, short and drift of every part](100-robustness-fault-test/rd.md) | ready | hard | - | dev | none |
+| 101 | [Decoupling: manufacturer reference layout, per-pin assignment, DC-DC hot loop](101-decoupling-reference-layout/rd.md) | blocked | hard | - | dev | 034 |
+| 102 | [Decoupling: apply the manufacturer reference layout automatically](102-decoupling-apply-reference/rd.md) | blocked | hard | - | dev | 101, 022 |
+| 103 | [PCB eigenfrequencies (modal analysis) with component masses](103-pcb-modal-analysis/rd.md) | ready | expert | - | dev | none (032 done) |
+| 104 | [Interference sources: mains, odd mains loads, burst, surge, ESD, RF from a router](104-interference-sources/rd.md) | ready | expert | - | dev | none |
+| 105 | [Conducted emissions: LISN, receiver detectors, limit lines](105-conducted-emissions/rd.md) | blocked | hard | - | dev | 060 |
+| 106 | [Supply current follows the firmware: MCU power states, current peaks, tests](106-firmware-power-model/rd.md) | blocked | expert | - | dev | 057, 097 |
+| 107 | [Multicore autorouter in Rust (PathFinder) for KiCad boards: core](107-rust-autorouter/rd.md) | ready | expert | - | dev | none (032 done) |
+| 108 | [Autorouter: differential pairs, length matching, priorities, post-processing](108-autorouter-extensions/rd.md) | blocked | expert | - | dev | 107 |
+| 109 | [Inductor types in the library: toroid, gapped ferrite, coupled, thin-film, ferrite bead, PCB spiral, pot core](109-inductor-types/rd.md) | ready | hard | - | dev | none |
+| 110 | [Layout check: stray field of inductors into nearby traces](110-layout-inductor-stray-field/rd.md) | blocked | expert | - | dev | 109 |
+| 111 | [More calculators: wire cross-section, shunt, inductor ripple, decoupling](111-calc-wire-shunt/rd.md) | blocked | medium | - | dev | 069 |
 
 ## Releases
 
@@ -86,6 +102,8 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
+- 096, 097, 100, 103, 104, 107, 109: Henry's request of 2026-12-11 (report,
+  power message, robustness, modal analysis, interference, autorouter, inductors).
 - 050, 051, 052: bugs found by cleanup 048 (input checks, probe columns,
   sparse refactor NaN).
 - 008: own sparse LU of 006 on `dev` since 2026-12-08.
@@ -124,6 +142,9 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Waiting (and why)
 
+- 098: needs 010 and 011. 099: needs 098. 101: needs 034. 102: needs 101 and
+  022. 105: needs 060. 106: needs 057 and 097. 108: needs 107. 110: needs 109.
+  111: needs 069 (all Henry, 2026-12-11).
 - 011: needs 010. 012: needs 011. 013: needs 012.
 - 014, 015, 016: need 011 and 012. 017: needs 014 and 016.
 - 019: needs 018.

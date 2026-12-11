@@ -1,0 +1,15 @@
+[package]
+name = "pfrust"
+version = "0.1.0"
+edition = "2021"
+description = "PathFinder-Kern (A*, ausgehandelte Belegung) fuer routing/wegsuche.py, parallel mit rayon"
+
+[dependencies]
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

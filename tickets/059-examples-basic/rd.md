@@ -1,10 +1,10 @@
 # 059 - Basic examples: RC, buck converter, LED PWM, op-amp
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (netlists with checks, follows 054 syntax)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/059-examples-basic
 - Merge into: dev

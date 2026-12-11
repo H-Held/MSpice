@@ -43,7 +43,7 @@ counts.
 | 053 | [Main installer: MSpice and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020 (done), legal question "Joint installer" |
 | 057 | [SIL-01 engine side: co-simulation with mspice-emu endpoint](057-sil01-emulator-coupling/rd.md) | blocked | expert | - | dev | 029 (`advance_to`, snapshot, restore on `dev`) |
 | 058 | [Example: ESP32-S3 demo circuit with firmware co-simulation](058-example-esp32-demo/rd.md) | blocked | medium | - | dev | 057 (`--cosim`, `--events` on `dev`); emu#020 (demo firmware on emu `dev`) |
-| 059 | [Basic examples: RC, buck converter, LED PWM, op-amp](059-examples-basic/rd.md) | ready | easy | - | dev | none |
+| 059 | [Basic examples: RC, buck converter, LED PWM, op-amp](059-examples-basic/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 060 | [FFT of transient results: spectrum, THD, SNR, SINAD, SFDR, ENOB](060-fft-analysis/rd.md) | ready | hard | - | dev | none |
 | 061 | [DC operating point analysis `.op`](061-operating-point/rd.md) | ready | medium | - | dev | none |
 | 062 | [Parameter step `.step`](062-parameter-step/rd.md) | ready | medium | - | dev | none |

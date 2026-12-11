@@ -1,10 +1,10 @@
 # 120 - SPICE import: diode `rs`, BJT `rb`, `re`, `rc`
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (internal node per resistance, import and models, golden data)
 - Task: none
 - Requested by: Lucas (ultrasonic board simulation of 2026-12-11)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/120-diode-bjt-series-resistance
 - Merge into: dev

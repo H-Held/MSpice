@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use serde_json::Value;
+
 /// Netlists of the command line tests (formerly the C++ `engine/tests/cli`).
 pub const CLI_FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/cli");
 /// The SPICE fixture directory (`basic.cir`, `lib.lib`, `inc/`).
@@ -189,4 +191,85 @@ pub fn repo_doc(rel: &str) -> (String, PathBuf) {
     let path = Path::new(ROOT).join(rel);
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{rel}: {e}"));
     (text, path.parent().expect("doc directory").to_owned())
+}
+
+/// Errors of `v` against the JSON Schema subset of the schemas in `docs/api`
+/// (`robust.schema.json`, `report.schema.json`): `type`, `enum`, `required`, `properties`,
+/// `additionalProperties: false`, `items`, `minimum`, local `$ref`. `root` is the schema
+/// that `$ref` points into.
+pub fn schema_errors(root: &Value, schema: &Value, v: &Value, at: &str) -> Vec<String> {
+    if let Some(r) = schema.get("$ref").and_then(Value::as_str) {
+        let target = r
+            .strip_prefix("#/")
+            .expect("local $ref")
+            .split('/')
+            .fold(root, |s, k| &s[k]);
+        return schema_errors(root, target, v, at);
+    }
+    let mut errs = Vec::new();
+    if let Some(t) = schema.get("type") {
+        let types: Vec<&str> = match t {
+            Value::String(s) => vec![s.as_str()],
+            Value::Array(a) => a.iter().filter_map(Value::as_str).collect(),
+            _ => Vec::new(),
+        };
+        let ok = types.iter().any(|t| match *t {
+            "object" => v.is_object(),
+            "array" => v.is_array(),
+            "string" => v.is_string(),
+            "number" => v.is_number(),
+            "integer" => v.is_u64() || v.is_i64(),
+            "null" => v.is_null(),
+            "boolean" => v.is_boolean(),
+            _ => false,
+        });
+        if !ok {
+            errs.push(format!("{at}: type {t} expected, got {v}"));
+            return errs;
+        }
+    }
+    if let Some(e) = schema.get("enum").and_then(Value::as_array) {
+        if !e.contains(v) {
+            errs.push(format!("{at}: {v} not in {e:?}"));
+        }
+    }
+    if let (Some(min), Some(x)) = (schema.get("minimum").and_then(Value::as_f64), v.as_f64()) {
+        if x < min {
+            errs.push(format!("{at}: {x} below {min}"));
+        }
+    }
+    if let Some(obj) = v.as_object() {
+        let props = schema.get("properties").and_then(Value::as_object);
+        for r in schema
+            .get("required")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let key = r.as_str().unwrap_or_default();
+            if !obj.contains_key(key) {
+                errs.push(format!("{at}: required '{key}' missing"));
+            }
+        }
+        for (k, x) in obj {
+            match props.and_then(|p| p.get(k)) {
+                Some(s) => errs.extend(schema_errors(root, s, x, &format!("{at}.{k}"))),
+                None if schema.get("additionalProperties") == Some(&Value::Bool(false)) => {
+                    errs.push(format!("{at}: unknown '{k}'"));
+                }
+                None => {}
+            }
+        }
+    }
+    if let (Some(items), Some(arr)) = (schema.get("items"), v.as_array()) {
+        for (i, x) in arr.iter().enumerate() {
+            errs.extend(schema_errors(root, items, x, &format!("{at}[{i}]")));
+        }
+    }
+    errs
+}
+
+/// Errors of `v` against `schema` (see [`schema_errors`]); empty when `v` is valid.
+pub fn validate_schema(schema: &Value, v: &Value) -> Vec<String> {
+    schema_errors(schema, schema, v, "$")
 }

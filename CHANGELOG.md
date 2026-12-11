@@ -56,6 +56,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 - `telegraph(...)` sources are limited to 1000000 toggles up to the `.tran`
   stop time (E1341), checked before the trace is built; was an unlimited
   allocation (MSpice#129). (Z)
+- `mspice route` and `mspice report --watch` share one Ctrl+C handler; each
+  command resets the stop flag at its start. In one process (callers of
+  `mspice_cli::run`) Ctrl+C now stops the running command, and a `route`
+  after an interrupted one routes normally. New `mspice_cli::request_stop`;
+  `mspice_route::STOP` removed (MSpice#124). (Z)
 - Tests: read-only folder tests no longer fail as root (Docker, CI); they
   probe first and print `skipped: folder writable (root?)` (MSpice#121). (Z)
 - Version tests compare with the Cargo version instead of `0.1.0-dev`, so a

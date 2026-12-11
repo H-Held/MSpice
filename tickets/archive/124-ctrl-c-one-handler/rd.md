@@ -1,10 +1,10 @@
 # 124 - Ctrl+C: one handler per process for `report --watch` and `route`
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 116 (bug found in review)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/124-ctrl-c-one-handler
 - Merge into: dev

@@ -54,6 +54,16 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Interference sources (MSpice#104): source functions `mains` (harmonics,
+  dips), `eft`, `surge`, `esd`, `rfam`, `wifi`, `telegraph` for V and I
+  elements; subcircuit library `library/spice/interference.lib` with mains
+  source, dimmer, switch-mode supply, motor inrush, compressor, random load,
+  EFT, surge (combination wave generator, 2 Ohm and 12 Ohm coupling), ESD,
+  conducted RF and Wi-Fi coupling; errors E1340, E1341; notices for levels
+  outside the standard and for a too large `.tran` maximum step, which the
+  engine then reduces near the pulses; example `examples/emc-immunity`; docs
+  `docs/parts/interference.md`. (Y)
+
 - Website in `site/` (Home, Features, Download, Docs, Licence; plain HTML
   and CSS, no JavaScript) for GitHub Pages, deployed from `main` by
   `.github/workflows/pages.yml`; download table from `site/releases.json`;

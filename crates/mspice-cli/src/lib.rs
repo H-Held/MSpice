@@ -321,6 +321,9 @@ fn simulate(
     for w in &simulation.warnings {
         let _ = writeln!(err, "{}", w.format_with("warning"));
     }
+    for n in &simulation.notices {
+        let _ = writeln!(err, "{}", n.format_with("notice"));
+    }
     if !simulation.transient {
         // `.op` alone (MSpice#061): the operating point CSV instead of the transient.
         let op = match op_cmd::compute(&simulation, netlist, err) {

@@ -1,0 +1,38 @@
+* EMC immunity: 5 V regulator behind a TVS diode, surge 1 kV line-line (MSpice#104)
+.include ../../library/spice/interference.lib
+* 12 V supply through the decoupling inductor of the coupling network
+Vdc sup 0 12
+Ldec sup in 1.5m
+Rdec in 0 10k
+* Surge 1.2/50 us, 1 kV, line-line coupling (18 uF, 2 Ohm) at 1 ms
+Xsurge in 0 generic_surge_cdn_ll level=1k delay=1m
+* TVS diode (breakdown 16.7 V) with 20 mOhm bulk resistance
+Rtvs in tv 0.02
+Dtvs 0 tv tvs
+.model tvs d(is=1e-12 bv=16.7 ibv=1m)
+* Reverse-polarity diode, input capacitor and regulator, load 100 mA
+Rrev in rv 0.05
+Drev rv vr dschottky
+.model dschottky d(is=1u n=1.05 cjo=200p)
+Cin vr 0 100u
+Xreg vr out ldo5
+Cout out 0 10u
+Rload out 0 50
+* Regulator: 5 V, 0.5 V dropout, 0.1 Ohm output resistance. Absolute maximum
+* input 40 V: above it the regulator is destroyed for good (output 0 V);
+* node dmg remembers the damage.
+.subckt ldo5 in out params: vmax=40
+Bd 0 dmg i={v(in) > vmax ? 1m : 0}
+Cd dmg 0 1n
+Rd dmg 0 1g
+Bo o 0 v={v(dmg) > 0.5 ? 0 : min(5, max(v(in)-0.5, 0))}
+Ro o out 0.1
+.ends ldo5
+.tran 1u 3m 0 200n
+.meas tran vin_max max v(vr) from=1m to=3m
+.meas tran vout_min min v(out) from=1m to=3m
+.meas tran vout_max max v(out) from=1m to=3m
+.check vin_max max=40
+.check vout_min min=4.5
+.check vout_max max=5.5
+.end

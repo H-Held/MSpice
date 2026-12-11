@@ -11,6 +11,7 @@ Working circuits to start from. Each folder has `circuit.cir` and a
 | [buck-12v-to-5v](buck-12v-to-5v/README.md) | buck converter 12 V → 5 V, 100 kHz, 1 A | switching, start-up, output ripple |
 | [led-pwm](led-pwm/README.md) | LED dimmed by 1 kHz PWM through a MOSFET | diode and MOSFET models, average current, duty cycle |
 | [opamp-inverting](opamp-inverting/README.md) | inverting amplifier, gain −10 | op-amp as controlled source, sine input |
+| [emc-immunity](emc-immunity/README.md) | 5 V regulator, TVS diode, surge 1 kV line-line | interference sources (MSpice#104), protection check |
 | [ci](ci/README.md) | GitHub Action and GitLab CI | circuit tests in CI (MSpice#056) |
 
 ```sh

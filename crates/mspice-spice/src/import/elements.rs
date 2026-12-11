@@ -67,7 +67,7 @@ impl Importer<'_> {
             'i' => {
                 let n = nodes(e, 2)?;
                 let w = self.waveform(e)?;
-                if !w.pulse && !w.sine && w.trace.is_empty() {
+                if !w.pulse && !w.sine && w.trace.is_empty() && w.special.is_none() {
                     core(e, self.sim.circuit.current(&n[0], &n[1], w.high))
                 } else {
                     core(e, self.sim.circuit.current_wave(&n[0], &n[1], w))

@@ -21,7 +21,10 @@
   variants run, rms ratio 1.2 and 0.8 within 1e-6).
 - `cargo test --release -p mspice-spice --lib fault`: 14 passed;
   `-p mspice-cli --test robust`: 22 passed.
-- Full run: see below.
+- Full run after merging `dev` (a16e7fe):
+  `cargo test --workspace --release --locked --no-fail-fast`: 1187 passed,
+  0 failed, 8 ignored.
+- `cargo fmt --all --check` ok; clippy 1.100 (Docker) `-D warnings`: 0.
 
 ## Decisions
 

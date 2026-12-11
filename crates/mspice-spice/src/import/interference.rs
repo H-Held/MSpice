@@ -9,7 +9,7 @@
 //! continues): test level outside the levels of the standard, and a `.tran` maximum step
 //! larger than the source needs (the solver then limits the step near the pulses).
 
-use mspice_core::sim::circuit::interference::format_g6;
+use mspice_core::sim::circuit::interference::{format_g6, EFT_BURST_PERIOD, EFT_PULSES_PER_BURST};
 use mspice_core::sim::circuit::{Dip, Harmonic, Interference, WavePoint, Waveform};
 
 use super::diagnostic::{fail, Diagnostic, Result};
@@ -217,17 +217,8 @@ impl Importer<'_> {
             "mains" => Self::mains(&p)?,
             "eft" => {
                 let rep = p.positive("rep", p.num("rep", 5e3)?)?;
-                let burst = p.positive(
-                    "burst",
-                    p.num(
-                        "burst",
-                        mspice_core::sim::circuit::interference::EFT_PULSES_PER_BURST / rep,
-                    )?,
-                )?;
-                let period = p.num(
-                    "period",
-                    mspice_core::sim::circuit::interference::EFT_BURST_PERIOD,
-                )?;
+                let burst = p.positive("burst", p.num("burst", EFT_PULSES_PER_BURST / rep)?)?;
+                let period = p.num("period", EFT_BURST_PERIOD)?;
                 if period < burst {
                     return bad(e, func, "period must not be shorter than burst");
                 }

@@ -1,10 +1,10 @@
 # 100 - Robustness test: open, short and drift of every part
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (many runs, netlist variants in memory, clear report of which fault breaks which check)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/100-robustness-fault-test
 - Merge into: dev

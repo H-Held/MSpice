@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/H-Held/MSpice/docs/api/robust.schema.json",
+  "title": "MSpice robustness test 1.0 (mspice robust --json)",
+  "type": "object",
+  "required": ["robust_version", "mspice", "netlist", "faults", "drift_percent", "baseline", "variants", "parts", "summary"],
+  "additionalProperties": false,
+  "properties": {
+    "robust_version": { "type": "string", "enum": ["1.0"] },
+    "mspice": { "type": "string" },
+    "netlist": { "type": "string" },
+    "faults": { "type": "array", "items": { "type": "string", "enum": ["open", "short", "drift"] } },
+    "drift_percent": { "type": "number", "minimum": 0 },
+    "baseline": {
+      "type": "object",
+      "required": ["measurements"],
+      "additionalProperties": false,
+      "properties": {
+        "measurements": { "$ref": "#/$defs/measurements" }
+      }
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["part", "fault", "detail", "result", "failed_checks", "error", "measurements"],
+        "additionalProperties": false,
+        "properties": {
+          "part": { "type": "string" },
+          "fault": { "type": "string", "enum": ["open", "short", "drift"] },
+          "detail": { "type": "string" },
+          "result": { "type": "string", "enum": ["pass", "breaks"] },
+          "failed_checks": { "type": "array", "items": { "type": "string" } },
+          "error": {
+            "type": ["object", "null"],
+            "required": ["code", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" }
+            }
+          },
+          "measurements": { "$ref": "#/$defs/measurements" }
+        }
+      }
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["part", "faults", "breaking"],
+        "additionalProperties": false,
+        "properties": {
+          "part": { "type": "string" },
+          "faults": { "type": "integer", "minimum": 0 },
+          "breaking": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["faults", "breaking"],
+      "additionalProperties": false,
+      "properties": {
+        "faults": { "type": "integer", "minimum": 0 },
+        "breaking": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "measurements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "value", "result"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "value": { "type": ["number", "null"] },
+          "result": { "type": "string", "enum": ["PASS", "FAIL", "-"] }
+        }
+      }
+    }
+  }
+}

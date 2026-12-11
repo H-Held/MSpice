@@ -54,6 +54,9 @@ when a check fails and writes JUnit XML and JSON reports. In GitHub Actions:
 
 Docker image, GitLab CI and exit codes: [docs/ci.md](docs/ci.md).
 
+Which single part failure breaks a check? `mspice robust circuit.cir` opens,
+shorts and drifts one part at a time: [docs/api/robust.md](docs/api/robust.md).
+
 ## Compatibility
 
 Other programs (Studio, emulators, KiCad connection, installer) compare these

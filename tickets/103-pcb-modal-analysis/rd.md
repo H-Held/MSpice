@@ -1,10 +1,10 @@
 # 103 - PCB eigenfrequencies (modal analysis) with component masses
 
-- Status: ready
+- Status: in-progress
 - Difficulty: expert (plate finite elements, eigenvalue solver, validation against analytic solutions)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/103-pcb-modal-analysis
 - Merge into: dev

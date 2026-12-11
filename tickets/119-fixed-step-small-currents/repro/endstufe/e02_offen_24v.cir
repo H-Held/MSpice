@@ -1,0 +1,96 @@
+* Endstufe, Lautsprecher NICHT angeschlossen, VIN 24 V
+.include ../modelle/ultraschall.lib
+* Netzteil 24 V mit Kabel (2 x 1 m, 50 mOhm, 1 uH)
+Bpsu psu 0 V=min(24, 24*time/100u)
+Rpsu psu p1 50m
+Lpsu p1 vin_ext 1u
+* F1 5 A (ca. 20 mOhm) und Q1 SQD50P06-15L (15 mOhm) als Widerstand
+Rf1 vin_ext vin 35m
+C1 vin c1e 100u
+Rc1 c1e 0 0.15
+C4 vin 0 4.7u
+C5 vin 0 4.7u
+C2 vin 0 100n
+C6 vin 0 100n
+* Konstantleistung: 5-V-Zweig (ESP32-S3 mit Funk ~1,2 W, Rest 0,5 W, eta 0,85), 12-V-Luefter 2,4 W/0,9
+Bp5 vin 0 I=2.0/max(v(vin),6)
+Bp12 vin 0 I=2.67/max(v(vin),6)
+* FB201 120R@100MHz, 9 mOhm
+Rfb vin fbm 9m
+Lfb fbm vin_fb 0.3u
+Rfbp vin vin_fb 300
+C205 vin_fb 0 10u
+* VM-Filter: Q201 MJD122 (Darlington), Basis-RC
+R206 vin_fb us_rc1 1k
+C202 us_rc1 0 47u
+R207 us_rc1 us_b 1k
+C203 us_b 0 47u
+C204 us_b 0 100n
+D201 us_b vin_fb d4148
+Qa vin_fb us_b qe qd1
+Qb vin_fb qe vin_us qd2
+Rqe qe vin_us 5k
+D202 vin_us vin_fb ss34
+C206 vin_us c206e 47u
+Rc206 c206e 0 0.3
+C34 vin_us 0 10u
+C35 vin_us 0 10u
+C33 vin_us 0 100n
+* 3,3 V Logik und VREF (R53 2k / R54 2k2, C38)
+V33 p3v3 0 3.3
+R53 p3v3 us_vref 2k
+R54 us_vref 0 2.2k
+C38 us_vref 0 100n
+* ESP-Ausgaenge (ueber R301/R302 100R)
+Bsl ns_esp 0 V=(time>200u) ? 3.3 : 0
+Rns ns_esp us_nsleep 100
+Bg1 in1_esp 0 V=(time>0.0015 && time<1 && (time-0.0015)-floor((time-0.0015)/2.5e-05)*2.5e-05<1.25e-05) ? 3.3 : 0
+Bg2 in2_esp 0 V=(time>0.0015 && time<1 && (time-0.0015)-floor((time-0.0015)/2.5e-05)*2.5e-05>=1.25e-05) ? 3.3 : 0
+R301 in1_esp us_in1 100
+R302 in2_esp us_in2 100
+R51 us_nsleep 0 100k
+R55 p3v3 us_nfault 10k
+* Treiber
+XU6 us_in1 us_in2 us_nsleep vin_us us_out1 us_out2 us_ipropi us_nfault us_vref 0 drv8874
+R56 us_ipropi 0 1k
+* C207 DNP
+R57 us_ipropi us_ipropi_adc 1k
+C39 us_ipropi_adc 0 100n
+* Ausgang: R201||R202, R203||R204, R58 0R
+R201 us_out1 us_r1 9.1
+R202 us_out1 us_r1 9.1
+R58 us_r1 us_l 1m
+R203 us_out2 us_l2 9.1
+R204 us_out2 us_l2 9.1
+* Bolzen H4/H3 zur Lautsprecherplatine (je 20 nH, 5 mOhm)
+Lh4 us_l h4 20n
+Rh4 h4 ls_a 5m
+Lh3 us_l2 h3 20n
+Rh3 h3 ls_b 5m
+Cstray ls_a ls_b 5p
+Rleak ls_a 0 10meg
+Rleak2 ls_b 0 10meg
+* Lautsprecherplatine nicht angeschlossen
+.options reltol=1e-3
+Bpre pre 0 V=min(23.970, 23.970*time/100u)
+Bpc pc 0 V=(time<1m) ? 1 : 0
+Spre1 pre us_rc1 pc 0 swpre
+Spre2 pre us_b pc 0 swpre
+.model swpre sw(vt=0.5 ron=1 roff=1g)
+.tran 20n 6m 0 10n
+
+.meas tran vin_avg avg v(vin) from=4.5m to=6m
+.meas tran vm_avg avg v(vin_us) from=4.5m to=6m
+.meas tran vm_pp pp v(vin_us) from=4.5m to=6m
+.meas tran vin_pp pp v(vin) from=4.5m to=6m
+.meas tran ipropi_adc_avg avg v(us_ipropi_adc) from=4.5m to=6m
+.meas tran ipropi_adc_pp pp v(us_ipropi_adc) from=4.5m to=6m
+.meas tran iout_max max i(Lh4) from=4.5m to=6m
+.meas tran iout_min min i(Lh4) from=4.5m to=6m
+.meas tran iout_rms rms i(Lh4) from=4.5m to=6m
+.meas tran vlast_pp pp v(ls_a,ls_b) from=4.5m to=6m
+.meas tran vipropi_max max v(us_ipropi) from=4.5m to=6m
+.meas tran nfault_min min v(us_nfault) from=4.5m to=6m
+.meas tran ipsu_avg avg i(Lpsu) from=4.5m to=6m
+.meas tran irms_r201 rms i(R201) from=4.5m to=6m
+.end

@@ -84,6 +84,13 @@ counts.
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 116 | [Cleanup after 095, 115, 104, 096, 097, 100, 103, 107, 109](116-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 117 | [`--fixed-step`: a PULSE/PWL ramp into a B source with a threshold aborts](117-fixed-step-ramp-threshold/rd.md) | ready | medium | - | dev | none |
+| 118 | [Transient: fixed limit of 3 million steps stops long switching runs](118-transient-step-limit/rd.md) | ready | easy | - | dev | none |
+| 119 | [`--fixed-step`: small currents next to fast switching are wrong by a factor of 10](119-fixed-step-small-currents/rd.md) | ready | hard | - | dev | none |
+| 120 | [SPICE import: diode `rs`, BJT `rb`, `re`, `rc`](120-diode-bjt-series-resistance/rd.md) | ready | medium | - | dev | none |
+| 121 | [Test `c14_read_only_folder_is_e1333` fails when run as root](121-root-read-only-test/rd.md) | ready | easy | - | dev | none |
+| 122 | [Build from source on Windows: name the toolchain and linker it needs](122-windows-build-prerequisites/rd.md) | ready | easy | - | dev | none |
+| 123 | [Protocol draft: multi-byte `uart` input after an early stop](123-protocol-uart-early-stop/rd.md) | ready | easy | - | dev | none |
 
 ## Releases
 
@@ -99,6 +106,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
+- 117 to 123: bugs and gaps found by the ultrasonic board simulation (Lucas, 2026-12-11). All `Needs: none`, can run in parallel: 117, 118, 119 share `transient.rs` (merge early), 123 shares `docs/protocol/DRAFT.md` with 043; 120, 121, 122 touch separate files.
 - 096, 097, 100, 103, 104, 107, 109: Henry's request of 2026-12-11 (report,
   power message, robustness, modal analysis, interference, autorouter, inductors).
 - 050, 051, 052: bugs found by cleanup 048 (input checks, probe columns,

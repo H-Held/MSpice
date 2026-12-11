@@ -1,0 +1,7 @@
+* R1 workaround: same edge as B source of time
+B0 a 0 V=(time<1u) ? 0 : (time<1.02u ? (time-1u)/20n*3.3 : 3.3)
+B1 g 0 V=(v(a)>1.5) ? 1 : 0
+R1 g 0 1k
+.tran 10n 60u
+.meas tran gmax max v(g)
+.end

@@ -1,0 +1,7 @@
+* R1: --fixed-step, PULSE source into a B source with a threshold
+V1 a 0 pulse(0 3.3 1u 20n 20n 12.5u 25u)
+B1 g 0 V=(v(a)>1.5) ? 1 : 0
+R1 g 0 1k
+.tran 10n 60u
+.meas tran gmax max v(g)
+.end

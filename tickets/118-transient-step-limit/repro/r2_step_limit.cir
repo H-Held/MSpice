@@ -1,0 +1,9 @@
+* R2: 40 kHz switching for 8 s, adaptive mode
+V1 a 0 pulse(0 24 0 20n 20n 12.48u 25u)
+B1 g 0 V=(v(a)>12) ? 1 : 0
+R1 a b 10
+C1 b 0 1u
+R2 g 0 1k
+.tran 100n 8
+.meas tran vb_avg avg v(b) from=7.9 to=8
+.end

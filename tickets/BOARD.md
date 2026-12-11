@@ -214,3 +214,4 @@ Entries stay after archiving.
 - 061: TC-061-1, slow netlist of the 059 example check C7 (archived)
 - 095: TC-095-1 E1040 text `largest update`; TC-095-2 stricter licence page check
 - 115: TC-115-1 VERSION.md examples compared without `-dev`
+- 132: TC-132-1 version tests compare with `CARGO_PKG_VERSION` and the form

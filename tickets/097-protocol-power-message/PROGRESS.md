@@ -9,11 +9,12 @@ Updated: 2026-12-11 13:10 UTC
   "Draft changes"; conformance vectors `docs/protocol/conformance/power.jsonl`
   with format README; test `crates/mspice-cli/tests/protocol_draft.rs`;
   CHANGELOG entry.
-- Open: test runs, clippy, CI, merge.
+- Open: push (denied by the local permission check on 2026-12-11), CI,
+  SUMMARY.md, merge.
 
 ## Next step
 
-Run tests, commit, push, merge.
+Push the branch, watch CI, then SUMMARY.md and merge.
 
 ## Decisions and assumptions
 
@@ -37,6 +38,10 @@ Run tests, commit, push, merge.
 
 | Command | Result (summary line) |
 |---|---|
+| `cargo test --release --locked -p mspice-cli --test protocol_draft` | 8 passed, 0 failed |
+| `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow` (Linux) | 960 passed, 0 failed, 4 ignored |
+| clippy, Rust 1.100 in Docker, `-D warnings` | exit 0 |
+| `cargo fmt --all --check` | ok |
 
 ## Test changes
 

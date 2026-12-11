@@ -1,10 +1,10 @@
 # 095 - Review of 061 and 073: E1040 text, licence page
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (texts, two test assertions)
 - Task: none
 - Requested by: Henry (mail 2026-12-11, review of 061 b) and 073 d))
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/095-review-061-073
 - Merge into: dev

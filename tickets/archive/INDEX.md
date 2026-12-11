@@ -43,3 +43,4 @@
 | 121 | Test c14_read_only_folder_is_e1333 fails when run as root | done | 2026-12-11 | dev | [SUMMARY](121-root-read-only-test/SUMMARY.md) |
 | 123 | Protocol draft: multi-byte uart input after an early stop | done | 2026-12-11 | dev | [SUMMARY](123-protocol-uart-early-stop/SUMMARY.md) |
 | 120 | SPICE import: diode rs, BJT rb, re, rc | done | 2026-12-11 | dev | [SUMMARY](120-diode-bjt-series-resistance/SUMMARY.md) |
+| 122 | Build from source on Windows: name the toolchain and linker it needs | done | 2026-12-11 | dev | [SUMMARY](122-windows-build-prerequisites/SUMMARY.md) |

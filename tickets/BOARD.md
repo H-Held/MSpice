@@ -75,7 +75,7 @@ counts.
 | 097 | [Protocol draft: `power` message for firmware power states](097-protocol-power-message/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 098 | [20-bit power monitor with I²C (compatible INA228), full simulation](098-ina228-power-monitor-i2c/rd.md) | blocked | expert | - | dev | 010, 011 |
 | 099 | [20-bit power monitor with SPI (compatible INA229)](099-ina229-power-monitor-spi/rd.md) | blocked | hard | - | dev | 098 |
-| 100 | [Robustness test: open, short and drift of every part](100-robustness-fault-test/rd.md) | ready | hard | - | dev | none |
+| 100 | [Robustness test: open, short and drift of every part](100-robustness-fault-test/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
 | 101 | [Decoupling: manufacturer reference layout, per-pin assignment, DC-DC hot loop](101-decoupling-reference-layout/rd.md) | blocked | hard | - | dev | 034 |
 | 102 | [Decoupling: apply the manufacturer reference layout automatically](102-decoupling-apply-reference/rd.md) | blocked | hard | - | dev | 101, 022 |
 | 103 | [PCB eigenfrequencies (modal analysis) with component masses](103-pcb-modal-analysis/rd.md) | ready | expert | - | dev | none (032 done) |

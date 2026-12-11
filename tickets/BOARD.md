@@ -17,7 +17,7 @@ counts.
 | 017 | [Motors as generators: DC, BLDC, e-scooter hub motor with regenerative braking](017-motor-generator-mode/rd.md) | blocked | expert | - | dev | 014, 016 |
 | 018 | [Steady-state and recurring-pattern detection](018-steady-state-detection/rd.md) | ready | hard | - | dev | none |
 | 019 | [Progress output `--progress=json` with pattern and cache info](019-progress-json-patterns/rd.md) | blocked | medium | - | dev | 018 |
-| 020 | [MSpice version and API version for compatibility checks](020-version-api/rd.md) | ready | medium | - | dev | none |
+| 020 | [MSpice version and API version for compatibility checks](020-version-api/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 021 | [mspice-kicad core: MCP server, KiCad connection, security, version check](021-kicad-mcp-core/rd.md) | blocked | expert | - | dev | 020 |
 | 022 | [MCP tools: edit the PCB](022-mcp-pcb-edit/rd.md) | blocked | hard | - | dev | 021 |
 | 023 | [MCP tools: images of schematic sheets and PCB areas](023-mcp-render/rd.md) | blocked | hard | - | dev | 021 |

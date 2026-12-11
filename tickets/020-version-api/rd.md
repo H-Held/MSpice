@@ -1,10 +1,10 @@
 # 020 - MSpice version and API version for compatibility checks
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (CLI output, shared check code, spec text; existing `--version` output must stay)
 - Task: INT-14
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/020-version-api
 - Merge into: dev

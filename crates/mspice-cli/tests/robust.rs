@@ -7,7 +7,7 @@ mod support;
 use std::fs;
 
 use serde_json::Value;
-use support::{cli, Scratch, ROOT};
+use support::{cli, validate_schema, Scratch, ROOT};
 
 const SCHEMA: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -73,85 +73,6 @@ fn rows(out: &str) -> Vec<(String, String)> {
 
 fn read_json(path: &std::path::Path) -> Value {
     serde_json::from_str(&fs::read_to_string(path).expect("JSON file")).expect("JSON")
-}
-
-/// Errors of `v` against the JSON Schema subset of `robust.schema.json`: `type`, `enum`,
-/// `required`, `properties`, `additionalProperties: false`, `items`, `minimum`, local
-/// `$ref`.
-fn schema_errors(root: &Value, schema: &Value, v: &Value, at: &str) -> Vec<String> {
-    if let Some(r) = schema.get("$ref").and_then(Value::as_str) {
-        let target = r
-            .strip_prefix("#/")
-            .expect("local $ref")
-            .split('/')
-            .fold(root, |s, k| &s[k]);
-        return schema_errors(root, target, v, at);
-    }
-    let mut errs = Vec::new();
-    if let Some(t) = schema.get("type") {
-        let types: Vec<&str> = match t {
-            Value::String(s) => vec![s.as_str()],
-            Value::Array(a) => a.iter().filter_map(Value::as_str).collect(),
-            _ => Vec::new(),
-        };
-        let ok = types.iter().any(|t| match *t {
-            "object" => v.is_object(),
-            "array" => v.is_array(),
-            "string" => v.is_string(),
-            "number" => v.is_number(),
-            "integer" => v.is_u64() || v.is_i64(),
-            "null" => v.is_null(),
-            "boolean" => v.is_boolean(),
-            _ => false,
-        });
-        if !ok {
-            errs.push(format!("{at}: type {t} expected, got {v}"));
-            return errs;
-        }
-    }
-    if let Some(e) = schema.get("enum").and_then(Value::as_array) {
-        if !e.contains(v) {
-            errs.push(format!("{at}: {v} not in {e:?}"));
-        }
-    }
-    if let (Some(min), Some(x)) = (schema.get("minimum").and_then(Value::as_f64), v.as_f64()) {
-        if x < min {
-            errs.push(format!("{at}: {x} below {min}"));
-        }
-    }
-    if let Some(obj) = v.as_object() {
-        let props = schema.get("properties").and_then(Value::as_object);
-        for r in schema
-            .get("required")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
-            let key = r.as_str().unwrap_or_default();
-            if !obj.contains_key(key) {
-                errs.push(format!("{at}: required '{key}' missing"));
-            }
-        }
-        for (k, x) in obj {
-            match props.and_then(|p| p.get(k)) {
-                Some(s) => errs.extend(schema_errors(root, s, x, &format!("{at}.{k}"))),
-                None if schema.get("additionalProperties") == Some(&Value::Bool(false)) => {
-                    errs.push(format!("{at}: unknown '{k}'"));
-                }
-                None => {}
-            }
-        }
-    }
-    if let (Some(items), Some(arr)) = (schema.get("items"), v.as_array()) {
-        for (i, x) in arr.iter().enumerate() {
-            errs.extend(schema_errors(root, items, x, &format!("{at}[{i}]")));
-        }
-    }
-    errs
-}
-
-fn validate_with(schema: &Value, v: &Value) -> Vec<String> {
-    schema_errors(schema, schema, v, "$")
 }
 
 fn schema() -> Value {
@@ -310,7 +231,7 @@ fn c7_json_is_valid_and_summary_printed() {
         .ends_with("robust: 4 faults, 4 break at least one check\n"));
     let v = read_json(&json);
     let _ = fs::remove_file(&json);
-    assert_eq!(validate_with(&schema(), &v), Vec::<String>::new());
+    assert_eq!(validate_schema(&schema(), &v), Vec::<String>::new());
     assert_eq!(v["summary"]["faults"], 4);
     assert_eq!(v["summary"]["breaking"], 4);
     assert_eq!(v["variants"][0]["part"], "R1");
@@ -335,7 +256,7 @@ fn c8_schema_rejects_a_missing_required_field() {
     let mut bad = v.clone();
     bad.as_object_mut().expect("object").remove("summary");
     assert_eq!(
-        validate_with(&schema(), &bad),
+        validate_schema(&schema(), &bad),
         ["$: required 'summary' missing"]
     );
     let mut bad = v.clone();
@@ -344,12 +265,12 @@ fn c8_schema_rejects_a_missing_required_field() {
         .expect("variant")
         .remove("failed_checks");
     assert_eq!(
-        validate_with(&schema(), &bad),
+        validate_schema(&schema(), &bad),
         ["$.variants[2]: required 'failed_checks' missing"]
     );
     let mut bad = v;
     bad["variants"][0]["result"] = Value::from("maybe");
-    assert_eq!(validate_with(&schema(), &bad).len(), 1);
+    assert_eq!(validate_schema(&schema(), &bad).len(), 1);
 }
 
 #[test]

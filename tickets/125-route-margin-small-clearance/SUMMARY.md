@@ -27,6 +27,12 @@
 - `small`, `dense`, `four` (`--threads 1`): board and log byte-identical to
   `dev`.
 
+- Full run (`cargo test --workspace --release --locked --no-fail-fast`,
+  Linux, with 126 and `origin/dev` merged): 1187 passed, 1 failed, 8
+  ignored. The failure was `examples_run` (buck example over its 10 s limit
+  at load average 80, not route code); rerun alone: 9 passed. fmt ok; clippy
+  Rust 1.100 (Docker) ok. Not verified: Windows and macOS (CI).
+
 ## Measurement (R1)
 
 | Board | `dev` | root (this ticket) |

@@ -91,6 +91,15 @@ counts.
 | 121 | [Test `c14_read_only_folder_is_e1333` fails when run as root](121-root-read-only-test/rd.md) | ready | easy | - | dev | none |
 | 122 | [Build from source on Windows: name the toolchain and linker it needs](122-windows-build-prerequisites/rd.md) | ready | easy | - | dev | none |
 | 123 | [Protocol draft: multi-byte `uart` input after an early stop](123-protocol-uart-early-stop/rd.md) | ready | easy | - | dev | none |
+| 124 | [Ctrl+C: one handler per process for `report --watch` and `route`](124-ctrl-c-one-handler/rd.md) | ready | easy | - | dev | none |
+| 125 | [Route: grid margin too small when the required distance is below 0.875 grid](125-route-margin-small-clearance/rd.md) | ready | medium | - | dev | none |
+| 126 | [Route: hang or panic on extreme input instead of an error](126-route-extreme-input/rd.md) | ready | medium | - | dev | none |
+| 127 | [Robust: drift label `7.000000000000001%` and drift of interference functions](127-robust-drift-label-and-functions/rd.md) | ready | easy | - | dev | none |
+| 128 | [Interference: EFT pulse index at a breakpoint is off by one](128-eft-pulse-at-breakpoint/rd.md) | ready | medium | - | dev | none |
+| 129 | [Interference: `telegraph` builds an unlimited point list](129-telegraph-size-limit/rd.md) | ready | easy | - | dev | none |
+| 130 | [Report: `--checks ""` says `all excluded`](130-report-empty-checks/rd.md) | ready | easy | - | dev | none |
+| 131 | [Ferrite bead: libcheck accepts 0 Hz in `z_vs_frequency`, the engine rejects it](131-bead-zero-frequency/rd.md) | ready | easy | - | dev | none |
+| 132 | [Version tests hard-code `0.1.0-dev`](132-version-tests-follow-cargo/rd.md) | ready | easy | - | dev | none |
 
 ## Releases
 
@@ -106,6 +115,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
+- 124 to 132: bugs found by cleanup 116 (2026-12-11), all `Needs: none`. 125 and 126 share `mspice-route`; 128 and 129 share the interference code.
 - 117 to 123: bugs and gaps found by the ultrasonic board simulation (Lucas, 2026-12-11). All `Needs: none`, can run in parallel: 117, 118, 119 share `transient.rs` (merge early), 123 shares `docs/protocol/DRAFT.md` with 043; 120, 121, 122 touch separate files.
 - 096, 097, 100, 103, 104, 107, 109: Henry's request of 2026-12-11 (report,
   power message, robustness, modal analysis, interference, autorouter, inductors).

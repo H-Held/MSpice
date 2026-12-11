@@ -71,6 +71,10 @@ assume a mains voltage that starts at phase 0 at t = 0. Pins `l n`.
 Source function `telegraph(seed= ton= toff= low= high=)`: the random
 switching signal of `generic_random_load` (starts at `low`, default 0 and 1).
 It is generated up to the `.tran` stop time from a SplitMix64 generator.
+At most 1000000 toggles (2 trace points each, about 32 MB) up to the stop
+time; more is E1341 `<ref>: telegraph: more than 1000000 toggles up to the
+.tran stop time (expected about <n>); use longer ton and toff or a shorter
+.tran`, checked before the trace is built.
 
 ## Burst (EFT), IEC 61000-4-4
 

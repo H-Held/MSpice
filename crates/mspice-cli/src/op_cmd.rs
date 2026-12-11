@@ -54,7 +54,8 @@ pub(crate) fn compute(
         Ok(OpOutcome::NotConverged { residual, at }) => {
             let mut r = String::new();
             push_g10(&mut r, residual);
-            let text = format!("operating point did not converge (largest update {r} at node {at})");
+            let text =
+                format!("operating point did not converge (largest update {r} at node {at})");
             let _ = writeln!(err, "{netlist}: error {NOT_CONVERGED}: {text}");
             Err(RunOutcome::error(NOT_CONVERGED, text))
         }

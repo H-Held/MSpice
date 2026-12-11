@@ -132,12 +132,7 @@ impl Importer<'_> {
             return Ok(net.to_owned());
         }
         let inner = format!("{}#{suffix}", e.name);
-        if self
-            .net
-            .elements
-            .iter()
-            .any(|x| x.nodes.iter().any(|n| *n == inner))
-        {
+        if self.net.elements.iter().any(|x| x.nodes.contains(&inner)) {
             return fail(
                 &e.loc,
                 format!(

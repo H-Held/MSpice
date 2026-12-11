@@ -51,5 +51,9 @@ from the release `v<version>` and checks the hash.
    Notes: the version section of `CHANGELOG.md`.
 6. Test: unpack each archive in an empty folder, run `mspice --version` and
    `mspice run examples/ci/pass/rc.cir`.
+7. Website: add the release to `site/releases.json` (`version`, `tag`, per
+   asset `file`, `size` in bytes, `sha256`), run
+   `MSPICE_SITE_WRITE=1 cargo test -p mspice-cli --test site` and commit
+   `site/releases.json` and `site/download.html` (MSpice#073).
 
 Not yet: installer (MSpice#053), code signing, macOS.

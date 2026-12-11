@@ -1,0 +1,8 @@
+{
+  "parts": [
+    { "repo": "MSpice", "name": "MSpice simulator (command line)", "release": null },
+    { "repo": "mspice-studio", "name": "MSpice Studio", "release": null },
+    { "repo": "mspice-emu", "name": "mspice-emu (firmware in the loop)", "release": null },
+    { "repo": "mspice-eda", "name": "mspice-eda (schematic and board editor)", "release": null }
+  ]
+}

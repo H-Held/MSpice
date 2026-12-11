@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Features – MSpice</title>
+  <meta name="description" content="Features of MSpice: simulator, Studio, firmware in the loop, schematic and board editor.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="index.html">MSpice</a>
+      <nav aria-label="Main">
+        <ul>
+        <li><a href="index.html">Home</a></li>
+        <li><a href="features.html" aria-current="page">Features</a></li>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="docs.html">Docs</a></li>
+        <li><a href="licence.html">Licence</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="wrap">
+      <h1>Features</h1>
+      <p class="lead">MSpice is a set of four parts. The simulator is the core; the others
+      build on it.</p>
+
+      <h2>MSpice simulator (command line)</h2>
+      <ul>
+        <li>Transient analysis (<code>.tran</code>) with adaptive steps; results as CSV.</li>
+        <li>DC operating point (<code>.op</code>).</li>
+        <li>Measurements and limits: <code>.meas</code> (max, min, avg, rms, pp, integ, find,
+        trig/targ, duty) and <code>.check</code>.</li>
+        <li>Run reports as JUnit XML and JSON; GitHub Action for circuit tests in CI.</li>
+        <li>Open part library format, validated by <code>mspice-libcheck</code>.</li>
+        <li>KiCad board analysis: DC current density and current field of a saved board.</li>
+      </ul>
+
+      <figure>
+        <img src="img/example-buck.svg" width="800" height="360"
+             alt="Plot of the buck converter example: from a 12 V input the output voltage overshoots to about 8.7 V at start-up and settles at 5 V after about 3 ms">
+        <figcaption>Example <code>buck-12v-to-5v</code>: output voltage of a buck converter.</figcaption>
+      </figure>
+
+      <h2>MSpice Studio</h2>
+      <p>Graphical front end: run simulations, inspect waveforms in an oscilloscope view,
+      edit library parts. <span class="status">Status: early.</span></p>
+      <figure>
+        <div class="placeholder" role="img" aria-label="Screenshot of MSpice Studio, not available yet">
+          Screenshot of MSpice Studio: not available yet.
+        </div>
+      </figure>
+
+      <h2>mspice-emu</h2>
+      <p>Firmware in the loop: microcontroller firmware (ESP32, AVR, STM32) runs in
+      emulators coupled to the circuit simulation. <span class="status">Status: early.</span></p>
+
+      <h2>mspice-eda</h2>
+      <p>Schematic and board editor based on KiCad, with MSpice as simulator.
+      <span class="status">Status: early.</span></p>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>MSpice is free to use, not for resale (<a href="licence.html">licences</a>).
+      Source code on <a href="https://github.com/H-Held/MSpice">GitHub</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

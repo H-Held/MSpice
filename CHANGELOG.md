@@ -50,6 +50,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Website in `site/` (Home, Features, Download, Docs, Licence; plain HTML
+  and CSS, no JavaScript) for GitHub Pages, deployed from `main` by
+  `.github/workflows/pages.yml`; download table from `site/releases.json`;
+  social preview images; test `site` checks links, images and the table
+  (MSpice#073). (Z)
 - Getting started guide `docs/GETTING_STARTED.md` (install, first run, CSV,
   own `.meas`/`.check`, `.op`, CI) for Linux and Windows; a test runs all its
   commands; README links it at the top (MSpice#076). (Z)

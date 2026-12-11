@@ -735,7 +735,8 @@ construction differs: saturation, coupling, bead impedance, spiral geometry
 and the stray field. The `[model]` stays the electrical model; the engine
 reads these values when it builds the part. Tables are arrays of `[x, y]`
 pairs; each value is a number in the SI unit or a quantity string. x must not
-be negative and strictly increasing [E0092], y positive [E0033].
+be negative (`z_vs_frequency`: positive, the engine interpolates log-log [E0033])
+and strictly increasing [E0092], y positive [E0033].
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -743,7 +744,7 @@ be negative and strictly increasing [E0092], y positive [E0033].
 | `rated_current` | quantity `A` | rated current, positive |
 | `l_vs_current` | pairs `[A, H]` | incremental inductance over DC current; must not rise with current [E1370]. Above the last point the engine uses the last value and notes it once |
 | `coupling` | number | `coupled` only, required there: k = M / sqrt(L1 L2), sign by dot convention (negative = inverse coupling); \|k\| < 1 [E1371] |
-| `z_vs_frequency` | pairs `[Hz, Ohm]` | `ferrite_bead` only, required there: impedance magnitude at 0 A |
+| `z_vs_frequency` | pairs `[Hz, Ohm]` | `ferrite_bead` only, required there: impedance magnitude at 0 A; frequencies above 0 Hz [E0033] |
 | `z_vs_current` | pairs `[A, Ohm]` | `ferrite_bead` only: impedance at `z_reference_frequency` over DC current (DC-bias derating) |
 | `z_reference_frequency` | quantity `Hz` | `ferrite_bead` only, required with `z_vs_current` |
 | `turns`, `inner_diameter`, `outer_diameter`, `trace_width` | number, quantities `m` | `pcb_spiral` only, required there; outer diameter must be larger than inner [E1372]. Inductance from the modified Wheeler formula |

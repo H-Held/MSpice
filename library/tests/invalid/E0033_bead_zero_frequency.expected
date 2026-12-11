@@ -1,0 +1,4 @@
+code: E0033
+message: entry 1 of `z_vs_frequency` in [inductor]: x must be positive and y must be positive, found [0, 5]
+file: tests/invalid/E0033_bead_zero_frequency.toml
+line: 34

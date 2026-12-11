@@ -176,7 +176,7 @@ impl PartChecker<'_> {
         let id = self.info.id.clone();
 
         info.rated_current = self.positive_quantity(t, "rated_current", "A", where_);
-        info.l_vs_current = self.pairs(t, "l_vs_current", ("A", "H"), where_);
+        info.l_vs_current = self.pairs(t, "l_vs_current", ("A", "H"), false, where_);
         for w in 1..info.l_vs_current.len() {
             if info.l_vs_current[w].1 > info.l_vs_current[w - 1].1 {
                 if let Some(n) = t
@@ -221,8 +221,8 @@ impl PartChecker<'_> {
             }
         }
 
-        info.z_vs_frequency = self.pairs(t, "z_vs_frequency", ("Hz", "Ohm"), where_);
-        info.z_vs_current = self.pairs(t, "z_vs_current", ("A", "Ohm"), where_);
+        info.z_vs_frequency = self.pairs(t, "z_vs_frequency", ("Hz", "Ohm"), true, where_);
+        info.z_vs_current = self.pairs(t, "z_vs_current", ("A", "Ohm"), false, where_);
         info.z_reference_frequency =
             self.positive_quantity(t, "z_reference_frequency", "Hz", where_);
         if t.contains("z_vs_current") && !t.contains("z_reference_frequency") {
@@ -348,13 +348,14 @@ impl PartChecker<'_> {
         }
     }
 
-    /// A table of `[x, y]` pairs: x not negative and strictly increasing (E0092), y
-    /// positive (E0033). Returns the pairs read so far without error.
+    /// A table of `[x, y]` pairs: x not negative (positive with `positive_x`) and strictly
+    /// increasing (E0092), y positive (E0033). Returns the pairs read so far without error.
     fn pairs(
         &mut self,
         t: &Table,
         key: &str,
         units: (&str, &str),
+        positive_x: bool,
         where_: &str,
     ) -> Vec<(f64, f64)> {
         let mut out: Vec<(f64, f64)> = Vec::new();
@@ -396,19 +397,23 @@ impl PartChecker<'_> {
             let (Some(x), Some(y)) = (x, y) else {
                 return Vec::new();
             };
-            if !(x >= 0.0 && x.is_finite()) || !(y > 0.0 && y.is_finite()) {
-                let bad = if x >= 0.0 && x.is_finite() {
-                    &p[1]
-                } else {
-                    &p[0]
-                };
+            // `positive_x`: the bead frequency table is interpolated log-log, so its x must
+            // be above 0 like `FerriteBead::new` requires (MSpice#131).
+            let x_ok = x.is_finite() && if positive_x { x > 0.0 } else { x >= 0.0 };
+            if !x_ok || !(y > 0.0 && y.is_finite()) {
+                let bad = if x_ok { &p[1] } else { &p[0] };
                 let loc = self.ctx.at(bad);
                 let len = self.ctx.value_len(bad);
+                let x_rule = if positive_x {
+                    "x must be positive"
+                } else {
+                    "x must not be negative"
+                };
                 self.ctx.report(
                     "E0033",
                     loc,
                     format!(
-                        "{what}: x must not be negative and y must be positive, found [{}, {}]",
+                        "{what}: {x_rule} and y must be positive, found [{}, {}]",
                         fmt_g(x),
                         fmt_g(y)
                     ),

@@ -1,0 +1,21 @@
+* MSpice#119 reduced: half bridge of two switches, PULSE control, no B source
+* SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+* Copyright 2026 The MSpice Authors
+* Output 9.1R||9.1R, bolt 20 nH, stray 5 pF; 1 ohm sense resistor, ron 0.2 ohm.
+* Analytic (series RLC, R = 4.755 ohm): rms 4.922 mA.
+Vm vm 0 24
+Vc c 0 pulse(0 3.3 0 1n 1n 12.499u 25u)
+Vn cn 0 pulse(3.3 0 0 1n 1n 12.499u 25u)
+Shi vm out c 0 swm
+Slo out 0 cn 0 swm
+.model swm sw(vt=1.65 ron=0.2 roff=1g)
+Rs out sense 1
+R1 sense r1 3.55
+L1 r1 la 20n
+R2 la lb 5m
+Cs lb 0 5p
+Rl lb 0 10meg
+.tran 20n 100u 0 10n
+.meas tran iout_rms rms v(out,sense) from=50u to=100u
+.meas tran out_avg avg v(out) from=50u to=100u
+.end

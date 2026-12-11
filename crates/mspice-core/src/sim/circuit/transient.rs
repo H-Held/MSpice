@@ -1140,6 +1140,45 @@ pub(crate) fn operating_point(circuit: &Circuit, cfg: &Settings) -> Result<OpRun
     }
 }
 
+/// A behavioural source jumped inside the step from `before` to `after` (MSpice#119):
+/// its value at the middle of the step (controls interpolated) equals the value at one
+/// end, the two ends differ.
+fn behaviour_jump(c: &Circuit, branch: &[usize], before: &State, after: &State) -> bool {
+    let ctl = Controls { branch };
+    let tm = 0.5 * (before.t + after.t);
+    let mut mid = Vec::new();
+    let mut v0 = Vec::new();
+    let mut v1 = Vec::new();
+    for d in &c.devices {
+        if !matches!(d.kind(), Kind::Bv | Kind::Bi) {
+            continue;
+        }
+        let Some(f) = d.fn_.as_ref() else { continue };
+        v0.clear();
+        v1.clear();
+        mid.clear();
+        for &term in &d.terms {
+            let a = ctl.value(&before.x, term, before.t);
+            let b = ctl.value(&after.x, term, after.t);
+            v0.push(a);
+            v1.push(b);
+            mid.push(if matches!(term, Term::Time) {
+                tm
+            } else {
+                0.5 * (a + b)
+            });
+        }
+        let (f0, f1, fm) = (f(&v0), f(&v1), f(&mid));
+        let span = (f1 - f0).abs();
+        if span > 1e-6 + 1e-3 * smax(f0.abs(), f1.abs())
+            && ((fm - f0).abs() <= 0.01 * span || (fm - f1).abs() <= 0.01 * span)
+        {
+            return true;
+        }
+    }
+    false
+}
+
 /// Validate and run the transient. Public entry point is `Circuit::run`.
 pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
     let c = circuit;
@@ -1165,6 +1204,9 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
     let mut h = cfg.max_step;
     let mut count = 0_u64;
     let max_steps = cfg.step_limit();
+    // Fixed step: adaptive steps from a behavioural-source jump until the local error
+    // allows the maximum step again (MSpice#119).
+    let mut settling = false;
     while state.t < cfg.stop - 1e-14 {
         count += 1;
         if count > max_steps {
@@ -1287,7 +1329,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 )
             };
             settle(c, &next, &mut state, &mut result);
-        } else if cfg.adaptive {
+        } else if cfg.adaptive || settling {
             // `next` = one full step, `half2` = two half steps; `state` stays the previous point.
             let attempt = engine
                 .step(&state, dt, &mut result.newton_iterations, &mut next)
@@ -1330,6 +1372,14 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 h = (tsw - state.t) * (1.0 + 1e-6);
                 continue;
             }
+            // Settling (MSpice#119): a B-source jump is placed to `1e-9` of the maximum step
+            // as on a fixed-step source ramp (MSpice#117); the local error does not see it
+            // when the jumping node stores no charge.
+            if settling && dt > cfg.max_step * 1e-9 && behaviour_jump(c, &branch, &state, &half2) {
+                result.rejected += 1;
+                h = dt / 2.0;
+                continue;
+            }
             // `half2` now holds the previous point.
             std::mem::swap(&mut state, &mut half2);
             state.restart = hits_event;
@@ -1342,6 +1392,10 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 )
             };
             settle(c, &half2, &mut state, &mut result);
+            if settling && worst <= 1.0 && dt >= cfg.max_step * (1.0 - 1e-9) {
+                settling = false;
+                h = cfg.max_step;
+            }
         } else {
             // Nonlinear algebraic outputs can bend sharply even under a linear input ramp.
             // `state` stays the point before the step until the candidate `next` is accepted.
@@ -1396,6 +1450,11 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                         dt = (tsw - state.t) * (1.0 + 1e-6);
                         continue;
                     }
+                    if behaviour_jump(c, &branch, &state, &next) {
+                        // Redo this step with adaptive steps (MSpice#119).
+                        settling = true;
+                        break;
+                    }
                     // `next` now holds the point before the step.
                     std::mem::swap(&mut state, &mut next);
                     break;
@@ -1407,6 +1466,11 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 }
                 dt *= (0.8 / worst.sqrt()).clamp(0.1, 0.5);
                 result.rejected += 1;
+            }
+            if settling {
+                result.rejected += 1;
+                h = cfg.max_step;
+                continue;
             }
             state.restart = hits_event && (dt - limit).abs() <= dt * 1e-9;
             settle(c, &next, &mut state, &mut result);

@@ -31,6 +31,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `--fixed-step`: after a jump of a B source (comparison, step in `time`) the
+  run takes adaptive steps until the ringing has died out, then fixed steps
+  again. Small currents next to fast switching (unresolved LC ringing
+  rectified by a current sense) were up to 16 times too large; now within
+  0.1 % of the analytic value (MSpice#119). (Z)
 - `--fixed-step`: a PULSE/PWL ramp into a B source with a threshold no longer
   stops with `source-ramp interpolation tolerance not reached`; the jump is
   placed to `1e-9` of the maximum step. Runs that worked before are

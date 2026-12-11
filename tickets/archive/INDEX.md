@@ -38,3 +38,4 @@
 | 100 | Robustness test: open, short, drift of one part at a time | done | 2026-12-11 | dev | [SUMMARY](100-robustness-fault-test/SUMMARY.md) |
 | 103 | Board eigenfrequencies: mspice mech modal | done | 2026-12-11 | dev | [SUMMARY](103-pcb-modal-analysis/SUMMARY.md) |
 | 107 | Rust autorouter: mspice route | done | 2026-12-11 | dev | [SUMMARY](107-rust-autorouter/SUMMARY.md) |
+| 109 | Inductor types: [inductor] table, L(I), coupling, bead | done | 2026-12-11 | dev | [SUMMARY](109-inductor-types/SUMMARY.md) |

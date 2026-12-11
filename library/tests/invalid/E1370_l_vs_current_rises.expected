@@ -1,0 +1,4 @@
+code: E1370
+message: generic_test_inductor: l_vs_current must not rise with current
+file: tests/invalid/E1370_l_vs_current_rises.toml
+line: 34

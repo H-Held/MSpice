@@ -325,6 +325,7 @@ dimensionless values.
 | `1/K^2` | quadratic temperature coefficient | `A/V^2` | MOSFET transconductance parameter |
 | `1/V` | channel-length modulation | `sqrt(V)` | body effect |
 | `bit/s` | data rate | `dB` | ratio in decibel |
+| `m^2` | area, dipole moment per ampere | | |
 
 A value that is outside `min`/`max`, or negative where only positive values
 make sense (pin limits, tolerances), is [E0033]. `min` greater than `max` is
@@ -727,6 +728,45 @@ duty,current,speed
 - At least two data rows.
 - Any other format problem is [E0091], with line and column.
 
+### 13.4 Inductor data (`[inductor]`)
+
+Optional top-level table of inductor parts (MSpice#109). It describes how the
+construction differs: saturation, coupling, bead impedance, spiral geometry
+and the stray field. The `[model]` stays the electrical model; the engine
+reads these values when it builds the part. Tables are arrays of `[x, y]`
+pairs; each value is a number in the SI unit or a quantity string. x must not
+be negative and strictly increasing [E0092], y positive [E0033].
+
+| Key | Type | Meaning |
+|---|---|---|
+| `construction` | string, required | `drum_unshielded`, `drum_shielded`, `toroid`, `gapped_ferrite`, `pot_core`, `coupled`, `thin_film_chip`, `multilayer_chip`, `ferrite_bead`, `pcb_spiral` [E0007] |
+| `rated_current` | quantity `A` | rated current, positive |
+| `l_vs_current` | pairs `[A, H]` | incremental inductance over DC current; must not rise with current [E1370]. Above the last point the engine uses the last value and notes it once |
+| `coupling` | number | `coupled` only, required there: k = M / sqrt(L1 L2), sign by dot convention (negative = inverse coupling); \|k\| < 1 [E1371] |
+| `z_vs_frequency` | pairs `[Hz, Ohm]` | `ferrite_bead` only, required there: impedance magnitude at 0 A |
+| `z_vs_current` | pairs `[A, Ohm]` | `ferrite_bead` only: impedance at `z_reference_frequency` over DC current (DC-bias derating) |
+| `z_reference_frequency` | quantity `Hz` | `ferrite_bead` only, required with `z_vs_current` |
+| `turns`, `inner_diameter`, `outer_diameter`, `trace_width` | number, quantities `m` | `pcb_spiral` only, required there; outer diameter must be larger than inner [E1372]. Inductance from the modified Wheeler formula |
+| `spiral_shape` | string | `pcb_spiral` only: `square` (default), `hexagonal`, `octagonal` |
+| `ground_plane_distance` | quantity `m` | `pcb_spiral` only: distance to a ground plane below (lowers the coupling, MSpice#110) |
+| `stray_dipole` | quantity `m^2` | stray-field dipole moment per ampere (A*m^2 per A), not negative; for MSpice#110 |
+| `stray_axis` | string | axis of the dipole in the part frame: `x`, `y`, `z` (z = normal to the board) |
+| `gap_position` | string | `center_leg`, `outer_leg`, `none` |
+| `gap_width_mm` | number | air gap in mm, not negative [E0033] |
+| `winding_return` | string | `toroid` only: `top` or `outside` (return wire of a single-layer winding) |
+
+A key of another construction is [E0004]; a key a construction needs is
+missing: [E0005].
+
+```toml
+[inductor]
+construction = "gapped_ferrite"
+rated_current = "2 A"
+l_vs_current = [["0 A", "10 uH"], ["2 A", "9.5 uH"], ["3 A", "6 uH"]]
+gap_position = "center_leg"
+gap_width_mm = 0.3
+```
+
 ## 14. Reference tests
 
 Every part should have at least one reference test [W0110]; quality
@@ -901,3 +941,5 @@ features = { esr = true }
 ### Changelog
 
 - 0.1 (2026-11-27): first version.
+- 0.1 (2026-12-11): optional `[inductor]` table (section 13.4), unit `m^2`,
+  codes E1370 to E1372 (MSpice#109). Additive; old files stay valid.

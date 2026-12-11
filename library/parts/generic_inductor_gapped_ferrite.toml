@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_inductor_gapped_ferrite"
+name = "Inductor, gapped ferrite"
+version = "0.1.0"
+category = "passive/inductor"
+description = """
+Ferrite core with an air gap in the center leg. The gap stores the energy:
+the inductance falls slowly with current (less than 10 % up to the rated
+current). The fringing field at the gap heats nearby copper."""
+author = "The MSpice Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+tags = ["passive", "inductor", "gapped_ferrite"]
+
+[part.source]
+kind = "estimate"
+title = "Generic gapped ferrite inductor; saturation shape estimate"
+notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+
+[[pins]]
+name = "p"
+role = "analog"
+
+[[pins]]
+name = "n"
+role = "analog"
+
+[[parameters]]
+name = "inductance"
+type = "real"
+unit = "H"
+default = "10 uH"
+min = "1 pH"
+tolerance = { relative = 0.2, distribution = "uniform" }
+description = "Inductance at 0 A"
+
+[[parameters]]
+name = "dcr"
+type = "real"
+unit = "Ohm"
+default = "20 mOhm"
+min = "1 uOhm"
+feature = "dcr"
+description = "DC resistance of the winding"
+
+[inductor]
+construction = "gapped_ferrite"
+rated_current = "3 A"
+l_vs_current = [["0 A", "10 uH"], ["2 A", "9.7 uH"], ["3 A", "9.3 uH"], ["4 A", "8 uH"], ["5 A", "6 uH"]]
+stray_dipole = "3e-5 m^2"
+stray_axis = "z"
+gap_position = "center_leg"
+gap_width_mm = 0.3
+
+[[features]]
+name = "dcr"
+description = "Winding resistance in series"
+default = true
+
+[model]
+kind = "subcircuit"
+internal_nodes = ["n1"]
+
+[[model.elements]]
+name = "L1"
+type = "L"
+nodes = ["p", "n1"]
+params = { l = "{inductance}" }
+
+[[model.elements]]
+name = "Rdcr"
+type = "R"
+nodes = ["n1", "n"]
+params = { r = "{dcr}" }
+feature = "dcr"
+when_disabled = "short"
+
+[[tests]]
+name = "rl_step"
+description = "1 V step through 10 Ohm plus 20 mOhm DCR; tau = 10 uH / 10.02 Ohm = 998 ns"
+analysis = "tran"
+stop = "9.98 us"
+step = "9.98 ns"
+
+[[tests.elements]]
+name = "Rs"
+type = "R"
+nodes = ["vin", "p"]
+params = { r = "10 Ohm" }
+
+[[tests.stimulus]]
+name = "vstep"
+nodes = ["vin", "0"]
+source = "voltage"
+waveform = "pulse"
+v1 = 0
+v2 = "1 V"
+delay = 0
+rise = "0.998 ns"
+fall = "0.998 ns"
+width = "1 s"
+period = "2 s"
+
+[[tests.stimulus]]
+name = "vref"
+nodes = ["n", "0"]
+source = "voltage"
+waveform = "dc"
+value = 0
+
+[[tests.expect]]
+probe = "I(p)"
+at = "998 ns"
+value = "63.09 mA"
+rel_tol = 0.02
+description = "1 V / 10.02 Ohm * (1 - 1/e)"
+
+[[tests.expect]]
+probe = "I(p)"
+at = "9.98 us"
+value = "99.8 mA"
+rel_tol = 0.01

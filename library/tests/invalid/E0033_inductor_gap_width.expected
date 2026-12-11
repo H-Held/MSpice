@@ -1,0 +1,4 @@
+code: E0033
+message: `gap_width_mm` (-1) in [inductor] must not be negative
+file: tests/invalid/E0033_inductor_gap_width.toml
+line: 35

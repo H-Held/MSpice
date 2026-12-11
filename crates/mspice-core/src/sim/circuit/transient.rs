@@ -441,6 +441,23 @@ impl<'a> Engine<'a> {
                     &mut self.scratch,
                 )?;
             }
+            // Mutual inductance (MSpice#109): the companion terms of M di_other/dt.
+            for cp in &c.couplings {
+                for (me, other) in [(cp.l1, cp.l2), (cp.l2, cp.l1)] {
+                    let (row, col) = (self.branch[me], self.branch[other]);
+                    let (g, known) = if scheme == Method::Trapezoid {
+                        let g = 2.0 * cp.m / h;
+                        (g, -g * input.x[col])
+                    } else {
+                        (
+                            cp.m * alpha,
+                            cp.m * (beta * input.x[col] + gamma * input.x2[col]),
+                        )
+                    };
+                    mna.mat(row as isize, col as isize, -g);
+                    mna.rhs[row] += known;
+                }
+            }
             // Junction charges: companion model of i = dq/dt linearised at the guess.
             for (ji, j) in junctions.iter().enumerate() {
                 let vg = v_at(guess, j.a) - v_at(guess, j.b);
@@ -690,6 +707,28 @@ fn stamp_device(
             };
             mna.conduct(d.a, d.b, g);
             mna.inject(d.a, d.b, inj);
+        }
+        Kind::L if d.curve.is_some() => {
+            // Saturating inductor (MSpice#109): flux phi(i), v = d phi / dt, linearised at
+            // the Newton guess: phi(i) = phi(ig) + L(ig) (i - ig).
+            let Some(curve) = d.curve.as_ref() else {
+                return Ok(());
+            };
+            let br = branch[pi];
+            mna.branch_rows(d.a, d.b, br);
+            let ig = guess[br];
+            let lg = curve.inductance(ig);
+            let lin = curve.flux(ig) - lg * ig;
+            let phi_p = curve.flux(input.x[br]);
+            let (g, known) = if scheme == Method::Trapezoid {
+                let k = 2.0 / h;
+                (k * lg, k * (lin - phi_p) - vp)
+            } else {
+                let phi_pp = curve.flux(input.x2[br]);
+                (alpha * lg, alpha * lin + beta * phi_p + gamma * phi_pp)
+            };
+            mna.mat(br as isize, br as isize, -g);
+            mna.rhs[br] += known;
         }
         Kind::L => {
             let br = branch[pi];
@@ -946,17 +985,18 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         state.x3[node_id - 1] = volts;
     }
     let linear = !c.devices.iter().any(|d| {
-        matches!(
-            d.kind(),
-            Kind::D
-                | Kind::Nmos
-                | Kind::Npn
-                | Kind::Pnp
-                | Kind::Pmos
-                | Kind::Led
-                | Kind::Bi
-                | Kind::Bv
-        )
+        d.curve.is_some()
+            || matches!(
+                d.kind(),
+                Kind::D
+                    | Kind::Nmos
+                    | Kind::Npn
+                    | Kind::Pnp
+                    | Kind::Pmos
+                    | Kind::Led
+                    | Kind::Bi
+                    | Kind::Bv
+            )
     });
     let backend = match cfg.linear_backend {
         LinearBackend::Auto if !cfg.prefer_sparse => LinearBackend::Dense,
@@ -1418,6 +1458,15 @@ fn record(c: &Circuit, branch: &[usize], s: &State, result: &mut SimResult) {
     sample.volts.extend_from_slice(&s.x[..c.names.len() - 1]);
     let ctl = Controls { branch };
     for (pi, p) in c.devices.iter().enumerate() {
+        if let Some(curve) = &p.curve {
+            let amps = s.x[branch[pi]];
+            if curve.beyond_table(amps) {
+                let prefix = format!("{}:", curve.name());
+                if !result.notices.iter().any(|n| n.starts_with(&prefix)) {
+                    result.notices.push(curve.notice(amps));
+                }
+            }
+        }
         if p.probe.is_empty() {
             continue;
         }

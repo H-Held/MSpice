@@ -1,0 +1,4 @@
+code: E0007
+message: `construction` in [inductor] must be one of `drum_unshielded`, `drum_shielded`, `toroid`, `gapped_ferrite`, `pot_core`, `coupled`, `thin_film_chip`, `multilayer_chip`, `ferrite_bead`, `pcb_spiral`, found `spring`
+file: tests/invalid/E0007_inductor_construction.toml
+line: 33

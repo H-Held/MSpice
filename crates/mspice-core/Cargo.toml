@@ -15,3 +15,7 @@ workspace = true
 [dependencies]
 # Same maths bits on Windows and Linux (MSpice#009 R1).
 mspice-math = { path = "../mspice-math" }
+
+[dev-dependencies]
+# Inductor tests read the generic library parts (MSpice#109); workspace crate, no new package.
+mspice-libformat = { path = "../mspice-libformat" }

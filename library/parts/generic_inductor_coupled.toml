@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_inductor_coupled"
+name = "Coupled inductor, two windings"
+version = "0.1.0"
+category = "passive/inductor"
+description = """
+Two windings on one core with coupling k (sign by dot convention; pins
+`p1` and `p2` are the dotted ends). Inverse coupling (k < 0) in a two-phase
+buck cancels part of the phase ripple. The model lists the two windings; the
+engine adds the mutual inductance M = k sqrt(L1 L2) from `[inductor]`."""
+author = "The MSpice Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+tags = ["passive", "inductor", "coupled"]
+
+[part.source]
+kind = "estimate"
+title = "Generic two-phase coupled inductor; k = -0.6 from the comparison in docs/parts/inductors.md"
+notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+
+[[pins]]
+name = "p1"
+role = "analog"
+
+[[pins]]
+name = "n1"
+role = "analog"
+
+[[pins]]
+name = "p2"
+role = "analog"
+
+[[pins]]
+name = "n2"
+role = "analog"
+
+[[parameters]]
+name = "inductance"
+type = "real"
+unit = "H"
+default = "3 uH"
+min = "1 pH"
+tolerance = { relative = 0.2, distribution = "uniform" }
+description = "Self-inductance of each winding"
+
+[[parameters]]
+name = "dcr"
+type = "real"
+unit = "Ohm"
+default = "5 mOhm"
+min = "1 uOhm"
+feature = "dcr"
+description = "DC resistance of each winding"
+
+[inductor]
+construction = "coupled"
+coupling = -0.6
+rated_current = "10 A"
+stray_dipole = "1e-5 m^2"
+stray_axis = "z"
+gap_position = "outer_leg"
+gap_width_mm = 0.2
+
+[[features]]
+name = "dcr"
+description = "Winding resistance in series"
+default = true
+
+[model]
+kind = "subcircuit"
+internal_nodes = ["m1", "m2"]
+
+[[model.elements]]
+name = "L1"
+type = "L"
+nodes = ["p1", "m1"]
+params = { l = "{inductance}" }
+
+[[model.elements]]
+name = "R1"
+type = "R"
+nodes = ["m1", "n1"]
+params = { r = "{dcr}" }
+feature = "dcr"
+when_disabled = "short"
+
+[[model.elements]]
+name = "L2"
+type = "L"
+nodes = ["p2", "m2"]
+params = { l = "{inductance}" }
+
+[[model.elements]]
+name = "R2"
+type = "R"
+nodes = ["m2", "n2"]
+params = { r = "{dcr}" }
+feature = "dcr"
+when_disabled = "short"
+
+[[tests]]
+name = "rl_step_winding1"
+description = "1 V step through 10 Ohm plus 5 mOhm DCR; tau = 3 uH / 10.01 Ohm = 299.9 ns"
+analysis = "tran"
+stop = "2.999 us"
+step = "2.999 ns"
+
+[[tests.elements]]
+name = "Rs"
+type = "R"
+nodes = ["vin", "p1"]
+params = { r = "10 Ohm" }
+
+[[tests.stimulus]]
+name = "vstep"
+nodes = ["vin", "0"]
+source = "voltage"
+waveform = "pulse"
+v1 = 0
+v2 = "1 V"
+delay = 0
+rise = "0.2999 ns"
+fall = "0.2999 ns"
+width = "1 s"
+period = "2 s"
+
+[[tests.stimulus]]
+name = "vref"
+nodes = ["n1", "0"]
+source = "voltage"
+waveform = "dc"
+value = 0
+
+[[tests.expect]]
+probe = "I(p1)"
+at = "299.9 ns"
+value = "63.18 mA"
+rel_tol = 0.02
+description = "1 V / 10.01 Ohm * (1 - 1/e)"
+
+[[tests.expect]]
+probe = "I(p1)"
+at = "2.999 us"
+value = "99.95 mA"
+rel_tol = 0.01

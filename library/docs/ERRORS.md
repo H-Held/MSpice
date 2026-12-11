@@ -70,13 +70,17 @@ all codes for programs.
 | [W0124](errors/W0124.md) | warning | identical part defined twice |
 | [E0125](errors/E0125.md) | error | invalid override |
 | [E0126](errors/E0126.md) | error | dependency cycle |
+| [E1370](errors/E1370.md) | error | inductance rises with current |
+| [E1371](errors/E1371.md) | error | coupling factor out of range |
+| [E1372](errors/E1372.md) | error | spiral outer diameter not above inner |
 
 Code ranges: E0001-E0007 file and key structure; E0010-E0014 identity and
 versions; E0020-E0022 provenance and licence; E0030-E0035 units and values;
 E0040-E0042 pins and nodes; E0050 parameters; E0060-E0061 features;
 E0070-E0075 elements and part references; E0080-W0083 expressions;
 E0090-E0095 data files; E0100-E0103 state machines; W0110-E0113 reference
-tests; W0120-E0126 libraries and merging.
+tests; W0120-E0126 libraries and merging; E1370-E1372 inductor data
+(`[inductor]`, MSpice#109).
 
 ## Adding a code
 

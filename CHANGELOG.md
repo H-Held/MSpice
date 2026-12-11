@@ -96,6 +96,16 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   prototype (MSpice#107). (Y)
 - `mspice layout` skips the `[route]` section of `mspice-layout.toml`
   (MSpice#107). (Z)
+- Inductor types (MSpice#109): library table `[inductor]` (SPEC 13.4) with
+  `construction` (10 types), `l_vs_current`, `coupling`, bead
+  `z_vs_frequency`/`z_vs_current`, PCB spiral geometry (modified Wheeler),
+  stray-field keys for MSpice#110; unit `m^2`; codes E1370 to E1372. Engine:
+  `Circuit::saturable_inductor` (L(I) in transient, notice above the table,
+  `SimResult::notices`), `Circuit::coupled_inductors` (mutual inductance),
+  `magnetics::FerriteBead` (DC-bias derated impedance). 10 generic parts,
+  `docs/parts/inductors.md`. Library parts get the engine data with
+  MSpice#010. (Y)
+
 - Website in `site/` (Home, Features, Download, Docs, Licence; plain HTML
   and CSS, no JavaScript) for GitHub Pages, deployed from `main` by
   `.github/workflows/pages.yml`; download table from `site/releases.json`;

@@ -205,6 +205,7 @@ impl<'a> PartChecker<'a> {
                 opt("parameters", VT::ArrayOfTables),
                 opt("features", VT::ArrayOfTables),
                 opt("curves", VT::ArrayOfTables),
+                opt("inductor", VT::Table),
                 req("model", VT::Table),
                 opt("tests", VT::ArrayOfTables),
             ],
@@ -229,6 +230,9 @@ impl<'a> PartChecker<'a> {
         }
         if let Some(a) = array_of_tables(&root, "curves") {
             self.check_curves(a);
+        }
+        if let Some(t) = root.get("inductor").and_then(Node::as_table) {
+            self.check_inductor(t);
         }
 
         let errors_before_model = self.ctx.diags.errors();

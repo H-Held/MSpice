@@ -57,7 +57,8 @@ fn find_code_rejects_unknown_code() {
 
 #[test]
 fn code_table_is_sorted_and_complete() {
-    assert_eq!(CODES.len(), 58);
+    // TC-109-1: 58 -> 61, MSpice#109 adds E1370 to E1372 (docs/TEST_CHANGES.md).
+    assert_eq!(CODES.len(), 61);
     // ascending by the number after the letter (E0040 before W0041)
     let numbers: Vec<&str> = CODES.iter().map(|c| &c.code[1..]).collect();
     assert!(numbers.windows(2).all(|w| w[0] < w[1]), "{numbers:?}");
@@ -994,6 +995,49 @@ fn check_part_file_reads_identity() {
     assert!(info.loaded);
     assert!(info.id.starts_with("generic_"));
     assert!(d.errors() == 0, "{:?}", d.items());
+}
+
+/// MSpice#109 C11: stray-field values of `[inductor]` through the API.
+#[test]
+fn check_part_file_reads_inductor_stray_field() {
+    let mut d = Diagnostics::new();
+    let p = library().join("tests/valid/inductor_stray_field.toml");
+    let info = check_part_file(&p.to_string_lossy(), "inductor_stray_field.toml", &mut d);
+    assert_eq!(d.errors() + d.warnings(), 0, "{:?}", d.items());
+    let ind = info.inductor.expect("[inductor]");
+    assert_eq!(ind.construction, "gapped_ferrite");
+    assert_eq!(ind.gap_position.as_deref(), Some("center_leg"));
+    assert_eq!(ind.gap_width_mm, Some(0.3));
+    assert_eq!(ind.stray_dipole, Some(2e-6));
+    assert_eq!(ind.stray_axis.as_deref(), Some("z"));
+    assert_eq!(ind.rated_current, Some(2.0));
+    assert_eq!(ind.l_vs_current.len(), 3);
+    assert!((ind.l_vs_current[1].1 - 9.5e-6).abs() < 1e-18);
+}
+
+/// MSpice#109 C12: a negative gap width is E0033 and leaves the value out.
+#[test]
+fn check_part_file_rejects_negative_gap_width() {
+    let mut d = Diagnostics::new();
+    let p = library().join("tests/invalid/E0033_inductor_gap_width.toml");
+    let info = check_part_file(&p.to_string_lossy(), "gap.toml", &mut d);
+    assert_eq!(d.items().len(), 1, "{:?}", d.items());
+    assert_eq!(d.items()[0].code, "E0033");
+    assert_eq!(
+        d.items()[0].message,
+        "`gap_width_mm` (-1) in [inductor] must not be negative"
+    );
+    assert_eq!(info.inductor.expect("[inductor]").gap_width_mm, None);
+}
+
+#[test]
+fn modified_wheeler_square_and_invalid() {
+    use mspice_libformat::part::modified_wheeler;
+    let l = modified_wheeler("square", 10.0, 0.004, 0.012).expect("valid");
+    // 2.34 * 4e-7 pi * 100 * 0.008 / (1 + 2.75 * 0.5)
+    let hand = 2.34 * 4e-7 * std::f64::consts::PI * 100.0 * 0.008 / 2.375;
+    assert!((l - hand).abs() < 1e-15);
+    assert_eq!(modified_wheeler("square", 10.0, 0.012, 0.004), None);
 }
 
 #[test]

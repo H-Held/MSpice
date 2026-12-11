@@ -1,0 +1,4 @@
+code: E1371
+message: generic_test_inductor: coupling k must satisfy |k| < 1
+file: tests/invalid/E1371_coupling_k.toml
+line: 34

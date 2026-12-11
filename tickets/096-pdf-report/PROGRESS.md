@@ -1,6 +1,6 @@
 # 096 - Progress
 
-Updated: 2026-12-11 14:10 UTC
+Updated: 2026-12-11 15:30 UTC
 
 ## State
 
@@ -10,7 +10,8 @@ Updated: 2026-12-11 14:10 UTC
 
 ## Next step
 
-Full test run, clippy (Rust 1.100), `cargo deny check`, then merge.
+Push the branch, wait for green CI, then merge into `dev` (SUMMARY.md,
+archive, board, index). All eval checks pass locally.
 
 ## Decisions and assumptions
 
@@ -64,6 +65,13 @@ Full test run, clippy (Rust 1.100), `cargo deny check`, then merge.
 - 2026-12-11: Plot: waveform (curves over time; limits and value as dashed
   levels only for `max`, `min`, `avg`, `rms`, `find` with matching unit),
   else limit chart. Findings: no plot (no number).
+- 2026-12-11: Watch race: the file state is taken before each report, so
+  a change while the report is made starts the next one (found by a flaky
+  C10 run: change written before the first stamp was missed).
+- 2026-12-11: Summary cuts long names in the middle (`layout.in...U1.1`):
+  the end tells layout findings apart; the check page shows the full name.
+- 2026-12-11: C9 and C10 are fast tests (release, median of 3: 0.78 s and
+  0.96 s), not `speed_medium`.
 - 2026-12-11: New public API `Measure::signals()`, `Measure::function()`,
   `SignalRef` in `mspice-spice` (additive).
 
@@ -78,6 +86,14 @@ Full test run, clippy (Rust 1.100), `cargo deny check`, then merge.
 
 | Command | Result (summary line) |
 |---|---|
+| `cargo test --workspace --release --locked --no-fail-fast` | 993 passed, 0 failed, 4 ignored |
+| `cargo test --release -p mspice-cli --test pdf_report` | 23 passed (C1 to C16 and errors E1301 to E1307) |
+| C9, C10 10 times each (release) | 0 failures |
+| `cargo test -p mspice-cli --lib` | 19 passed (font, PDF xref, plot, dates, glob, sources) |
+| `cargo fmt --all --check` | ok |
+| clippy Rust 1.100 (Docker), `--workspace --all-targets -D warnings` | CLIPPY 0 |
+| `cargo deny check` | advisories ok, bans ok, licenses ok, sources ok |
+| `pdfinfo`, `pdffonts` on the RC example report | A4 595.28 x 841.89 pts, PDF 1.7; 2 Type 3 fonts, `emb yes` |
 
 ## Test changes
 

@@ -22,7 +22,10 @@
 - C2: `--max-steps 1000`: exit 1, `maximum step count 1000 exceeded at t =
   8.829273e-5 s; raise it with --max-steps`.
 - C3: `--max-steps 0` / `x`: exit 2, usage text.
-- C4: `--fixed-step --max-steps 100000000`: see "C1 run".
+- C4: `--fixed-step --max-steps 100000000`: on this branch alone the run
+  stops with `source-ramp interpolation tolerance not reached` (bug 117: the
+  B threshold on the PULSE ramp), not with the step limit. Checked on the
+  stacked branch 117 (see its SUMMARY).
 - C5: `--help` lists `--max-steps <n>` (test `c5_help_lists_max_steps`).
 
 ## Tests
@@ -30,6 +33,11 @@
 - New: `mspice-core/tests/step_limit.rs` (5, one in `speed_medium`: 3.1e6
   fixed steps, 3.0 s release), `mspice-cli/tests/max_steps.rs` (7).
 - No existing test changed.
+
+## Full run
+
+- After `git merge origin/dev` (with 116): 1189 passed, 0 failed, 8 ignored;
+  `cargo fmt --check` ok; clippy (Rust 1.100, Docker) ok.
 
 ## Decisions
 

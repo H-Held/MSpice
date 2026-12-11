@@ -88,7 +88,6 @@ counts.
 | 119 | [`--fixed-step`: small currents next to fast switching are wrong by a factor of 10](119-fixed-step-small-currents/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
 | 120 | [SPICE import: diode `rs`, BJT `rb`, `re`, `rc`](120-diode-bjt-series-resistance/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 122 | [Build from source on Windows: name the toolchain and linker it needs](122-windows-build-prerequisites/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
-| 123 | [Protocol draft: multi-byte `uart` input after an early stop](123-protocol-uart-early-stop/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 124 | [Ctrl+C: one handler per process for `report --watch` and `route`](124-ctrl-c-one-handler/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 125 | [Route: grid margin too small when the required distance is below 0.875 grid](125-route-margin-small-clearance/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 126 | [Route: hang or panic on extreme input instead of an error](126-route-extreme-input/rd.md) | in-progress | medium | DennisPockrandt | dev | none |

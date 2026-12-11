@@ -13,8 +13,8 @@ use crate::{EXIT_CHECK, EXIT_OK};
 /// Significant digits of the table values.
 const DIGITS: i32 = 6;
 
-/// Number in the table: 6 significant digits, `-` when absent.
-fn num(v: Option<f64>) -> String {
+/// Number with 6 significant digits, `-` when absent (table, report texts).
+pub(crate) fn num(v: Option<f64>) -> String {
     let mut s = String::new();
     match v {
         Some(v) => push_g(&mut s, v, DIGITS),
@@ -23,12 +23,17 @@ fn num(v: Option<f64>) -> String {
     s
 }
 
+/// Measured value as text: the number, or `undefined` (table, report texts).
+pub(crate) fn value_text(o: &Outcome) -> String {
+    o.value
+        .map_or_else(|| "undefined".to_owned(), |v| num(Some(v)))
+}
+
 /// One table row: name, value, unit, min, max, result.
 fn row(o: &Outcome) -> [String; 6] {
     [
         o.name.clone(),
-        o.value
-            .map_or_else(|| "undefined".to_owned(), |v| num(Some(v))),
+        value_text(o),
         o.unit.clone(),
         num(o.check.and_then(|c| c.min)),
         num(o.check.and_then(|c| c.max)),
@@ -89,9 +94,4 @@ pub(crate) fn failed_text(outcomes: &[Outcome]) -> String {
         .filter(|o| o.verdict == Verdict::Fail)
         .count();
     format!("{failed} of {checks} checks failed")
-}
-
-/// Number with 6 significant digits, `-` when absent (table, report texts).
-pub(crate) fn number(v: Option<f64>) -> String {
-    num(v)
 }

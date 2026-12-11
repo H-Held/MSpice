@@ -10,9 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use support::broken_links;
-
-const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+use support::{broken_links, repo_doc, ROOT};
 
 #[cfg(windows)]
 const ASSET: &str = "mspice-7.8.9-x86_64-pc-windows-msvc.zip";
@@ -270,10 +268,33 @@ fn c9_tag_must_match_the_version() {
     ok(&r.package());
 }
 
+#[test]
+fn missing_license_stops_and_missing_notice_is_allowed() {
+    let r = Repo::new("lic");
+    r.git(&["rm", "-q", "LICENSE"]);
+    r.git(&["commit", "-q", "-m", "no licence"]);
+    let out = r.package();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("package: LICENSE missing"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!r.dist(ASSET).exists());
+
+    let r = Repo::new("notice");
+    r.git(&["rm", "-q", "NOTICE"]);
+    r.git(&["commit", "-q", "-m", "no notice"]);
+    ok(&r.package());
+    let dir = r.0.join("unpacked");
+    unpack(&r.dist(ASSET), &dir);
+    let top = dir.join(ASSET.trim_end_matches(".zip").trim_end_matches(".tar.gz"));
+    assert!(top.join("LICENSE").is_file());
+    assert!(!top.join("NOTICE").exists());
+}
+
 fn releasing() -> (String, PathBuf) {
-    let path = Path::new(ROOT).join("docs/RELEASING.md");
-    let text = fs::read_to_string(&path).expect("docs/RELEASING.md");
-    (text, path.parent().expect("docs").to_owned())
+    repo_doc("docs/RELEASING.md")
 }
 
 #[test]

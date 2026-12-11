@@ -12,7 +12,7 @@ use mspice_spice::import::Diagnostic;
 use mspice_spice::measure::{Outcome, Verdict};
 use serde_json::{json, Value};
 
-use crate::measure_cmd::number;
+use crate::measure_cmd::{num, value_text};
 use crate::{RunOutcome, EXIT_CHECK, EXIT_OK, EXIT_USAGE};
 
 /// Version of the report format.
@@ -141,11 +141,11 @@ impl Report {
                 .iter()
                 .map(|(code, message)| format!("{code}: {message}"))
                 .collect();
-            let _ = writeln!(
-                cases,
-                "  <testcase name=\"simulation\" classname=\"{}\">\n    <error message=\"{}\"/>\n  </testcase>",
-                attr(&suite),
-                attr(&text.join("; "))
+            testcase(
+                &mut cases,
+                "simulation",
+                &suite,
+                Some(("error", &text.join("; "))),
             );
         } else {
             for o in self
@@ -156,20 +156,14 @@ impl Report {
                 tests += 1;
                 if o.verdict == Verdict::Fail {
                     failures += 1;
-                    let _ = writeln!(
-                        cases,
-                        "  <testcase name=\"{}\" classname=\"{}\">\n    <failure message=\"{}\"/>\n  </testcase>",
-                        attr(&o.name),
-                        attr(&suite),
-                        attr(&failure_text(o))
+                    testcase(
+                        &mut cases,
+                        &o.name,
+                        &suite,
+                        Some(("failure", &failure_text(o))),
                     );
                 } else {
-                    let _ = writeln!(
-                        cases,
-                        "  <testcase name=\"{}\" classname=\"{}\"/>",
-                        attr(&o.name),
-                        attr(&suite)
-                    );
+                    testcase(&mut cases, &o.name, &suite, None);
                 }
             }
         }
@@ -182,16 +176,31 @@ impl Report {
     }
 }
 
+/// One `<testcase>` line, with an optional child element `(tag, message)`.
+fn testcase(cases: &mut String, name: &str, class: &str, child: Option<(&str, &str)>) {
+    let head = format!(
+        "  <testcase name=\"{}\" classname=\"{}\"",
+        attr(name),
+        attr(class)
+    );
+    let _ = match child {
+        Some((tag, message)) => writeln!(
+            cases,
+            "{head}>\n    <{tag} message=\"{}\"/>\n  </testcase>",
+            attr(message)
+        ),
+        None => writeln!(cases, "{head}/>"),
+    };
+}
+
 /// `value <v> <unit> outside [<min>, <max>]` (R2); `undefined` for an undefined value.
 fn failure_text(o: &Outcome) -> String {
-    let value = o
-        .value
-        .map_or_else(|| "undefined".to_owned(), |v| number(Some(v)));
     format!(
-        "value {value} {} outside [{}, {}]",
+        "value {} {} outside [{}, {}]",
+        value_text(o),
         o.unit,
-        number(o.check.and_then(|c| c.min)),
-        number(o.check.and_then(|c| c.max))
+        num(o.check.and_then(|c| c.min)),
+        num(o.check.and_then(|c| c.max))
     )
 }
 
@@ -232,6 +241,7 @@ pub(crate) fn write(report: &Report, format: Format, path: &str) -> io::Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mspice_spice::measure::Check;
 
     #[test]
     fn attribute_escaping() {
@@ -262,5 +272,65 @@ mod tests {
             message: "no .tran".into(),
         };
         assert_eq!(diagnostic(&d), ("E1012".into(), "a.cir: no .tran".into()));
+    }
+
+    fn outcome(name: &str, value: Option<f64>, check: Option<Check>, verdict: Verdict) -> Outcome {
+        Outcome {
+            name: name.into(),
+            value,
+            unit: "V".into(),
+            check,
+            verdict,
+            reason: None,
+        }
+    }
+
+    /// Exact JUnit text: testcase lines, failure text, `time` as seconds with 3 decimals.
+    #[test]
+    fn junit_text_of_checks_and_of_an_error() {
+        let min_only = Some(Check {
+            min: Some(1.0),
+            max: None,
+        });
+        let report = Report {
+            netlist: "dir/n.cir".into(),
+            status: "failed",
+            duration_ms: 1234,
+            outcomes: vec![
+                outcome("a", Some(2.5), min_only, Verdict::Pass),
+                outcome("b<", None, min_only, Verdict::Fail),
+                outcome("c", Some(0.5), None, Verdict::Unchecked),
+            ],
+            errors: Vec::new(),
+        };
+        assert_eq!(
+            report.junit(),
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+             <testsuite name=\"n.cir\" tests=\"2\" failures=\"1\" errors=\"0\" time=\"1.234\">\n\
+             \x20 <testcase name=\"a\" classname=\"n.cir\"/>\n\
+             \x20 <testcase name=\"b&lt;\" classname=\"n.cir\">\n\
+             \x20   <failure message=\"value undefined V outside [1, -]\"/>\n\
+             \x20 </testcase>\n\
+             </testsuite>\n"
+        );
+        let report = Report {
+            netlist: "n.cir".into(),
+            status: "error",
+            duration_ms: 5,
+            outcomes: Vec::new(),
+            errors: vec![
+                ("E1012".into(), "x: y".into()),
+                ("E1013".into(), "z".into()),
+            ],
+        };
+        assert_eq!(
+            report.junit(),
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+             <testsuite name=\"n.cir\" tests=\"1\" failures=\"0\" errors=\"1\" time=\"0.005\">\n\
+             \x20 <testcase name=\"simulation\" classname=\"n.cir\">\n\
+             \x20   <error message=\"E1012: x: y; E1013: z\"/>\n\
+             \x20 </testcase>\n\
+             </testsuite>\n"
+        );
     }
 }

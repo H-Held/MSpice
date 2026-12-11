@@ -76,6 +76,7 @@ counts.
 | 090 | [Layout `dc`: via inside a pad joins the layers](090-dc-via-in-pad/rd.md) | ready | medium | - | dev | none |
 | 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | draft | easy | - | dev | Henry: decision R2 |
 | 092 | [Cleanup after 055, 056, 050, 077, 051](092-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 093 | [Action: report name of a netlist without extension in a dotted directory](093-action-report-name/rd.md) | ready | easy | - | dev | none |
 
 ## Releases
 

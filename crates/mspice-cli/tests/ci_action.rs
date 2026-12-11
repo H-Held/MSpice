@@ -9,14 +9,10 @@ mod support;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use support::broken_links;
-
-const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+use support::{broken_links, repo_doc, ROOT};
 
 fn doc() -> (String, PathBuf) {
-    let path = Path::new(ROOT).join("docs/ci.md");
-    let text = fs::read_to_string(&path).expect("docs/ci.md");
-    (text, path.parent().expect("docs").to_owned())
+    repo_doc("docs/ci.md")
 }
 
 #[test]

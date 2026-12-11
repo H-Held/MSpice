@@ -4,7 +4,8 @@
 #
 # Self-test of the action script (MSpice#056) without GitHub: binary input, download
 # from a file:// release copy with SHA256SUMS, wrong checksum, missing release, empty
-# glob. Usage: examples/ci/selftest.sh <path to mspice>. Prints "selftest ok" at the end.
+# glob, same report name twice, empty input. Usage: examples/ci/selftest.sh <path to
+# mspice>. Prints "selftest ok" at the end.
 set -euo pipefail
 bin="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -65,5 +66,16 @@ check missing 1 "mspice-action: release 1.2.3 not found" -- MSPICE_RELEASE_URL="
 # C5: glob without match.
 check c5 1 "mspice-action: no netlist matches 'nothing/*.cir'" -- MSPICE_BINARY="$bin" \
   MSPICE_NETLISTS="nothing/*.cir" MSPICE_REPORT_DIR="$tmp/r6"
+
+# Two netlists with the same report name: fails before running.
+mkdir -p "$tmp/d1" "$tmp/d2"
+cp examples/ci/pass/rc.cir "$tmp/d1/" && cp examples/ci/pass/rc.cir "$tmp/d2/"
+check same-name 1 "mspice-action: two netlists named 'rc'" -- MSPICE_BINARY="$bin" \
+  MSPICE_NETLISTS="$tmp/d1/*.cir $tmp/d2/*.cir" MSPICE_REPORT_DIR="$tmp/r7"
+test ! -e "$tmp/r7"
+
+# Input netlists empty.
+check no-input 1 "mspice-action: input netlists is required" -- MSPICE_BINARY="$bin" \
+  MSPICE_NETLISTS= MSPICE_REPORT_DIR="$tmp/r8"
 
 echo "selftest ok"

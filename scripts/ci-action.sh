@@ -15,6 +15,8 @@ set -euo pipefail
 
 say() { echo "mspice-action: $*" >&2; }
 fail() { say "$*"; exit 1; }
+# Report file name of a netlist: file name without extension.
+report_name() { basename "${1%.*}"; }
 
 repo_url="https://github.com/H-Held/MSpice"
 version="${MSPICE_VERSION:-latest}"
@@ -33,7 +35,7 @@ shopt -u nullglob
 [ "${#netlists[@]}" -gt 0 ] || fail "no netlist matches '$globs'"
 declare -A seen=()
 for n in "${netlists[@]}"; do
-  name="$(basename "${n%.*}")"
+  name="$(report_name "$n")"
   if [ -n "${seen[$name]:-}" ]; then
     fail "two netlists named '$name' ($n, ${seen[$name]}); reports would overwrite each other"
   fi
@@ -82,7 +84,7 @@ mkdir -p "$report_dir"
 "$binary" --version >&2
 failed=0
 for n in "${netlists[@]}"; do
-  name="$(basename "${n%.*}")"
+  name="$(report_name "$n")"
   code=0
   "$binary" run "$n" -o "$report_dir/$name.csv" \
     --report junit "$report_dir/$name.xml" \

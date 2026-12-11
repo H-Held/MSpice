@@ -474,3 +474,20 @@ fn no_report_without_the_option_and_usage_error_writes_none() {
     assert_eq!(r.code, 2);
     assert!(!Path::new(&p).exists());
 }
+
+#[test]
+fn report_without_format_or_file_is_a_usage_error() {
+    for args in [
+        &["run", "x.cir", "--report"][..],
+        &["run", "x.cir", "--report", "json"][..],
+    ] {
+        let r = cli(args);
+        assert_eq!(r.code, 2, "{args:?}");
+        assert_eq!(
+            r.err,
+            "mspice: error: option --report needs a format and a file name\n\
+             Run 'mspice --help' for usage.\n"
+        );
+        assert!(r.out.is_empty());
+    }
+}

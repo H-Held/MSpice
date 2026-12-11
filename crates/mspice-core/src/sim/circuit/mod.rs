@@ -193,6 +193,16 @@ pub struct Circuit {
     pub(crate) current_instance: Option<usize>,
 }
 
+/// `x` is a finite number above zero (device parameter checks, MSpice#050).
+fn positive(x: f64) -> bool {
+    x > 0.0 && x.is_finite()
+}
+
+/// MOSFET parameters: positive finite `k`, finite `vth`, finite `lambda >= 0`.
+fn mos_params_ok(k: f64, vth: f64, lambda: f64) -> bool {
+    positive(k) && vth.is_finite() && lambda >= 0.0 && lambda.is_finite()
+}
+
 impl Circuit {
     /// Empty circuit with only the ground node.
     #[must_use]
@@ -390,7 +400,7 @@ impl Circuit {
     /// # Errors
     /// Non-positive or non-finite parameters.
     pub fn diode(&mut self, a: &str, b: &str, is: f64, vt: f64) -> Result<()> {
-        if !(is > 0.0 && vt > 0.0 && is.is_finite() && vt.is_finite()) {
+        if !(positive(is) && positive(vt)) {
             return invalid("invalid diode parameters");
         }
         let (na, nb) = (self.node(a), self.node(b));
@@ -492,7 +502,7 @@ impl Circuit {
         vth: f64,
         lambda: f64,
     ) -> Result<()> {
-        if !(k > 0.0 && lambda >= 0.0 && k.is_finite() && vth.is_finite() && lambda.is_finite()) {
+        if !mos_params_ok(k, vth, lambda) {
             return invalid("invalid NMOS parameters");
         }
         self.mos(Kind::Nmos, drain, gate, source, k, vth, lambda)
@@ -512,7 +522,7 @@ impl Circuit {
         vth: f64,
         lambda: f64,
     ) -> Result<()> {
-        if !(k > 0.0 && lambda >= 0.0 && k.is_finite() && vth.is_finite() && lambda.is_finite()) {
+        if !mos_params_ok(k, vth, lambda) {
             return invalid("invalid PMOS parameters");
         }
         self.mos(Kind::Pmos, drain, gate, source, k, vth, lambda)
@@ -787,12 +797,9 @@ impl Circuit {
         curve: &LedCurve,
         probe: &str,
     ) -> Result<()> {
-        if !(curve.k > 0.0
-            && curve.s > 0.0
-            && curve.p > 0.0
-            && curve.k.is_finite()
-            && curve.s.is_finite()
-            && curve.p.is_finite()
+        if !(positive(curve.k)
+            && positive(curve.s)
+            && positive(curve.p)
             && curve.u0.is_finite()
             && curve.temp_c.is_finite()
             && curve.tc_v_per_k.is_finite())

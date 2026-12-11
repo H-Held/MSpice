@@ -1,15 +1,12 @@
-# 094 - Progress
+# 094 - Summary
 
-Updated: 2026-12-11 10:40 UTC
-
-## State
-
-Lock set. Base `d8e9422`. Review of 020, 059, 061, 076, 073 done; 6
-refactors done; full test run next.
-
-## Next step
-
-Full test run, clippy, SUMMARY, merge.
+- Result: done. Review of 020, 059, 061, 076, 073: 12 findings, 6 refactors
+  without behaviour change (one from cleanup 092 R2), 1 new unit test; no
+  new bug ticket.
+- Merged into: `dev`
+- Version impact: none
+- Base commit: `d8e9422`. Last complete progress: `PROGRESS.md` on the
+  ticket branch (`5dea0dc`), replaced by this summary.
 
 ## Findings
 
@@ -36,14 +33,19 @@ None (no other ticket locked).
 
 ## Tests
 
-| Command | Result (summary line) |
+| Command | Result |
 |---|---|
-| `cargo test --workspace --release --locked --no-fail-fast` (before R2) | 951 passed, 0 failed, 4 ignored |
+| `cargo test --workspace --release --locked --no-fail-fast` | 952 passed, 0 failed, 4 ignored (Linux; base 951, 1 new) |
+| `cargo fmt --all --check` | pass |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker) | pass |
+| CI of `ticket/094-cleanup` (run 48761291852) | Linux, Windows, cargo deny green |
+| new test `diagnostic_with_multibyte_text_after_e_is_not_coded` on the old `diagnostic()` | panics (proof that it detects the old fault) |
 
 ## Test changes
 
 None.
 
-## Open problems
+## For the next cleanup
 
-None.
+- O4: a test for `OpOutcome::NotConverged` at a branch unknown, if a
+  circuit is found.

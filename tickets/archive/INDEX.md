@@ -29,3 +29,4 @@
 | 061 | DC operating point analysis `.op` | done | 2026-12-11 | dev | [SUMMARY](061-operating-point/SUMMARY.md) |
 | 076 | Getting started guide | done | 2026-12-11 | dev | [SUMMARY](076-getting-started/SUMMARY.md) |
 | 073 | Product website with downloads on GitHub Pages | done | 2026-12-11 | dev | [SUMMARY](073-download-website/SUMMARY.md) |
+| 094 | Cleanup after 020, 059, 061, 076, 073 | done | 2026-12-11 | dev | [SUMMARY](094-cleanup/SUMMARY.md) |

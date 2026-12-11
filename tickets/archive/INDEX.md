@@ -40,3 +40,5 @@
 | 107 | Rust autorouter: mspice route | done | 2026-12-11 | dev | [SUMMARY](107-rust-autorouter/SUMMARY.md) |
 | 109 | Inductor types: [inductor] table, L(I), coupling, bead | done | 2026-12-11 | dev | [SUMMARY](109-inductor-types/SUMMARY.md) |
 | 116 | Cleanup after 095, 115, 104, 096, 097, 100, 103, 107, 109 | done | 2026-12-11 | dev | [SUMMARY](116-cleanup/SUMMARY.md) |
+| 121 | Test c14_read_only_folder_is_e1333 fails when run as root | done | 2026-12-11 | dev | [SUMMARY](121-root-read-only-test/SUMMARY.md) |
+| 123 | Protocol draft: multi-byte uart input after an early stop | done | 2026-12-11 | dev | [SUMMARY](123-protocol-uart-early-stop/SUMMARY.md) |

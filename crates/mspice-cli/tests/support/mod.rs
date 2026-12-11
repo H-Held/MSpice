@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Netlists of the command line tests (formerly the C++ `engine/tests/cli`).
 pub const CLI_FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/cli");
@@ -51,9 +52,13 @@ pub struct Scratch {
 }
 
 impl Scratch {
-    /// New scratch directory named after the test process.
+    /// New scratch directory, one per instance: tests run in parallel threads, and a
+    /// shared directory was removed by one test's `Drop` while another wrote into it
+    /// (seen on the Windows runner, dev `9fb5a15`).
     pub fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!("mspice-cli-test-{}", std::process::id()));
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let k = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("mspice-cli-test-{}-{k}", std::process::id()));
         fs::create_dir_all(&dir).expect("scratch directory");
         Self {
             dir,

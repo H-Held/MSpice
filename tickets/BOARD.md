@@ -97,7 +97,7 @@ counts.
 | 121 | [Test `c14_read_only_folder_is_e1333` fails when run as root](121-root-read-only-test/rd.md) | ready | easy | - | dev | none |
 | 122 | [Build from source on Windows: name the toolchain and linker it needs](122-windows-build-prerequisites/rd.md) | ready | easy | - | dev | none |
 | 123 | [Protocol draft: multi-byte `uart` input after an early stop](123-protocol-uart-early-stop/rd.md) | ready | easy | - | dev | none |
-| 124 | [Ctrl+C: one handler per process for `report --watch` and `route`](124-ctrl-c-one-handler/rd.md) | ready | easy | - | dev | none |
+| 124 | [Ctrl+C: one handler per process for `report --watch` and `route`](124-ctrl-c-one-handler/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 125 | [Route: grid margin too small when the required distance is below 0.875 grid](125-route-margin-small-clearance/rd.md) | ready | medium | - | dev | none |
 | 126 | [Route: hang or panic on extreme input instead of an error](126-route-extreme-input/rd.md) | ready | medium | - | dev | none |
 | 127 | [Robust: drift label `7.000000000000001%` and drift of interference functions](127-robust-drift-label-and-functions/rd.md) | ready | easy | - | dev | none |

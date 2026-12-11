@@ -1,0 +1,399 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! `mspice robust <netlist>` (MSpice#100): one fault per variant (open, short, drift of
+//! one part), the same `.tran` and `.check` lines per variant, a table fault -> failed
+//! checks. Format: `docs/api/robust.md`.
+
+use std::fs::File;
+use std::io::Write;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+use mspice_spice::fault::{self, Fault, FaultKind};
+use mspice_spice::import::{build_simulation, ImportOptions};
+use mspice_spice::measure::{evaluate, Outcome, Verdict};
+use mspice_spice::netlist::{load_spice_file, FlatNetlist, FlattenOptions, ReadOptions};
+use serde_json::{json, Value};
+
+use crate::report::{self, usage_code};
+use crate::{usage_error, EXIT_INPUT, EXIT_OK};
+
+/// Version of the JSON format.
+const ROBUST_VERSION: &str = "1.0";
+/// Default drift in percent.
+const DEFAULT_DRIFT: f64 = 20.0;
+
+/// Options of `mspice robust`.
+struct Options {
+    netlist: String,
+    kinds: Vec<FaultKind>,
+    drift: f64,
+    parts: Option<Vec<String>>,
+    json: Option<String>,
+    threads: usize,
+}
+
+/// Result of one run (baseline or variant).
+struct RunResult {
+    outcomes: Vec<Outcome>,
+    /// Import or simulation error: code and message (the variant did not converge).
+    error: Option<(String, String)>,
+}
+
+impl RunResult {
+    fn failed_checks(&self) -> Vec<&str> {
+        self.outcomes
+            .iter()
+            .filter(|o| o.verdict == Verdict::Fail)
+            .map(|o| o.name.as_str())
+            .collect()
+    }
+
+    fn breaks(&self) -> bool {
+        self.error.is_some() || !self.failed_checks().is_empty()
+    }
+
+    /// `pass`, `breaks: <check>, ...` or `breaks: no convergence (<code>: <message>)`.
+    fn text(&self) -> String {
+        if let Some((code, message)) = &self.error {
+            return format!("breaks: no convergence ({code}: {message})");
+        }
+        let failed = self.failed_checks();
+        if failed.is_empty() {
+            "pass".to_owned()
+        } else {
+            format!("breaks: {}", failed.join(", "))
+        }
+    }
+}
+
+/// Value after an option, or a usage error.
+fn option_value<'a>(args: &'a [String], k: usize, what: &str) -> Result<&'a str, String> {
+    args.get(k + 1)
+        .map(String::as_str)
+        .ok_or_else(|| format!("option {} needs {what}", args[k]))
+}
+
+/// Parse the command line; `Err` holds the exit code after the message.
+fn parse(args: &[String], err: &mut dyn Write) -> Result<Options, i32> {
+    let mut o = Options {
+        netlist: String::new(),
+        kinds: vec![FaultKind::Open, FaultKind::Short],
+        drift: DEFAULT_DRIFT,
+        parts: None,
+        json: None,
+        threads: std::thread::available_parallelism().map_or(1, std::num::NonZero::get),
+    };
+    let mut k = 0;
+    while k < args.len() {
+        let a = args[k].as_str();
+        let needs = match a {
+            "--faults" => "a list of faults",
+            "--drift" => "a percentage",
+            "--parts" => "a list of parts",
+            "--json" => "a file name",
+            "--threads" => "a number",
+            _ if a.starts_with('-') => {
+                return Err(usage_error(err, &format!("unknown option '{a}'")));
+            }
+            _ if o.netlist.is_empty() => {
+                o.netlist = a.to_owned();
+                k += 1;
+                continue;
+            }
+            _ => return Err(usage_error(err, "more than one netlist given")),
+        };
+        let v = option_value(args, k, needs).map_err(|m| usage_error(err, &m))?;
+        match a {
+            "--faults" => {
+                let mut kinds = Vec::new();
+                for name in v.split(',') {
+                    let Some(kind) = FaultKind::parse(name) else {
+                        return Err(usage_code(
+                            err,
+                            "E1315",
+                            &format!("unknown fault '{name}'; known: open, short, drift"),
+                        ));
+                    };
+                    kinds.push(kind);
+                }
+                o.kinds = kinds;
+            }
+            "--drift" => {
+                o.drift = match v.parse::<f64>() {
+                    Ok(d) if d > 0.0 && d < 100.0 => d,
+                    _ => return Err(usage_code(err, "E1313", "--drift must be > 0 and < 100")),
+                };
+            }
+            "--parts" => o.parts = Some(v.split(',').map(str::to_owned).collect()),
+            "--json" => o.json = Some(v.to_owned()),
+            _ => {
+                o.threads = match v.parse::<usize>() {
+                    Ok(n) if n >= 1 => n,
+                    _ => {
+                        return Err(usage_code(
+                            err,
+                            "E1314",
+                            "--threads must be a whole number of at least 1",
+                        ))
+                    }
+                };
+            }
+        }
+        k += 2;
+    }
+    if o.netlist.is_empty() {
+        return Err(usage_error(err, "robust needs a netlist file"));
+    }
+    Ok(o)
+}
+
+/// Import and simulate `net`; measurements, or the error that stopped the run.
+fn simulate(net: &FlatNetlist) -> RunResult {
+    let failed = |code: String, message: String| RunResult {
+        outcomes: Vec::new(),
+        error: Some((code, message)),
+    };
+    let sim = match build_simulation(net, &ImportOptions::default()) {
+        Ok(s) => s,
+        Err(e) => {
+            let (code, message) = e.diagnostics().first().map_or(
+                (report::INPUT.to_owned(), e.to_string()),
+                report::diagnostic,
+            );
+            return failed(code, message);
+        }
+    };
+    match sim.circuit.run(&sim.settings) {
+        Ok(result) => RunResult {
+            outcomes: evaluate(&sim.measures, &result),
+            error: None,
+        },
+        Err(e) => failed(
+            report::RUN.to_owned(),
+            format!("simulation failed: {}", e.message()),
+        ),
+    }
+}
+
+/// Run every variant on `threads` threads; results in the order of `faults`.
+fn run_variants(net: &FlatNetlist, faults: &[Fault], threads: usize) -> Vec<RunResult> {
+    let next = AtomicUsize::new(0);
+    let slots: Vec<Mutex<Option<RunResult>>> = faults.iter().map(|_| Mutex::new(None)).collect();
+    let work = || loop {
+        let k = next.fetch_add(1, Ordering::Relaxed);
+        let Some(f) = faults.get(k) else { break };
+        let r = simulate(&fault::apply(net, f));
+        *slots[k]
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(r);
+    };
+    std::thread::scope(|s| {
+        for _ in 1..threads.min(faults.len()) {
+            s.spawn(work);
+        }
+        work();
+    });
+    slots
+        .into_iter()
+        .map(|m| {
+            m.into_inner()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .expect("every variant ran")
+        })
+        .collect()
+}
+
+/// Rows `cells` aligned in columns, separated by ` | `.
+fn table(rows: &[Vec<String>], out: &mut dyn Write) {
+    let mut width = vec![0usize; rows.first().map_or(0, Vec::len)];
+    for r in rows {
+        for (w, c) in width.iter_mut().zip(r) {
+            *w = (*w).max(c.chars().count());
+        }
+    }
+    for r in rows {
+        let cells: Vec<String> = r
+            .iter()
+            .zip(&width)
+            .map(|(c, w)| format!("{c:<w$}"))
+            .collect();
+        let _ = writeln!(out, "{}", cells.join(" | ").trim_end());
+    }
+}
+
+/// Per part in netlist order: name, faults, breaking faults.
+fn criticality(faults: &[Fault], results: &[RunResult]) -> Vec<(String, usize, usize)> {
+    let mut parts: Vec<(String, usize, usize)> = Vec::new();
+    for (f, r) in faults.iter().zip(results) {
+        if parts.last().is_none_or(|p| p.0 != f.part) {
+            parts.push((f.part.clone(), 0, 0));
+        }
+        if let Some(p) = parts.last_mut() {
+            p.1 += 1;
+            p.2 += usize::from(r.breaks());
+        }
+    }
+    parts
+}
+
+fn outcomes_json(outcomes: &[Outcome]) -> Value {
+    Value::Array(
+        outcomes
+            .iter()
+            .map(|o| {
+                json!({
+                    "name": o.name,
+                    "value": o.value,
+                    "result": o.verdict.as_str(),
+                })
+            })
+            .collect(),
+    )
+}
+
+/// The JSON document (`docs/api/robust.md`); no times, so it does not depend on threads.
+fn document(o: &Options, base: &RunResult, faults: &[Fault], results: &[RunResult]) -> Value {
+    let breaking = results.iter().filter(|r| r.breaks()).count();
+    let variants: Vec<Value> = faults
+        .iter()
+        .zip(results)
+        .map(|(f, r)| {
+            json!({
+                "part": f.part,
+                "fault": f.kind.as_str(),
+                "detail": f.detail,
+                "result": if r.breaks() { "breaks" } else { "pass" },
+                "failed_checks": r.failed_checks(),
+                "error": r.error.as_ref().map(|(code, message)| json!({
+                    "code": code,
+                    "message": message,
+                })),
+                "measurements": outcomes_json(&r.outcomes),
+            })
+        })
+        .collect();
+    let parts: Vec<Value> = criticality(faults, results)
+        .into_iter()
+        .map(|(part, n, k)| json!({"part": part, "faults": n, "breaking": k}))
+        .collect();
+    json!({
+        "robust_version": ROBUST_VERSION,
+        "mspice": mspice_core::version::version(),
+        "netlist": o.netlist,
+        "faults": o.kinds.iter().map(|k| k.as_str()).collect::<Vec<_>>(),
+        "drift_percent": o.drift,
+        "baseline": { "measurements": outcomes_json(&base.outcomes) },
+        "variants": variants,
+        "parts": parts,
+        "summary": { "faults": faults.len(), "breaking": breaking },
+    })
+}
+
+/// The `robust` command.
+pub(crate) fn robust_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    let mut o = match parse(args, err) {
+        Ok(o) => o,
+        Err(code) => return code,
+    };
+    o.kinds.sort_unstable();
+    o.kinds.dedup();
+    let netlist = o.netlist.as_str();
+    if File::open(netlist).is_err() {
+        let _ = writeln!(err, "mspice: error: cannot read '{netlist}'");
+        return EXIT_INPUT;
+    }
+    let net = load_spice_file(netlist, &ReadOptions::default(), &FlattenOptions::default());
+    let parts = match &o.parts {
+        None => fault::default_parts(&net),
+        Some(names) => {
+            let mut parts = Vec::new();
+            for name in names {
+                match fault::find_part(&net, name) {
+                    Some(k) => parts.push(k),
+                    None => {
+                        return usage_code(err, "E1312", &format!("unknown part '{name}'"));
+                    }
+                }
+            }
+            parts
+        }
+    };
+
+    // Baseline: import errors as `mspice run` shows them.
+    let sim = match build_simulation(&net, &ImportOptions::default()) {
+        Ok(s) => s,
+        Err(e) => {
+            for d in e.diagnostics() {
+                let _ = writeln!(err, "{}", d.format());
+            }
+            return EXIT_INPUT;
+        }
+    };
+    for w in &sim.warnings {
+        let _ = writeln!(err, "{}", w.format_with("warning"));
+    }
+    if !sim.measures.iter().any(|m| m.check.is_some()) {
+        let _ = writeln!(
+            err,
+            "{netlist}: error E1310: robust needs at least one .check in the netlist"
+        );
+        return EXIT_INPUT;
+    }
+    drop(sim);
+    let base = simulate(&net);
+    if let Some((code, message)) = &base.error {
+        let _ = writeln!(err, "{netlist}: error {code}: baseline run: {message}");
+        return EXIT_INPUT;
+    }
+    if let Some(name) = base.failed_checks().first() {
+        let _ = writeln!(
+            err,
+            "{netlist}: error E1311: baseline run fails check '{name}'; fix it before the robustness test"
+        );
+        return EXIT_INPUT;
+    }
+
+    let faults = fault::faults(&net, &parts, &o.kinds, o.drift / 100.0);
+    let results = run_variants(&net, &faults, o.threads);
+
+    let mut rows = vec![
+        vec!["part".to_owned(), "fault".to_owned(), "result".to_owned()],
+        vec!["-".to_owned(), "baseline".to_owned(), base.text()],
+    ];
+    for (f, r) in faults.iter().zip(&results) {
+        let fault = if f.detail.is_empty() {
+            f.kind.as_str().to_owned()
+        } else {
+            format!("{} {}", f.kind.as_str(), f.detail)
+        };
+        rows.push(vec![f.part.clone(), fault, r.text()]);
+    }
+    table(&rows, out);
+    let _ = writeln!(out);
+    let mut rows = vec![vec![
+        "part".to_owned(),
+        "faults".to_owned(),
+        "breaking".to_owned(),
+    ]];
+    for (part, n, k) in criticality(&faults, &results) {
+        rows.push(vec![part, n.to_string(), k.to_string()]);
+    }
+    table(&rows, out);
+    let breaking = results.iter().filter(|r| r.breaks()).count();
+    let _ = writeln!(
+        out,
+        "robust: {} faults, {breaking} break at least one check",
+        faults.len()
+    );
+
+    if let Some(path) = &o.json {
+        let doc = document(&o, &base, &faults, &results);
+        let text = serde_json::to_string_pretty(&doc).unwrap_or_default() + "\n";
+        if std::fs::write(path, text).is_err() {
+            let _ = writeln!(err, "mspice: error: cannot write '{path}'");
+            return EXIT_INPUT;
+        }
+    }
+    EXIT_OK
+}

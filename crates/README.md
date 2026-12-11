@@ -73,6 +73,8 @@ cargo deny check
 ```text
 mspice [--trace <dir>] <command>
 mspice run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
+mspice robust <netlist> [options]
+                                 open, short and drift of every part, one at a time
 mspice layout <tool> <board.kicad_pcb> [options]
 mspice trace stats <file|dir> [--json]
 mspice trace compare <old> <new> [--json] [--fail-above <percent>]
@@ -91,6 +93,10 @@ Options of run:
   DC operating point: a netlist with .op and without .tran prints the CSV
   name,value,unit (node voltages, voltage source currents) instead of the transient.
 ```
+
+`mspice robust circuit.cir [--faults open,short,drift] [--drift <percent>] [--parts <list>]
+[--json <file>] [--threads <n>]` changes one part at a time and reports which fault breaks
+which `.check`: [docs/api/robust.md](../docs/api/robust.md).
 
 `mspice layout info board.kicad_pcb` reads a saved KiCad 10 board; options, config file,
 JSON format and baselines: [docs/api/layout.md](../docs/api/layout.md).

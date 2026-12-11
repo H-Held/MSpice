@@ -2,9 +2,9 @@
 // Copyright 2026 The MSpice Authors
 //! `mspice` command line front end (port of `engine/apps/cli`), callable in-process.
 //!
-//! Commands: `run [-o file] [--fixed-step] <netlist>`, `layout <tool> <board>`, `trace stats`,
-//! `trace compare`, `--version`, `--help`; global option `--trace <dir>` (or env
-//! `MSPICE_TRACE`). Exit codes:
+//! Commands: `run [-o file] [--fixed-step] <netlist>`, `robust <netlist>`, `layout <tool>
+//! <board>`, `trace stats`, `trace compare`, `--version`, `--help`; global option
+//! `--trace <dir>` (or env `MSPICE_TRACE`). Exit codes:
 //! [`EXIT_OK`] (0), [`EXIT_INPUT`] (1: netlist or simulation error), [`EXIT_USAGE`] (2),
 //! [`EXIT_CHECK`] (3: a `.check` failed).
 //!
@@ -21,6 +21,7 @@ mod layout_cmd;
 mod measure_cmd;
 mod op_cmd;
 mod report;
+mod robust_cmd;
 mod trace_cmd;
 
 use std::fs::File;
@@ -43,6 +44,9 @@ pub const EXIT_CHECK: i32 = 3;
 const USAGE_TEXT: &str = "Usage:
   mspice [--trace <dir>] <command>
   mspice run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
+  mspice robust <netlist> [options]
+                                   open, short and drift of every part, one at a time:
+                                   which fault breaks which .check (docs/api/robust.md)
   mspice layout <tool> <board.kicad_pcb> [options]
                                    analyse a saved KiCad 10 board (tools: info, dc, field)
   mspice trace stats <file|dir> [--json]
@@ -69,6 +73,13 @@ Options of run:
   DC operating point: a netlist with .op and without .tran prints the CSV
   name,value,unit (node voltages, voltage source currents) instead of the transient.
 
+Options of robust (docs/api/robust.md):
+  --faults <list>       comma list of open, short, drift (default: open,short)
+  --drift <percent>     drift of R, L, C and source values, > 0 and < 100 (default: 20)
+  --parts <list>        comma list of parts (default: all parts except V and I sources)
+  --json <file>         also write the result as JSON
+  --threads <n>         variants run in parallel on n threads (default: all cores)
+
 Options of layout (docs/api/layout.md):
   --config <file>       config file (default: mspice-layout.toml next to the board)
   --group <name>        only the entries of this config group
@@ -84,6 +95,8 @@ Options of layout (docs/api/layout.md):
 
 Exit codes: 0 success, 1 netlist or simulation error, 2 invalid command line,
 3 at least one .check failed.
+robust: 0 report written (also when faults break checks), 1 netlist error, no
+.check or baseline fails a check, 2 invalid command line.
 layout: 0 run ok (findings are not errors), 1 input or config error, 2 invalid
 command line or --compare without baseline.
 ";
@@ -151,6 +164,7 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         }
         [a, rest @ ..] if a == "--version" => version_json(rest, out, err),
         [cmd, rest @ ..] if cmd == "run" => run_command(rest, out, err),
+        [cmd, rest @ ..] if cmd == "robust" => robust_cmd::robust_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "layout" => layout_cmd::layout_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "trace" => trace_cmd::trace_command(rest, out, err),
         [cmd, ..] => usage_error(err, &format!("unknown command '{cmd}'")),

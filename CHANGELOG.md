@@ -54,6 +54,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `mspice robust <netlist>`: robustness test. Opens, shorts and drifts one
+  part at a time (1 TΩ open, 1 mΩ short, value ± `--drift` %), runs the
+  `.check` lines per variant and reports which fault breaks which check,
+  criticality per part and `--json` (`docs/api/robust.md`). Variants run in
+  parallel (`--threads`), order fixed. Errors E1310 to E1315 (MSpice#100). (Y)
 - Website in `site/` (Home, Features, Download, Docs, Licence; plain HTML
   and CSS, no JavaScript) for GitHub Pages, deployed from `main` by
   `.github/workflows/pages.yml`; download table from `site/releases.json`;

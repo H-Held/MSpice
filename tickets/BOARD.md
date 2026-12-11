@@ -87,6 +87,9 @@ counts.
 | 109 | [Inductor types in the library: toroid, gapped ferrite, coupled, thin-film, ferrite bead, PCB spiral, pot core](109-inductor-types/rd.md) | ready | hard | - | dev | none |
 | 110 | [Layout check: stray field of inductors into nearby traces](110-layout-inductor-stray-field/rd.md) | blocked | expert | - | dev | 109 |
 | 111 | [More calculators: wire cross-section, shunt, inductor ripple, decoupling](111-calc-wire-shunt/rd.md) | blocked | medium | - | dev | 069 |
+| 112 | [Monte Carlo live: results and statistics as a stream while the runs go](112-monte-carlo-live-stream/rd.md) | blocked | hard | - | dev | 063 |
+| 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
+| 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 
 ## Releases
 
@@ -142,6 +145,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Waiting (and why)
 
+- 112: needs 063. 113: needs 112. 114: needs 021 and 101 (Henry, 2026-12-11).
 - 098: needs 010 and 011. 099: needs 098. 101: needs 034. 102: needs 101 and
   022. 105: needs 060. 106: needs 057 and 097. 108: needs 107. 110: needs 109.
   111: needs 069 (all Henry, 2026-12-11).

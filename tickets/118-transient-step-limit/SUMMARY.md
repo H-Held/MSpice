@@ -15,7 +15,10 @@
 
 ## Checks (eval.md)
 
-- C1: `repro/r2_step_limit.cir` exit 0, see "C1 run" below.
+- C1: `repro/r2_step_limit.cir` exit 0, `vb_avg = 11.9999 V`; 1252 s wall
+  time on the loaded shared machine, peak memory 14.3 GB (all samples are
+  kept in memory; 3e6 steps reach t = 0.27 s, the run needs about 9e7 step
+  attempts). Memory use of long runs is out of scope (speed, rd.md).
 - C2: `--max-steps 1000`: exit 1, `maximum step count 1000 exceeded at t =
   8.829273e-5 s; raise it with --max-steps`.
 - C3: `--max-steps 0` / `x`: exit 2, usage text.

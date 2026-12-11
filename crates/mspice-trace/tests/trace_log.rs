@@ -296,9 +296,11 @@ fn c10_read_only_directory_is_reported() {
     fs::create_dir(&ro).expect("create dir");
     fs::set_permissions(&ro, fs::Permissions::from_mode(0o555)).expect("chmod");
     if fs::write(ro.join("probe"), "x").is_ok() {
-        // Running as root: permissions are not enforced, nothing to check here.
+        // Running as root: permissions are not enforced, nothing to check here
+        // (MSpice#121, TC-121-2: the skip is printed).
         let _ = fs::remove_file(ro.join("probe"));
         fs::set_permissions(&ro, fs::Permissions::from_mode(0o755)).expect("chmod back");
+        println!("skipped: folder writable (root?)");
         return;
     }
     let err = Trace::open(&ro, opts()).expect_err("read-only directory");
@@ -325,8 +327,10 @@ fn write_error_after_open_switches_the_trace_off_with_one_warning() {
     let _ = test_tool(&trace, 10);
     fs::set_permissions(d.path(), fs::Permissions::from_mode(0o555)).expect("chmod");
     if fs::write(d.path().join("probe"), "x").is_ok() {
+        // Running as root (MSpice#121, TC-121-2: the skip is printed).
         let _ = fs::remove_file(d.path().join("probe"));
         fs::set_permissions(d.path(), fs::Permissions::from_mode(0o755)).expect("chmod back");
+        println!("skipped: folder writable (root?)");
         return;
     }
     // The next records need a new part, which cannot be created.

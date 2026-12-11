@@ -1,10 +1,10 @@
 # 132 - Version tests hard-code `0.1.0-dev`
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 116 (bug found in review)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/132-version-tests-follow-cargo
 - Merge into: dev

@@ -78,16 +78,88 @@ fn c2_json_alone_is_an_unknown_command() {
     assert!(r.out.is_empty());
 }
 
+/// `Ok` if `out` is exactly `MSpice <want>` plus newline and `<want>` has the form
+/// `x.y.z` or `x.y.z-pre` (digits without leading zeros).
+fn version_line(out: &str, want: &str) -> Result<(), String> {
+    let v = out
+        .strip_prefix("MSpice ")
+        .and_then(|rest| rest.strip_suffix('\n'))
+        .ok_or_else(|| format!("not 'MSpice <version>': {out:?}"))?;
+    let core = v.split_once('-').map_or(v, |(core, pre)| {
+        if pre.is_empty() || !pre.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.') {
+            ""
+        } else {
+            core
+        }
+    });
+    let parts: Vec<&str> = core.split('.').collect();
+    let number = |p: &&str| {
+        !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) && (*p == "0" || !p.starts_with('0'))
+    };
+    if parts.len() != 3 || !parts.iter().all(number) {
+        return Err(format!("not x.y.z[-pre]: {v:?}"));
+    }
+    if v != want {
+        return Err(format!("version {v} instead of {want}"));
+    }
+    Ok(())
+}
+
 #[test]
 fn c3_plain_version_unchanged() {
+    // TC-132-1: was `r.out == "MSpice 0.1.0-dev\n"`; a release (drop `-dev`) failed
+    // it (MSpice#132, MSpice#115 R4). Now the Cargo version plus the form.
     let r = cli(&["--version"]);
     assert_eq!(r.code, 0);
-    assert_eq!(
-        r.out,
-        format!("MSpice {}\n", mspice_core::version::version())
-    );
-    assert_eq!(r.out, "MSpice 0.1.0-dev\n");
+    assert_eq!(r.out, format!("MSpice {}\n", env!("CARGO_PKG_VERSION")));
+    assert_eq!(version_line(&r.out, env!("CARGO_PKG_VERSION")), Ok(()));
+    assert_eq!(env!("CARGO_PKG_VERSION"), cargo_version());
     assert!(r.err.is_empty());
+}
+
+#[test]
+fn c3_wrong_version_lines_fail() {
+    for (out, want, msg) in [
+        ("MSpice 0.1.0\n", "0.1.0", None),
+        ("MSpice 0.1.0-dev\n", "0.1.0-dev", None),
+        (
+            "MSpice  0.1.0\n",
+            "0.1.0",
+            Some("not x.y.z[-pre]: \" 0.1.0\""),
+        ),
+        (
+            "MSpice 0.2.0\n",
+            "0.1.0",
+            Some("version 0.2.0 instead of 0.1.0"),
+        ),
+        (
+            "MSpice 0.1.0-dev\n",
+            "0.1.0",
+            Some("version 0.1.0-dev instead of 0.1.0"),
+        ),
+        (
+            "mspice 0.1.0\n",
+            "0.1.0",
+            Some("not 'MSpice <version>': \"mspice 0.1.0\\n\""),
+        ),
+        (
+            "MSpice 0.1.0",
+            "0.1.0",
+            Some("not 'MSpice <version>': \"MSpice 0.1.0\""),
+        ),
+        ("MSpice 0.1\n", "0.1", Some("not x.y.z[-pre]: \"0.1\"")),
+        (
+            "MSpice 0.1.0-\n",
+            "0.1.0-",
+            Some("not x.y.z[-pre]: \"0.1.0-\""),
+        ),
+    ] {
+        assert_eq!(
+            version_line(out, want),
+            msg.map_or(Ok(()), |m| Err(m.to_owned())),
+            "{out:?}"
+        );
+    }
 }
 
 #[test]

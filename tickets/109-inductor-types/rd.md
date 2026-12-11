@@ -1,10 +1,10 @@
 # 109 - Inductor types in the library: toroid, gapped ferrite, coupled, thin-film, ferrite bead, PCB spiral, pot core
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (saturation and DC-bias curves, coupled windings, stray-field parameters for 110)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/109-inductor-types
 - Merge into: dev

@@ -61,6 +61,11 @@
 - MSpice#117 tests (`fixed_step_ramp.rs`) pass unchanged.
 - Golden test 73/73 unchanged; no existing test changed.
 
+## Full run
+
+- Stacked on 117 and 118, `origin/dev` `d6a9a10` merged in: 1220 passed,
+  0 failed, 8 ignored; `cargo fmt --check` ok; clippy (Rust 1.100, Docker) ok.
+
 ## Decisions
 
 - 2026-12-11: cause found with own reduced netlists instead of the board

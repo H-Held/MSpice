@@ -1,10 +1,10 @@
 # 126 - Route: hang or panic on extreme input instead of an error
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium
 - Task: none
 - Requested by: cleanup 116 (bug found in review)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/126-route-extreme-input
 - Merge into: dev

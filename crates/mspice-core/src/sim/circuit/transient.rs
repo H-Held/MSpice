@@ -1360,6 +1360,9 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                     }
                 }
                 let mut worst = 0.0_f64;
+                // Every node off the interpolation sits at one end of the step: a jump
+                // (threshold of a B source, MSpice#117), not a smooth bend.
+                let mut only_jumps = true;
                 if ramp {
                     engine.step(&state, dt / 2.0, &mut result.newton_iterations, &mut middle)?;
                     for i in 0..nodes {
@@ -1367,8 +1370,22 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                         let scale = cfg.abs_tol
                             + cfg.rel_tol
                                 * state.x[i].abs().max(next.x[i].abs()).max(middle.x[i].abs());
-                        worst = smax(worst, (middle.x[i] - interpolated).abs() / scale);
+                        let e = (middle.x[i] - interpolated).abs() / scale;
+                        if e > 1.0
+                            && (middle.x[i] - state.x[i]).abs() > scale
+                            && (middle.x[i] - next.x[i]).abs() > scale
+                        {
+                            only_jumps = false;
+                        }
+                        worst = smax(worst, e);
                     }
+                }
+                // A jump never meets the interpolation tolerance. At the smallest step it is
+                // placed to within `1e-9` of the maximum step: accept it instead of failing
+                // (MSpice#117). Steps before that point are as before, so results that ran
+                // before stay bit-identical.
+                if worst > 1.0 && only_jumps && dt <= cfg.max_step * 1e-9 {
+                    worst = 0.0;
                 }
                 if worst <= 1.0 {
                     let tsw = switch_crossing(c, &state, &next);

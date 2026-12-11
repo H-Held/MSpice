@@ -1,10 +1,10 @@
 # 117 - `--fixed-step`: a PULSE/PWL ramp into a B source with a threshold aborts
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (one loop in `transient.rs`, cause known, accuracy must stay)
 - Task: none
 - Requested by: Lucas (ultrasonic board simulation of 2026-12-11)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/117-fixed-step-ramp-threshold
 - Merge into: dev

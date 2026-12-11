@@ -52,3 +52,4 @@
 | 125 | Route: grid margin too small when the required distance is below 0.875 grid | done | 2026-12-11 | dev | [SUMMARY](125-route-margin-small-clearance/SUMMARY.md) |
 | 124 | Ctrl+C: one handler per process for report --watch and route | done | 2026-12-11 | dev | [SUMMARY](124-ctrl-c-one-handler/SUMMARY.md) |
 | 118 | Transient: fixed limit of 3 million steps stops long switching runs | done | 2026-12-11 | dev | [SUMMARY](118-transient-step-limit/SUMMARY.md) |
+| 117 | --fixed-step: a PULSE/PWL ramp into a B source with a threshold aborts | done | 2026-12-11 | dev | [SUMMARY](117-fixed-step-ramp-threshold/SUMMARY.md) |

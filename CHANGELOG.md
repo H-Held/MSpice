@@ -61,6 +61,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   `mspice_cli::run`) Ctrl+C now stops the running command, and a `route`
   after an interrupted one routes normally. New `mspice_cli::request_stop`;
   `mspice_route::STOP` removed (MSpice#124). (Z)
+- `--fixed-step`: a PULSE/PWL ramp into a B source with a threshold no longer
+  stops with `source-ramp interpolation tolerance not reached`; the jump is
+  placed to `1e-9` of the maximum step. Runs that worked before are
+  bit-identical (MSpice#117). (Z)
 - Tests: read-only folder tests no longer fail as root (Docker, CI); they
   probe first and print `skipped: folder writable (root?)` (MSpice#121). (Z)
 - Version tests compare with the Cargo version instead of `0.1.0-dev`, so a

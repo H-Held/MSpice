@@ -5,18 +5,19 @@
 
 use std::fmt;
 
-/// Version string of the engine.
+/// Version of this build: `[workspace.package] version` of `Cargo.toml`, the only
+/// version source (MSpice#115). `-dev` on `dev`, dropped by a release.
+pub const PACKAGE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Version string of the engine: [`PACKAGE_VERSION`].
 ///
 /// ```
-/// assert_eq!(mspice_core::version::version(), "0.1.0-dev");
+/// assert_eq!(mspice_core::version::version(), env!("CARGO_PKG_VERSION"));
 /// ```
 #[must_use]
 pub fn version() -> &'static str {
-    "0.1.0-dev"
+    PACKAGE_VERSION
 }
-
-/// Release version from `Cargo.toml` (SemVer), field `version` of [`VersionInfo`].
-pub const PACKAGE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// API version `MAJOR.MINOR` of the C ABI and the JSON-RPC API. The only definition;
 /// the README compatibility table shows the same value.

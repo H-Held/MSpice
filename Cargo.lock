@@ -94,7 +94,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "mspice-cli"
-version = "0.1.0"
+version = "0.1.0-dev"
 dependencies = [
  "ctrlc",
  "mspice-core",
@@ -109,14 +109,14 @@ dependencies = [
 
 [[package]]
 name = "mspice-core"
-version = "0.1.0"
+version = "0.1.0-dev"
 dependencies = [
  "mspice-math",
 ]
 
 [[package]]
 name = "mspice-layout"
-version = "0.1.0"
+version = "0.1.0-dev"
 dependencies = [
  "mspice-libformat",
  "mspice-math",
@@ -125,7 +125,7 @@ dependencies = [
 
 [[package]]
 name = "mspice-libcheck"
-version = "0.1.0"
+version = "0.1.0-dev"
 dependencies = [
  "mspice-libformat",
  "serde_json",
@@ -133,7 +133,7 @@ dependencies = [
 
 [[package]]
 name = "mspice-libformat"
-version = "0.1.0"
+version = "0.1.0-dev"
 dependencies = [
  "serde_json",
  "toml_edit",
@@ -141,11 +141,11 @@ dependencies = [
 
 [[package]]
 name = "mspice-math"
-version = "0.1.0"
+version = "0.1.0-dev"
 
 [[package]]
 name = "mspice-spice"
-version = "0.1.0"
+version = "0.1.0-dev"
 dependencies = [
  "mspice-core",
  "mspice-math",
@@ -153,7 +153,7 @@ dependencies = [
 
 [[package]]
 name = "mspice-trace"
-version = "0.1.0"
+version = "0.1.0-dev"
 dependencies = [
  "serde_json",
 ]

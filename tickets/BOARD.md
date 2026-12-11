@@ -195,3 +195,4 @@ Entries stay after archiving.
 - 009: TC-009-1 (`formula_ma` and `Scalar` test use `mspice_math`), TC-009-2 (new golden data, Linux list removed) (archived)
 - 061: TC-061-1, slow netlist of the 059 example check C7 (archived)
 - 095: TC-095-1 E1040 text `largest update`; TC-095-2 stricter licence page check
+- 115: TC-115-1 VERSION.md examples compared without `-dev`

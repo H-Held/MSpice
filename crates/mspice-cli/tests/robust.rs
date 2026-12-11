@@ -364,8 +364,8 @@ fn c9_variant_without_convergence_breaks_and_run_continues() {
     let label = |x: &Value| {
         format!(
             "{} {}",
-            x["part"].as_str().unwrap(),
-            x["fault"].as_str().unwrap()
+            x["part"].as_str().expect("part"),
+            x["fault"].as_str().expect("fault")
         )
     };
     let failed: Vec<String> = variants

@@ -226,7 +226,7 @@ fn table(rows: &[Vec<String>], out: &mut dyn Write) {
 fn criticality(faults: &[Fault], results: &[RunResult]) -> Vec<(String, usize, usize)> {
     let mut parts: Vec<(String, usize, usize)> = Vec::new();
     for (f, r) in faults.iter().zip(results) {
-        if parts.last().is_none_or(|p| p.0 != f.part) {
+        if !matches!(parts.last(), Some(p) if p.0 == f.part) {
             parts.push((f.part.clone(), 0, 0));
         }
         if let Some(p) = parts.last_mut() {

@@ -34,6 +34,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- libcheck rejects a frequency `<= 0` in a ferrite bead `z_vs_frequency`
+  (E0033); every bead that passes builds in the engine (MSpice#131). (Z)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
   `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)

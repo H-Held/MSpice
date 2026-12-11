@@ -260,3 +260,61 @@ pub fn unconnected(p: &Problem, tracks: &[TrackOut], vias: &[ViaOut]) -> Vec<Str
     }
     bad
 }
+
+/// Check a whole board file: every track and via counts as new copper. Rules and
+/// `[route.layers]` as for routing. Returns violations and unconnected nets (a DRC without
+/// KiCad, used by the tests).
+pub fn check_board(
+    board: &std::path::Path,
+    config: Option<&std::path::Path>,
+) -> Result<(Vec<Violation>, Vec<String>), crate::RouteError> {
+    let file = crate::model::read_board(board)?;
+    let rules = crate::rules::Rules::load(board)?;
+    let cfg = crate::config::load(config, board)?;
+    let mut p = crate::model::build(&file.root, rules, &cfg.blocked());
+    let mut tracks = Vec::new();
+    let mut vias = Vec::new();
+    for it in &p.items {
+        let Some(net) = it.net else { continue };
+        match (it.kind, &it.shape) {
+            (Kind::Track, Shape::Capsule { a, b, r }) => tracks.push(TrackOut {
+                a: *a,
+                b: *b,
+                width: 2.0 * r,
+                layer: it.layers.trailing_zeros() as usize,
+                net,
+            }),
+            (Kind::Via, Shape::Capsule { a, r, .. }) => {
+                let drill = p
+                    .holes
+                    .iter()
+                    .find(|h| h.plated && h.c == *a)
+                    .map_or(0.0, |h| 2.0 * h.r);
+                vias.push(ViaOut {
+                    at: *a,
+                    size: 2.0 * r,
+                    drill,
+                    net,
+                });
+            }
+            _ => {}
+        }
+    }
+    let via_at: Vec<Pt> = vias.iter().map(|v| v.at).collect();
+    p.items
+        .retain(|it| !matches!(it.kind, Kind::Track | Kind::Via));
+    p.holes.retain(|h| !(h.plated && via_at.contains(&h.c)));
+    // Item indices of nets changed: rebuild them.
+    for n in &mut p.nets {
+        n.items.clear();
+    }
+    for (k, it) in p.items.iter().enumerate() {
+        if let (Some(n), true) = (it.net, it.kind != Kind::Graphic) {
+            p.nets[n].items.push(k);
+        }
+    }
+    Ok((
+        violations(&p, &tracks, &vias),
+        unconnected(&p, &tracks, &vias),
+    ))
+}

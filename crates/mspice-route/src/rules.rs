@@ -252,7 +252,17 @@ impl Rules {
             .filter(|l| !l.trim_start().starts_with('#'))
             .collect::<Vec<_>>()
             .join("\n");
-        let root = sexpr::parse(&format!("(dru\n{body}\n)"))?;
+        // Wrapped in one list for the reader; line numbers back to the file's.
+        let root = sexpr::parse(&format!("(dru\n{body}\n)")).map_err(|e| {
+            let n = e
+                .strip_prefix("line ")
+                .and_then(|r| r.split_once(':'))
+                .and_then(|(n, rest)| Some((n.parse::<usize>().ok()?, rest)));
+            match n {
+                Some((n, rest)) => format!("line {}:{rest}", n.saturating_sub(1).max(1)),
+                None => e,
+            }
+        })?;
         for rule in root.children("rule") {
             let name = rule.str_arg(0).unwrap_or("").to_owned();
             let cond = match rule.child("condition").and_then(|c| c.str_arg(0)) {
@@ -451,7 +461,7 @@ mod tests {
         let s = r.for_net("SIG");
         assert_eq!(
             (s.class.as_str(), s.track_width, s.clearance),
-            ("Default", 0.25, 0.2_f64.min(0.15))
+            ("Default", 0.25, 0.15)
         );
     }
 
@@ -482,7 +492,7 @@ mod tests {
         );
         assert_eq!(
             Rules::default().read_dru("(rule \"x\""),
-            Err("line 2: 2 list(s) not closed".to_owned())
+            Err("line 2: 1 list(s) not closed".to_owned())
         );
     }
 }

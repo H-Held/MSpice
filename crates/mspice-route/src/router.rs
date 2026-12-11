@@ -885,9 +885,37 @@ pub fn negotiate(
             if SHUFFLE_COMMITS.load(AtOrd::SeqCst) {
                 results.reverse();
             }
-            for (idx, r) in results {
+            // Conflicts of each result against the occupancy without the batch.
+            let alone: Vec<usize> = results
+                .iter()
+                .map(|(idx, r)| {
+                    let k = batch[*idx];
+                    occ.stamp(s, k, r, true);
+                    let c = occ.conflicts(s, k, r).len();
+                    occ.stamp(s, k, r, false);
+                    c
+                })
+                .collect();
+            // Commit in order. A net that collides with a net committed before it in this
+            // batch (more conflicts than alone) is routed again, now seeing that net.
+            // Without this, two colliding nets of one batch never see each other.
+            for (pos, (idx, r)) in results.into_iter().enumerate() {
                 let k = batch[idx];
                 occ.stamp(s, k, &r, true);
+                let r = if pos > 0 && occ.conflicts(s, k, &r).len() > alone[pos] {
+                    occ.stamp(s, k, &r, false);
+                    let ctx = Ctx {
+                        s,
+                        occ: &occ,
+                        hist: &neg.hist,
+                        pres: neg.pres,
+                    };
+                    let again = ctx.route(k, &mut bufs[0]);
+                    occ.stamp(s, k, &again, true);
+                    again
+                } else {
+                    r
+                };
                 neg.routes[k] = r;
             }
         }

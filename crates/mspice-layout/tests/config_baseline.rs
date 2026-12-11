@@ -419,3 +419,22 @@ fn baseline_that_cannot_be_written_is_e0708() {
     run(&o).expect("save");
     assert!(baseline_path(&board, "info", None).exists());
 }
+
+#[test]
+fn route_section_is_left_to_mspice_route() {
+    // MSpice#107: `[route.layers]` in the shared config does not break the layout tools;
+    // a misspelt section name stays an error.
+    let d = Dir::new("route-section");
+    let board = d.copy("two_layer_small.kicad_pcb");
+    let cfg = d.write("c.toml", "[route.layers]\n\"In1.Cu\" = \"blocked\"\n");
+    let mut o = info(&board);
+    o.config = Some(cfg);
+    assert!(mspice_layout::run(&o).is_ok());
+    let cfg = d.write("c2.toml", "[routes.layers]\n\"In1.Cu\" = \"blocked\"\n");
+    let mut o = info(&board);
+    o.config = Some(cfg.clone());
+    assert_eq!(
+        error(&o).to_string(),
+        format!("error E0702: unknown key 'routes' in {}:1", cfg.display())
+    );
+}

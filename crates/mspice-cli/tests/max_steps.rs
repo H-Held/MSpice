@@ -84,8 +84,9 @@ fn r2_limit_reached_in_adaptive_mode() {
 #[test]
 fn r2_limit_reached_in_report_as_e1013() {
     let netlist = fixture(CLI_FIXTURES, "rc_ok.cir");
-    let s = Scratch::new();
-    let json = s.path("r.json").to_string_lossy().into_owned();
+    let mut s = Scratch::new();
+    // Registered, so the scratch folder is removed afterwards.
+    let json = s.write("r.json", "");
     let r = cli(&[
         "run",
         "--fixed-step",

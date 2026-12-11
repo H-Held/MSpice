@@ -31,6 +31,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `--fixed-step`: a PULSE/PWL ramp into a B source with a threshold no longer
+  stops with `source-ramp interpolation tolerance not reached`; the jump is
+  placed to `1e-9` of the maximum step. Runs that worked before are
+  bit-identical (MSpice#117). (Z)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
   `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)

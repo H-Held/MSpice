@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MSpice – circuit simulation for board-level electronics</title>
+  <meta name="description" content="MSpice: free circuit simulator for board-level electronics, with measurements, limits and CI.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="index.html">MSpice</a>
+      <nav aria-label="Main">
+        <ul>
+        <li><a href="index.html" aria-current="page">Home</a></li>
+        <li><a href="features.html">Features</a></li>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="docs.html">Docs</a></li>
+        <li><a href="licence.html">Licence</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="wrap">
+      <h1>Circuit simulation for board-level electronics</h1>
+      <p class="lead">MSpice simulates SPICE netlists from the command line on Windows and
+      Linux, checks measured values against limits, and runs those checks in your CI.
+      Free to use.</p>
+      <p>
+        <a class="button" href="download.html">Download</a>
+        <a class="button secondary" href="https://github.com/H-Held/MSpice/blob/main/docs/GETTING_STARTED.md">Getting started</a>
+      </p>
+      <p class="status">Status: early. Interfaces and file formats will change before version 1.0.</p>
+
+      <figure>
+        <img src="img/example-rc-lowpass.svg" width="800" height="360"
+             alt="Plot of the RC low-pass example: a 5 V input step at 1 ms and the output voltage rising to 5 V with a 1 ms time constant">
+        <figcaption>Example <code>rc-lowpass</code>: input step and output voltage, simulated with MSpice.</figcaption>
+      </figure>
+
+      <h2>What it does</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Simulate</h3>
+          <p>Transient analysis and DC operating point of SPICE netlists: resistors,
+          capacitors, inductors, sources, diodes, LEDs, BJTs, MOSFETs, switches,
+          behavioural sources.</p>
+        </div>
+        <div class="card">
+          <h3>Check</h3>
+          <p><code>.meas</code> and <code>.check</code> in the netlist: rise times,
+          ripple, averages, with limits. Exit code 3 when a limit is missed.</p>
+        </div>
+        <div class="card">
+          <h3>Test in CI</h3>
+          <p>A GitHub Action and JUnit/JSON reports: your circuits are tested on every
+          push, like your code.</p>
+        </div>
+      </div>
+      <p><a href="features.html">All features</a></p>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>MSpice is free to use, not for resale (<a href="licence.html">licences</a>).
+      Source code on <a href="https://github.com/H-Held/MSpice">GitHub</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

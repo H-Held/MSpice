@@ -88,7 +88,11 @@ Henry's AI prepares, Henry approves each push to `main` and each tag.
    `mspice-eda-v0.1.0` on `mspice-eda/10.0`.
 8. **GitHub Releases:** archives and `SHA256SUMS` (077, studio#016,
    emu#018).
-9. **Website:** `site/releases.json` (073), merge to `main`, Pages deploys.
-   Henry switches Pages on once (Settings → Pages → GitHub Actions) and
-   uploads the social preview images.
+9. **Website:** fill `site/releases.json` (073; file, size, SHA-256 of
+   every asset, from `SHA256SUMS` and `gh release view`), then
+   `MSPICE_SITE_WRITE=1 cargo test -p mspice-cli --test site` writes the
+   table into `site/download.html`; commit both, merge to `main`, Pages
+   deploys (`.github/workflows/pages.yml`). Henry switches Pages on once
+   (Settings → Pages → GitHub Actions) and uploads the social preview
+   images `site/img/social-<repo>.png` (Settings → Social preview).
 10. **After:** `[Unreleased]` again on `dev`; open release becomes 0.2.0.

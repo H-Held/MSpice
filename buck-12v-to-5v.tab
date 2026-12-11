@@ -1,5 +1,0 @@
-name    | value      | unit | min  | max  | result
-vout    | 4.98734    | V    | 4.9  | 5.1  | PASS
-ripple  | 0.00884742 | V    | -    | 0.02 | PASS
-iload   | 0.997467   | A    | 0.98 | 1.02 | PASS
-iripple | 0.673627   | A    | -    | -    | -

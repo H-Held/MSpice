@@ -4,6 +4,9 @@ MSpice is a circuit simulator for transient analysis of board-level
 electronics. It runs from the command line on Windows and Linux and comes
 with an open part library format that people and language models can extend.
 
+**New here?** [Getting started](docs/GETTING_STARTED.md): install, first
+simulation, own checks and CI in 15 minutes.
+
 > Status: early. The engine was taken over from an internal research project
 > in C++ and has been rewritten in Rust ([migration](docs/RUST_MIGRATION.md)).
 > Interfaces and file formats will change before version 1.0.

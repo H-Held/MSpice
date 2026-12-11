@@ -61,13 +61,13 @@ Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --op-out <file>       also write the DC operating point as CSV (name,value,unit)
-  DC operating point: a netlist with .op and without .tran prints the CSV
-  name,value,unit (node voltages, voltage source currents) instead of the transient.
   --report json|junit <file>
                         also write a run report (docs/api/report.md); may repeat
   Measurements in the netlist (docs/api/measurements.md): .meas tran <name> ...
   (max, min, avg, rms, pp, integ, find, trig/targ, duty) and .check <name>
   [min=<v>] [max=<v>]; table on standard error, exit code 3 when a .check fails.
+  DC operating point: a netlist with .op and without .tran prints the CSV
+  name,value,unit (node voltages, voltage source currents) instead of the transient.
 
 Options of layout (docs/api/layout.md):
   --config <file>       config file (default: mspice-layout.toml next to the board)

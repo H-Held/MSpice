@@ -27,3 +27,4 @@
 | 020 | MSpice version and API version for compatibility checks | done | 2026-12-11 | dev | [SUMMARY](020-version-api/SUMMARY.md) |
 | 059 | Basic examples: RC, buck converter, LED PWM, op-amp | done | 2026-12-11 | dev | [SUMMARY](059-examples-basic/SUMMARY.md) |
 | 061 | DC operating point analysis `.op` | done | 2026-12-11 | dev | [SUMMARY](061-operating-point/SUMMARY.md) |
+| 076 | Getting started guide | done | 2026-12-11 | dev | [SUMMARY](076-getting-started/SUMMARY.md) |

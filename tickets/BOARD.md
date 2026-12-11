@@ -82,7 +82,7 @@ counts.
 | 104 | [Interference sources: mains, odd mains loads, burst, surge, ESD, RF from a router](104-interference-sources/rd.md) | in-progress | expert | DennisPockrandt | dev | none |
 | 105 | [Conducted emissions: LISN, receiver detectors, limit lines](105-conducted-emissions/rd.md) | blocked | hard | - | dev | 060 |
 | 106 | [Supply current follows the firmware: MCU power states, current peaks, tests](106-firmware-power-model/rd.md) | blocked | expert | - | dev | 057, 097 |
-| 107 | [Multicore autorouter in Rust (PathFinder) for KiCad boards: core](107-rust-autorouter/rd.md) | ready | expert | - | dev | none (032 done) |
+| 107 | [Multicore autorouter in Rust (PathFinder) for KiCad boards: core](107-rust-autorouter/rd.md) | in-progress | expert | DennisPockrandt | dev | none (032 done) |
 | 108 | [Autorouter: differential pairs, length matching, priorities, post-processing](108-autorouter-extensions/rd.md) | blocked | expert | - | dev | 107 |
 | 109 | [Inductor types in the library: toroid, gapped ferrite, coupled, thin-film, ferrite bead, PCB spiral, pot core](109-inductor-types/rd.md) | ready | hard | - | dev | none |
 | 110 | [Layout check: stray field of inductors into nearby traces](110-layout-inductor-stray-field/rd.md) | blocked | expert | - | dev | 109 |

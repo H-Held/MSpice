@@ -54,6 +54,12 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `mspice mech modal <board>`: eigenfrequencies of a board (Mindlin plate,
+  MITC4, membrane part) with mounting holes (`fixed`, `pinned`, `free`), edge
+  clamps and part masses (`[[mass]]` or footprint property `mass_g`); text,
+  `--json` (`docs/api/mech.md`, `mech.schema.json`), one PNG per mode;
+  errors E1330 to E1336. Validated against Navier (within 2 %) and free-free
+  rigid modes (MSpice#103). (Y)
 - Website in `site/` (Home, Features, Download, Docs, Licence; plain HTML
   and CSS, no JavaScript) for GitHub Pages, deployed from `main` by
   `.github/workflows/pages.yml`; download table from `site/releases.json`;

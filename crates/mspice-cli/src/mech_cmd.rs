@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! `mspice mech modal <board> [options]` (MSpice#103). Format: `docs/api/mech.md`.
+
+use std::io::Write;
+use std::path::PathBuf;
+
+use mspice_layout::mech::{modal, ModalOptions, MAX_MODES};
+
+use crate::usage_error;
+
+pub(crate) fn mech_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    let mut positional: Vec<&str> = Vec::new();
+    let mut opts = ModalOptions::new("");
+    let mut k = 0;
+    while k < args.len() {
+        let a = args[k].as_str();
+        match a {
+            "--modes" | "--config" | "--json" | "--png-dir" => {
+                k += 1;
+                let Some(v) = args.get(k).filter(|v| !v.is_empty()) else {
+                    return usage_error(err, &format!("option {a} needs a value"));
+                };
+                match a {
+                    "--modes" => match v.parse::<i64>() {
+                        Ok(n) => opts.modes = n,
+                        Err(_) => {
+                            let _ = writeln!(err, "error E1331: --modes must be 1..{MAX_MODES}");
+                            return crate::EXIT_USAGE;
+                        }
+                    },
+                    "--config" => opts.config = Some(PathBuf::from(v)),
+                    "--json" => opts.json = Some(PathBuf::from(v)),
+                    _ => opts.png_dir = Some(PathBuf::from(v)),
+                }
+            }
+            _ if a.starts_with('-') => return usage_error(err, &format!("unknown option '{a}'")),
+            _ => positional.push(a),
+        }
+        k += 1;
+    }
+    let [tool, board] = positional[..] else {
+        return usage_error(
+            err,
+            "mech needs a tool and a board file: mspice mech modal <board.kicad_pcb>",
+        );
+    };
+    if tool != "modal" {
+        return usage_error(err, &format!("unknown mech tool '{tool}' (tools: modal)"));
+    }
+    opts.board = PathBuf::from(board);
+    match modal(&opts) {
+        Ok(o) => {
+            for n in &o.notices {
+                let _ = writeln!(err, "{n}");
+            }
+            let _ = out.write_all(o.stdout.as_bytes());
+            mspice_layout::EXIT_OK
+        }
+        Err(e) => {
+            let _ = writeln!(err, "{e}");
+            e.exit
+        }
+    }
+}

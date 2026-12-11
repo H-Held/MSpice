@@ -19,6 +19,7 @@
 mod csv;
 mod layout_cmd;
 mod measure_cmd;
+mod mech_cmd;
 mod op_cmd;
 mod report;
 mod trace_cmd;
@@ -45,6 +46,8 @@ const USAGE_TEXT: &str = "Usage:
   mspice run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
   mspice layout <tool> <board.kicad_pcb> [options]
                                    analyse a saved KiCad 10 board (tools: info, dc, field)
+  mspice mech modal <board.kicad_pcb> [options]
+                                   eigenfrequencies of the board with part masses
   mspice trace stats <file|dir> [--json]
                                    calls, answer sizes, times and errors per tool
   mspice trace compare <old> <new> [--json] [--fail-above <percent>]
@@ -82,10 +85,17 @@ Options of layout (docs/api/layout.md):
   --view <file>         field: interactive HTML viewer of the current flow
   --ref-net <net>       field: net whose lowest voltage shows as 0 mV
 
+Options of mech modal (docs/api/mech.md):
+  --modes <n>           number of modes, 1..100 (default 6)
+  --config <file>       config file (default: mspice-mech.toml next to the board)
+  --json <file>         also write the result as JSON
+  --png-dir <dir>       one image of the mode shape per mode in <dir>
+
 Exit codes: 0 success, 1 netlist or simulation error, 2 invalid command line,
 3 at least one .check failed.
 layout: 0 run ok (findings are not errors), 1 input or config error, 2 invalid
 command line or --compare without baseline.
+mech: 0 run ok, 1 input, config or output error, 2 invalid command line.
 ";
 
 /// Banner and usage text on `out` (no arguments, `--help`, `-h`).
@@ -152,6 +162,7 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         [a, rest @ ..] if a == "--version" => version_json(rest, out, err),
         [cmd, rest @ ..] if cmd == "run" => run_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "layout" => layout_cmd::layout_command(rest, out, err),
+        [cmd, rest @ ..] if cmd == "mech" => mech_cmd::mech_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "trace" => trace_cmd::trace_command(rest, out, err),
         [cmd, ..] => usage_error(err, &format!("unknown command '{cmd}'")),
     }

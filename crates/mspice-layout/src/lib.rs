@@ -17,6 +17,7 @@ pub mod field;
 pub mod geom;
 pub mod info;
 pub mod json;
+pub mod mech;
 pub mod png;
 pub mod sexpr;
 pub mod sha256;

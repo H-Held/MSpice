@@ -33,7 +33,10 @@ from the release `v<version>` and checks the hash.
 ## Steps of a release
 
 1. On `main` (after the release merge, see `docs/RELEASE_<version>.md`):
-   version in `Cargo.toml` and the `CHANGELOG.md` section are final.
+   version in `Cargo.toml` and the `CHANGELOG.md` section are final: the
+   release changes only `[workspace.package] version` (drop `-dev`, for
+   example `0.1.0-dev` -> `0.1.0`); text, JSON and archive names follow it
+   (MSpice#115). After the release `dev` gets the next version with `-dev`.
 2. Tag: `git tag -s v<version> -m "MSpice <version>"`, `git push origin v<version>`.
 3. Linux: `scripts/package.sh`. Windows (same commit): `scripts\package.ps1`;
    copy its `.zip` and the line of `dist\SHA256SUMS` to the Linux `dist/`

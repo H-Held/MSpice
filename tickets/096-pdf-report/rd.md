@@ -1,10 +1,10 @@
 # 096 - PDF report with chosen checks and automatic regeneration
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (PDF output without GPL code, check selection over several result sources, file watching on Windows and Linux)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/096-pdf-report
 - Merge into: dev

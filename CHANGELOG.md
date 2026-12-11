@@ -34,6 +34,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- EFT sources: a time step that lands on a pulse start now belongs to that
+  pulse, so its 5 ns front gets the fine step limit; before, about 1 in 10
+  pulses of a burst peaked low (389 V instead of 500 V into 50 Ohm)
+  (MSpice#128). (Z)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
   `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)

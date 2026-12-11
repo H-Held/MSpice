@@ -54,7 +54,7 @@ notice: op converged with pseudo-transient continuation
 
 | Case | Text on standard error | Exit code | Report code |
 |---|---|---|---|
-| Newton does not converge | `<netlist>: error E1040: operating point did not converge (last residual <r> at node <n>)` | 1 | E1040 |
+| Newton does not converge | `<netlist>: error E1040: operating point did not converge (largest update <r> at node <n>)` | 1 | E1040 |
 | Singular matrix, e.g. two voltage sources in parallel | `<netlist>: error: simulation failed: <engine message>` (as for the transient) | 1 | E1013 |
 | `.op` with an argument | `<file>:<line>: error: .op: unexpected argument '<arg>'` | 1 | E1012 |
 | `--op-out` without file name | `mspice: error: option --op-out needs a file name` | 2 | - |

@@ -34,3 +34,4 @@
 | 115 | One version source: `Cargo.toml` `0.1.0-dev`, text and JSON from it | done | 2026-12-11 | dev | [SUMMARY](115-version-from-cargo/SUMMARY.md) |
 | 104 | Interference sources: mains, odd mains loads, burst, surge, ESD, RF from a router | done | 2026-12-11 | dev | [SUMMARY](104-interference-sources/SUMMARY.md) |
 | 096 | PDF report of chosen checks with --watch | done | 2026-12-11 | dev | [SUMMARY](096-pdf-report/SUMMARY.md) |
+| 097 | Protocol draft: capability and message power | done | 2026-12-11 | dev | [SUMMARY](097-protocol-power-message/SUMMARY.md) |

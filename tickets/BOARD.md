@@ -71,7 +71,6 @@ counts.
 | 090 | [Layout `dc`: via inside a pad joins the layers](090-dc-via-in-pad/rd.md) | ready | medium | - | dev | none |
 | 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | draft | easy | - | dev | Henry: decision R2 |
 | 093 | [Action: report name of a netlist without extension in a dotted directory](093-action-report-name/rd.md) | ready | easy | - | dev | none |
-| 097 | [Protocol draft: `power` message for firmware power states](097-protocol-power-message/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 098 | [20-bit power monitor with I²C (compatible INA228), full simulation](098-ina228-power-monitor-i2c/rd.md) | blocked | expert | - | dev | 010, 011 |
 | 099 | [20-bit power monitor with SPI (compatible INA229)](099-ina229-power-monitor-spi/rd.md) | blocked | hard | - | dev | 098 |
 | 100 | [Robustness test: open, short and drift of every part](100-robustness-fault-test/rd.md) | in-progress | hard | DennisPockrandt | dev | none |

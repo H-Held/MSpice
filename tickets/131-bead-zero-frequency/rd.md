@@ -1,10 +1,10 @@
 # 131 - Ferrite bead: libcheck accepts 0 Hz in `z_vs_frequency`, the engine rejects it
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 116 (bug found in review)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/131-bead-zero-frequency
 - Merge into: dev

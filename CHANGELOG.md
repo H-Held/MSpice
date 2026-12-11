@@ -7,6 +7,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- Protocol draft: after an early stop, `uart` inputs are discarded per byte
+  (start bit after `t_e`) and the engine resends the remaining bytes as a new
+  `uart` message; example 11.5, checked by test `protocol_uart`. No wire
+  change, matches mspice-emu (MSpice#123). (Z)
 - One version source: `Cargo.toml` `0.1.0-dev` on `dev`; `mspice --version`, `--version --json` and the run report `mspice` field all show it (dev builds no longer report `0.1.0` in JSON). A release changes only `Cargo.toml`. (Z)
 - E1040 says `largest update <r>` instead of `last residual <r>`: the number
   is the largest scaled Newton update, not the KCL residual (MSpice#095). (Z)

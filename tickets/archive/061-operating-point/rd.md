@@ -1,10 +1,10 @@
 # 061 - DC operating point analysis `.op`
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (solver exists for transient start; output and convergence messages)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/061-op
 - Merge into: dev

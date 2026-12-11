@@ -165,10 +165,13 @@ fn percent(d: f64) -> String {
     format!("{rounded}")
 }
 
+/// A level key and its default (`None`: required).
+type LevelKey = (&'static str, Option<f64>);
+
 /// Level keys of the interference source functions (`docs/parts/interference.md`) with
 /// their default (`None`: required). Drift scales only these; frequencies, times, seeds,
 /// harmonic orders and percentages stay (MSpice#127).
-const LEVEL_KEYS: &[(&str, &[(&str, Option<f64>)])] = &[
+const LEVEL_KEYS: &[(&str, &[LevelKey])] = &[
     ("mains", &[("rms", Some(230.0))]),
     ("eft", &[("level", None)]),
     ("surge", &[("level", None)]),

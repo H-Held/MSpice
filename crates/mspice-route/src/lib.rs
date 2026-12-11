@@ -233,7 +233,8 @@ pub fn run_with(
     let rules = rules::Rules::load(&opts.board)?;
     let cfg = config::load(opts.config.as_deref(), &opts.board)?;
     let blocked = cfg.blocked();
-    let problem = model::build(&file.root, rules, &blocked);
+    let problem = model::build(&file.root, rules, &blocked)
+        .map_err(|why| model::board_error(&opts.board, why))?;
     for name in cfg.layers.keys() {
         if !problem.layers.iter().any(|l| &l.name == name) {
             return Err(RouteError::input(
@@ -276,14 +277,22 @@ pub fn run_with(
             .iter()
             .any(|&i| problem.items[i].kind == model::Kind::Pad)
     });
-    let probe_grid = grid::Grid::new(problem.bbox, opts.grid);
     let route_layers = problem.layers.iter().filter(|l| l.route).count();
-    let states = probe_grid.cells().saturating_mul(route_layers.max(1));
-    if states > MAX_STATES {
-        return Err(RouteError::input(
-            "E1369",
-            format!("grid has {states} cells; raise --grid"),
-        ));
+    // Counted before the grid exists: a very fine grid overflows `usize` (MSpice#126).
+    match grid::Grid::count(problem.bbox, opts.grid, route_layers.max(1)) {
+        Some(states) if states <= MAX_STATES as u128 => {}
+        Some(states) => {
+            return Err(RouteError::input(
+                "E1369",
+                format!("grid has {states} cells; raise --grid"),
+            ))
+        }
+        None => {
+            return Err(RouteError::input(
+                "E1369",
+                format!("grid has more than {} cells; raise --grid", u128::MAX),
+            ))
+        }
     }
     for w in &problem.warnings {
         let _ = writeln!(err, "route: warning: {w}");

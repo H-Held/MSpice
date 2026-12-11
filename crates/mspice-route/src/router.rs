@@ -812,7 +812,11 @@ pub enum End {
 /// determinism test that must detect a changed commit order.
 pub static SHUFFLE_COMMITS: AtomicBool = AtomicBool::new(false);
 
-/// Run passes until no conflict, `max_passes`, or `stop`. `on_pass` gets the numbers and
+/// Test hook (MSpice#126): the next worker that routes a net panics. Reset by the panic.
+pub static PANIC_WORKER: AtomicBool = AtomicBool::new(false);
+
+/// Run passes until no conflict, `max_passes`, or `stop`. A worker panic goes on to the
+/// caller (MSpice#126: it was hidden and the worker's nets counted as routed). `on_pass` gets the numbers and
 /// the state after each pass (save point).
 pub fn negotiate(
     s: &Setup,
@@ -864,6 +868,9 @@ pub fn negotiate(
                             loop {
                                 let idx = next.fetch_add(1, AtOrd::SeqCst);
                                 let Some(&k) = batch.get(idx) else { break };
+                                if PANIC_WORKER.swap(false, AtOrd::SeqCst) {
+                                    panic!("test hook: worker panic");
+                                }
                                 got.push((idx, ctx.route(k, buf)));
                             }
                             got
@@ -872,7 +879,7 @@ pub fn negotiate(
                     .collect();
                 handles
                     .into_iter()
-                    .flat_map(|h| h.join().unwrap_or_default())
+                    .flat_map(|h| h.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
                     .collect()
             });
             results.sort_by_key(|(idx, _)| *idx);

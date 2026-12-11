@@ -273,7 +273,8 @@ pub fn check_board(
     let file = crate::model::read_board(board)?;
     let rules = crate::rules::Rules::load(board)?;
     let cfg = crate::config::load(config, board)?;
-    let mut p = crate::model::build(&file.root, rules, &cfg.blocked());
+    let mut p = crate::model::build(&file.root, rules, &cfg.blocked())
+        .map_err(|why| crate::model::board_error(board, why))?;
     let mut tracks = Vec::new();
     let mut vias = Vec::new();
     for it in &p.items {

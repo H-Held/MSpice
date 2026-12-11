@@ -135,6 +135,71 @@ fn c11_grid_limits() {
     assert!(!d.path().join("small-routed.kicad_pcb").exists());
 }
 
+/// MSpice#126: a very fine grid is E1369 at once (`1e-300` overflowed the cell count and hung).
+#[test]
+fn extreme_grid_is_too_many_cells_at_once() {
+    let d = Dir::new("126-grid");
+    let board = d.copy("small.kicad_pcb");
+    let start = std::time::Instant::now();
+    let mut o = Options::new(&board);
+    o.grid = 1e-300;
+    let e = route(&o).expect_err("1e-300");
+    assert_eq!(e.exit, 1);
+    assert_eq!(
+        e.to_string(),
+        "error E1369: grid has more than 340282366920938463463374607431768211455 cells; raise --grid"
+    );
+    o.grid = 1e-12;
+    let e = route(&o).expect_err("1e-12");
+    assert_eq!(e.exit, 1);
+    let text = e.to_string();
+    assert!(
+        text.starts_with("error E1369: grid has ") && text.ends_with(" cells; raise --grid"),
+        "{text}"
+    );
+    let n: u128 = text["error E1369: grid has ".len()..text.len() - " cells; raise --grid".len()]
+        .parse()
+        .expect("exact cell count");
+    // 40 x 30 mm board at 1e-12 mm, 2 routing layers: about 2.4e27 cells.
+    assert!(
+        n > 2_000_000_000_000_000_000_000_000_000 && n < 3_000_000_000_000_000_000_000_000_000,
+        "{n}"
+    );
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(1),
+        "{:?}",
+        start.elapsed()
+    );
+    assert!(!d.path().join("small-routed.kicad_pcb").exists());
+}
+
+/// MSpice#126: a blind via on layers that are no copper layers is E1360 (was a panic).
+#[test]
+fn via_without_copper_layers_is_a_board_error() {
+    let d = Dir::new("126-via");
+    let text = std::fs::read_to_string(common::fixture("small.kicad_pcb")).expect("fixture");
+    let end = text.rfind(')').expect("closing bracket");
+    let bad = format!(
+        "{}\t(via blind (at 1 1) (size 0.6) (drill 0.3) (layers \"X.Cu\" \"Y.Cu\") (net \"\"))\n)\n",
+        &text[..end]
+    );
+    let board = d.write("bad.kicad_pcb", &bad);
+    let want = format!(
+        "error E1360: cannot read board '{}': via at (1, 1): layers 'X.Cu', 'Y.Cu' are not copper layers",
+        board.display()
+    );
+    let e = route(&Options::new(&board)).expect_err("bad via");
+    assert_eq!((e.exit, e.to_string()), (1, want.clone()));
+    let e = mspice_route::check::check_board(&board, None).expect_err("bad via");
+    assert_eq!(e.to_string(), want);
+    // Positive: the same via on copper layers is read.
+    let good = d.write(
+        "good.kicad_pcb",
+        &bad.replace("\"X.Cu\" \"Y.Cu\"", "\"F.Cu\" \"B.Cu\""),
+    );
+    mspice_route::check::check_board(&good, None).expect("good via");
+}
+
 #[test]
 fn c12_missing_and_broken_boards() {
     let d = Dir::new("c12");

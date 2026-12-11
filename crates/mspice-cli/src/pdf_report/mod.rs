@@ -77,7 +77,15 @@ fn parse(args: &[String], err: &mut dyn Write) -> Result<Options, i32> {
                 k += 1;
             }
             "--checks" => {
-                o.checks = Some(list_arg(&value(a, err)?));
+                // An empty list would select nothing; a usage error says why (MSpice#130).
+                let list = list_arg(&value(a, err)?);
+                if list.is_empty() {
+                    return Err(usage_error(
+                        err,
+                        "option --checks needs at least one name or pattern",
+                    ));
+                }
+                o.checks = Some(list);
                 k += 1;
             }
             "--exclude" => {

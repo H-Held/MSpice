@@ -129,7 +129,7 @@ mspice report <project|netlist|folder> --list-checks
 | `<netlist>` | netlist; `<stem>.mspice.toml` next to it is read if it exists |
 | `<folder>` | its only `*.mspice.toml`; without one, its only `*.cir` or `*.sp` is the netlist |
 | `--pdf <file>` | write the report. Written to a temporary file in the same folder, then renamed: an old report stays unchanged when writing fails |
-| `--checks <list>` | comma separated names or patterns; wins over `[report] checks` |
+| `--checks <list>` | comma separated names or patterns; wins over `[report] checks`. An empty list (`""`, `","`) is a usage error: `mspice: error: option --checks needs at least one name or pattern`, exit 2 |
 | `--exclude <list>` | comma separated names or patterns; wins over `[report] exclude` |
 | `--date <ISO>` | date on the title page, `YYYY-MM-DDTHH:MM:SSZ`; default now (UTC) |
 | `--watch` | after the first report, write it again when an input changes (below) |
@@ -229,7 +229,7 @@ watching with exit 0.
 | E1303 | `error E1303: cannot read project '<path>': <reason>` (also `several project files (<a>, <b>)`), `error E1303: cannot read netlist '<path>': <reason>` | 1 |
 | E1304 | `error E1304: invalid project file <file>:<line>: <problem>` | 1 |
 | E1305 | `error E1305: cannot read report source '<file>': <reason>` (`[report] sources` only) | 1 |
-| E1306 | `error E1306: report selects no check (all excluded)` | 1 |
+| E1306 | `error E1306: report selects no check (all excluded)`; `(empty check list)` for `[report] checks = []` | 1 |
 | E1307 | `error E1307: invalid --date '<d>'; expected YYYY-MM-DDTHH:MM:SSZ` | 2 |
 
 An invalid netlist gives its own errors (E1000, ...) and exit 1. E1308 and

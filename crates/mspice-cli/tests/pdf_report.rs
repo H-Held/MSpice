@@ -360,6 +360,64 @@ fn exclude_of_every_check_gives_e1306() {
     );
 }
 
+/// MSpice#130: an empty `--checks` value is a usage error (exit 2), no PDF; a single name
+/// still selects that check.
+#[test]
+fn empty_checks_option_is_a_usage_error() {
+    let d = example("rc-lowpass");
+    assert_eq!(run_project(&d).code, 0);
+    let pdf_path = d.path("r.pdf");
+    for value in ["", ",", " , "] {
+        let r = report(&[
+            &d.path("circuit.cir"),
+            "--pdf",
+            &pdf_path,
+            "--checks",
+            value,
+        ]);
+        assert_eq!(r.code, 2, "{value:?}: {}", r.err);
+        assert_eq!(
+            r.err,
+            "mspice: error: option --checks needs at least one name or pattern\n\
+             Run 'mspice --help' for usage.\n",
+            "{value:?}"
+        );
+        assert!(r.out.is_empty());
+        assert!(!Path::new(&pdf_path).exists());
+    }
+    let r = report(&[
+        &d.path("circuit.cir"),
+        "--pdf",
+        &pdf_path,
+        "--checks",
+        "v_tau",
+        "--date",
+        DATE,
+    ]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.out.ends_with("(1 checks, 0 FAIL)\n"), "{}", r.out);
+    let pdf = read_pdf(&pdf_path);
+    assert!(pdf.has("v_tau"));
+    assert!(!pdf.has("rise"));
+}
+
+/// MSpice#130: `[report] checks = []` selects nothing: E1306 says the list is empty, not
+/// `all excluded`.
+#[test]
+fn empty_checks_in_project_gives_e1306_empty_list() {
+    let d = example("rc-lowpass");
+    assert_eq!(run_project(&d).code, 0);
+    d.write("circuit.mspice.toml", "[report]\nchecks = []\n");
+    let pdf_path = d.path("r.pdf");
+    let r = report(&[&d.path("circuit.cir"), "--pdf", &pdf_path]);
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        "error E1306: report selects no check (empty check list)\n"
+    );
+    assert!(!Path::new(&pdf_path).exists());
+}
+
 fn kelvin_json() -> &'static str {
     r#"{"board":"b.kicad_pcb","board_sha256":"00","config":null,"config_sha256":null,"detail":"full","findings":[{"item":"R5","kind":"kelvin_asymmetric","message":"shunt R5: taps not symmetric (2.0000 % / 30.0000 %)"}],"group":null,"hint":null,"results":{},"tool":"kelvin","truncated":false,"warnings":[]}"#
 }

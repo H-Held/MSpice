@@ -1,10 +1,10 @@
 # 115 - One version source: `Cargo.toml` `0.1.0-dev`, text and JSON from it
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (one constant, docs, release step)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/115-version-from-cargo
 - Merge into: dev

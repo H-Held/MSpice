@@ -50,6 +50,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `mspice --version --json`: version, API version (`0.1`), co-simulation
+  protocol (`0`) and library format (`0.1`) as one JSON line. Rust:
+  `mspice_core::version::VersionInfo`, `check_compat`, `API_VERSION`,
+  `RPC_INCOMPATIBLE` (`-32010`). Spec of the JSON-RPC version fields in
+  `docs/api/VERSION.md`; compatibility table in the README (MSpice#020). (Y)
 - Release archives: `scripts/package.sh` (Linux `.tar.gz`) and
   `scripts/package.ps1` (Windows `.zip`) with `dist/SHA256SUMS`,
   byte-identical for the same commit; guide `docs/RELEASING.md`

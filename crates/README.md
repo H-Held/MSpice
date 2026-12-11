@@ -76,7 +76,7 @@ mspice run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
 mspice layout <tool> <board.kicad_pcb> [options]
 mspice trace stats <file|dir> [--json]
 mspice trace compare <old> <new> [--json] [--fail-above <percent>]
-mspice --version                 print the version
+mspice --version [--json]        print the version; --json: also api, protocol, library format
 mspice --help                    print the help
 
 Options of run:

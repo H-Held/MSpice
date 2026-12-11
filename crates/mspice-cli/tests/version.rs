@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! MSpice#020: `mspice --version --json`, the examples of `docs/api/VERSION.md`, and the
+//! API version in the README (eval C1 to C4, C8 to C11). C5 to C7c: unit tests in
+//! `mspice-core/src/version.rs`.
+
+mod support;
+
+use std::fs;
+use std::path::Path;
+
+use mspice_core::version::{check_compat, API_VERSION, RPC_INCOMPATIBLE};
+use serde_json::Value;
+use support::{cli, repo_doc, Scratch, ROOT};
+
+const HINT: &str = "Run 'mspice --help' for usage.\n";
+
+/// Output of `mspice --version --json` as JSON.
+fn version_json() -> Value {
+    let r = cli(&["--version", "--json"]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.err.is_empty(), "{}", r.err);
+    assert_eq!(r.out.lines().count(), 1, "one line: {}", r.out);
+    serde_json::from_str(&r.out).expect("JSON")
+}
+
+/// `version` of `[workspace.package]` in the root `Cargo.toml`.
+fn cargo_version() -> String {
+    let text = fs::read_to_string(Path::new(ROOT).join("Cargo.toml")).expect("Cargo.toml");
+    let mut in_package = false;
+    for line in text.lines() {
+        if line.starts_with('[') {
+            in_package = line.trim() == "[workspace.package]";
+        } else if in_package {
+            if let Some(v) = line.strip_prefix("version = ") {
+                return v.trim_matches('"').to_owned();
+            }
+        }
+    }
+    panic!("no version in [workspace.package]");
+}
+
+#[test]
+fn c1_version_json_fields() {
+    let v = version_json();
+    let keys: Vec<&String> = v.as_object().expect("object").keys().collect();
+    assert_eq!(
+        keys.len(),
+        5,
+        "name, version, api, protocol, library_format: {v}"
+    );
+    assert_eq!(v["name"], "mspice");
+    assert_eq!(v["version"], cargo_version().as_str());
+    assert_eq!(v["api"], API_VERSION);
+    assert_eq!(v["protocol"], 0);
+    assert_eq!(v["library_format"], "0.1");
+}
+
+#[test]
+fn library_format_matches_the_shipped_library() {
+    // The validator reads one format; the library in the repository uses it.
+    let text = fs::read_to_string(Path::new(ROOT).join("library/library.toml")).expect("library");
+    let want = format!(
+        "format_version = \"{}\"",
+        version_json()["library_format"].as_str().expect("text")
+    );
+    assert!(text.lines().any(|l| l.trim() == want), "{want}");
+}
+
+#[test]
+fn c2_json_alone_is_an_unknown_command() {
+    let r = cli(&["--json"]);
+    assert_eq!(r.code, 2);
+    assert_eq!(
+        r.err,
+        format!("mspice: error: unknown command '--json'\n{HINT}")
+    );
+    assert!(r.out.is_empty());
+}
+
+#[test]
+fn c3_plain_version_unchanged() {
+    let r = cli(&["--version"]);
+    assert_eq!(r.code, 0);
+    assert_eq!(
+        r.out,
+        format!("MSpice {}\n", mspice_core::version::version())
+    );
+    assert_eq!(r.out, "MSpice 0.1.0-dev\n");
+    assert!(r.err.is_empty());
+}
+
+#[test]
+fn c4_other_arguments_after_version_are_usage_errors() {
+    for (args, msg) in [
+        (&["--version", "extra"][..], "unexpected argument 'extra'"),
+        (
+            &["--version", "--json", "extra"][..],
+            "unexpected argument 'extra'",
+        ),
+        (&["--version", "--yaml"][..], "unknown option '--yaml'"),
+        (
+            &["--version", "--json", "--json"][..],
+            "unknown option '--json'",
+        ),
+    ] {
+        let r = cli(args);
+        assert_eq!(r.code, 2, "{args:?}");
+        assert_eq!(r.err, format!("mspice: error: {msg}\n{HINT}"), "{args:?}");
+        assert!(r.out.is_empty(), "{args:?}");
+    }
+}
+
+#[test]
+fn version_json_through_the_binary() {
+    let (code, out, err) = support::binary(ROOT, &["--version", "--json"]);
+    assert_eq!(code, 0, "{err}");
+    let v: Value = serde_json::from_str(&out).expect("JSON");
+    assert_eq!(v, version_json());
+}
+
+/// JSON code blocks of `text` after the heading `from`.
+fn json_blocks(text: &str, from: &str) -> Vec<Value> {
+    let start = text.find(from).unwrap_or_else(|| panic!("heading {from}"));
+    let mut out = Vec::new();
+    let mut rest = &text[start..];
+    while let Some(p) = rest.find("```json\n") {
+        let body = &rest[p + 8..];
+        let end = body.find("```").expect("closing fence");
+        out.push(serde_json::from_str(&body[..end]).unwrap_or_else(|e| {
+            panic!("example is not JSON: {e}\n{}", &body[..end]);
+        }));
+        rest = &body[end + 3..];
+    }
+    out
+}
+
+/// Answer of the compatibility rule of `docs/api/VERSION.md` to `request`, without the
+/// method: `Ok(())` or `(code, message)`.
+fn rule(request: &Value) -> Result<(), (i64, String)> {
+    let Some(expect) = request["expect_api"].as_str() else {
+        return Ok(());
+    };
+    let client = &request["client"];
+    let name = client["name"].as_str().unwrap_or("client");
+    let version = client["version"].as_str().unwrap_or("0.0.0");
+    check_compat(name, version, expect).map_err(|e| (i64::from(RPC_INCOMPATIBLE), e.to_string()))
+}
+
+#[test]
+fn c8_c9_rpc_examples_follow_the_rule() {
+    let (text, _) = repo_doc("docs/api/VERSION.md");
+    let cli_example = json_blocks(&text, "## Command line");
+    assert_eq!(cli_example[0], version_json(), "command line example");
+
+    let blocks = json_blocks(&text, "### Valid example");
+    assert_eq!(blocks.len(), 4, "request and response, valid and invalid");
+    for pair in blocks.chunks(2) {
+        let (request, response) = (&pair[0], &pair[1]);
+        assert_eq!(request["jsonrpc"], "2.0");
+        assert_eq!(response["id"], request["id"]);
+        assert_eq!(response["mspice_api"], API_VERSION);
+    }
+    // C8: the valid request passes and gets the object of R1.
+    assert_eq!(rule(&blocks[0]), Ok(()));
+    assert_eq!(blocks[0]["method"], "mspice.version");
+    assert_eq!(blocks[1]["result"], version_json());
+    // C9: the invalid request is refused with -32010 and the R3 text.
+    let (code, message) = rule(&blocks[2]).expect_err("invalid example must fail");
+    assert_eq!(code, -32010);
+    assert_eq!(blocks[3]["error"]["code"], code);
+    assert_eq!(blocks[3]["error"]["message"], message.as_str());
+    assert!(blocks[3].get("result").is_none());
+}
+
+#[test]
+fn c9_rule_details() {
+    // Without expect_api: not checked. Without client: name `client`, version 0.0.0.
+    assert_eq!(rule(&serde_json::json!({"method": "x"})), Ok(()));
+    let (_, message) = rule(&serde_json::json!({"expect_api": "9.0"})).expect_err("fails");
+    assert!(
+        message.starts_with("incompatible versions: client 0.0.0 needs MSpice api 9.0"),
+        "{message}"
+    );
+    let (code, message) = rule(&serde_json::json!({"expect_api": "x"})).expect_err("fails");
+    assert_eq!((code, message.as_str()), (-32010, "invalid version 'x'"));
+}
+
+#[test]
+fn c10_api_version_defined_once() {
+    let mut found = Vec::new();
+    let mut dirs = vec![Path::new(ROOT).join("crates")];
+    while let Some(dir) = dirs.pop() {
+        for e in fs::read_dir(&dir).expect("dir").flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if p.file_name().is_some_and(|n| n != "target") {
+                    dirs.push(p);
+                }
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                let text = fs::read_to_string(&p).expect("source");
+                for line in text.lines() {
+                    if line.contains(concat!("const ", "API_VERSION", ":")) {
+                        found.push(format!("{}: {line}", p.display()));
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(found.len(), 1, "{found:?}");
+}
+
+/// `api` of the compatibility table of the README, or why it cannot be read.
+fn readme_api(text: &str) -> Result<String, String> {
+    let start = text
+        .find("## Compatibility")
+        .ok_or("no section Compatibility")?;
+    let rows: Vec<Vec<&str>> = text[start..]
+        .lines()
+        .filter(|l| l.starts_with('|'))
+        .take(3)
+        .map(|l| l.trim_matches('|').split('|').map(str::trim).collect())
+        .collect();
+    let [head, _, row] = rows.as_slice() else {
+        return Err("table needs a header and one row".into());
+    };
+    let col = head
+        .iter()
+        .position(|c| *c == "api")
+        .ok_or("no column api")?;
+    row.get(col)
+        .map(|c| (*c).to_owned())
+        .ok_or_else(|| "row too short".into())
+}
+
+/// Error when the README table does not show `api`.
+fn readme_check(path: &Path, api: &str) -> Result<(), String> {
+    let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let found = readme_api(&text)?;
+    if found == api {
+        Ok(())
+    } else {
+        Err(format!("README api {found}, mspice api {api}"))
+    }
+}
+
+#[test]
+fn c11_readme_shows_the_api() {
+    let api = version_json()["api"].as_str().expect("api").to_owned();
+    let readme = Path::new(ROOT).join("README.md");
+    assert_eq!(readme_check(&readme, &api), Ok(()));
+    // A temporary copy with another value fails.
+    let text = fs::read_to_string(&readme).expect("README");
+    let changed = text.replacen(&format!("| {api} |"), "| 9.9 |", 1);
+    assert_ne!(changed, text, "api cell found");
+    let mut scratch = Scratch::new();
+    let copy = scratch.write("README-020.md", &changed);
+    assert_eq!(
+        readme_check(Path::new(&copy), &api),
+        Err(format!("README api 9.9, mspice api {api}"))
+    );
+}

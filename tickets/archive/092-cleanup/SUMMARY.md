@@ -1,14 +1,12 @@
-# 092 - Progress
+# 092 - Summary
 
-Updated: 2026-12-11 09:00 UTC
-
-## State
-
-Review done, refactors and new tests committed (`17ce031`). Bug ticket 093 created.
-
-## Next step
-
-Full test run, clippy, then SUMMARY and merge.
+- Result: done. Review of 055, 056, 050, 077, 051: 21 findings, 8 refactors
+  without behaviour change, 3 new Rust tests and 2 new self-test cases; 1 bug
+  in new ticket 093.
+- Merged into: `dev`
+- Version impact: none
+- Base commit: `ef9e294`. Last complete progress: `PROGRESS.md` on the
+  ticket branch (`fb2f1f1`), replaced by this summary.
 
 ## Findings
 
@@ -36,20 +34,39 @@ Full test run, clippy, then SUMMARY and merge.
 | E2 | `mspice-core/src/sim/circuit/mod.rs` | duplication | `x > 0.0 && x.is_finite()` repeated per parameter | fixed: `positive()` in the checks of 050 (diode, NMOS, PMOS, LED curve); R, C, L checks left (not touched by the 5 tickets) |
 | E3 | `mspice-core/src/sim/circuit/transient.rs` | other | 051 test sets `fn_ = None` by index `devices.len() - 2` | kept: no public way to build a `Bi` without function; the index is the device just added before the inductor |
 
-## Decisions and assumptions
-
-- 2026-12-11: scope = files changed by the 5 merges, plus code they call.
+No duplicate tests merged or removed.
 
 ## Tests
 
-| Command | Result (summary line) |
+| Command | Result |
 |---|---|
 | base `ef9e294`: `cargo test --workspace --release --locked --no-fail-fast` | 884 passed, 0 failed, 4 ignored |
+| `cargo test --workspace --release --locked --no-fail-fast` | 887 passed, 0 failed, 4 ignored (3 new tests) |
+| `bash examples/ci/selftest.sh target/release/mspice` (in `c1_to_c5_action_selftest`) | selftest ok (2 new cases) |
+| `cargo fmt --all --check` | pass |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker `rust:1.100-slim-bookworm`) | pass |
+
+Not verified locally: Windows (`package.ps1` path of the new licence test,
+clippy for `x86_64-pc-windows-gnu`); CI on the merge covers Windows.
+
+The new JUnit unit test `junit_text_of_checks_and_of_an_error` passed on the
+old `report.rs` before the refactor too: same output.
+
+Negative tests of 055, 056, 050, 077, 051 pass unchanged (same codes and
+texts). No expected value, tolerance, skip or golden file changed.
 
 ## Test changes
 
-None.
+None (no test merged or removed). Test helpers moved: `ROOT` and the doc
+reader of `ci_action.rs` and `package.rs` into `support` (same paths, same
+assertions).
 
-## Open problems
+## Skipped files
 
-None.
+None: no other ticket was locked.
+
+## For the next cleanup
+
+- Kept items R2 (byte compare in `diagnostic()`), R7, R9, P1, P2, E3.
+- R, C, L checks in `circuit/mod.rs` still use `is_nan() || <= 0 || !is_finite()`;
+  `positive()` would fit.

@@ -400,7 +400,7 @@ impl Circuit {
     /// Non-positive or non-finite inductance; `|k| >= 1`
     /// (`error E1371: <probe1>: coupling k must satisfy |k| < 1`).
     pub fn coupled_inductors(&mut self, w1: Winding<'_>, w2: Winding<'_>, k: f64) -> Result<()> {
-        if !(k.abs() < 1.0) {
+        if k.is_nan() || k.abs() >= 1.0 {
             let name = if w1.probe.is_empty() {
                 "coupled"
             } else {

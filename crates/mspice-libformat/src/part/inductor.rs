@@ -60,7 +60,7 @@ pub fn modified_wheeler(shape: &str, turns: f64, d_in: f64, d_out: f64) -> Optio
         "octagonal" => (2.25, 3.55),
         _ => return None,
     };
-    if d_out <= d_in || !(d_in >= 0.0) {
+    if d_in.is_nan() || d_in < 0.0 || d_out <= d_in {
         return None;
     }
     let d_avg = 0.5 * (d_out + d_in);

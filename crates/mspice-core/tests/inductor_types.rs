@@ -2,6 +2,7 @@
 // Copyright 2026 The MSpice Authors
 //! MSpice#109: inductor types in the engine, driven by the generic library parts.
 //! Checks C3 to C9 of `tickets/109-inductor-types/eval.md`.
+#![allow(clippy::unwrap_used, clippy::float_cmp)]
 
 use std::path::{Path, PathBuf};
 

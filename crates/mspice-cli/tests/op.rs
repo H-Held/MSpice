@@ -170,7 +170,9 @@ fn c7_no_convergence_is_e1040() {
     let report = s.path("op_nc.json");
     let r = cli(&["run", &net, "--report", "json", &report.to_string_lossy()]);
     assert_eq!(r.code, 1);
-    let prefix = format!("{net}: error E1040: operating point did not converge (last residual ");
+    // TC-095-1: `last residual` became `largest update` (Henry 2026-12-11: the
+    // number is the scaled Newton update, not the KCL residual).
+    let prefix = format!("{net}: error E1040: operating point did not converge (largest update ");
     assert!(r.err.starts_with(&prefix), "{}", r.err);
     assert!(r.err.ends_with(" at node x)\n"), "{}", r.err);
     assert!(r.out.is_empty());

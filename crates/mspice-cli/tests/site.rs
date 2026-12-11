@@ -353,6 +353,19 @@ fn c7_licence_page_names_all_licences() {
     let files = site_files();
     let l = text(&files, "licence.html");
     assert!(l.contains("free to use, not for resale"));
+    // TC-095-2: exact Commons Clause sentence, eda row and scope of "not for
+    // resale" (Henry 2026-12-11, review of 073).
+    let flat = l.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(flat.contains(
+        "The Commons Clause forbids selling MSpice and MSpice Studio, or a product or \
+         service, for a fee or other consideration (including hosting, consulting or \
+         support), whose value derives entirely or substantially from them."
+    ));
+    assert!(flat.contains("<td>mspice-eda</td><td>GPL-3.0-or-later</td>"));
+    for (name, page) in files.iter().filter(|(n, _)| n.ends_with(".html")) {
+        let page = String::from_utf8_lossy(page);
+        assert!(!page.contains("MSpice is free to use"), "{name}");
+    }
     for (name, link) in [
         (
             "Apache-2.0 with Commons Clause",

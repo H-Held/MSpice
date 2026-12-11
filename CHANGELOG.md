@@ -50,6 +50,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Getting started guide `docs/GETTING_STARTED.md` (install, first run, CSV,
+  own `.meas`/`.check`, `.op`, CI) for Linux and Windows; a test runs all its
+  commands; README links it at the top (MSpice#076). (Z)
 - DC operating point: `.op` without `.tran` prints `name,value,unit` (node
   voltages, voltage source currents); with `.tran`, `--op-out <file>` writes
   it. Same values as the transient start (pseudo-transient continuation);

@@ -36,3 +36,4 @@
 | 096 | PDF report of chosen checks with --watch | done | 2026-12-11 | dev | [SUMMARY](096-pdf-report/SUMMARY.md) |
 | 097 | Protocol draft: capability and message power | done | 2026-12-11 | dev | [SUMMARY](097-protocol-power-message/SUMMARY.md) |
 | 100 | Robustness test: open, short, drift of one part at a time | done | 2026-12-11 | dev | [SUMMARY](100-robustness-fault-test/SUMMARY.md) |
+| 103 | Board eigenfrequencies: mspice mech modal | done | 2026-12-11 | dev | [SUMMARY](103-pcb-modal-analysis/SUMMARY.md) |

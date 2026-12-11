@@ -19,6 +19,7 @@
 mod csv;
 mod layout_cmd;
 mod measure_cmd;
+mod mech_cmd;
 mod op_cmd;
 mod pdf_report;
 mod report;
@@ -54,6 +55,8 @@ const USAGE_TEXT: &str = "Usage:
                                    PDF report of the check results (docs/api/report.md)
   mspice report <project|netlist|folder> --list-checks
                                    print the selectable checks with their source
+  mspice mech modal <board.kicad_pcb> [options]
+                                   eigenfrequencies of the board with part masses
   mspice trace stats <file|dir> [--json]
                                    calls, answer sizes, times and errors per tool
   mspice trace compare <old> <new> [--json] [--fail-above <percent>]
@@ -107,6 +110,12 @@ Options of report (docs/api/report.md):
   --watch               write the report again when an input changes; Ctrl+C ends
   --list-checks         print every selectable check and its source, sorted
 
+Options of mech modal (docs/api/mech.md):
+  --modes <n>           number of modes, 1..100 (default 6)
+  --config <file>       config file (default: mspice-mech.toml next to the board)
+  --json <file>         also write the result as JSON
+  --png-dir <dir>       one image of the mode shape per mode in <dir>
+
 Exit codes: 0 success, 1 netlist or simulation error, 2 invalid command line,
 3 at least one .check failed.
 robust: 0 report written (also when faults break checks), 1 netlist error, no
@@ -115,6 +124,7 @@ layout: 0 run ok (findings are not errors), 1 input or config error, 2 invalid
 command line or --compare without baseline.
 report: 0 report written (also with FAIL checks), 1 input error or report not
 writable, 2 invalid command line.
+mech: 0 run ok, 1 input, config or output error, 2 invalid command line.
 ";
 
 /// Banner and usage text on `out` (no arguments, `--help`, `-h`).
@@ -182,6 +192,7 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         [cmd, rest @ ..] if cmd == "run" => run_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "robust" => robust_cmd::robust_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "layout" => layout_cmd::layout_command(rest, out, err),
+        [cmd, rest @ ..] if cmd == "mech" => mech_cmd::mech_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "trace" => trace_cmd::trace_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "report" => pdf_report::report_command(rest, out, err),
         [cmd, ..] => usage_error(err, &format!("unknown command '{cmd}'")),

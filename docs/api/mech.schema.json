@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/H-Held/MSpice/docs/api/mech.schema.json",
+  "title": "MSpice board modal analysis (mspice mech modal --json)",
+  "type": "object",
+  "required": ["tool", "board", "board_sha256", "config", "config_sha256", "material", "mesh", "supports", "clamps", "masses", "no_mass", "board_mass_g", "total_mass_g", "modes", "notices"],
+  "additionalProperties": false,
+  "properties": {
+    "tool": { "type": "string", "enum": ["mech modal"] },
+    "board": { "type": "string" },
+    "board_sha256": { "type": "string" },
+    "config": { "type": ["string", "null"] },
+    "config_sha256": { "type": ["string", "null"] },
+    "material": {
+      "type": "object",
+      "required": ["e_gpa", "nu", "rho_kg_m3", "thickness_mm"],
+      "additionalProperties": false,
+      "properties": {
+        "e_gpa": { "type": "number", "minimum": 0 },
+        "nu": { "type": "number", "minimum": 0 },
+        "rho_kg_m3": { "type": "number", "minimum": 0 },
+        "thickness_mm": { "type": "number", "minimum": 0 }
+      }
+    },
+    "mesh": {
+      "type": "object",
+      "required": ["element_mm", "dx_mm", "dy_mm", "elements", "nodes"],
+      "additionalProperties": false,
+      "properties": {
+        "element_mm": { "type": "number", "minimum": 0 },
+        "dx_mm": { "type": "number", "minimum": 0 },
+        "dy_mm": { "type": "number", "minimum": 0 },
+        "elements": { "type": "integer", "minimum": 1 },
+        "nodes": { "type": "integer", "minimum": 4 }
+      }
+    },
+    "supports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ref", "support", "x_mm", "y_mm", "nodes"],
+        "additionalProperties": false,
+        "properties": {
+          "ref": { "type": "string" },
+          "support": { "type": "string", "enum": ["fixed", "pinned", "free"] },
+          "x_mm": { "type": "number" },
+          "y_mm": { "type": "number" },
+          "nodes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "clamps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from_mm", "to_mm", "support", "nodes"],
+        "additionalProperties": false,
+        "properties": {
+          "from_mm": { "type": "array", "items": { "type": "number" } },
+          "to_mm": { "type": "array", "items": { "type": "number" } },
+          "support": { "type": "string", "enum": ["fixed", "pinned"] },
+          "nodes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "masses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ref", "mass_g", "source", "nodes"],
+        "additionalProperties": false,
+        "properties": {
+          "ref": { "type": "string" },
+          "mass_g": { "type": "number", "minimum": 0 },
+          "source": { "type": "string", "enum": ["config", "board"] },
+          "nodes": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "no_mass": { "type": "array", "items": { "type": "string" } },
+    "board_mass_g": { "type": "number", "minimum": 0 },
+    "total_mass_g": { "type": "number", "minimum": 0 },
+    "modes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["mode", "frequency_hz", "kind", "effective_mass_share", "max_deflection", "png"],
+        "additionalProperties": false,
+        "properties": {
+          "mode": { "type": "integer", "minimum": 1 },
+          "frequency_hz": { "type": "number", "minimum": 0 },
+          "kind": { "type": "string", "enum": ["out_of_plane", "in_plane"] },
+          "effective_mass_share": { "type": "number", "minimum": 0 },
+          "max_deflection": {
+            "type": "object",
+            "required": ["x_mm", "y_mm"],
+            "additionalProperties": false,
+            "properties": {
+              "x_mm": { "type": "number" },
+              "y_mm": { "type": "number" }
+            }
+          },
+          "png": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "notices": { "type": "array", "items": { "type": "string" } }
+  }
+}

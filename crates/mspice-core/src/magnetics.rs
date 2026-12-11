@@ -114,7 +114,13 @@ impl InductorCurve {
         if x < first.0 {
             return first.1;
         }
-        match self.segment(x) {
+        self.inductance_in(self.segment(x), x)
+    }
+
+    /// Inductance at `x >= points[0].0` in segment `k` (from [`segment`](Self::segment));
+    /// `None`: the last point.
+    fn inductance_in(&self, k: Option<usize>, x: f64) -> f64 {
+        match k {
             Some(k) => {
                 let ((i0, l0), (i1, l1)) = (self.points[k], self.points[k + 1]);
                 l0 + (l1 - l0) * (x - i0) / (i1 - i0)
@@ -132,9 +138,11 @@ impl InductorCurve {
         let phi = if x < first.0 {
             first.1 * x
         } else {
-            let k = self.segment(x).unwrap_or(self.points.len() - 1);
+            // One segment search for the flux and the inductance (per Newton step).
+            let seg = self.segment(x);
+            let k = seg.unwrap_or(self.points.len() - 1);
             let (i0, l0) = self.points[k];
-            let l = self.inductance(x);
+            let l = self.inductance_in(seg, x);
             self.flux_at[k] + 0.5 * (l0 + l) * (x - i0)
         };
         phi.copysign(amps)
@@ -225,16 +233,15 @@ impl FerriteBead {
             return zf;
         };
         let x = amps.abs();
-        if x > last {
+        // Only the first notice is kept: no text after that.
+        if x > last && self.notices.is_empty() {
             let text = format!(
                 "{}: current {} A above the last z_vs_current point ({} A); impedance of the last point used",
                 self.name,
                 short(x),
                 short(last)
             );
-            if self.notices.is_empty() {
-                self.notices.push(text);
-            }
+            self.notices.push(text);
         }
         let z0 = self.z_i[0].1;
         zf * linear(&self.z_i, x) / z0
@@ -276,7 +283,7 @@ fn log_log(t: &[(f64, f64)], x: f64) -> f64 {
     t[t.len() - 1].1
 }
 
-/// Short number text for notices (up to 6 significant digits).
+/// Short number text for notices: 6 decimals, trailing zeros removed.
 fn short(v: f64) -> String {
     let s = format!("{v:.6}");
     let s = s.trim_end_matches('0').trim_end_matches('.');

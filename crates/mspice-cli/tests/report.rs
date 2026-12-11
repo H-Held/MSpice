@@ -53,76 +53,10 @@ fn read_json(path: &str) -> Value {
     serde_json::from_str(&fs::read_to_string(path).expect("report file")).expect("JSON")
 }
 
-/// Errors of `v` against the subset of JSON Schema used by `report.schema.json`: `type`,
-/// `enum`, `required`, `properties`, `additionalProperties: false`, `items`, `minimum`.
-fn schema_errors(schema: &Value, v: &Value, at: &str) -> Vec<String> {
-    let mut errs = Vec::new();
-    if let Some(t) = schema.get("type") {
-        let types: Vec<&str> = match t {
-            Value::String(s) => vec![s.as_str()],
-            Value::Array(a) => a.iter().filter_map(Value::as_str).collect(),
-            _ => Vec::new(),
-        };
-        let ok = types.iter().any(|t| match *t {
-            "object" => v.is_object(),
-            "array" => v.is_array(),
-            "string" => v.is_string(),
-            "number" => v.is_number(),
-            "integer" => v.is_u64() || v.is_i64(),
-            "null" => v.is_null(),
-            "boolean" => v.is_boolean(),
-            _ => false,
-        });
-        if !ok {
-            errs.push(format!("{at}: type {t} expected, got {v}"));
-            return errs;
-        }
-    }
-    if let Some(e) = schema.get("enum").and_then(Value::as_array) {
-        if !e.contains(v) {
-            errs.push(format!("{at}: {v} not in {e:?}"));
-        }
-    }
-    if let (Some(min), Some(x)) = (schema.get("minimum").and_then(Value::as_f64), v.as_f64()) {
-        if x < min {
-            errs.push(format!("{at}: {x} below {min}"));
-        }
-    }
-    if let Some(obj) = v.as_object() {
-        let props = schema.get("properties").and_then(Value::as_object);
-        for r in schema
-            .get("required")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
-            let key = r.as_str().unwrap_or_default();
-            if !obj.contains_key(key) {
-                errs.push(format!("{at}: required '{key}' missing"));
-            }
-        }
-        for (k, x) in obj {
-            match props.and_then(|p| p.get(k)) {
-                Some(s) => errs.extend(schema_errors(s, x, &format!("{at}.{k}"))),
-                None if schema.get("additionalProperties") == Some(&Value::Bool(false)) => {
-                    errs.push(format!("{at}: unknown '{k}'"));
-                }
-                None => {}
-            }
-        }
-    }
-    if let (Some(items), Some(arr)) = (schema.get("items"), v.as_array()) {
-        for (i, x) in arr.iter().enumerate() {
-            errs.extend(schema_errors(items, x, &format!("{at}[{i}]")));
-        }
-    }
-    errs
-}
-
 fn validate(v: &Value) -> Vec<String> {
     let schema: Value =
         serde_json::from_str(&fs::read_to_string(SCHEMA).expect("schema")).expect("schema JSON");
-    schema_errors(&schema, v, "$")
+    support::validate_schema(&schema, v)
 }
 
 fn xml(path: &str) -> String {

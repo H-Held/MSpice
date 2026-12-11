@@ -39,3 +39,4 @@
 | 103 | Board eigenfrequencies: mspice mech modal | done | 2026-12-11 | dev | [SUMMARY](103-pcb-modal-analysis/SUMMARY.md) |
 | 107 | Rust autorouter: mspice route | done | 2026-12-11 | dev | [SUMMARY](107-rust-autorouter/SUMMARY.md) |
 | 109 | Inductor types: [inductor] table, L(I), coupling, bead | done | 2026-12-11 | dev | [SUMMARY](109-inductor-types/SUMMARY.md) |
+| 116 | Cleanup after 095, 115, 104, 096, 097, 100, 103, 107, 109 | done | 2026-12-11 | dev | [SUMMARY](116-cleanup/SUMMARY.md) |

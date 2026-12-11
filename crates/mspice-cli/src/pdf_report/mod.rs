@@ -325,8 +325,9 @@ fn watch(
     let stop = Arc::new(AtomicBool::new(false));
     {
         let stop = Arc::clone(&stop);
-        // A second handler in the same process (in-process callers) is refused; then
-        // Ctrl+C keeps its default action.
+        // One handler per process: a second `set_handler` (in-process callers, also after
+        // `mspice route`) is refused and the first handler stays; then Ctrl+C does not reach
+        // this flag (MSpice#124).
         let _ = ctrlc::set_handler(move || stop.store(true, Ordering::SeqCst));
     }
     let mut changed_at: Option<Instant> = None;

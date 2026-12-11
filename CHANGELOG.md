@@ -7,6 +7,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- `mspice mech modal` about 35 % and `mspice route` about 20 % less CPU time:
+  eigen solver without bounds checks and per-iteration allocations, A*
+  estimate only for improving steps; output byte-identical (MSpice#116). (Z)
 - One version source: `Cargo.toml` `0.1.0-dev` on `dev`; `mspice --version`, `--version --json` and the run report `mspice` field all show it (dev builds no longer report `0.1.0` in JSON). A release changes only `Cargo.toml`. (Z)
 - E1040 says `largest update <r>` instead of `last residual <r>`: the number
   is the largest scaled Newton update, not the KCL residual (MSpice#095). (Z)

@@ -84,7 +84,6 @@ counts.
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 119 | [`--fixed-step`: small currents next to fast switching are wrong by a factor of 10](119-fixed-step-small-currents/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
-| 128 | [Interference: EFT pulse index at a breakpoint is off by one](128-eft-pulse-at-breakpoint/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 
 ## Releases
 

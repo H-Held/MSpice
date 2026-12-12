@@ -1,10 +1,10 @@
 # 128 - Interference: EFT pulse index at a breakpoint is off by one
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium
 - Task: none
 - Requested by: cleanup 116 (bug found in review)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/128-eft-pulse-at-breakpoint
 - Merge into: dev

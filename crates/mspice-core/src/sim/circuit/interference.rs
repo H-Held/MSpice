@@ -198,14 +198,19 @@ impl Interference {
     }
 
     /// Start of the EFT pulse that is active at `t` (the last one at or before `t`).
+    ///
+    /// Same tolerance [`after`] as `next_event`: at a pulse start time `next_event`
+    /// returned (`burst_start + j / rep`, rounded) the floor gives pulse `j`, not `j - 1`
+    /// (MSpice#128; before, 44 of 150 starts at 5 kHz).
     fn eft_pulse_start(rep: f64, burst: f64, period: f64, delay: f64, t: f64) -> Option<f64> {
-        if t < delay {
+        let a = after(t);
+        if a < delay {
             return None;
         }
-        let b = ((t - delay) / period).floor();
+        let b = ((a - delay) / period).floor();
         let burst_start = delay + b * period;
         let pulses = (burst * rep).round().max(1.0);
-        let j = ((t - burst_start) * rep).floor().min(pulses - 1.0);
+        let j = ((a - burst_start) * rep).floor().min(pulses - 1.0);
         Some(burst_start + j / rep)
     }
 
@@ -568,6 +573,84 @@ mod tests {
         let fall = ys[ip..].iter().position(|&y| y < 0.5).expect("tail") + ip;
         let width = fall as f64 * 0.02e-9 - first(0.5);
         assert!((width - 50e-9).abs() < 0.2e-9, "{width}");
+    }
+
+    fn eft(rep: f64, delay: f64) -> Interference {
+        Interference::Eft {
+            level: 1000.0,
+            rep,
+            burst: EFT_PULSES_PER_BURST / rep,
+            period: EFT_BURST_PERIOD,
+            delay,
+        }
+    }
+
+    /// Pulse start times of the first two bursts as the solver gets them: `next_event`
+    /// from the delay on.
+    fn pulse_starts(s: &Interference, delay: f64) -> Vec<f64> {
+        let mut out = vec![delay];
+        while out.len() < 2 * EFT_PULSES_PER_BURST as usize {
+            out.push(s.next_event(*out.last().expect("not empty")));
+        }
+        out
+    }
+
+    /// MSpice#128 R1, R2: at every pulse start from `next_event` the active pulse is that
+    /// pulse and the step limit is the front limit.
+    #[test]
+    fn eft_pulse_start_at_every_breakpoint() {
+        for rep in [5e3, 100e3] {
+            for delay in [0.0, 1e-3, 0.0123] {
+                let s = eft(rep, delay);
+                let Interference::Eft { burst, period, .. } = s else {
+                    unreachable!()
+                };
+                let starts = pulse_starts(&s, delay);
+                // Second burst starts one period after the first.
+                assert_eq!(starts[75], delay + period, "{rep} {delay}");
+                let wrong = starts
+                    .iter()
+                    .filter(|&&t| {
+                        Interference::eft_pulse_start(rep, burst, period, delay, t) != Some(t)
+                    })
+                    .count();
+                let unlimited = starts
+                    .iter()
+                    .filter(|&&t| s.step_limit(t) != s.fine_step())
+                    .count();
+                assert_eq!(
+                    (wrong, unlimited),
+                    (0, 0),
+                    "rep {rep} delay {delay}: wrong pulse, no front limit (of 150 starts)"
+                );
+            }
+        }
+    }
+
+    /// MSpice#128: a time 1 ns before a pulse start still belongs to the previous pulse;
+    /// its step limit is the tail of that pulse (none, 200 us later at 5 kHz).
+    #[test]
+    fn eft_time_before_a_pulse_start_is_the_previous_pulse() {
+        for rep in [5e3, 100e3] {
+            let s = eft(rep, 1e-3);
+            let Interference::Eft { burst, period, .. } = s else {
+                unreachable!()
+            };
+            let starts = pulse_starts(&s, 1e-3);
+            for j in 1..starts.len() {
+                let t = starts[j] - 1e-9;
+                assert_eq!(
+                    Interference::eft_pulse_start(rep, burst, period, 1e-3, t),
+                    Some(starts[j - 1]),
+                    "{rep} {j}"
+                );
+            }
+            assert_eq!(
+                Interference::eft_pulse_start(rep, burst, period, 1e-3, 1e-3 - 1e-9),
+                None
+            );
+            assert_eq!(s.step_limit(starts[1] - 1e-9), f64::INFINITY, "{rep}");
+        }
     }
 
     #[test]

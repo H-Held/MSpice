@@ -47,6 +47,15 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   keepout on grid 0.1 mm). Before, such a step could come about 1 um too close
   and the net was dropped with `clearance check failed`. Routes with larger
   distances unchanged (MSpice#125). (Z)
+- `--fixed-step`: after a jump of a B source (comparison, step in `time`) the
+  run takes adaptive steps until the ringing has died out, then fixed steps
+  again. Small currents next to fast switching (unresolved LC ringing
+  rectified by a current sense) were up to 16 times too large; now within
+  0.1 % of the analytic value (MSpice#119). (Z)
+- `--fixed-step`: a PULSE/PWL ramp into a B source with a threshold no longer
+  stops with `source-ramp interpolation tolerance not reached`; the jump is
+  placed to `1e-9` of the maximum step. Runs that worked before are
+  bit-identical (MSpice#117). (Z)
 - `mspice route`: `--grid 1e-300` (and every grid with too many cells) is
   E1369 at once instead of hanging; above 2^128 cells the text says
   `grid has more than 340282366920938463463374607431768211455 cells`. A blind
@@ -115,6 +124,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   of a fixed 3 000 000; long switching runs finish. Error text names the
   limit, the time reached and the option. `Settings::max_steps`,
   `Settings::step_limit` (docs/api/transient.md). (Y)
+- SPICE import: diode `rs` and BJT `rb`, `re`, `rc` (ohm, default 0). A value
+  above 0 adds a series resistor and an internal node with the ngspice name
+  (`d1#internal`, `q1#base` ...), also a CSV column; negative values are an
+  import error. Matches ngspice within 0.5 % (MSpice#120, TC-120-1). (Y)
 - Interference sources (MSpice#104): source functions `mains` (harmonics,
   dips), `eft`, `surge`, `esd`, `rfam`, `wifi`, `telegraph` for V and I
   elements; subcircuit library `library/spice/interference.lib` with mains

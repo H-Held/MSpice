@@ -1,0 +1,24 @@
+* MSpice#119 reduced: half bridge as B source of time (ideal edges), 40 kHz, open load
+* SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+* Copyright 2026 The MSpice Authors
+* Output 9.1R||9.1R, bolt 20 nH, stray 5 pF; 1 ohm sense resistor.
+* Current sense as a current mirror: only the sourcing current, 1 V per A at v(pos).
+* Analytic (series RLC, R = 4.555 ohm): i+ avg 84.89 uA + 1.2 uA through Rl = 86.09 uA,
+* rms 5.029 mA, peak 0.3591 A. ngspice 47: 74.6 uA, 1.57 mA, 23.9 mA.
+Bo out 0 V=(time-floor(time/25u)*25u<12.5u) ? 24 : 0
+Rs out sense 1
+R1 sense r1 3.55
+L1 r1 la 20n
+R2 la lb 5m
+Cs lb 0 5p
+Rl lb 0 10meg
+Bpos 0 pos I=max(v(out,sense),0)
+Rpos pos 0 1
+Bis is 0 V=v(out,sense)
+Ris is 0 1k
+.tran 20n 100u 0 10n
+.meas tran ipos_avg avg v(pos) from=50u to=100u
+.meas tran iout_rms rms v(is) from=50u to=100u
+.meas tran iout_max max v(is) from=50u to=100u
+.meas tran out_avg avg v(out) from=50u to=100u
+.end

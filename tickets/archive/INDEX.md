@@ -55,3 +55,4 @@
 | 117 | --fixed-step: a PULSE/PWL ramp into a B source with a threshold aborts | done | 2026-12-11 | dev | [SUMMARY](117-fixed-step-ramp-threshold/SUMMARY.md) |
 | 127 | Robust: drift label 7.000000000000001% and drift of interference functions | done | 2026-12-12 | dev | [SUMMARY](127-robust-drift-label-and-functions/SUMMARY.md) |
 | 128 | Interference: EFT pulse index at a breakpoint is off by one | done | 2026-12-12 | dev | [SUMMARY](128-eft-pulse-at-breakpoint/SUMMARY.md) |
+| 119 | --fixed-step: small currents next to fast switching are wrong by a factor of 10 | done | 2026-12-12 | dev | [SUMMARY](119-fixed-step-small-currents/SUMMARY.md) |

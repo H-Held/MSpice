@@ -28,3 +28,21 @@ r2_step_limit.cir: error: simulation failed: maximum step count 1000 exceeded at
 | `--max-steps` without value | `mspice: error: option --max-steps needs a value` | 2 | - |
 
 `<time>`: simulation time of the last accepted step, 7 significant digits.
+
+## Fixed steps (`--fixed-step`)
+
+Steps of the `.tran` maximum step instead of the adaptive step control.
+Shorter steps only where needed:
+
+- Breakpoints of V and I sources (PULSE, PWL corners) and switch events.
+- Source ramp into a nonlinear node: half-step check against the linear
+  interpolation. A node that jumps inside the step (B source with a
+  threshold) is placed to `1e-9` of the maximum step (MSpice#117). A node
+  that bends without a jump and never meets the check stops the run:
+  `source-ramp interpolation tolerance not reached`.
+- Jump of a B source (comparison, step in `time`): the step is redone with
+  adaptive steps (`abstol`, `reltol`) until a full maximum step meets the
+  error tolerance again, then fixed steps resume (MSpice#119). Without this
+  an unresolved LC behind the jump rang at the step rate and a current sense
+  rectified the ringing. A jump made by a switch is not settled yet (open
+  decision `2026-12-11-119-switch-settling`).

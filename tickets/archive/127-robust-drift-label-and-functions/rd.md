@@ -1,10 +1,10 @@
 # 127 - Robust: drift label `7.000000000000001%` and drift of interference functions
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 116 (bug found in review)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/127-robust-drift-label-and-functions
 - Merge into: dev

@@ -53,3 +53,4 @@
 | 124 | Ctrl+C: one handler per process for report --watch and route | done | 2026-12-11 | dev | [SUMMARY](124-ctrl-c-one-handler/SUMMARY.md) |
 | 118 | Transient: fixed limit of 3 million steps stops long switching runs | done | 2026-12-11 | dev | [SUMMARY](118-transient-step-limit/SUMMARY.md) |
 | 117 | --fixed-step: a PULSE/PWL ramp into a B source with a threshold aborts | done | 2026-12-11 | dev | [SUMMARY](117-fixed-step-ramp-threshold/SUMMARY.md) |
+| 127 | Robust: drift label 7.000000000000001% and drift of interference functions | done | 2026-12-12 | dev | [SUMMARY](127-robust-drift-label-and-functions/SUMMARY.md) |

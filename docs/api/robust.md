@@ -59,7 +59,12 @@ robust: 4 faults, 4 break at least one check
 - Pins count from 1 in netlist order. A MOSFET has the pins drain, gate and
   source; the bulk stays on the source net (the importer needs it there).
 - `drift` applies to R, L, C and independent V and I sources: the DC value,
-  `pulse` `v1 v2`, `sin` `vo va` and every `pwl` value.
+  `pulse` `v1 v2`, `sin` `vo va` and every `pwl` value. Interference functions
+  ([interference.md](../parts/interference.md)): only the level, `mains` `rms`,
+  `eft`/`surge`/`esd`/`rfam` `level`, `wifi` `amp`, `telegraph` `low` and
+  `high`; a level left out gets its default scaled (`mains` 230 V, `wifi` 1,
+  `telegraph` `high` 1). Frequencies, times, seeds, harmonics and dips stay.
+- The label shows the percentage as given: `--drift 7` gives `+7%` and `-7%`.
 - A replaced part keeps its name: `i(<part>)` in a `.meas` then is the current
   of the replacing resistor.
 - Default parts: every element with at least two pins except independent `V`

@@ -74,6 +74,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   `(empty check list)` (MSpice#130). (Z)
 - libcheck rejects a frequency `<= 0` in a ferrite bead `z_vs_frequency`
   (E0033); every bead that passes builds in the engine (MSpice#131). (Z)
+- `mspice robust`: the drift label shows the percentage as given (`+7%`, not
+  `+7.000000000000001%`); drift of an interference source scales only its
+  level (`rms`, `level`, `amp`, telegraph `low`/`high`), no longer harmonic
+  orders or times (was E1341) (MSpice#127). (Z)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
   `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)

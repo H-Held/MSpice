@@ -54,7 +54,7 @@ Last complete PROGRESS.md: commit `72aea00`.
   crate, no new package) for tests with library parts.
 - 2026-12-11: C5 at equal self-L: ideal ratio 0.625 at D = 0.5 (minimum over
   D); simulated about 0.62, at the band edge. Test also checks 0.625 +-2 %.
-  Open: `decisions/open/2026-12-11-109-coupled-ripple-ratio.md`.
+  Open: `decisions/closed/2026-12-11-109-coupled-ripple-ratio.md`.
 - 2026-12-11: video time stamps not available (fetched page title did not
   match the topic); docs page marks them open, nothing invented.
 

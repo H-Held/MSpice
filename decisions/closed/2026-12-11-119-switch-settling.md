@@ -4,3 +4,11 @@ Question: after a B-source jump `--fixed-step` now takes adaptive steps until th
 - A: yes: settle after switch events too, new golden sample counts (Test-Change), switch boards get right small currents.
 - B: no: switch jumps keep the old fixed-step ringing; only B-source jumps are settled (now on the branch).
 Recommendation: A. Background: tickets/119-fixed-step-small-currents/SUMMARY.md.
+
+## Answer
+
+2026-12-13, Henry (mail to Dennis): **A**, including the new sample counts of
+the 4 golden tests (`models_switch`, `models_gate_driver_load`,
+`models_gate_driver_gate`, `models_switch_timing_fixed`).
+
+- Implementation: MSpice#137.

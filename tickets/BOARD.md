@@ -1,6 +1,6 @@
 # Ticket board
 
-Last updated: 2026-12-11. Rules: [README.md](README.md). Only the state on `dev`
+Last updated: 2026-12-13. Rules: [README.md](README.md). Only the state on `dev`
 counts.
 
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
@@ -85,6 +85,8 @@ counts.
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 133 | [Cleanup after 121, 123, 120, 122, 132, 126, 130, 131](133-cleanup/rd.md) | ready | medium | none | dev | none |
 | 134 | [Cleanup after 129, 125, 124, 118, 117, 127, 128, 119](134-cleanup/rd.md) | ready | medium | none | dev | none |
+| 136 | [C5 limit of the coupled-inductor ripple: 0.625 +-10 %](136-coupled-ripple-limit/rd.md) | ready | easy | - | dev | none |
+| 137 | [`--fixed-step`: settle after switch events too](137-fixed-step-switch-settling/rd.md) | ready | medium | - | dev | none |
 
 ## Releases
 
@@ -100,6 +102,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
+- 136, 137: Henry's answers of 2026-12-13 to the 109/119 decisions (C5 band, switch settling).
 - 133, 134: cleanups after the 16 tickets since 116 (2026-12-12); before new feature tickets.
 - 124 to 132: bugs found by cleanup 116 (2026-12-11), all `Needs: none`. 125 and 126 share `mspice-route`; 128 and 129 share the interference code.
 - 117 to 123: bugs and gaps found by the ultrasonic board simulation (Lucas, 2026-12-11). All `Needs: none`, can run in parallel: 117, 118, 119 share `transient.rs` (merge early), 123 shares `docs/protocol/DRAFT.md` with 043; 120, 121, 122 touch separate files.

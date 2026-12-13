@@ -5,3 +5,9 @@ Question: R2 wants `ipropi_adc_avg`/`iout_rms` within 30 % of ngspice; on the re
 - B: keep ngspice 45 as reference: the fix would have to reproduce ngspice's coarse edge; needs the board model (`repro/modelle/` missing) and a limit decision.
 - C: wait for the board model, then decide per value.
 Recommendation: A. Background: tickets/119-fixed-step-small-currents/SUMMARY.md, "Cause".
+
+## Answer
+
+2026-12-13, Henry (mail to Dennis): **A**, stays as merged. Analytic value
+(or MSpice adaptive with fine steps) is the reference; ngspice only
+informative.

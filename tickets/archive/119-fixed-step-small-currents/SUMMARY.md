@@ -75,10 +75,10 @@
   43 uA, rms 0.44 mA against 86 uA and 5.03 mA).
 - 2026-12-11: settling only after B-source jumps. After switch events it
   changed the sample count of 4 golden cases: asked Henry
-  (`decisions/open/2026-12-11-119-switch-settling.md`).
+  (`decisions/closed/2026-12-11-119-switch-settling.md`).
 - 2026-12-11: adaptive mode unchanged (out of scope).
 
 ## Open decisions
 
-- `decisions/open/2026-12-11-119-small-current-reference.md`
-- `decisions/open/2026-12-11-119-switch-settling.md`
+- `decisions/closed/2026-12-11-119-small-current-reference.md`
+- `decisions/closed/2026-12-11-119-switch-settling.md`

@@ -5,3 +5,11 @@ Question: eval C5 wants ratio 0.5 +-25 % (0.375 to 0.625); at equal self-inducta
 - B: compare against single inductors of equal leakage/transient inductance: ratio about 0.25, C5 band fails; needs a new limit.
 - C: change C5 to 0.625 +-10 %: limit change, your decision.
 Recommendation: A, then C. Background: docs/parts/inductors.md, "Coupled inductor".
+
+## Answer
+
+2026-12-13, Henry (mail to Dennis): **A, then C**. C5 becomes 0.625 +-10 %;
+the limit change is approved.
+
+- A is on `dev` since the 109 merge (formula value 0.625 +-2 %).
+- C: MSpice#136.

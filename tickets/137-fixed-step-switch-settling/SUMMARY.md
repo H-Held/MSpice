@@ -4,7 +4,8 @@
   after B-source jumps (119). `small_current_switch.cir` fixed: `iout_rms`
   7.31 mA -> 4.919 mA (analytic 4.922 mA, -0.06 %).
 - Merged into: not yet (branch `ticket/137-fixed-step-switch-settling`).
-  Blocked by `decisions/open/2026-12-13-137-gate-driver-golden-values.md`.
+  Golden values of `models_gate_driver_gate`: Henry option A (2026-12-13),
+  `decisions/closed/2026-12-13-137-gate-driver-golden-values.md`.
 - Version impact: Z
 - Last complete progress: none (no `PROGRESS.md`; one session).
 
@@ -21,7 +22,7 @@
 | 2026-12-13 | Settling starts after the post-switch re-solve, event step not redone | Event step already placed on the switch time (`switch_crossing`); only the dynamics after it need resolution |
 | 2026-12-13 | Golden files of the 4 cases regenerated from the Rust engine (stats and waveforms), TC-137-1 | Henry option A; golden test compares rows 1:1, new counts need new rows |
 | 2026-12-13 | Edge case "no reactive node: no extra samples" not met: resistive cases +2 samples per event | Steps grow from restart step 0.1 `max_step` by doubling (0.2, 0.4, 0.8, 1.0); values exact. Avoiding it needs a predicted end (rejected) |
-| 2026-12-13 | `models_gate_driver_gate` values change beyond 1e-9: asked Henry | Option A was asked as "values match"; changed golden values are Henry's decision |
+| 2026-12-13 | `models_gate_driver_gate` new values become golden data | Henry option A, `decisions/closed/2026-12-13-137-gate-driver-golden-values.md` (old/new values and 1 ps comparison there) |
 
 ## Rejected approaches
 
@@ -65,6 +66,4 @@ Other 69 golden cases unchanged.
 
 ## Not verified, open points
 
-- `models_gate_driver_gate` values move beyond 1e-9 of the old data (more
-  accurate): `decisions/open/2026-12-13-137-gate-driver-golden-values.md`.
 - Board "Test changes" entry for TC-137-1: add at archive.

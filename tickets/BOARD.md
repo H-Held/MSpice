@@ -85,6 +85,7 @@ counts.
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 133 | [Cleanup after 121, 123, 120, 122, 132, 126, 130, 131](133-cleanup/rd.md) | ready | medium | none | dev | none |
 | 134 | [Cleanup after 129, 125, 124, 118, 117, 127, 128, 119](134-cleanup/rd.md) | ready | medium | none | dev | none |
+| 135 | [ESP32 / ESP32-S3 power-on and fault scenarios (hot plug, back-powering, ADC overvoltage, EN ramp, Wi-Fi peak)](135-esp32-power-faults/rd.md) | in-progress | medium | Livadlol | dev | none |
 
 ## Releases
 

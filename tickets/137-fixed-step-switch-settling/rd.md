@@ -1,6 +1,6 @@
 # 137 - `--fixed-step`: settle after switch events too
 
-- Status: in-progress
+- Status: blocked
 - Difficulty: medium (transient step control, golden sample counts)
 - Task: none
 - Requested by: Henry
@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none
 - Related: 119, 117
-- Decision: `decisions/closed/2026-12-11-119-switch-settling.md`
+- Decision: `decisions/closed/2026-12-11-119-switch-settling.md`, `decisions/open/2026-12-13-137-gate-driver-golden-values.md`
 - Version impact: Z
 
 ## Goal

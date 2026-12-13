@@ -86,7 +86,7 @@ counts.
 | 133 | [Cleanup after 121, 123, 120, 122, 132, 126, 130, 131](133-cleanup/rd.md) | ready | medium | none | dev | none |
 | 134 | [Cleanup after 129, 125, 124, 118, 117, 127, 128, 119](134-cleanup/rd.md) | ready | medium | none | dev | none |
 | 136 | [C5 limit of the coupled-inductor ripple: 0.625 +-10 %](136-coupled-ripple-limit/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
-| 137 | [`--fixed-step`: settle after switch events too](137-fixed-step-switch-settling/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 137 | [`--fixed-step`: settle after switch events too](137-fixed-step-switch-settling/rd.md) | blocked | medium | DennisPockrandt | dev | none |
 
 ## Releases
 

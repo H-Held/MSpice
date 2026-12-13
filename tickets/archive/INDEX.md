@@ -58,3 +58,4 @@
 | 119 | --fixed-step: small currents next to fast switching are wrong by a factor of 10 | done | 2026-12-12 | dev | [SUMMARY](119-fixed-step-small-currents/SUMMARY.md) |
 | 135 | ESP32 / ESP32-S3 power-on and fault scenarios | done | 2026-12-13 | dev | [SUMMARY](135-esp32-power-faults/SUMMARY.md) |
 | 136 | C5 limit of the coupled-inductor ripple: 0.625 +-10 % | done | 2026-12-14 | dev | [SUMMARY](136-coupled-ripple-limit/SUMMARY.md) |
+| 137 | --fixed-step: settle after switch events too | done | 2026-12-14 | dev | [SUMMARY](137-fixed-step-switch-settling/SUMMARY.md) |

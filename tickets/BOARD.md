@@ -85,7 +85,6 @@ counts.
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 133 | [Cleanup after 121, 123, 120, 122, 132, 126, 130, 131](133-cleanup/rd.md) | ready | medium | none | dev | none |
 | 134 | [Cleanup after 129, 125, 124, 118, 117, 127, 128, 119](134-cleanup/rd.md) | ready | medium | none | dev | none |
-| 137 | [`--fixed-step`: settle after switch events too](137-fixed-step-switch-settling/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 
 ## Releases
 
@@ -101,7 +100,6 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
-- 137: Henry's answer of 2026-12-13 to the 119 decision (switch settling).
 - 133, 134: cleanups after the 16 tickets since 116 (2026-12-12); before new feature tickets.
 - 124 to 132: bugs found by cleanup 116 (2026-12-11), all `Needs: none`. 125 and 126 share `mspice-route`; 128 and 129 share the interference code.
 - 117 to 123: bugs and gaps found by the ultrasonic board simulation (Lucas, 2026-12-11). All `Needs: none`, can run in parallel: 117, 118, 119 share `transient.rs` (merge early), 123 shares `docs/protocol/DRAFT.md` with 043; 120, 121, 122 touch separate files.
@@ -199,3 +197,4 @@ Entries stay after archiving.
 - 121: TC-121-1, TC-121-2 read-only tests skip with `skipped: folder writable (root?)` when run as root
 - 120: TC-120-1 CLI error case uses diode `kf` instead of `rs`
 - 132: TC-132-1 version tests compare with `CARGO_PKG_VERSION` and the form
+- 137: TC-137-1 new golden data of 4 fixed-step switch cases (sample counts; values of `models_gate_driver_gate`, decision `2026-12-13-137-gate-driver-golden-values`) (archived)

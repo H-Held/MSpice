@@ -4,7 +4,7 @@
 //! LC (20 nH, 5 pF: 500 MHz) rang on in the trapezoid rule; a current mirror rectified the
 //! ringing: small currents 1.5 to 16 times too large. Reference: analytic series-RLC
 //! response (netlist comments); the fixed-step values must match within 2 %. A jump made
-//! by a switch is not covered yet (open decision).
+//! by a switch settles the same way since MSpice#137.
 
 mod support;
 
@@ -57,15 +57,30 @@ mod speed_medium {
     }
 
     #[test]
-    fn switch_jump_is_not_settled_yet() {
-        // Open decision 2026-12-11-119-switch-settling: settling after switch events would
-        // change the sample count of 4 golden cases. Until then the fixed step keeps the old
-        // result for a jump made by a switch (7.31 mA, not asserted); adaptive matches the
-        // analytic value, the large signal matches in both modes.
-        let err = run("small_current_switch.cir", false);
-        within(meas(&err, "iout_rms"), 4.922e-3, 0.02, "switch adaptive");
-        let err = run("small_current_switch.cir", true);
-        within(meas(&err, "out_avg"), 12.0, 0.003, "switch fixed");
+    fn switch_jump_small_current_matches_the_analytic_value() {
+        // MSpice#137 (decision 2026-12-11-119-switch-settling, option A): the fixed step
+        // settles after a switch event too. Before: 7.31 mA in fixed mode.
+        for fixed in [true, false] {
+            let err = run("small_current_switch.cir", fixed);
+            let tag = if fixed {
+                "switch fixed"
+            } else {
+                "switch adaptive"
+            };
+            within(meas(&err, "iout_rms"), 4.922e-3, 0.02, tag);
+            within(meas(&err, "out_avg"), 12.0, 0.003, tag);
+        }
+    }
+
+    #[test]
+    fn switch_jump_old_ringing_value_is_gone() {
+        // Negative: the unsettled fixed-step result (7.31 mA, rectified ringing) must not
+        // come back; it lies 49 % above the analytic value, far outside the 2 % band.
+        let rms = meas(&run("small_current_switch.cir", true), "iout_rms");
+        assert!(
+            (rms - 7.31e-3).abs() > 0.02 * 7.31e-3,
+            "switch fixed: {rms}, old unsettled value 7.31 mA"
+        );
     }
 
     #[test]

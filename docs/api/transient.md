@@ -44,5 +44,10 @@ Shorter steps only where needed:
   adaptive steps (`abstol`, `reltol`) until a full maximum step meets the
   error tolerance again, then fixed steps resume (MSpice#119). Without this
   an unresolved LC behind the jump rang at the step rate and a current sense
-  rectified the ringing. A jump made by a switch is not settled yet (open
-  decision `2026-12-11-119-switch-settling`).
+  rectified the ringing.
+- Switch event (`S` element or gate driver changes state): after the event
+  step the run settles the same way, adaptive steps until a full maximum step
+  meets the error tolerance (MSpice#137, decision
+  [2026-12-11-119-switch-settling](../../decisions/closed/2026-12-11-119-switch-settling.md)).
+  Without anything reactive behind the switch the steps only grow back from
+  the restart step (doubling), a few extra samples per event.

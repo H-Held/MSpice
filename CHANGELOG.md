@@ -115,6 +115,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Tests: ESP32 / ESP32-S3 power-on and fault scenarios (MSpice#135): hot
+  plug with only ceramic capacitors, UART before power, 5 V on an ADC pin,
+  VDD ramp against the EN RC, Wi-Fi TX peak on a weak supply; safe and bad
+  variant each, limits as `.check`; `docs/esp32-power-faults.md`. (Z)
 - SPICE import: diode `rs` and BJT `rb`, `re`, `rc` (ohm, default 0). A value
   above 0 adds a series resistor and an internal node with the ngspice name
   (`d1#internal`, `q1#base` ...), also a CSV column; negative values are an

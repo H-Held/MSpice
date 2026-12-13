@@ -1,10 +1,10 @@
 # 135 - ESP32 / ESP32-S3 power-on and fault scenarios
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (netlists, closed-form references, no engine change)
 - Task: none
 - Requested by: Lucas
-- Locked by: Livadlol
+- Locked by: none
 - Base: dev
 - Branch: ticket/135-esp32-power-faults
 - Merge into: dev

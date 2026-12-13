@@ -1,10 +1,10 @@
 # 137 - `--fixed-step`: settle after switch events too
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (transient step control, golden sample counts)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/137-fixed-step-switch-settling
 - Merge into: dev

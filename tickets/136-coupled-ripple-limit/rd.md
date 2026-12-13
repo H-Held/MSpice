@@ -1,10 +1,10 @@
 # 136 - C5 limit of the coupled-inductor ripple: 0.625 +-10 %
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (one test band, docs)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/136-coupled-ripple-limit
 - Merge into: dev

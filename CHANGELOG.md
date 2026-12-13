@@ -47,6 +47,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   keepout on grid 0.1 mm). Before, such a step could come about 1 um too close
   and the net was dropped with `clearance check failed`. Routes with larger
   distances unchanged (MSpice#125). (Z)
+- `--fixed-step`: after a switch event (`S` element, gate driver) the run
+  settles with adaptive steps as after a B-source jump. A half bridge of two
+  switches into an unresolved LC gave 7.31 mA instead of 4.92 mA (analytic
+  4.922 mA). 4 golden fixed-step switch cases get new sample counts, other
+  cases unchanged (MSpice#137, TC-137-1). (Z)
 - `--fixed-step`: after a jump of a B source (comparison, step in `time`) the
   run takes adaptive steps until the ringing has died out, then fixed steps
   again. Small currents next to fast switching (unresolved LC ringing

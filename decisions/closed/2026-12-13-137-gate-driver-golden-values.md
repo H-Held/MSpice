@@ -2,7 +2,7 @@
 
 - Ticket: 137
 - Asked: 2026-12-13, DennisPockrandt
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -50,4 +50,29 @@ Everything else, including 136.
 
 ## Answer
 
-Only Henry's explicit answer, with date. Filled in by Henry's AI.
+2026-12-13, Henry (mail to Dennis): **option A**. The new values of
+`models_gate_driver_gate` become the golden reference. Henry asked to record
+old and new values and the comparison with the 1 ps reference here and to
+name the change in the commit.
+
+Old and new golden data of `models_gate_driver_gate` (branch
+`ticket/137-fixed-step-switch-settling`, commit `d5326c9`, TC-137-1):
+
+| Quantity | old golden | new golden |
+|---|---|---|
+| samples | 10009 | 10222 |
+| Newton iterations | 10008 | 11756 |
+| rejected steps | 0 | 1 |
+| largest difference new vs old | - | 3.6e-2 V (golden limit 1e-9) |
+| difference at shared times | - | 1.3e-6 relative |
+
+Comparison with a 1 ps reference run (largest absolute error over the run):
+
+| Node | old golden vs 1 ps | new golden vs 1 ps |
+|---|---|---|
+| `v(G)` | 4.95e-2 V | 2.40e-2 V |
+| `v(OUT)` | 1.58e-2 V | 7.6e-3 V |
+
+The other three cases of 119 option A (`models_switch`,
+`models_gate_driver_load`, `models_switch_timing_fixed`) change only their
+sample counts; values at shared times identical.

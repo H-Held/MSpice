@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+# Copyright 2026 The MSpice Authors
+#
+# KiCad DRC acceptance tests of mspice-route (MSpice#107) with KiCad 10.
+# Henry, 2026-12-13: only on tags, manual start, or changes in crates/mspice-route/.
+# Path filters do not apply to tag pushes, so every v* tag runs the job.
+name: kicad-drc
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths: ["crates/mspice-route/**"]
+  pull_request:
+    paths: ["crates/mspice-route/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.100.0"
+
+jobs:
+  kicad-drc:
+    name: route acceptance with kicad-cli (KiCad 10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Install KiCad 10
+        run: |
+          sudo add-apt-repository --yes ppa:kicad/kicad-10.0-releases
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends kicad
+      - name: Install Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
+      - name: KiCad DRC of the routed reference boards
+        run: cargo test -p mspice-route --release --locked --test kicad_drc -- --ignored

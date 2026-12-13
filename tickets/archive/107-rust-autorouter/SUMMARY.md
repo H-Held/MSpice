@@ -61,6 +61,8 @@ None.
 - 2026-12-11: CI has no `kicad-cli`: KiCad DRC tests `#[ignore]`, own
   geometric check (`check::check_board`) runs on the same results in CI.
   Proposed CI job: `ci-kicad-drc.yml` in this folder (`.github/` protected).
+  Active since 2026-12-13 as `.github/workflows/kicad-drc.yml` (Henry: tags,
+  manual start, changes in `crates/mspice-route/**` only).
 - 2026-12-11: C10 checks `grid_bytes` everywhere and `VmHWM` on Linux.
 - 2026-12-11: reference boards from own `make_boards.py` (KiCad Python API),
   no user data.

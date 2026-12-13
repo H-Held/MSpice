@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none
 - Related: 119, 117
-- Decision: `decisions/closed/2026-12-11-119-switch-settling.md`
+- Decision: `decisions/closed/2026-12-11-119-switch-settling.md`, `decisions/closed/2026-12-13-137-gate-driver-golden-values.md`
 - Version impact: Z
 
 ## Goal

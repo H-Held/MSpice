@@ -1204,8 +1204,8 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
     let mut h = cfg.max_step;
     let mut count = 0_u64;
     let max_steps = cfg.step_limit();
-    // Fixed step: adaptive steps from a behavioural-source jump until the local error
-    // allows the maximum step again (MSpice#119).
+    // Fixed step: adaptive steps from a behavioural-source jump (MSpice#119) or a switch
+    // event (MSpice#137) until the local error allows the maximum step again.
     let mut settling = false;
     while state.t < cfg.stop - 1e-14 {
         count += 1;
@@ -1494,6 +1494,10 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                     result.post_switch_skipped += 1;
                 }
                 Err(e) => return Err(e),
+            }
+            // Fixed step: settle after a switch event as after a B-source jump (MSpice#137).
+            if !cfg.adaptive {
+                settling = true;
             }
         }
     }

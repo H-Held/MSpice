@@ -41,8 +41,9 @@ the ripple ratio is `(1 - D + k D) / ((1 - k^2)(1 - D))`; for k = -0.6 it is
 with single inductors, about 1.25 A coupled.
 
 The source notes say "about 2 A to about 1 A" (ratio 0.5). At equal
-self-inductance and k = -0.6 the ideal ratio cannot go below 0.625; see
-`decisions/open/2026-12-11-109-coupled-ripple-ratio.md`.
+self-inductance and k = -0.6 the ideal ratio cannot go below 0.625. Henry
+set the C5 band to 0.625 +-10 % (2026-12-13, MSpice#136); see
+`decisions/closed/2026-12-11-109-coupled-ripple-ratio.md`.
 
 ## Ferrite bead
 

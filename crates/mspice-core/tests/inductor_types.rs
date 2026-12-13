@@ -204,9 +204,10 @@ fn c5_inverse_coupling_lowers_the_phase_ripple() {
     // Ideal ratio at D = 0.5: (1 - D + k D) / ((1 - k^2)(1 - D)) = 0.625 (see
     // docs/parts/inductors.md); the DCR lowers it slightly.
     assert!((ratio - 0.625).abs() < 0.02 * 0.625, "ratio {ratio}");
-    // eval.md C5: 0.5 +-25 %.
+    // eval.md C5 (MSpice#136, decisions/closed/2026-12-11-109-coupled-ripple-ratio.md):
+    // 0.625 +-10 %.
     assert!(coupled < single);
-    assert!((0.375..=0.625).contains(&ratio), "ratio {ratio}");
+    assert!((0.5625..=0.6875).contains(&ratio), "ratio {ratio}");
 }
 
 #[test]

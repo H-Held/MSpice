@@ -1,8 +1,8 @@
 key,value
-samples,2006
-accepted,2005
+samples,2010
+accepted,2009
 rejected,0
-newton_iterations,2006
+newton_iterations,2030
 matrix_reuses,0
 switch_events,2
 post_switch_skipped,0

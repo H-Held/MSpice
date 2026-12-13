@@ -106,6 +106,13 @@ non-zero exit code has no CSV content.
   the C++ tool printed); a Linux run prints `@INC@/part.inc`. The Rust comparison on Windows
   must match the Windows text.
 
+- MSpice#137 (TC-137-1): `models_switch`, `models_gate_driver_load`,
+  `models_gate_driver_gate`, `models_switch_timing_fixed` come from the Rust engine since
+  2026-12-13. Reason: `--fixed-step` settles after switch events with adaptive steps, so
+  these 4 fixed-step cases get more samples. Henry's decision:
+  [2026-12-11-119-switch-settling](../decisions/closed/2026-12-11-119-switch-settling.md).
+  Old data: commit `4fc724a`. All other 69 cases unchanged.
+
 ## Platform
 
 Since MSpice#009 the data no longer depend on the system maths library. Checked on

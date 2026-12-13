@@ -22,6 +22,11 @@ use mspice_core::sim::linear_solver::LinearBackend;
 // the own sparse LU for large sparse matrices. `sparse_lu_matches_dense_on_golden_circuits`
 // checks the default backend against dense LU.
 
+// TC-137-1 (MSpice#137, Henry 2026-12-13, decisions/closed/2026-12-11-119-switch-settling.md):
+// `models_switch`, `models_gate_driver_load`, `models_gate_driver_gate` and
+// `models_switch_timing_fixed` have new reference files from the Rust engine: the fixed step
+// settles after switch events. Old data: `4fc724a`. Comparison code and 1e-9 limit unchanged.
+
 use std::cell::Cell;
 use std::fs;
 use std::path::PathBuf;

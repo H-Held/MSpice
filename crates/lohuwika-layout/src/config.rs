@@ -12,6 +12,8 @@ use crate::{sha256, LayoutError};
 
 /// Default file name, looked up next to the board.
 pub const DEFAULT_NAME: &str = "lohuwika-layout.toml";
+/// Name of the config file before the rename; used when `lohuwika-layout.toml` is missing.
+pub const OLD_DEFAULT_NAME: &str = "mspice-layout.toml"; // alter-name-fallback
 /// Default of `compare.same_percent`.
 pub const SAME_PERCENT: f64 = 1.0;
 
@@ -242,7 +244,10 @@ pub fn load(explicit: Option<&Path>, board: &Path) -> Result<Config, LayoutError
     let path = match explicit {
         Some(p) => p.to_owned(),
         None => {
-            let p = board.with_file_name(DEFAULT_NAME);
+            let mut p = board.with_file_name(DEFAULT_NAME);
+            if !p.is_file() {
+                p = board.with_file_name(OLD_DEFAULT_NAME);
+            }
             if !p.is_file() {
                 return Ok(Config::none());
             }

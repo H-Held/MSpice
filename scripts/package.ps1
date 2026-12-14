@@ -53,6 +53,9 @@ $name = "lohuwika-$version-x86_64-pc-windows-msvc"
 $asset = "$name.zip"
 # Entry name (forward slashes) -> source file.
 $files = @{ "$name/lohuwika.exe" = (Resolve-Path -LiteralPath $binary).Path }
+# Short alias and the name before the rename (copies of the same binary).
+$files["$name/lhw.exe"] = $files["$name/lohuwika.exe"]
+$files["$name/mspice.exe"] = $files["$name/lohuwika.exe"] # alter-name-fallback
 foreach ($f in 'LICENSE', 'NOTICE', 'THIRD_PARTY.md', 'README.md', 'CHANGELOG.md') {
     if (Test-Path -LiteralPath $f -PathType Leaf) { $files["$name/$f"] = Join-Path $root $f }
     elseif ($f -ne 'NOTICE') { Fail "$f missing" }

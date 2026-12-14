@@ -78,4 +78,10 @@ test ! -e "$tmp/r7"
 check no-input 1 "lohuwika-action: input netlists is required" -- LOHUWIKA_BINARY="$bin" \
   LOHUWIKA_NETLISTS= LOHUWIKA_REPORT_DIR="$tmp/r8"
 
+# C6: variables of the former tool name are a fallback (the new name wins).
+check old-env 0 "1 netlists, 0 failed" -- MSPICE_BINARY="$bin" MSPICE_NETLISTS="examples/ci/pass/*.cir" MSPICE_REPORT_DIR="$tmp/r9" # alter-name-fallback
+test -s "$tmp/r9/rc.xml"
+check old-env-new-wins 0 "1 netlists, 0 failed" -- LOHUWIKA_BINARY="$bin" LOHUWIKA_NETLISTS="examples/ci/pass/*.cir" LOHUWIKA_REPORT_DIR="$tmp/r10" MSPICE_NETLISTS="nothing/*.cir" # alter-name-fallback
+test -s "$tmp/r10/rc.xml"
+
 echo "selftest ok"

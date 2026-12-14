@@ -176,6 +176,17 @@ fn c1_c2_c3_c6_archive_contents_checksum_and_run() {
     } else {
         "lohuwika"
     });
+    // Short alias and the binary of the old name are packed as well and run.
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    let aliases = ["lhw", "mspice"]; // alter-name-fallback
+    for alias in aliases {
+        let out = Command::new(top.join(format!("{alias}{ext}")))
+            .arg("--version")
+            .output()
+            .expect("run packed alias");
+        assert!(out.status.success(), "{alias}");
+        assert!(String::from_utf8_lossy(&out.stdout).starts_with("LoHuWiKa "));
+    }
     for f in [
         "LICENSE",
         "NOTICE",

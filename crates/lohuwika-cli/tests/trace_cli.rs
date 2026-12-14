@@ -190,6 +190,36 @@ fn env_variable_reaches_the_binary() {
     assert_eq!(records(d.path()).len(), 1);
 }
 
+/// The old variable name still turns the trace on; the new name wins if both are set.
+#[test]
+fn old_env_name_is_a_fallback() {
+    let old = Dir::new("old-env");
+    let out = Command::new(env!("CARGO_BIN_EXE_lohuwika"))
+        .arg("--version")
+        .env_remove("LOHUWIKA_TRACE")
+        .env("MSPICE_TRACE", old.path()) // alter-name-fallback
+        .output()
+        .expect("run lohuwika");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success() && err.starts_with("trace on: "),
+        "{err}"
+    );
+    assert_eq!(records(old.path()).len(), 1);
+
+    let new = Dir::new("new-env");
+    let other = Dir::new("other-env");
+    let out = Command::new(env!("CARGO_BIN_EXE_lohuwika"))
+        .arg("--version")
+        .env("LOHUWIKA_TRACE", new.path())
+        .env("MSPICE_TRACE", other.path()) // alter-name-fallback
+        .output()
+        .expect("run lohuwika");
+    assert!(out.status.success());
+    assert_eq!(records(new.path()).len(), 1);
+    assert!(records(other.path()).is_empty());
+}
+
 #[test]
 fn c10_unwritable_trace_warns_and_keeps_the_result() {
     let d = Dir::new("c10");

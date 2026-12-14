@@ -18,6 +18,13 @@ fail() { say "$*"; exit 1; }
 # Report file name of a netlist: file name without extension.
 report_name() { basename "${1%.*}"; }
 
+# Variables of the former tool name still work; the new name wins when both are set.
+for v in VERSION NETLISTS REPORT_DIR BINARY RELEASE_URL; do
+  old="MSPICE_$v" # alter-name-fallback
+  new="LOHUWIKA_$v"
+  if [ -z "${!new+x}" ] && [ -n "${!old:-}" ]; then export "$new=${!old}"; fi
+done
+
 repo_url="https://github.com/H-Held/lohuwika"
 version="${LOHUWIKA_VERSION:-latest}"
 report_dir="${LOHUWIKA_REPORT_DIR:-lohuwika-reports}"

@@ -44,6 +44,9 @@ trap 'rm -rf "$work"' EXIT
 stage="$work/$name"
 mkdir -p "$stage"
 cp "$binary" "$stage/lohuwika"
+# Short alias and the name before the rename (copies of the same binary).
+cp "$binary" "$stage/lhw"
+cp "$binary" "$stage/mspice" # alter-name-fallback
 for f in LICENSE NOTICE THIRD_PARTY.md README.md CHANGELOG.md; do
   if [ -f "$f" ]; then
     cp "$f" "$stage/"
@@ -58,7 +61,7 @@ git ls-files -z -- examples library | while IFS= read -r -d '' f; do
 done
 find "$stage" -type d -exec chmod 755 {} +
 find "$stage" -type f -exec chmod 644 {} +
-chmod 755 "$stage/lohuwika"
+chmod 755 "$stage/lohuwika" "$stage/lhw" "$stage/mspice" # alter-name-fallback
 find "$stage" -type f -name '*.sh' -exec chmod 755 {} +
 
 LC_ALL=C tar --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner \

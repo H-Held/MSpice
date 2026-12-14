@@ -12,6 +12,20 @@ use super::Failure;
 
 /// Ending of a project file.
 pub(crate) const PROJECT_SUFFIX: &str = ".lohuwika.toml";
+/// Ending of a project file before the rename; still found, the new ending wins.
+pub(crate) const OLD_PROJECT_SUFFIX: &str = ".mspice.toml"; // alter-name-fallback
+
+/// `true` if `name` ends with the project file ending (new or old).
+fn is_project_file(name: &str) -> bool {
+    name.ends_with(PROJECT_SUFFIX) || name.ends_with(OLD_PROJECT_SUFFIX)
+}
+
+/// `name` without its project file ending (new or old).
+fn strip_project_suffix(name: &str) -> &str {
+    name.strip_suffix(PROJECT_SUFFIX)
+        .or_else(|| name.strip_suffix(OLD_PROJECT_SUFFIX))
+        .unwrap_or(name)
+}
 /// Netlist endings looked for in a project directory.
 const NETLIST_EXT: [&str; 2] = ["cir", "sp"];
 
@@ -71,7 +85,7 @@ pub(crate) fn load(arg: &str) -> Result<Project, Failure> {
         let files = dir_files(&path);
         let projects: Vec<&PathBuf> = files
             .iter()
-            .filter(|p| file_name(p).ends_with(PROJECT_SUFFIX))
+            .filter(|p| is_project_file(&file_name(p)))
             .collect();
         if projects.len() > 1 {
             let names: Vec<String> = projects.iter().map(|p| file_name(p)).collect();
@@ -105,13 +119,16 @@ pub(crate) fn load(arg: &str) -> Result<Project, Failure> {
             ..Project::default()
         });
     }
-    if file_name(&path).ends_with(PROJECT_SUFFIX) {
+    if is_project_file(&file_name(&path)) {
         return from_file(&path, None);
     }
     let stem = path
         .file_stem()
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-    let sidecar = path.with_file_name(format!("{stem}{PROJECT_SUFFIX}"));
+    let mut sidecar = path.with_file_name(format!("{stem}{PROJECT_SUFFIX}"));
+    if !sidecar.is_file() {
+        sidecar = path.with_file_name(format!("{stem}{OLD_PROJECT_SUFFIX}"));
+    }
     if sidecar.is_file() {
         return from_file(&sidecar, Some(&path));
     }
@@ -157,7 +174,7 @@ fn from_file(file: &Path, netlist: Option<&Path>) -> Result<Project, Failure> {
     let name = file_name(file);
     let mut p = Project {
         dir: dir.clone(),
-        name: name.trim_end_matches(PROJECT_SUFFIX).to_owned(),
+        name: strip_project_suffix(&name).to_owned(),
         file: Some(file.to_owned()),
         netlist: netlist.map(Path::to_owned),
         ..Project::default()

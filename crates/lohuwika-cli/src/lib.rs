@@ -38,6 +38,23 @@ use lohuwika_spice::netlist::{load_spice_file, FlattenOptions, ReadOptions};
 
 pub use csv::{format_g10, write_csv};
 
+/// Shared `main` of every binary of this crate (`lohuwika`, `lhw` and the old-name alias):
+/// runs [`run`] on the process arguments and flushes both streams.
+pub fn run_main() -> std::process::ExitCode {
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let stdout = std::io::stdout();
+    let stderr = std::io::stderr();
+    let mut out = stdout.lock();
+    let mut err = stderr.lock();
+    let code = run(&args, &mut out, &mut err);
+    let _ = out.flush();
+    let _ = err.flush();
+    std::process::ExitCode::from(u8::try_from(code).unwrap_or(1))
+}
+
 /// Success.
 pub const EXIT_OK: i32 = 0;
 /// Netlist error or failed simulation.
@@ -167,10 +184,16 @@ pub fn request_stop() {
     interrupt::request();
 }
 
+/// Value of the environment variable `new`; if it is not set (or not valid text), the value of
+/// `old`, the name before the rename. `None` if neither is set.
+pub fn env_with_fallback(new: &str, old: &str) -> Option<String> {
+    std::env::var(new).or_else(|_| std::env::var(old)).ok()
+}
+
 /// Run the command line tool on `args` (without the program name). Standard output goes to
 /// `out`, diagnostics to `err`; returns the exit code. Reads env `LOHUWIKA_TRACE`.
 pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    let env = std::env::var("LOHUWIKA_TRACE").ok();
+    let env = env_with_fallback("LOHUWIKA_TRACE", "MSPICE_TRACE"); // alter-name-fallback
     run_with_trace_env(args, env.as_deref(), out, err)
 }
 

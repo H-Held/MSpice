@@ -51,6 +51,8 @@ target/release/lohuwika-libcheck check library/
 Details, the command line usage and the supported netlist subset are in
 [crates/README.md](crates/README.md).
 
+The short alias `lhw` runs the same tool. Früher MSpice; alte Befehle/Variablen/Dateinamen funktionieren weiter. <!-- alter-name-fallback -->
+
 ## Circuit tests in CI
 
 Put `.meas` and `.check` lines into the netlist; `lohuwika run` exits with 3

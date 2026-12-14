@@ -19,6 +19,8 @@ use crate::RouteError;
 
 /// Default file name, next to the board (shared with `lohuwika layout`).
 pub const DEFAULT_NAME: &str = "lohuwika-layout.toml";
+/// Name of the config file before the rename; used when `lohuwika-layout.toml` is missing.
+pub const OLD_DEFAULT_NAME: &str = "mspice-layout.toml"; // alter-name-fallback
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Config {
@@ -49,7 +51,10 @@ pub fn load(explicit: Option<&Path>, board: &Path) -> Result<Config, RouteError>
     let path = match explicit {
         Some(p) => p.to_owned(),
         None => {
-            let p = board.with_file_name(DEFAULT_NAME);
+            let mut p = board.with_file_name(DEFAULT_NAME);
+            if !p.is_file() {
+                p = board.with_file_name(OLD_DEFAULT_NAME);
+            }
             if !p.is_file() {
                 return Ok(Config::default());
             }

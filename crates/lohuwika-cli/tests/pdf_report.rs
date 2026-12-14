@@ -298,6 +298,31 @@ fn c3_config_checks_choose_by_pattern() {
     assert!(pdf.has("circuit"));
 }
 
+/// A project file with the old ending is still read; the new one wins. // alter-name-fallback
+#[test]
+fn old_project_file_ending_is_a_fallback() {
+    let d = example("opamp-inverting");
+    let text = fs::read_to_string(d.path("circuit.cir")).expect("netlist");
+    d.write(
+        "circuit.cir",
+        &text.replace(".end", ".meas tran vin_pp pp v(in) from=1m to=3m\n.end"),
+    );
+    assert_eq!(run_project(&d).code, 0);
+    d.write("circuit.mspice.toml", "[report]\nchecks = [\"vout_*\"]\n"); // alter-name-fallback
+    let pdf_path = d.path("r.pdf");
+    let r = report(&[&d.path("circuit.cir"), "--pdf", &pdf_path, "--date", DATE]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.out.ends_with("(3 checks, 0 FAIL)\n"), "{}", r.out);
+    let pdf = read_pdf(&pdf_path);
+    assert!(!pdf.has("vin_pp"), "not chosen");
+    assert!(pdf.has("circuit"));
+    // With both files the new ending wins: no `checks` filter, so `vin_pp` is reported too.
+    d.write("circuit.lohuwika.toml", "[report]\n");
+    let r = report(&[&d.path("circuit.cir"), "--pdf", &pdf_path, "--date", DATE]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(read_pdf(&pdf_path).has("vin_pp"));
+}
+
 /// C4: a pattern that matches nothing: E1300, no PDF.
 #[test]
 fn c4_pattern_without_match_gives_e1300() {

@@ -104,6 +104,31 @@ fn missing_board_and_same_out() {
     assert_eq!(fs::read(&board).expect("read"), before);
 }
 
+/// MSpice#139: 65 copper layers is E1360, exit 1, nothing written (was exit 3, unrouted nets).
+#[test]
+fn too_many_copper_layers_is_e1360() {
+    let d = Dir::new("139");
+    let text = fs::read_to_string(Path::new(FIXTURES).join("small.kicad_pcb")).expect("fixture");
+    let front = "\t\t(0 \"F.Cu\" signal)\n";
+    let rows: String = (1..64)
+        .map(|k| format!("\t\t({} \"In{k}.Cu\" signal)\n", 100 + k))
+        .collect();
+    let board = d.0.join("l65.kicad_pcb");
+    fs::write(&board, text.replacen(front, &format!("{front}{rows}"), 1)).expect("write");
+    let board = board.to_string_lossy().into_owned();
+    let (code, err) = mspice(&["route", &board, "--threads", "1"]);
+    assert_eq!(code, 1);
+    assert_eq!(
+        err,
+        format!("error E1360: cannot read board '{board}': 65 copper layers; at most 63 are supported\n")
+    );
+    assert_eq!(
+        fs::read_dir(&d.0).expect("dir").count(),
+        1,
+        "only the input"
+    );
+}
+
 #[test]
 fn usage_errors() {
     for (args, msg) in [

@@ -44,6 +44,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `mspice route` and `check_board`: a board with more than 63 copper layers
+  is E1360 `<n> copper layers; at most 63 are supported`, exit 1, nothing
+  written. Before, 65 layers ended with exit 3 and unrouted nets (layer 64
+  wrapped onto layer 0), 64 layers gave through vias no layer, and a debug
+  build panicked. Boards up to 63 layers unchanged (MSpice#139). (Z)
 - `mspice route`: the grid margin covers the middle of a diagonal step also
   for required distances below 0.875 grid (for example a 0.15 mm track at a
   keepout on grid 0.1 mm). Before, such a step could come about 1 um too close

@@ -1,0 +1,35 @@
+# at, over, min, max, current probe and SI prefixes (LoHuWiKa#141, C8)
+netlist = "../rc/rc.cir"
+
+[[tests]]
+name = "at min max"
+run = { analysis = "tran", stop = "5 ms" }
+expect = [{ probe = "v(out)", at = "1 ms", min = "600 mV", max = "700 mV" }]
+
+[[tests]]
+name = "over min max"
+run = { analysis = "tran", stop = "5 ms" }
+expect = [{ probe = "v(out)", over = "4 ms..5 ms", min = "980 mV", max = "1 V" }]
+
+[[tests]]
+name = "current in mA"
+run = { analysis = "tran", stop = "5 ms" }
+expect = [{ probe = "i(V1)", at = "1 ms", min = "-0.4 mA", max = "-0.3 mA" }]
+
+[[tests]]
+name = "current over max"
+run = { analysis = "tran", stop = "5 ms" }
+expect = [{ probe = "i(V1)", over = "0..5 ms", max = "-0.1 mA" }]
+
+[[tests]]
+name = "upper case probe and us"
+run = { analysis = "tran", stop = "2 ms" }
+expect = [
+  { probe = "V(OUT)", at = "500 us", max = "0.5 V" },
+  { probe = "v(in)", over = "100 us..2 ms", min = "0.999 V", max = "1.001 V" },
+]
+
+[[tests]]
+name = "max fails"
+run = { analysis = "tran", stop = "5 ms" }
+expect = [{ probe = "v(out)", at = "3 ms", max = "900 mV" }]

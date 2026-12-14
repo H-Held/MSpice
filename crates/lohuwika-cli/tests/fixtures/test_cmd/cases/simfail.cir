@@ -1,0 +1,9 @@
+* RC low pass plus a diode driven up to 100 V from 1 ms: the run fails near 1.08 ms
+V1 in 0 PULSE(0 1 0 1n 1n 1 2)
+R1 in out 1k
+C1 out 0 1u
+V2 a 0 PWL(0 0 1m 0 5m 100)
+D1 a 0 dm
+.model dm D(IS=1e-14)
+.tran 10u 5m
+.end

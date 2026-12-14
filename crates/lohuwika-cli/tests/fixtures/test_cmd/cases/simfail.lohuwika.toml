@@ -1,0 +1,17 @@
+# Second of three tests fails in the simulation (LoHuWiKa#141, C19)
+netlist = "simfail.cir"
+
+[[tests]]
+name = "early pass"
+run = { analysis = "tran", stop = "0.5 ms" }
+expect = [{ probe = "v(out)", at = "0.5 ms", min = "0.3 V", max = "0.5 V" }]
+
+[[tests]]
+name = "long run"
+run = { analysis = "tran", stop = "5 ms" }
+expect = [{ probe = "v(out)", over = "4 ms..5 ms", min = "0.98 V" }]
+
+[[tests]]
+name = "early fail"
+run = { analysis = "tran", stop = "0.5 ms" }
+expect = [{ probe = "v(out)", at = "0.5 ms", min = "0.9 V" }]

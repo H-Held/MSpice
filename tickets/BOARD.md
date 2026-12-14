@@ -80,7 +80,6 @@ counts.
 | 112 | [Monte Carlo live: results and statistics as a stream while the runs go](112-monte-carlo-live-stream/rd.md) | blocked | hard | - | dev | 063 |
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
-| 141 | [`lohuwika test`: run the `[[tests]]` of a project, JSON test report 1.0](141-lohuwika-test-cli/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 
 ## Releases
 
@@ -96,7 +95,6 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
-- 141: `lohuwika test` (part of INT-09). studio#019 waits for it. Henry, 2026-12-14.
 - 124 to 132: bugs found by cleanup 116 (2026-12-11), all `Needs: none`. 125 and 126 share `lohuwika-route`; 128 and 129 share the interference code.
 - 117 to 123: bugs and gaps found by the ultrasonic board simulation (Lucas, 2026-12-11). All `Needs: none`, can run in parallel: 117, 118, 119 share `transient.rs` (merge early), 123 shares `docs/protocol/DRAFT.md` with 043; 120, 121, 122 touch separate files.
 - 096, 097, 100, 103, 104, 107, 109: Henry's request of 2026-12-11 (report,

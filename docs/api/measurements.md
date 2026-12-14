@@ -3,6 +3,8 @@
 Measure values on the transient result and put limits on them, so that a CI
 job fails when the circuit misses its spec. Ticket: LoHuWiKa#054. Report files
 (JSON, JUnit): [report.md](report.md) (LoHuWiKa#055).
+Limits at a time or over a window, per project test: `lohuwika test`,
+[test.md](test.md) (LoHuWiKa#141).
 
 ```spice
 * RC low-pass, tau 1 ms, 5 V step at 1 ms

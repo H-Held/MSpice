@@ -141,6 +141,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   the time its value belongs to (`find` its `at`, `max`/`min` first point with
   the value, `trig/targ` the targ crossing, else `null`). All 1.0 fields,
   values, table and JUnit unchanged (LoHuWiKa#142). (Y)
+- `lohuwika test <project> [--test <name>]... [--json] [-o <csv>]`: runs the
+  `[[tests]]` of the project file (`run = { analysis = "tran", stop }`,
+  `expect` with `probe` `v()`/`i()`, `at` or `over`, `min`/`max` with units),
+  all tests in one call or chosen ones; text lines or JSON test report 1.0
+  (`failure.check`, `value`, `unit`, `time`); exit codes as `lohuwika run`;
+  codes E1440 to E1443. The `[[tests]]` keys are a fixed part of the INT-09
+  sidecar format. Spec: `docs/api/test.md` (LoHuWiKa#141). (Y)
 - `lohuwika run --cosim <file.toml> [--events <file>]`: co-simulation with
   firmware endpoints (lohuwika-emu) over the protocol draft, LoHuWiKa is time
   master. Output pins as sources with `r_out` (`edge`, `pwm`, `pulses`,

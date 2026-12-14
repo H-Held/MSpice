@@ -68,3 +68,4 @@
 | 139 | Route: boards with more than 63 copper layers | done | 2026-12-14 | dev | [SUMMARY](139-route-copper-layer-limit/SUMMARY.md) |
 | 057 | SIL-01 engine side: co-simulation with lohuwika-emu endpoint | done | 2026-12-14 | dev | [SUMMARY](057-sil01-emulator-coupling/SUMMARY.md) |
 | 142 | Run report 1.1: time of each measurement | done | 2026-12-14 | dev | [SUMMARY](142-report-time-field/SUMMARY.md) |
+| 141 | `lohuwika test`: run the `[[tests]]` of a project, JSON test report 1.0 | done | 2026-12-15 | dev | [141](141-lohuwika-test-cli/SUMMARY.md) |

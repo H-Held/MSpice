@@ -3,7 +3,7 @@
 //! `lohuwika` command line front end (port of `engine/apps/cli`), callable in-process.
 //!
 //! Commands: `run [-o file] [--fixed-step] [--max-steps n] <netlist>`, `robust <netlist>`,
-//! `layout <tool> <board>`, `report`, `mech modal`, `route`, `trace stats`, `trace compare`,
+//! `layout <tool> <board>`, `report`, `test`, `mech modal`, `route`, `trace stats`, `trace compare`,
 //! `--version`, `--help` (full list: `lohuwika --help`); global option `--trace <dir>` (or env
 //! `LOHUWIKA_TRACE`). Exit codes:
 //! [`EXIT_OK`] (0), [`EXIT_INPUT`] (1: netlist or simulation error), [`EXIT_USAGE`] (2),
@@ -28,6 +28,7 @@ mod pdf_report;
 mod report;
 mod robust_cmd;
 mod route_cmd;
+mod test_cmd;
 mod trace_cmd;
 
 use std::fs::File;
@@ -76,6 +77,8 @@ const USAGE_TEXT: &str = "Usage:
                                    PDF report of the check results (docs/api/report.md)
   lohuwika report <project|netlist|folder> --list-checks
                                    print the selectable checks with their source
+  lohuwika test <project|folder> [--test <name>]... [--json] [-o <csv>]
+                                   run the [[tests]] of the project file (docs/api/test.md)
   lohuwika mech modal <board.kicad_pcb> [options]
                                    eigenfrequencies of the board with part masses
   lohuwika route <board.kicad_pcb> [options]
@@ -138,6 +141,11 @@ Options of report (docs/api/report.md):
   --watch               write the report again when an input changes; Ctrl+C ends
   --list-checks         print every selectable check and its source, sorted
 
+Options of test (docs/api/test.md):
+  --test <name>         run only this test; may repeat (default: all, in file order)
+  --json                test report 1.0 as JSON on standard output instead of text
+  -o, --output <file>   waveform CSV of the test run (as run -o); needs exactly one --test
+
 Options of mech modal (docs/api/mech.md):
   --modes <n>           number of modes, 1..100 (default 6)
   --config <file>       config file (default: lohuwika-mech.toml next to the board)
@@ -163,6 +171,8 @@ layout: 0 run ok (findings are not errors), 1 input or config error, 2 invalid
 command line or --compare without baseline.
 report: 0 report written (also with FAIL checks), 1 input error or report not
 writable, 2 invalid command line.
+test: 0 all tests pass (or no tests), 1 project file error or a test with status
+error, 2 invalid command line or unknown test, 3 a test failed and none has an error.
 mech: 0 run ok, 1 input, config or output error, 2 invalid command line.
 route: 0 all nets routed, 1 input error, 2 invalid command line, 3 nets unrouted
 (routed nets are written), 130 stopped by Ctrl+C (state saved).
@@ -250,6 +260,7 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         [cmd, rest @ ..] if cmd == "route" => route_cmd::route_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "trace" => trace_cmd::trace_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "report" => pdf_report::report_command(rest, out, err),
+        [cmd, rest @ ..] if cmd == "test" => test_cmd::test_command(rest, out, err),
         [cmd, ..] => usage_error(err, &format!("unknown command '{cmd}'")),
     }
 }

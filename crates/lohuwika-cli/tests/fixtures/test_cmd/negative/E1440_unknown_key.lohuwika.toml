@@ -1,0 +1,10 @@
+# args:
+# exit: 1
+# stderr: lohuwika: error E1440 invalid test in {file} line 9: unknown key 'foo'
+netlist = "../rc/rc.cir"
+
+[[tests]]
+name = "settles"
+run = { analysis = "tran", stop = "5 ms" }
+foo = 1
+expect = [{ probe = "v(out)", over = "4 ms..5 ms", min = "0.98 V" }]

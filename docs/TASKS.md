@@ -161,7 +161,7 @@ need no task. V28c was replaced by V39.
 | INT-06 | Mated connector model | 4 | open | INT-02, LIB-04, ENG-15 | V39 |
 | INT-07 | Automatic parasitic detection, crosstalk, windowed computation | 4 | open | INT-03, ENG-11 | V40 |
 | INT-08 | EMC near field from simulated currents | 4 | open | INT-03 | tickets 023, 024 |
-| INT-09 | Project sidecar file: off-board devices, probes, tests; `lohuwika test` | 4 | open | LIB-01, INT-01 | KiCad fork plan |
+| INT-09 | Project sidecar file: off-board devices, probes, tests; `lohuwika test` (`[[tests]]` and `lohuwika test` done by 141) | 4 | in progress | LIB-01, INT-01 | KiCad fork plan |
 | INT-10 | `lohuwika-eda` process: KiCad IPC API client, JSON-RPC API, MCP server | 4 | open | INT-01, RST-04 | KiCad fork plan |
 | INT-11 | Event channel in the fork and activity log (fallbacks: polling, file diff) | 4 | open | INT-10 | KiCad fork plan |
 | INT-13 | Watch mode: user watches the AI edit live (follow view, narration, step mode, undo) | 4 | open | INT-10, INT-11 | KiCad fork plan |
@@ -896,6 +896,9 @@ measurement named here.
   attaching devices to connector pins, `[[tests]]` with expectations,
   `lohuwika test` CLI with JSON output. See [KICAD_FORK.md](integration/KICAD_FORK.md)
   sections 4 and 8.
+- **Done by 141.** `[[tests]]` (tran, `v()`/`i()` probes) and `lohuwika test`
+  with text output and JSON test report 1.0: [api/test.md](api/test.md). Open:
+  devices, connector pins, device probes, `stimulus`, `limit_violations`.
 - **Acceptance.** Example project with a battery, a fan and an LED strip on
   connectors runs; tests report measured values; KiCad files unchanged (hash
   check before and after).

@@ -12,6 +12,7 @@ members = [
     "crates/mspice-layout",
     "crates/mspice-trace",
     "crates/mspice-route",
+    "crates/mspice-cosim",
 ]
 
 [workspace.package]

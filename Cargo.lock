@@ -117,6 +117,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mspice-cosim"
+version = "0.1.0-dev"
+dependencies = [
+ "mspice-core",
+ "mspice-libformat",
+ "serde_json",
+]
+
+[[package]]
 name = "mspice-layout"
 version = "0.1.0-dev"
 dependencies = [

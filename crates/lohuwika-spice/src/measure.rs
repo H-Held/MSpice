@@ -160,6 +160,10 @@ pub struct Outcome {
     pub name: String,
     /// Value; `None` when undefined (trigger, target or period not reached).
     pub value: Option<f64>,
+    /// Time in s the value belongs to (LoHuWiKa#142): `find` its `at`, `max`/`min` the first
+    /// point of the window with that value, `trig/targ` the target crossing. `None` for window
+    /// functions (`avg`, `rms`, `pp`, `integ`, `duty`) and when the value is undefined.
+    pub time: Option<f64>,
     /// Unit of the value.
     pub unit: String,
     /// Limits of its `.check`, if any.
@@ -265,10 +269,10 @@ pub fn evaluate(measures: &[Measure], result: &SimResult) -> Vec<Outcome> {
     measures
         .iter()
         .map(|m| {
-            let (value, reason) = match compute(&m.spec, result) {
-                Ok(v) if v.is_finite() => (Some(v), None),
-                Ok(_) => (None, Some("value not finite".to_owned())),
-                Err(r) => (None, Some(r)),
+            let (value, time, reason) = match compute(&m.spec, result) {
+                Ok((v, t)) if v.is_finite() => (Some(v), t, None),
+                Ok(_) => (None, None, Some("value not finite".to_owned())),
+                Err(r) => (None, None, Some(r)),
             };
             let verdict = match (&m.check, value) {
                 (None, _) => Verdict::Unchecked,
@@ -278,6 +282,7 @@ pub fn evaluate(measures: &[Measure], result: &SimResult) -> Vec<Outcome> {
             Outcome {
                 name: m.name.clone(),
                 value,
+                time,
                 unit: m.unit.clone(),
                 check: m.check,
                 verdict,
@@ -287,14 +292,19 @@ pub fn evaluate(measures: &[Measure], result: &SimResult) -> Vec<Outcome> {
         .collect()
 }
 
-/// Value of one measurement, or why it is undefined.
-fn compute(spec: &Spec, r: &SimResult) -> Result<f64, String> {
+/// Value of one measurement and the time it belongs to, or why it is undefined.
+fn compute(spec: &Spec, r: &SimResult) -> Result<(f64, Option<f64>), String> {
     match spec {
         Spec::Stat { f, sig, from, to } => {
             let w = window(&curve(&sig.probe, r), *from, *to);
-            Ok(stat(*f, &w, to - from))
+            let v = stat(*f, &w, to - from);
+            let time = match f {
+                Stat::Max | Stat::Min => first_time_of(&w, v),
+                Stat::Avg | Stat::Rms | Stat::Pp | Stat::Integ => None,
+            };
+            Ok((v, time))
         }
-        Spec::Find { sig, at } => Ok(at_time(&curve(&sig.probe, r), *at)),
+        Spec::Find { sig, at } => Ok((at_time(&curve(&sig.probe, r), *at), Some(*at))),
         Spec::Trig {
             trig,
             targ,
@@ -305,11 +315,13 @@ fn compute(spec: &Spec, r: &SimResult) -> Result<f64, String> {
                 .ok_or("trig not reached")?;
             let t1 = crossing(&window(&curve(&targ.sig.probe, r), *from, *to), targ)
                 .ok_or("targ not reached")?;
-            Ok(t1 - t0)
+            Ok((t1 - t0, Some(t1)))
         }
         Spec::Duty { sig, val, from, to } => {
             let w = window(&curve(&sig.probe, r), *from, *to);
-            duty(&w, *val).ok_or_else(|| "period not reached (fewer than 2 rises)".to_owned())
+            duty(&w, *val)
+                .map(|d| (d, None))
+                .ok_or_else(|| "period not reached (fewer than 2 rises)".to_owned())
         }
     }
 }
@@ -379,6 +391,11 @@ fn stat(f: Stat, w: &[(f64, f64)], span: f64) -> f64 {
         Stat::Avg => integ / span,
         Stat::Rms => (square / span).sqrt(),
     }
+}
+
+/// Time of the first point of the window with value `v` (time of `max` or `min`).
+fn first_time_of(w: &[(f64, f64)], v: f64) -> Option<f64> {
+    w.iter().find(|p| p.1 == v).map(|p| p.0)
 }
 
 /// Times of every crossing of `val` in direction `dir`, in time order.
@@ -453,6 +470,22 @@ mod tests {
         assert_eq!(stat(Stat::Integ, &w, 2.0), 2.0);
         assert_eq!(stat(Stat::Avg, &w, 2.0), 1.0);
         assert!((stat(Stat::Rms, &w, 2.0) - 2.0 / 3f64.sqrt()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn time_of_max_and_min_is_the_first_point_with_that_value() {
+        // Peak 3 twice (t = 1 and t = 3): first one; flat signal: first point of the window.
+        let w = [(0.0, 1.0), (1.0, 3.0), (2.0, 0.0), (3.0, 3.0), (4.0, 0.0)];
+        assert_eq!(first_time_of(&w, stat(Stat::Max, &w, 4.0)), Some(1.0));
+        assert_eq!(first_time_of(&w, stat(Stat::Min, &w, 4.0)), Some(2.0));
+        let flat = [(0.5, 2.0), (1.0, 2.0), (1.5, 2.0)];
+        assert_eq!(first_time_of(&flat, stat(Stat::Max, &flat, 1.0)), Some(0.5));
+        // Interpolated window end (as the value): max at the end point t = 1.5.
+        let c = [(0.0, 0.0), (2.0, 4.0)];
+        let w = window(&c, 0.5, 1.5);
+        assert_eq!(first_time_of(&w, stat(Stat::Max, &w, 1.0)), Some(1.5));
+        // A value not in the window has no time.
+        assert_eq!(first_time_of(&w, 9.0), None);
     }
 
     #[test]

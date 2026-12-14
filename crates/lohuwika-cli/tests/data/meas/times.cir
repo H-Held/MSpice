@@ -1,0 +1,12 @@
+* LoHuWiKa#142: triangle 0 V -> 4 V at 2 ms -> 0 V at 4 ms, then flat; known times
+V1 a 0 pwl(0 0 2m 4 4m 0)
+R1 a 0 1k
+.tran 10u 5m
+.meas tran vfind find v(a) at=1m
+.meas tran vmax max v(a)
+.meas tran vmin min v(a) from=4.2m to=5m
+.meas tran rise trig v(a) val=1 rise=1 targ v(a) val=3 rise=1
+.meas tran mid trig v(a) val=1 rise=1 targ v(a) val=3.001 rise=1
+.meas tran vavg avg v(a)
+.meas tran never trig v(a) val=1 rise=1 targ v(a) val=5 rise=1
+.end

@@ -1,6 +1,6 @@
 # 142 - Run report 1.1: time of each measurement
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (one field per measurement, schema, docs, tests)
 - Task: none
 - Requested by: Henry (2026-12-14, for studio#014)

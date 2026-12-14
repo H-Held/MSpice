@@ -426,3 +426,122 @@ fn report_without_format_or_file_is_a_usage_error() {
         assert!(r.out.is_empty());
     }
 }
+
+// LoHuWiKa#142: report 1.1, `time` of each measurement (eval C1 to C5). `times.cir`: triangle
+// 0 V -> 4 V at 2 ms -> 0 V at 4 ms, flat after; every time is known exactly.
+
+fn times_report(d: &Dir) -> (support::Run, Value) {
+    let r = cli(&[
+        "run",
+        &data("times.cir"),
+        "--report",
+        "json",
+        &d.file("t.json"),
+    ]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    let v = read_json(&d.file("t.json"));
+    (r, v)
+}
+
+fn meas<'a>(v: &'a Value, name: &str) -> &'a Value {
+    v["measurements"]
+        .as_array()
+        .expect("list")
+        .iter()
+        .find(|m| m["name"] == name)
+        .unwrap_or_else(|| panic!("no measurement {name}"))
+}
+
+#[test]
+fn t142_c1_version_1_1_and_every_measurement_has_time() {
+    let d = Dir::new();
+    let (_, v) = times_report(&d);
+    assert_eq!(v["report_version"], "1.1");
+    assert_eq!(validate(&v), Vec::<String>::new());
+    let all = v["measurements"].as_array().expect("list");
+    assert_eq!(all.len(), 7);
+    for m in all {
+        let t = m.get("time").unwrap_or_else(|| panic!("no time in {m}"));
+        assert!(t.is_number() || t.is_null(), "{m}");
+    }
+}
+
+#[test]
+fn t142_c2_time_per_function() {
+    let d = Dir::new();
+    let (_, v) = times_report(&d);
+    let time = |name: &str| meas(&v, name)["time"].as_f64();
+    // find: `at`.
+    assert_eq!(time("vfind"), Some(1e-3));
+    // max: the peak at 2 ms (±1 sample step of 10 µs).
+    let t = time("vmax").expect("max time");
+    assert!((t - 2e-3).abs() <= 10e-6, "{t}");
+    // min of a flat window: first point of the window (from=4.2m).
+    assert_eq!(time("vmin"), Some(4.2e-3));
+    // trig/targ: the targ crossing; value = targ - trig.
+    let t = time("rise").expect("rise time");
+    assert!((t - 1.5e-3).abs() < 1e-12, "{t}");
+    let rise = meas(&v, "rise")["value"].as_f64().expect("value");
+    assert!((t - rise - 0.5e-3).abs() < 1e-12, "{t} {rise}");
+    // Crossing between samples (3.001 V at 1.5005 ms; samples at 1.50 and 1.51 ms):
+    // interpolated as the value.
+    let t = time("mid").expect("mid time");
+    assert!((t - 1.5005e-3).abs() < 1e-12, "{t}");
+    let mid = meas(&v, "mid")["value"].as_f64().expect("value");
+    assert!((t - mid - 0.5e-3).abs() < 1e-12, "{t} {mid}");
+    // Window function: no time.
+    assert!(meas(&v, "vavg")["value"].is_number());
+    assert_eq!(meas(&v, "vavg")["time"], Value::Null);
+}
+
+#[test]
+fn t142_c3_undefined_value_has_no_time() {
+    let d = Dir::new();
+    let (r, v) = times_report(&d);
+    assert!(r.err.contains("warning: .meas never: targ not reached"));
+    let never = meas(&v, "never");
+    assert_eq!(never["value"], Value::Null);
+    assert_eq!(never["time"], Value::Null);
+}
+
+#[test]
+fn t142_c4_schema_needs_time_and_version_1_1() {
+    let d = Dir::new();
+    let (_, v) = times_report(&d);
+    let mut no_time = v.clone();
+    no_time["measurements"][1]
+        .as_object_mut()
+        .expect("object")
+        .remove("time");
+    assert_eq!(
+        validate(&no_time),
+        ["$.measurements[1]: required 'time' missing"]
+    );
+    let mut old = v.clone();
+    old["report_version"] = Value::from("1.0");
+    assert_eq!(validate(&old).len(), 1);
+    let mut text = v;
+    text["measurements"][0]["time"] = Value::from("1m");
+    assert_eq!(validate(&text).len(), 1);
+}
+
+#[test]
+fn t142_c5_table_unchanged_by_the_report() {
+    let d = Dir::new();
+    let plain = cli(&["run", &data("times.cir")]);
+    let (r, _) = times_report(&d);
+    assert_eq!(r.err, plain.err);
+    assert_eq!(r.out, plain.out);
+    assert_eq!(
+        r.err,
+        "warning: .meas never: targ not reached\n\
+         name  | value     | unit | min | max | result\n\
+         vfind | 2         | V    | -   | -   | -\n\
+         vmax  | 4         | V    | -   | -   | -\n\
+         vmin  | 0         | V    | -   | -   | -\n\
+         rise  | 0.001     | s    | -   | -   | -\n\
+         mid   | 0.0010005 | s    | -   | -   | -\n\
+         vavg  | 1.6       | V    | -   | -   | -\n\
+         never | undefined | s    | -   | -   | -\n"
+    );
+}

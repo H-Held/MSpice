@@ -137,6 +137,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Run report 1.1 (`lohuwika run --report json`): every measurement has `time`,
+  the time its value belongs to (`find` its `at`, `max`/`min` first point with
+  the value, `trig/targ` the targ crossing, else `null`). All 1.0 fields,
+  values, table and JUnit unchanged (LoHuWiKa#142). (Y)
 - `lohuwika run --cosim <file.toml> [--events <file>]`: co-simulation with
   firmware endpoints (lohuwika-emu) over the protocol draft, LoHuWiKa is time
   master. Output pins as sources with `r_out` (`edge`, `pwm`, `pulses`,

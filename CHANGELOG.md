@@ -40,6 +40,7 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   maths; the golden test passes all 73 cases on Linux again and the Linux list
   of MSpice#044 is removed. `clippy.toml` forbids the `std` functions
   (MSpice#009, TC-009-1, TC-009-2). (Y)
+- Cleanup of 120 to 132, no behaviour change; bugs in tickets 138, 139 (MSpice#133). (Z)
 
 ### Fixed
 

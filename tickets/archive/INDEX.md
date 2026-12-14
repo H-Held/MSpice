@@ -61,3 +61,4 @@
 | 137 | --fixed-step: settle after switch events too | done | 2026-12-14 | dev | [SUMMARY](137-fixed-step-switch-settling/SUMMARY.md) |
 | 134 | Cleanup after 129, 125, 124, 118, 117, 127, 128, 119 | done | 2026-12-14 | dev | [SUMMARY](134-cleanup/SUMMARY.md) |
 | 140 | KiCad DRC job installs KiCad 9 instead of 10 | done | 2026-12-14 | dev | [SUMMARY](140-kicad-drc-parallel-start/SUMMARY.md) |
+| 133 | Cleanup after 121, 123, 120, 122, 132, 126, 130, 131 | done | 2026-12-14 | dev | [SUMMARY](133-cleanup/SUMMARY.md) |

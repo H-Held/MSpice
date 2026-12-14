@@ -26,6 +26,9 @@ const OP_NEWTON_MAX: usize = 200;
 const REUSED_ACCEPT: f64 = 0.1;
 /// Reused LU factors allowed before a refactorization.
 const MAX_LU_REUSES: u32 = 4;
+/// Smallest fixed step, relative to the maximum step: a source ramp that never meets the
+/// interpolation check fails there, and a jump is placed to this (MSpice#117, MSpice#119).
+const FIXED_MIN_STEP: f64 = 1e-9;
 
 /// C++ `std::max(a, b)`: returns `b` only if `a < b`.
 fn smax(a: f64, b: f64) -> f64 {
@@ -1140,15 +1143,27 @@ pub(crate) fn operating_point(circuit: &Circuit, cfg: &Settings) -> Result<OpRun
     }
 }
 
+/// Control values of one B source at the step start, end and middle; reused over the run.
+#[derive(Default)]
+struct JumpBuf {
+    v0: Vec<f64>,
+    v1: Vec<f64>,
+    mid: Vec<f64>,
+}
+
 /// A behavioural source jumped inside the step from `before` to `after` (MSpice#119):
 /// its value at the middle of the step (controls interpolated) equals the value at one
 /// end, the two ends differ.
-fn behaviour_jump(c: &Circuit, branch: &[usize], before: &State, after: &State) -> bool {
+fn behaviour_jump(
+    c: &Circuit,
+    branch: &[usize],
+    before: &State,
+    after: &State,
+    buf: &mut JumpBuf,
+) -> bool {
     let ctl = Controls { branch };
     let tm = 0.5 * (before.t + after.t);
-    let mut mid = Vec::new();
-    let mut v0 = Vec::new();
-    let mut v1 = Vec::new();
+    let JumpBuf { v0, v1, mid } = buf;
     for d in &c.devices {
         if !matches!(d.kind(), Kind::Bv | Kind::Bi) {
             continue;
@@ -1168,7 +1183,7 @@ fn behaviour_jump(c: &Circuit, branch: &[usize], before: &State, after: &State) 
                 0.5 * (a + b)
             });
         }
-        let (f0, f1, fm) = (f(&v0), f(&v1), f(&mid));
+        let (f0, f1, fm) = (f(v0), f(v1), f(mid));
         let span = (f1 - f0).abs();
         if span > 1e-6 + 1e-3 * smax(f0.abs(), f1.abs())
             && ((fm - f0).abs() <= 0.01 * span || (fm - f1).abs() <= 0.01 * span)
@@ -1207,6 +1222,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
     // Fixed step: adaptive steps from a behavioural-source jump (MSpice#119) or a switch
     // event (MSpice#137) until the local error allows the maximum step again.
     let mut settling = false;
+    let mut jump_buf = JumpBuf::default();
     while state.t < cfg.stop - 1e-14 {
         count += 1;
         if count > max_steps {
@@ -1217,9 +1233,12 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
         }
         let events_before = result.switch_events;
         let mut limit = cfg.stop - state.t;
+        // Interference sources (MSpice#104) need fine steps on their pulse fronts.
+        let mut wave_step = f64::INFINITY;
         for d in &c.devices {
             if d.kind() == Kind::V || (d.kind() == Kind::I && d.shaped) {
                 limit = smin(limit, d.wave.next_event(state.t) - state.t);
+                wave_step = smin(wave_step, d.wave.step_limit(state.t));
             }
         }
         for &due in &state.pending {
@@ -1234,13 +1253,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 limit = smin(limit, bp - state.t);
             }
         }
-        let mut dt = smin(h, limit);
-        // Interference sources (MSpice#104) need fine steps on their pulse fronts.
-        for d in &c.devices {
-            if d.kind() == Kind::V || (d.kind() == Kind::I && d.shaped) {
-                dt = smin(dt, d.wave.step_limit(state.t));
-            }
-        }
+        let mut dt = smin(smin(h, limit), wave_step);
         // As ngspice after a breakpoint: the first-order restart step is kept short.
         if state.restart && state.steps > 0 {
             dt = smin(dt, smax(0.1 * h, cfg.max_step * 1e-6));
@@ -1375,7 +1388,10 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
             // Settling (MSpice#119): a B-source jump is placed to `1e-9` of the maximum step
             // as on a fixed-step source ramp (MSpice#117); the local error does not see it
             // when the jumping node stores no charge.
-            if settling && dt > cfg.max_step * 1e-9 && behaviour_jump(c, &branch, &state, &half2) {
+            if settling
+                && dt > cfg.max_step * FIXED_MIN_STEP
+                && behaviour_jump(c, &branch, &state, &half2, &mut jump_buf)
+            {
                 result.rejected += 1;
                 h = dt / 2.0;
                 continue;
@@ -1438,7 +1454,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 // placed to within `1e-9` of the maximum step: accept it instead of failing
                 // (MSpice#117). Steps before that point are as before, so results that ran
                 // before stay bit-identical.
-                if worst > 1.0 && only_jumps && dt <= cfg.max_step * 1e-9 {
+                if worst > 1.0 && only_jumps && dt <= cfg.max_step * FIXED_MIN_STEP {
                     worst = 0.0;
                 }
                 if worst <= 1.0 {
@@ -1450,7 +1466,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                         dt = (tsw - state.t) * (1.0 + 1e-6);
                         continue;
                     }
-                    if behaviour_jump(c, &branch, &state, &next) {
+                    if behaviour_jump(c, &branch, &state, &next, &mut jump_buf) {
                         // Redo this step with adaptive steps (MSpice#119).
                         settling = true;
                         break;
@@ -1459,7 +1475,7 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                     std::mem::swap(&mut state, &mut next);
                     break;
                 }
-                if dt <= cfg.max_step * 1e-9 {
+                if dt <= cfg.max_step * FIXED_MIN_STEP {
                     return Err(Error::Solver(
                         "source-ramp interpolation tolerance not reached".into(),
                     ));

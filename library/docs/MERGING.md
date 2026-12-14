@@ -27,7 +27,7 @@ parts = ["parts/**/*.toml"]
 
 [[dependencies]]
 name = "lohuwika-generic"
-path = "../LoHuWiKa/library"
+path = "../lohuwika/library"
 version = ">=0.1.0, <0.2.0"
 
 [[overrides]]
@@ -58,7 +58,7 @@ them.
 ## Merging into one directory
 
 ```sh
-lohuwika-libcheck merge -o merged/ LoHuWiKa/library acme-parts
+lohuwika-libcheck merge -o merged/ lohuwika/library acme-parts
 ```
 
 - Libraries are taken in command line order; each later one is treated as

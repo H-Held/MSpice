@@ -74,7 +74,7 @@ session. For files the person must say so explicitly.
 - **Never** force-push or delete a permanent branch.
 - **Outside contributors** use pull requests. Only team members with write
   access merge directly.
-- **Rule changes:** first `LoHuWiKa/dev`, then the other repositories. Other
+- **Rule changes:** first `lohuwika/dev`, then the other repositories. Other
   permanent branches get them by merge, never by force-push. Only Henry brings
   them to `main`. See [Protected files](#protected-files).
 

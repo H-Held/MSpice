@@ -17,6 +17,14 @@ use super::values::number;
 use super::Importer;
 use crate::netlist::FlatElement;
 
+/// Default `rms` of `mains` in V; also the level that drift scales (`crate::fault`).
+pub(crate) const MAINS_RMS: f64 = 230.0;
+/// Default `amp` of `wifi`.
+pub(crate) const WIFI_AMP: f64 = 1.0;
+/// Default `low` and `high` of `telegraph`.
+pub(crate) const TELEGRAPH_LOW: f64 = 0.0;
+pub(crate) const TELEGRAPH_HIGH: f64 = 1.0;
+
 /// Names of the interference source functions.
 pub(super) const FUNCTIONS: &[&str] =
     &["mains", "eft", "surge", "esd", "rfam", "wifi", "telegraph"];
@@ -295,7 +303,7 @@ impl Importer<'_> {
                     return bad(e, func, "burst plus rise must fit into one period");
                 }
                 Interference::Wifi {
-                    amp: p.num("amp", 1.0)?,
+                    amp: p.num("amp", WIFI_AMP)?,
                     burst,
                     duty: duty / 100.0,
                     rise,
@@ -374,7 +382,7 @@ impl Importer<'_> {
             }
         }
         Ok(Interference::Mains {
-            rms: p.positive("rms", p.num("rms", 230.0)?)?,
+            rms: p.positive("rms", p.num("rms", MAINS_RMS)?)?,
             freq: p.positive("f", p.num("f", 50.0)?)?,
             phase: p.num("phase", 0.0)?,
             harmonics,
@@ -392,8 +400,8 @@ impl Importer<'_> {
         }
         let ton = p.positive("ton", p.required("ton")?)?;
         let toff = p.positive("toff", p.required("toff")?)?;
-        let low = p.num("low", 0.0)?;
-        let high = p.num("high", 1.0)?;
+        let low = p.num("low", TELEGRAPH_LOW)?;
+        let high = p.num("high", TELEGRAPH_HIGH)?;
         // Edges take 1 % of the shorter mean time, at most 1 us.
         let edge = (0.01 * ton.min(toff)).min(1e-6);
         let stop = self.tran.stop;

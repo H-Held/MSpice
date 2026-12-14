@@ -10,8 +10,11 @@
 //!
 //! Times of a schedule are whole picoseconds, as on the co-simulation protocol, and turn
 //! into seconds as `ps as f64 / 1e12`. The level is left-continuous: at a boundary time it
-//! still has the old value and changes just after it, as a PULSE without rise time. The
-//! boundaries are breakpoints of the run.
+//! still has the old value and changes just after it. With [`PinDrive::edge`] > 0 the
+//! change is a linear ramp of that length from the boundary on (shortened to the time to
+//! the next boundary), as a PULSE rise; an ideal step (`edge` 0) into a diode can leave
+//! Newton without a solution at any step size, a ramp cannot (057). Boundaries and ramp
+//! ends are breakpoints of the run.
 
 /// Levels and output resistance of a [`Circuit::pin_driver`](super::Circuit::pin_driver).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -22,6 +25,8 @@ pub struct PinDrive {
     pub high: f64,
     /// Output resistance in ohms (positive, finite).
     pub ohms: f64,
+    /// Length of a level change in seconds (finite, at least 0; 0: ideal step).
+    pub edge: f64,
 }
 
 /// One part of a driver schedule, from `start_ps` on until the next segment.
@@ -276,21 +281,70 @@ impl Schedule {
     }
 }
 
-/// One pin driver of a circuit: its levels in amperes and its start level.
+/// One pin driver of a circuit: its levels in amperes, start level and edge length.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Driver {
     pub amps_low: f64,
     pub amps_high: f64,
     pub high_at_start: bool,
+    pub edge: f64,
 }
 
+/// Most boundaries looked at to find the ramp at a time; more inside one edge length
+/// (pattern items much shorter than the edge) and the level counts as a step.
+const RAMP_SEARCH: usize = 64;
+
 impl Driver {
-    /// Current into the net at `t` with schedule `s`.
-    pub(crate) fn amps(&self, s: &Schedule, t: f64) -> f64 {
-        if s.level(t) {
+    fn level_amps(&self, high: bool) -> f64 {
+        if high {
             self.amps_high
         } else {
             self.amps_low
+        }
+    }
+
+    /// The ramp running at `t`: `(boundary, length)` with `boundary < t <= boundary +
+    /// length`, if any.
+    fn ramp_at(&self, s: &Schedule, t: f64) -> Option<(f64, f64)> {
+        if self.edge <= 0.0 {
+            return None;
+        }
+        let mut b = s.next_event(t - self.edge);
+        if b >= t {
+            return None;
+        }
+        let mut next = s.next_event(b);
+        let mut k = 0;
+        while next < t {
+            k += 1;
+            if k > RAMP_SEARCH {
+                return None;
+            }
+            b = next;
+            next = s.next_event(b);
+        }
+        let len = self.edge.min(next - b);
+        (t <= b + len && len > 0.0).then_some((b, len))
+    }
+
+    /// Current into the net at `t` with schedule `s`.
+    pub(crate) fn amps(&self, s: &Schedule, t: f64) -> f64 {
+        let to = self.level_amps(s.level(t));
+        match self.ramp_at(s, t) {
+            Some((b, len)) => {
+                let from = self.level_amps(s.level(b));
+                from + (to - from) * ((t - b) / len)
+            }
+            None => to,
+        }
+    }
+
+    /// Next breakpoint after `after`: a boundary or the end of the ramp running then.
+    pub(crate) fn next_break(&self, s: &Schedule, after: f64) -> f64 {
+        let next = s.next_event(after);
+        match self.ramp_at(s, after) {
+            Some((b, len)) if b + len > after => next.min(b + len),
+            _ => next,
         }
     }
 }

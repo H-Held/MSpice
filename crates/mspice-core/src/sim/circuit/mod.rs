@@ -561,7 +561,7 @@ impl Circuit {
     /// ```
     /// use mspice_core::sim::circuit::{Circuit, PinDrive, Settings};
     /// let mut c = Circuit::new();
-    /// let pin = c.pin_driver("led", PinDrive { low: 0.0, high: 3.3, ohms: 25.0 }, true).unwrap();
+    /// let pin = c.pin_driver("led", PinDrive { low: 0.0, high: 3.3, ohms: 25.0, edge: 0.0 }, true).unwrap();
     /// assert_eq!(pin, 0);
     /// c.resistor("led", "0", 25.0).unwrap();
     /// let r = c.run(&Settings { stop: 1e-6, max_step: 1e-7, ..Settings::default() }).unwrap();
@@ -574,6 +574,9 @@ impl Circuit {
         if !(drive.low.is_finite() && drive.high.is_finite() && positive(drive.ohms)) {
             return invalid("pin driver needs finite levels and a positive finite resistance");
         }
+        if !(drive.edge.is_finite() && drive.edge >= 0.0) {
+            return invalid("pin driver needs a finite edge length of at least 0");
+        }
         self.resistor(net, "0", drive.ohms)?;
         let index = self.drivers.len();
         let nb = self.node(net);
@@ -585,6 +588,7 @@ impl Circuit {
             amps_low: drive.low / drive.ohms,
             amps_high: drive.high / drive.ohms,
             high_at_start,
+            edge: drive.edge,
         });
         Ok(index)
     }

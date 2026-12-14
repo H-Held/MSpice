@@ -1514,7 +1514,10 @@ impl<'a> Run<'a> {
                 if let Some(k) = d.drive {
                     // Same tolerance as for breakpoints and piece ends below (MSpice#057).
                     let after = state.t + smax(1e-15, state.t.abs() * 1e-12);
-                    limit = smin(limit, engine.drives[k].next_event(after) - state.t);
+                    limit = smin(
+                        limit,
+                        c.drivers[k].next_break(&engine.drives[k], after) - state.t,
+                    );
                 } else if d.kind() == Kind::V || (d.kind() == Kind::I && d.shaped) {
                     limit = smin(limit, d.wave.next_event(state.t) - state.t);
                     wave_step = smin(wave_step, d.wave.step_limit(state.t));

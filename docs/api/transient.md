@@ -91,11 +91,15 @@ Times: Rust `f64` display (shortest exact form, e.g. `0.0001`, `inf`).
 Ticket: MSpice#057 (co-simulation, [cosim.md](cosim.md)). No CLI option of
 its own.
 
-- `Circuit::pin_driver(net, PinDrive {low, high, ohms}, high_at_start)`:
+- `Circuit::pin_driver(net, PinDrive {low, high, ohms, edge}, high_at_start)`:
   logic output on `net`. Built as resistor `ohms` net to ground plus current
   source `level / ohms` into the net (Norton form of an ideal source behind
-  `ohms`; no extra node). Returns the driver index. Error text:
-  `pin driver needs finite levels and a positive finite resistance`.
+  `ohms`; no extra node). `edge` > 0: a level change is a linear ramp of
+  `edge` seconds from the boundary on, cut at the next boundary; ramp ends
+  are breakpoints. `edge` 0: ideal step (an ideal step into a diode can
+  fail Newton at any step size). Returns the driver index. Error texts:
+  `pin driver needs finite levels and a positive finite resistance`,
+  `pin driver needs a finite edge length of at least 0`.
 - `Transient::drive(driver, DriveSegment)`: level schedule. Segment = start
   in ps plus `(level, duration_ps)` items, once (then `idle`) or repeated.
   A segment replaces the ones that start at or after its start. The level

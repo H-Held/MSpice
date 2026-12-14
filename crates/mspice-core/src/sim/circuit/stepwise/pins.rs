@@ -85,7 +85,7 @@ impl Transient<'_> {
     /// ```
     /// use mspice_core::sim::circuit::{Circuit, DriveSegment, PinDrive, Settings, Transient};
     /// let mut c = Circuit::new();
-    /// let pin = c.pin_driver("p", PinDrive { low: 0.0, high: 5.0, ohms: 10.0 }, false).unwrap();
+    /// let pin = c.pin_driver("p", PinDrive { low: 0.0, high: 5.0, ohms: 10.0, edge: 0.0 }, false).unwrap();
     /// c.capacitor("p", "0", 1e-9).unwrap();
     /// let settings = Settings { stop: 1e-6, max_step: 1e-8, ..Settings::default() };
     /// let mut t = Transient::new();

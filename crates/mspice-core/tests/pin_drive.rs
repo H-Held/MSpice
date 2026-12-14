@@ -14,6 +14,7 @@ const PIN: PinDrive = PinDrive {
     low: 0.0,
     high: 3.3,
     ohms: 25.0,
+    edge: 0.0,
 };
 
 /// Driver into an RC plus a diode to ground (nonlinear).
@@ -30,6 +31,14 @@ fn settings() -> Settings {
     Settings {
         stop: 5e-3,
         max_step: 20e-6,
+        ..Settings::default()
+    }
+}
+
+fn settings_for(stop: f64, max_step: f64) -> Settings {
+    Settings {
+        stop,
+        max_step,
         ..Settings::default()
     }
 }
@@ -328,6 +337,14 @@ fn pin_driver_checks_its_values() {
             "pin driver needs finite levels and a positive finite resistance"
         );
     }
+    for edge in [-1e-9, f64::NAN, f64::INFINITY] {
+        assert_eq!(
+            c.pin_driver("p", PinDrive { edge, ..PIN }, false)
+                .unwrap_err()
+                .message(),
+            "pin driver needs a finite edge length of at least 0"
+        );
+    }
     assert_eq!(c.pin_drivers(), 0);
     assert_eq!(c.node_names().len(), 1, "no net registered");
     // Start level high: the operating point already sees it.
@@ -385,4 +402,77 @@ fn every_code_has_an_explain_text() {
     assert_eq!(missing(&doc), Vec::<String>::new());
     let cut = doc.replace("| E0356 |", "| E0356x |");
     assert_eq!(missing(&cut), ["E0356"]);
+}
+
+/// Driver with edge length `edge` into 1 kOhm; the level goes high at 1 us.
+fn ramp_run(edge: f64, segment: DriveSegment) -> Vec<Sample> {
+    let mut c = Circuit::new();
+    let pin = c.pin_driver("p", PinDrive { edge, ..PIN }, false).unwrap();
+    c.resistor("p", "0", 1000.0).unwrap();
+    let cfg = settings_for(10e-6, 0.4e-6);
+    let mut tr = Transient::new();
+    tr.start(&c, &cfg).unwrap();
+    tr.drive(pin, segment).unwrap();
+    tr.advance_to(10e-6).unwrap();
+    tr.into_result().unwrap().samples
+}
+
+fn v_at(samples: &[Sample], t: f64) -> f64 {
+    let s = samples
+        .iter()
+        .find(|s| (s.time - t).abs() < 1e-15)
+        .unwrap_or_else(|| panic!("no sample at {t}"));
+    s.volts[1]
+}
+
+#[test]
+fn edge_length_ramps_the_level() {
+    let high = 3.3 * 1000.0 / 1025.0;
+    let s = ramp_run(1e-6, DriveSegment::level(1_000_000, true));
+    // Boundary and ramp end are breakpoints; linear in between.
+    assert!(v_at(&s, 1e-6).abs() < 1e-12);
+    assert!((v_at(&s, 2e-6) - high).abs() < 1e-9);
+    let mid = s
+        .iter()
+        .find(|x| x.time > 1.2e-6 && x.time < 1.8e-6)
+        .unwrap();
+    let want = high * (mid.time - 1e-6) / 1e-6;
+    assert!(
+        (mid.volts[1] - want).abs() < 1e-9,
+        "{} vs {want}",
+        mid.volts[1]
+    );
+    // Negative: edge 0 is a step, high right after the boundary.
+    let s = ramp_run(0.0, DriveSegment::level(1_000_000, true));
+    let after = s.iter().find(|x| x.time > 1e-6).unwrap();
+    assert!((after.volts[1] - high).abs() < 1e-9);
+}
+
+#[test]
+fn ramp_is_cut_at_the_next_boundary() {
+    // High for 0.5 us only, edge 1 us: up for 0.5 us, then down over 1 us.
+    let pulse = DriveSegment::pattern(1_000_000, vec![(true, 500_000)], false, false);
+    let s = ramp_run(1e-6, pulse);
+    let high = 3.3 * 1000.0 / 1025.0;
+    assert!((v_at(&s, 1.5e-6) - high).abs() < 1e-9);
+    assert!(v_at(&s, 2.5e-6).abs() < 1e-9);
+    assert!(s.iter().all(|x| x.volts[1] <= high + 1e-9));
+}
+
+#[test]
+fn ramp_into_a_led_runs() {
+    let run = |edge: f64| {
+        let mut c = Circuit::new();
+        let pin = c.pin_driver("p", PinDrive { edge, ..PIN }, false).unwrap();
+        c.resistor("p", "a", 330.0).unwrap();
+        c.diode("a", "0", 1e-20, 1.8 * 0.025_852).unwrap();
+        let cfg = settings_for(3e-3, 1e-6);
+        let mut tr = Transient::new();
+        tr.start(&c, &cfg).unwrap();
+        tr.drive(pin, DriveSegment::level(1_000_000_000, true))
+            .unwrap();
+        tr.advance_to(3e-3).map(|_| ())
+    };
+    run(1e-9).unwrap();
+    run(1e-6).unwrap();
 }

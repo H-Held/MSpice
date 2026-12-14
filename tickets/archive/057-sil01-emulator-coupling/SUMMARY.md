@@ -89,6 +89,8 @@ downloads/examples/esp32s3/blink.bin` (CBOR) in `<emu>`. After the run no
   only when high at 0. `pwm` dead time delays both edges (draft silent).
 - Several endpoints: lockstep, an endpoint past the earliest early stop
   goes back by `restore` (needs `checkpoint`); else late input + notice.
+- 2026-12-14: Henry confirmed the codes, `t_edge` 1 ns, keys, `adc`,
+  out pins low and dead time on both edges (mail to Dennis).
 - Rejected: endpoint-first loop (emu has no `checkpoint`; `sample` needs the
   circuit first); a CBOR crate (own codec, small subset).
 
@@ -99,9 +101,9 @@ downloads/examples/esp32s3/blink.bin` (CBOR) in `<emu>`. After the run no
    with emu, inputs found late go to `t_acc` with a notice.
 3. lohuwika-emu `decode_bye` accepts only P0001 to P0013
    (`bridge/src/protocol/message.rs:1242`); P0014 waits for emu#010.
-4. Henry: E1027 to E1029 and the `t_edge` default 1 ns are assumptions.
-   Options for `t_edge`: 1 ns (recommended, MCU-like), `.tran` tstep (as
-   PULSE without rise), 0 (ideal, fails on diodes).
+4. Done: Henry confirmed 2026-12-14 (mail to Dennis): E1027 to E1029,
+   `t_edge` default 1 ns, the optional keys and mode `adc`, out pins start
+   low, `pwm` dead time delays both edges.
 5. `contract.md` of the Team section not written: the contract is the
    `lohuwika-cosim` API (`session`, `run`).
 6. `docs/TASKS.md` SIL-01 set to `in progress`; ENG-09 dependency not needed.

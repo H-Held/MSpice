@@ -216,7 +216,7 @@ fn step029_c01_rc_reaches_one_minus_exp_at_tau() {
         last.time
     );
     let v = last.volts[2];
-    let want = 1.0 - (-1.0_f64).exp();
+    let want = 1.0 - mspice_math::exp(-1.0);
     assert!((v - want).abs() < 1e-3, "v(out) = {v}, want {want}");
 }
 

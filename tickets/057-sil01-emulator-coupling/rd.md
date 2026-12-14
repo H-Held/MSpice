@@ -1,6 +1,6 @@
 # 057 - SIL-01 engine side: co-simulation with mspice-emu endpoint
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (time master over socket, event location, rollback, timeouts)
 - Task: SIL-01 (engine side)
 - Requested by: Henry
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/057-sil01-coupling
 - Merge into: dev
-- Needs: 029 (`advance_to`, snapshot, restore on `dev`)
+- Needs: 029 (done)
 - Related: 043 (endpoint error code), 041 (UART tolerance), emu#010, emu#012 (protocol trace), ENG-09 (logic gates, not needed here)
 - Decision: none
 - Version impact: Y

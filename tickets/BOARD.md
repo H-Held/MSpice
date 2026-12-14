@@ -25,9 +25,8 @@ counts.
 | 026 | [Live event stream for humans and AI, activity log](026-event-listener-log/rd.md) | blocked | hard | - | dev | 021, eda#004 |
 | 027 | [AI step log with trace, undo and removal of single steps](027-step-log-undo/rd.md) | blocked | expert | - | dev | 022, 026 |
 | 028 | [MCP tools: edit the schematic](028-mcp-sch-edit/rd.md) | blocked | hard | - | dev | 021, eda#002 |
-| 029 | [Stepwise engine: `advance_to`, snapshot, restore](029-stepwise-engine/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
-| 030 | [Periodic steady state by shooting](030-periodic-steady-state-shooting/rd.md) | blocked | expert | - | dev | 029 |
-| 031 | [Period cache](031-period-cache/rd.md) | blocked | expert | - | dev | 029, 030, 018, 019 |
+| 030 | [Periodic steady state by shooting](030-periodic-steady-state-shooting/rd.md) | ready | expert | - | dev | 029 (done) |
+| 031 | [Period cache](031-period-cache/rd.md) | blocked | expert | - | dev | 029 (done), 030, 018, 019 |
 | 033 | [Layout tool: current loops (area, length, estimated inductance)](033-layout-loops/rd.md) | ready | hard | - | dev | 032 (done) |
 | 034 | [Layout tool: decoupling capacitors (distance and loop to their IC)](034-layout-decoupling/rd.md) | blocked | medium | - | dev | 033 |
 | 035 | [Layout tool: "Mikado" crossings of straight connections](035-layout-crossings/rd.md) | ready | medium | - | dev | 032 (done) |
@@ -40,7 +39,7 @@ counts.
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046 (done), 049 |
 | 049 | [PEEC: high-frequency current distribution on the board (R + jωL)](049-peec-hf-current/rd.md) | ready | expert | - | dev | 036 (done) |
 | 053 | [Main installer: MSpice and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020 (done), legal question "Joint installer" |
-| 057 | [SIL-01 engine side: co-simulation with mspice-emu endpoint](057-sil01-emulator-coupling/rd.md) | blocked | expert | - | dev | 029 (`advance_to`, snapshot, restore on `dev`) |
+| 057 | [SIL-01 engine side: co-simulation with mspice-emu endpoint](057-sil01-emulator-coupling/rd.md) | ready | expert | - | dev | 029 (done) |
 | 058 | [Example: ESP32-S3 demo circuit with firmware co-simulation](058-example-esp32-demo/rd.md) | blocked | medium | - | dev | 057 (`--cosim`, `--events` on `dev`); emu#020 (demo firmware on emu `dev`) |
 | 060 | [FFT of transient results: spectrum, THD, SNR, SINAD, SFDR, ENOB](060-fft-analysis/rd.md) | ready | hard | - | dev | none |
 | 062 | [Parameter step `.step`](062-parameter-step/rd.md) | ready | medium | - | dev | none |
@@ -112,7 +111,6 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 - 010: library parts in the engine. Start of the part chain 011 to 017.
 - 018: pattern detection. Start of 019 and the cache chain.
 - 020 merged 2026-12-11: `mspice --version --json`, `check_compat`. 021 ready; eda#006, studio#007 can use it.
-- 029: stepwise engine. Start of 030 and 031.
 - 033, 035: layout tools on top of 032 (merged 2026-12-09).
 - 036 merged 2026-12-09: `mspice layout dc`. 037, 049 can start.
 - 046 merged 2026-12-09: `mspice layout field` (current flow viewer).

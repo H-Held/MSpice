@@ -51,3 +51,37 @@ Shorter steps only where needed:
   [2026-12-11-119-switch-settling](../../decisions/closed/2026-12-11-119-switch-settling.md)).
   Without anything reactive behind the switch the steps only grow back from
   the restart step (doubling), a few extra samples per event.
+
+## Stepwise run (Rust API)
+
+Ticket: MSpice#029. `mspice_core::sim::circuit::Transient` runs a circuit in
+pieces; `Circuit::run` is one piece to `stop`. No CLI option.
+
+- `Transient::new()`, then `start(&circuit, &settings)`: t = 0, operating
+  point if asked, first sample.
+- `advance_to(t)`: run on to `t <= stop`. A `t` before `stop` is a
+  breakpoint: the run lands on it and restarts with a short first-order
+  step. So pieces give the same samples, bit for bit, as one run with
+  breakpoints at the piece ends, not as one run without them. `t` equal to
+  the current time: nothing happens, no sample.
+- `snapshot()`: full state (voltages, branch currents, charges and history,
+  switch and gate-driver states with scheduled changes, step size,
+  predictor history, step count, piece ends, counters, linear solver with
+  factors). Cloneable, `size_bytes()`, independent of the `Transient`.
+  Samples are not copied, only their count.
+- `restore(&snapshot)`: back to that state; later samples are removed. The
+  same `advance_to` calls then give the same samples, bit for bit. The
+  snapshot stays usable. The step log (`Settings::steplog`) is not rewound.
+- `result()`: samples and counters so far.
+
+Errors are `mspice_core::Error` values; the message starts with the code.
+
+| Code | Text |
+|---|---|
+| E0350 | `E0350: advance_to: time <t> is before current time <t0>`; current time = last `advance_to` target (0 after `start`) |
+| E0351 | `E0351: restore: snapshot belongs to another circuit`: snapshot of another `Circuit` object, or the circuit changed since (unknowns, devices, junctions); state unchanged |
+| E0352 | `E0352: <method> called before start` with `<method>` `advance_to`, `snapshot`, `restore` or `result`; also after a failed `start` |
+| E0353 | `E0353: advance_to: simulation failed at t=<t>: <engine message>`: `<t>` last accepted point, engine message as from `Circuit::run`; state stays at the last accepted step, samples up to it kept, `restore` works |
+| E0354 | `E0354: advance_to: time <t> is after stop time <stop>`; `E0354: advance_to: time must be a number, got NaN` |
+
+Times: Rust `f64` display (shortest exact form, e.g. `0.0001`, `inf`).

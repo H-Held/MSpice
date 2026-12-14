@@ -143,7 +143,7 @@ need no task. V28c was replaced by V39.
 | ENG-08 | SPICE import: `K`, `F`, `H`, `T`, current probes in expressions | 3 | open | - | L1, L1f |
 | ENG-09 | Event-driven logic gates | 3 | open | - | V15 |
 | ENG-10 | Event location in behavioural sources | 3 | open | - | V29, V33 |
-| ENG-11 | Stepwise engine (`advance_to`, snapshot, restore) | 3 | open | ENG-10 | F3 |
+| ENG-11 | Stepwise engine (`advance_to`, snapshot, restore) | 3 | done | ENG-10 | F3 |
 | ENG-12 | Steady-state detection | 3 | open | - | V20a |
 | ENG-13 | Periodic steady state by shooting | 3 | open | ENG-11 | V20 |
 | ENG-14 | Period cache | 3 | open | ENG-11, ENG-13 | V19 |
@@ -496,6 +496,9 @@ need no task. V28c was replaced by V39.
 - **Tests.** Negative: `advance_to` to a time before the current time;
   `restore` of a snapshot from another circuit.
 - **Depends on.** ENG-10 (both change `Circuit::run`).
+- **State.** Done in MSpice#029 (2026-12-14): `Transient`, `Snapshot`,
+  errors E0350 to E0354 ([transient.md](api/transient.md#stepwise-run-rust-api)).
+  `set_level` for digital inputs is not part of it; it comes with SIL-01.
 
 ### ENG-12 Steady-state detection
 

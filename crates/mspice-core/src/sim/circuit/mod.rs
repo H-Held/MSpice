@@ -5,7 +5,8 @@
 //!
 //! Layout: [`settings`] (solver settings and model parameters), [`waveform`] (source
 //! waveforms), [`device`] (device records and device laws), [`describe`] (netlist export as
-//! JSON), [`transient`] (the time-stepping solver and Newton iteration).
+//! JSON), [`transient`] (the time-stepping solver and Newton iteration), [`stepwise`] (the
+//! transient in pieces with snapshot and restore).
 //!
 //! The C++ `Circuit` threw `std::invalid_argument` for invalid parameters; here the builders
 //! return [`crate::Result`] with the same messages.
@@ -27,6 +28,7 @@ pub mod describe;
 pub mod device;
 pub mod interference;
 pub mod settings;
+pub mod stepwise;
 pub mod transient;
 pub mod waveform;
 
@@ -36,12 +38,14 @@ use crate::ext::LongDouble;
 use device::{is_ground, valid_charge, Device, Junction, Kind, Term};
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 pub use device::{Behaviour, BehaviourGrad};
 pub use interference::{Dip, Harmonic, Interference};
 pub use settings::{
     BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings, MIN_DEFAULT_STEPS,
 };
+pub use stepwise::{Snapshot, Transient};
 pub use waveform::{WavePoint, Waveform};
 
 /// Largest control count that gets an exact dual-number gradient; larger expressions keep
@@ -228,7 +232,13 @@ pub struct Circuit {
     pub(crate) current_instance: Option<usize>,
     /// Magnetic couplings of linear inductors (MSpice#109).
     pub(crate) couplings: Vec<Coupling>,
+    /// Unique per circuit object of the process: a [`Snapshot`] restores only into a run
+    /// of the circuit it was taken from (MSpice#029).
+    pub(crate) id: u64,
 }
+
+/// Source of [`Circuit`] ids.
+static NEXT_CIRCUIT_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Mutual inductance `m` between the inductors with device indices `l1` and `l2`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -275,6 +285,7 @@ impl Circuit {
             instances: Vec::new(),
             current_instance: None,
             couplings: Vec::new(),
+            id: NEXT_CIRCUIT_ID.fetch_add(1, Ordering::Relaxed),
         }
     }
 
@@ -1169,7 +1180,8 @@ impl Circuit {
         }
     }
 
-    /// Solve the transient described by `settings`.
+    /// Solve the transient described by `settings`. Same as one [`Transient`] driven to
+    /// `settings.stop` in one piece; [`Transient`] runs it in pieces.
     ///
     /// # Errors
     /// Invalid settings, an empty circuit, singular matrices, Newton failure at the minimum

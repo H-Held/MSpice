@@ -1,6 +1,6 @@
 # 030 - Periodic steady state by shooting
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (Newton on the period map, Jacobian by differences, convergence limits)
 - Task: ENG-13
 - Requested by: Henry
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/030-periodic-steady-state-shooting
 - Merge into: dev
-- Needs: MSpice#029: `Transient` with `snapshot`/`restore` on `dev`
+- Needs: MSpice#029 (done): `Transient` with `snapshot`/`restore` on `dev`
 - Related: MSpice#018 (period estimate), MSpice#031 (keeps `Phi`)
 - Decision: none
 - Version impact: Y

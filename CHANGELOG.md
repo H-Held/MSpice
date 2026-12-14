@@ -128,6 +128,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Engine: stepwise transient `Transient` (`start`, `advance_to`, `snapshot`,
+  `restore`, `result`) and `Snapshot` (cloneable, `size_bytes`) in
+  `mspice-core`; `Circuit::run` is one piece of it, results bit-identical.
+  Piece ends are breakpoints. Errors E0350 to E0354 (MSpice#029). (Y)
 - Tests: ESP32 / ESP32-S3 power-on and fault scenarios (MSpice#135): hot
   plug with only ceramic capacitors, UART before power, 5 V on an ADC pin,
   VDD ramp against the EN RC, Wi-Fi TX peak on a weak supply; safe and bad

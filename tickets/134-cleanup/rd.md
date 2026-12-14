@@ -1,6 +1,6 @@
 # 134 - Cleanup after 129, 125, 124, 118, 117, 127, 128, 119
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (review and refactor of 8 tickets, behaviour must stay the same)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket")

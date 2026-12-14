@@ -1,10 +1,10 @@
 # 138 - Version tests: one pre-release rule in CLI and core
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (two test helpers, no product code)
 - Task: none
 - Requested by: cleanup 133 (bug found in review)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/138-version-form-pre-release
 - Merge into: dev

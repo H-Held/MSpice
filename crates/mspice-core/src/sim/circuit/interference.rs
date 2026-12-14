@@ -197,7 +197,8 @@ impl Interference {
         }
     }
 
-    /// Start of the EFT pulse that is active at `t` (the last one at or before `t`).
+    /// Start of the EFT pulse that is active at `t`: the last one at or before `t`, or a start
+    /// up to the tolerance of [`after`] behind `t`.
     ///
     /// Same tolerance [`after`] as `next_event`: at a pulse start time `next_event`
     /// returned (`burst_start + j / rep`, rounded) the floor gives pulse `j`, not `j - 1`

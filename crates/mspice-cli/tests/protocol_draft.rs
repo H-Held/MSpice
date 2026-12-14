@@ -239,54 +239,6 @@ fn doc_problems(draft: &str) -> Vec<String> {
     p
 }
 
-/// GitHub anchor of a heading.
-fn anchor(heading: &str) -> String {
-    heading
-        .trim_start_matches('#')
-        .trim()
-        .to_lowercase()
-        .chars()
-        .filter_map(|c| match c {
-            ' ' => Some('-'),
-            c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
-            _ => None,
-        })
-        .collect()
-}
-
-/// Links `](#x)` and `](file#x)` whose anchor is missing; `docs` maps a file name of
-/// the protocol folder to its text.
-fn broken_anchors(text: &str, docs: &[(&str, &str)]) -> Vec<String> {
-    let anchors = |t: &str| -> BTreeSet<String> {
-        t.lines()
-            .filter(|l| l.starts_with('#'))
-            .map(anchor)
-            .collect()
-    };
-    let mut out = Vec::new();
-    for (p, _) in text.match_indices("](") {
-        let rest = &text[p + 2..];
-        let Some(end) = rest.find(')') else { continue };
-        let link = &rest[..end];
-        let Some((file, frag)) = link.split_once('#') else {
-            continue;
-        };
-        let target = if file.is_empty() {
-            Some(text)
-        } else {
-            docs.iter()
-                .find(|(n, _)| file.ends_with(n))
-                .map(|(_, t)| *t)
-        };
-        if let Some(t) = target {
-            if !anchors(t).contains(frag) {
-                out.push(link.to_owned());
-            }
-        }
-    }
-    out
-}
-
 /// True when `text` fits the section 10 template (placeholders `<...>` match any
 /// non-empty text).
 fn fits(template: &str, text: &str) -> bool {
@@ -487,11 +439,11 @@ fn c11_protocol_links_resolve() {
         Vec::<String>::new()
     );
     let docs = [("DRAFT.md", d.as_str())];
-    assert_eq!(broken_anchors(&d, &docs), Vec::<String>::new());
-    assert_eq!(broken_anchors(&conf, &docs), Vec::<String>::new());
+    assert_eq!(support::broken_anchors(&d, &docs), Vec::<String>::new());
+    assert_eq!(support::broken_anchors(&conf, &docs), Vec::<String>::new());
     // A broken anchor is found.
     let bad = d.replace("](#914-power)", "](#914-powr)");
-    assert_eq!(broken_anchors(&bad, &docs), ["#914-powr"]);
-    assert_eq!(anchor("### 9.14 `power`"), "914-power");
-    assert_eq!(anchor("## 10. Errors"), "10-errors");
+    assert_eq!(support::broken_anchors(&bad, &docs), ["#914-powr"]);
+    assert_eq!(support::anchor("### 9.14 `power`"), "914-power");
+    assert_eq!(support::anchor("## 10. Errors"), "10-errors");
 }

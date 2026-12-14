@@ -37,7 +37,6 @@ counts.
 | 040 | [PCB bending from screws and connector force (late, draft)](040-pcb-bending/rd.md) | draft | expert | - | dev | 032 |
 | 041 | [Timing tolerance per communication protocol (UART, I2C, SPI, CAN, LIN, USB)](041-comm-timing-tolerance/rd.md) | ready | hard | - | dev | none |
 | 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 (done) |
-| 043 | [Protocol draft: error code for endpoint-internal errors; rule for `advance` to now](043-protocol-endpoint-error/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046 (done), 049 |
 | 049 | [PEEC: high-frequency current distribution on the board (R + jωL)](049-peec-hf-current/rd.md) | ready | expert | - | dev | 036 (done) |
 | 053 | [Main installer: MSpice and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020 (done), legal question "Joint installer" |
@@ -129,7 +128,6 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
   `trace compare`.
 - 032 merged 2026-12-09: layout analysis core `mspice-layout`,
   `mspice layout info`, config, baseline compare.
-- 043: protocol draft code for emulator errors. Start of emu#010.
 - New 2026-12-09 (Henry): 054 (start of CI pack), 059, 060, 061, 062, 064,
   068, 069, 070, 072, 073, 075. Order for release 0.1.0:
   [docs/RELEASE_0.1.0.md](../docs/RELEASE_0.1.0.md).

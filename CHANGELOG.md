@@ -7,6 +7,12 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- Protocol draft: new code `P0014` `endpoint error: <endpoint code>: <message>`;
+  the endpoint reports its own error (example mspice-emu `EMU012`) with `bye`
+  in every state, instead of closing without `bye`. Engine rule: never
+  `advance` with `until` = `t_acc` (still `P0010`). Examples 11.6 and 11.7,
+  checked by test `protocol_endpoint_error`. Draft version stays 0
+  (MSpice#043). (Z)
 - Cleanup after 117 to 119, 124, 125, 127 to 129: transient loop and drift defaults tidied, no behaviour change, outputs byte-identical (MSpice#134). (Z)
 - README and Getting started name the build needs per system: Windows
   toolchain `stable-x86_64-pc-windows-msvc` with the Build Tools workload

@@ -1,10 +1,10 @@
 # 142 - Run report 1.1: time of each measurement
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (one field per measurement, schema, docs, tests)
 - Task: none
 - Requested by: Henry (2026-12-14, for studio#014)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/142-report-time-field
 - Merge into: dev

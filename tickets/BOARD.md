@@ -80,8 +80,8 @@ counts.
 | 112 | [Monte Carlo live: results and statistics as a stream while the runs go](112-monte-carlo-live-stream/rd.md) | blocked | hard | - | dev | 063 |
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
-| 141 | [`lohuwika test`: run the `[[tests]]` of a project, JSON test report 1.0](141-lohuwika-test-cli/rd.md) | ready | medium | - | dev | none |
-| 142 | [Run report 1.1: time of each measurement](142-report-time-field/rd.md) | ready | easy | - | dev | none |
+| 141 | [`lohuwika test`: run the `[[tests]]` of a project, JSON test report 1.0](141-lohuwika-test-cli/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 142 | [Run report 1.1: time of each measurement](142-report-time-field/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 
 ## Releases
 

@@ -11,7 +11,7 @@ Zener diode as a junction diode whose reverse breakdown voltage equals the
 Zener voltage at the test current. The dynamic resistance in breakdown is set
 by `r_series`. The temperature coefficient of the Zener voltage is not
 modelled."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["diode", "zener", "reference"]

@@ -1,6 +1,6 @@
-# MSpice
+# LoHuWiKa
 
-MSpice is a circuit simulator for transient analysis of board-level
+LoHuWiKa is a circuit simulator for transient analysis of board-level
 electronics. It runs from the command line on Windows and Linux and comes
 with an open part library format that people and language models can extend.
 
@@ -12,15 +12,15 @@ with an open part library format that people and language models can extend.
 
 | Folder | Content |
 |---|---|
-| [crates/](crates/) | Rust workspace: simulator core, SPICE front end, the `mspice` command line tool and the library validator `mspice-libcheck` |
+| [crates/](crates/) | Rust workspace: simulator core, SPICE front end, the `lohuwika` command line tool and the library validator `lohuwika-libcheck` |
 | [library/](library/) | Part library format, generic parts, load models, guides |
 | [engine-golden/](engine-golden/) | Reference outputs of the former C++ engine and the benchmark comparison |
 | [docs/](docs/) | Design notes, [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [tasks](docs/TASKS.md), [open questions](docs/OPEN_QUESTIONS.md), [versioning](docs/VERSIONING.md), [product plan](docs/PRODUCT_PLAN.md), [workflow](docs/WORKFLOW.md), [testing](docs/TESTING.md) |
 | [tickets/](tickets/) | Ticket board and tickets. Valid only on `dev` |
 | [decisions/](decisions/) | Open and closed decisions. Valid only on `dev` |
 
-Related repositories: [mspice-studio](https://github.com/H-Held/mspice-studio) (GUI, planned),
-[mspice-emu](https://github.com/H-Held/mspice-emu) (firmware in the loop, planned).
+Related repositories: [lohuwika-studio](https://github.com/H-Held/lohuwika-studio) (GUI, planned),
+[lohuwika-emu](https://github.com/H-Held/lohuwika-emu) (firmware in the loop, planned).
 
 ## Building
 
@@ -30,8 +30,8 @@ on Windows or Linux (macOS should work but is not tested in CI).
 ```sh
 cargo build --release
 cargo test --workspace
-target/release/mspice run circuit.cir -o circuit.csv
-target/release/mspice-libcheck check library/
+target/release/lohuwika run circuit.cir -o circuit.csv
+target/release/lohuwika-libcheck check library/
 ```
 
 Details, the command line usage and the supported netlist subset are in
@@ -50,7 +50,7 @@ part from its datasheet and how to check it before you open a pull request.
 
 The code is licensed under the Apache License 2.0 with the Commons Clause
 condition: you may use, modify and redistribute it, also inside a company, but
-you may not sell MSpice itself or a service whose value comes substantially
+you may not sell LoHuWiKa itself or a service whose value comes substantially
 from it. See [LICENSE](LICENSE).
 
 Part models in `library/parts` are licensed under CC BY 4.0 unless the file
@@ -60,6 +60,6 @@ The software is provided "as is", without warranty of any kind. The authors
 accept no liability for damage resulting from its use, including damage to
 hardware built from simulation results.
 
-MSpice is not affiliated with Cadence (PSpice), Synopsys (HSPICE) or Analog
+LoHuWiKa is not affiliated with Cadence (PSpice), Synopsys (HSPICE) or Analog
 Devices (LTspice). Product names are trademarks of their respective owners
 and are used only to describe compatibility.

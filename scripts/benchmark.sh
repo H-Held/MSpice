@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
+# Copyright 2026 The LoHuWiKa Authors
 #
 # Performance comparison of the C++ reference (engine/) and the Rust port (phase R3
 # acceptance). The C++ code was removed in phase R4; build the C++ binaries from commit
@@ -8,12 +8,12 @@
 # engine-golden/BENCHMARK.md by hand together with the machine and compiler versions.
 #
 # Binaries (all release builds, built beforehand):
-#   MSPICE_CPP_CLI    C++ mspice.exe            (engine, target mspice_cli)
-#   MSPICE_CPP_BENCH  C++ bench_time.exe         (engine-golden/gen, target bench_time)
-#   MSPICE_CPP_BATCH  C++ mspice_batch_bench.exe (engine, target mspice_batch_bench; needs libgomp on PATH)
-#   MSPICE_RUST_CLI   Rust mspice.exe            (cargo build --release -p mspice-cli)
-#   MSPICE_RUST_BENCH Rust bench_circuits.exe    (cargo build --release -p mspice-core --example bench_circuits)
-#   MSPICE_RUST_BATCH Rust batch_bench.exe       (cargo build --release -p mspice-core --example batch_bench)
+#   LOHUWIKA_CPP_CLI    C++ lohuwika.exe            (engine, target lohuwika_cli)
+#   LOHUWIKA_CPP_BENCH  C++ bench_time.exe         (engine-golden/gen, target bench_time)
+#   LOHUWIKA_CPP_BATCH  C++ lohuwika_batch_bench.exe (engine, target lohuwika_batch_bench; needs libgomp on PATH)
+#   LOHUWIKA_RUST_CLI   Rust lohuwika.exe            (cargo build --release -p lohuwika-cli)
+#   LOHUWIKA_RUST_BENCH Rust bench_circuits.exe    (cargo build --release -p lohuwika-core --example bench_circuits)
+#   LOHUWIKA_RUST_BATCH Rust batch_bench.exe       (cargo build --release -p lohuwika-core --example batch_bench)
 #
 # Usage: scripts/benchmark.sh [runs=7] [batch_runs=5]
 set -euo pipefail
@@ -23,12 +23,12 @@ batch_runs="${2:-5}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 netlist="$root/scripts/bench/rc_ladder_300.cir"
 
-: "${MSPICE_CPP_CLI:?set MSPICE_CPP_CLI}"
-: "${MSPICE_CPP_BENCH:?set MSPICE_CPP_BENCH}"
-: "${MSPICE_CPP_BATCH:?set MSPICE_CPP_BATCH}"
-: "${MSPICE_RUST_CLI:?set MSPICE_RUST_CLI}"
-: "${MSPICE_RUST_BENCH:?set MSPICE_RUST_BENCH}"
-: "${MSPICE_RUST_BATCH:?set MSPICE_RUST_BATCH}"
+: "${LOHUWIKA_CPP_CLI:?set LOHUWIKA_CPP_CLI}"
+: "${LOHUWIKA_CPP_BENCH:?set LOHUWIKA_CPP_BENCH}"
+: "${LOHUWIKA_CPP_BATCH:?set LOHUWIKA_CPP_BATCH}"
+: "${LOHUWIKA_RUST_CLI:?set LOHUWIKA_RUST_CLI}"
+: "${LOHUWIKA_RUST_BENCH:?set LOHUWIKA_RUST_BENCH}"
+: "${LOHUWIKA_RUST_BATCH:?set LOHUWIKA_RUST_BATCH}"
 
 # Median of the numbers on stdin (sorted, middle element; ties are not averaged).
 median() {
@@ -49,8 +49,8 @@ echo
 echo "| case | C++ median | Rust median | Rust / C++ | samples (C++, Rust) |"
 echo "|---|---|---|---|---|"
 for c in bench_rc_ladder_10 bench_rc_ladder_100 bench_diode_chain_20 bench_mos_bank_4 bench_mos_bank_32; do
-    cpp=$("$MSPICE_CPP_BENCH" "$c" "$runs")
-    rust=$("$MSPICE_RUST_BENCH" "$c" "$runs")
+    cpp=$("$LOHUWIKA_CPP_BENCH" "$c" "$runs")
+    rust=$("$LOHUWIKA_RUST_BENCH" "$c" "$runs")
     cpp_med=$(echo "$cpp" | awk '{ print $3 }')
     rust_med=$(echo "$rust" | awk '{ print $3 }')
     cpp_n=$(echo "$cpp" | awk '{ print $6 }')
@@ -65,7 +65,7 @@ echo
 echo "| tool | median | min | max |"
 echo "|---|---|---|---|"
 for tool in cpp rust; do
-    if [ "$tool" = cpp ]; then bin="$MSPICE_CPP_CLI"; else bin="$MSPICE_RUST_CLI"; fi
+    if [ "$tool" = cpp ]; then bin="$LOHUWIKA_CPP_CLI"; else bin="$LOHUWIKA_RUST_CLI"; fi
     times=()
     for _ in $(seq "$runs"); do
         times+=("$(wall_ms "$bin" run "$netlist")")
@@ -81,7 +81,7 @@ echo
 echo "## Batch benchmark (median of $batch_runs complete runs, ns per variant; columns as in the C++ tool)"
 echo
 for tool in cpp rust; do
-    if [ "$tool" = cpp ]; then bin="$MSPICE_CPP_BATCH"; else bin="$MSPICE_RUST_BATCH"; fi
+    if [ "$tool" = cpp ]; then bin="$LOHUWIKA_CPP_BATCH"; else bin="$LOHUWIKA_RUST_BATCH"; fi
     out=$(mktemp)
     for _ in $(seq "$batch_runs"); do
         "$bin" 64 3 | tail -n +3 | grep -v '^(sink' >> "$out"

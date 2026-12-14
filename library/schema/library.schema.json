@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/mspice/mspice/library/schema/library.schema.json",
-  "title": "MSpice library manifest (library.toml), format 0.1",
-  "description": "Data model of a library manifest (TOML converted to JSON). The reference is library/SPEC.md sections 2 and 3 and the validator mspice-libcheck.",
+  "$id": "https://github.com/lohuwika/lohuwika/library/schema/library.schema.json",
+  "title": "LoHuWiKa library manifest (library.toml), format 0.1",
+  "description": "Data model of a library manifest (TOML converted to JSON). The reference is library/SPEC.md sections 2 and 3 and the validator lohuwika-libcheck.",
   "type": "object",
   "required": ["format_version", "library"],
   "additionalProperties": false,

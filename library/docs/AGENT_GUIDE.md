@@ -1,7 +1,7 @@
 # Guide for AI agents: creating and fixing parts
 
 This guide is written for language models and other automated agents that
-create or repair MSpice part files. Follow the steps in order. The format is
+create or repair LoHuWiKa part files. Follow the steps in order. The format is
 defined in [SPEC.md](../SPEC.md); the JSON Schemas in [../schema/](../schema/)
 describe the same data model for tools.
 
@@ -78,20 +78,20 @@ describe the same data model for tools.
 Run the validator with JSON output:
 
 ```sh
-mspice-libcheck check --format=json library/
+lohuwika-libcheck check --format=json library/
 ```
 
-Output (schema `mspice-libcheck-diagnostics/1`):
+Output (schema `lohuwika-libcheck-diagnostics/1`):
 
 ```json
 {
-  "schema": "mspice-libcheck-diagnostics/1",
+  "schema": "lohuwika-libcheck-diagnostics/1",
   "diagnostics": [
     {"code": "E0081", "severity": "error",
      "message": "unknown name `resistence` in `r` in [model] (`R`, resistor)",
      "file": "library/parts/generic_x.toml", "line": 36, "column": 18, "length": 10,
      "hint": "did you mean `resistance`?",
-     "explain": "mspice-libcheck explain E0081"}
+     "explain": "lohuwika-libcheck explain E0081"}
   ],
   "summary": {"files": 25, "errors": 1, "warnings": 0}
 }
@@ -103,7 +103,7 @@ Loop:
    `warnings == 0`, use `--deny-warnings`).
 2. Take the first diagnostic. Open `file` at `line`/`column`.
 3. Apply the `hint` if it is specific ("did you mean ..."). Otherwise run
-   `mspice-libcheck explain <code>`, compare with its "Wrong" and "Correct"
+   `lohuwika-libcheck explain <code>`, compare with its "Wrong" and "Correct"
    examples, and fix.
 4. Fix one diagnostic at a time where diagnostics may depend on each other
    (for example a renamed parameter), then run again. Independent
@@ -116,7 +116,7 @@ Do not silence a diagnostic by deleting content that carries meaning
 tests pass.
 
 Exit codes: 0 no errors, 1 errors (or warnings with `--deny-warnings`),
-2 usage error, 3 output could not be written. `mspice-libcheck codes
+2 usage error, 3 output could not be written. `lohuwika-libcheck codes
 --format=json` lists every code.
 
 ## Checklist before handing over
@@ -133,5 +133,5 @@ Exit codes: 0 no errors, 1 errors (or warnings with `--deny-warnings`),
 - [ ] Data files are CSV next to the part, with a source comment, numbers only.
 - [ ] At least one `[[tests]]` entry with tolerance; expected values are
       explained.
-- [ ] `mspice-libcheck check --deny-warnings library/` passes.
+- [ ] `lohuwika-libcheck check --deny-warnings library/` passes.
 - [ ] No vendor text, figure or model file was added.

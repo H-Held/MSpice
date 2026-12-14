@@ -5,7 +5,7 @@ the primary source.
 
 ## Third-party software
 
-| Topic | Finding | Consequence for MSpice | Source |
+| Topic | Finding | Consequence for LoHuWiKa | Source |
 |---|---|---|---|
 | QEMU, Espressif QEMU fork | GPL-2.0 (files without notice: GPL-2.0-or-later) | Run only as a separate process; talk over a small documented socket protocol. Own QEMU peripheral models live in a separate GPL repository. | https://raw.githubusercontent.com/espressif/qemu/esp-develop/LICENSE, https://www.gnu.org/licenses/gpl-faq.html#MereAggregation |
 | Shipping QEMU binaries | Mere aggregation allowed; GPL text and source (incl. patches) must be offered | Prefer download scripts over bundling | https://www.gnu.org/licenses/old-licenses/gpl-2.0.html |
@@ -30,14 +30,14 @@ the primary source.
   Re-digitising curves and drawing them anew is generally fine; copying
   figures or text is not. Always cite the source document.
 - Vendor SPICE models (TI, Analog Devices/LTspice, Infineon): proprietary
-  terms, no general permission to redistribute found. MSpice never ships them;
+  terms, no general permission to redistribute found. LoHuWiKa never ships them;
   users import them locally.
 
 ## Name
 
-TMview (mirrors EUIPO, DPMA, USPTO): no active mark "MSPICE". Expired US marks
-"MSPICE" (78463676, 2004, Fastrack Design) and "MSPICE STATION" (73566517,
+TMview (mirrors EUIPO, DPMA, USPTO): no active mark "LOHUWIKA". Expired US marks
+"LOHUWIKA" (78463676, 2004, Fastrack Design) and "LOHUWIKA STATION" (73566517,
 1985, Mentor Graphics). PSPICE (Cadence) and HSPICE (Synopsys) are registered
-marks; "SPICE" alone is used generically. mspice.com is parked; package names
+marks; "SPICE" alone is used generically. lohuwika.com is parked; package names
 on PyPI, npm and crates.io were free. To do before release: direct search in
 DPMAregister, EUIPO eSearch and WIPO Global Brand Database.

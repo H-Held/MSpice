@@ -23,7 +23,7 @@ compatible devices; current values are author estimates. Check them against
 the datasheet of the device you use (reset time differs between revisions:
 50 us in early documents, 280 us in later ones)."""
 compatible = ["WS2812B"]
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["led", "rgb", "addressable", "protocol", "state-machine"]

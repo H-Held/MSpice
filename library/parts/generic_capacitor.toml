@@ -11,7 +11,7 @@ Linear capacitor. The features `esr` (equivalent series resistance) and `esl`
 (equivalent series inductance) add the two main parasitics in series. When a
 feature is off, its element is replaced by a short. Voltage and temperature
 dependence of the capacitance (for example of X7R ceramics) is not modelled."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "capacitor"]

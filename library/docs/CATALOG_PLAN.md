@@ -13,7 +13,7 @@ Tasks: LIB-05 to LIB-08 in [docs/TASKS.md](../../docs/TASKS.md).
   use it as often as needed, each instance with its own parameters.
 - **Two ways to attach.** As a symbol on the schematic (on-board part), or as
   an off-board device attached to connector pins in the project sidecar file
-  `<project>.mspice.toml` (fan on J3, battery on J1, motor on J5). Off-board
+  `<project>.lohuwika.toml` (fan on J3, battery on J1, motor on J5). Off-board
   devices never touch the KiCad files.
 - **Every parameter adjustable** within its declared range, per instance, and
   sweepable for variants and Monte Carlo.
@@ -88,7 +88,7 @@ never copied.
 
 ## Acceptance (per part)
 
-- Validates with `mspice-libcheck check --deny-warnings`.
+- Validates with `lohuwika-libcheck check --deny-warnings`.
 - `quality = "draft"` until values are checked against a cited source; then
   `datasheet` or `measured`.
 - At least one reference test per stimulus mode the part supports, simulated

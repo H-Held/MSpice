@@ -10,7 +10,7 @@ description = """
 Linear resistor. With the feature `thermal`, the resistance follows
 R(T) = R * (1 + tc1 * (T - 25 degC) + tc2 * (T - 25 degC)^2) as in common SPICE
 resistor models. Self-heating is not modelled."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "resistor"]

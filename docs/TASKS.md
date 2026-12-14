@@ -1,6 +1,6 @@
 # Tasks
 
-This is the open work list of MSpice. It refines the stages of the
+This is the open work list of LoHuWiKa. It refines the stages of the
 [roadmap](ROADMAP.md) into tasks with measurable acceptance criteria.
 
 - **IDs.** Each task has a neutral ID with a prefix for its area: `RST`
@@ -35,10 +35,10 @@ Already in the engine and therefore not listed: SPICE reading with includes,
 `.lib`, `.param` and subcircuit flattening; mapping of `R`, `C`, `L`, `V`,
 `I`, `D`, `Q` (three nodes), `M` (level 1), `S`, `B`, `E`, `G`, `X`;
 `.tran` with and without `uic`, `.ic`, `.options reltol abstol method`;
-`mspice run` with CSV output; a report of nodes without a DC path to ground
+`lohuwika run` with CSV output; a report of nodes without a DC path to ground
 before the run; junction and diffusion charges of diodes and BJTs; the
 SPICE-like Newton profile (iteration limit, step cut, predictor) in
-`mspice run`.
+`lohuwika run`.
 
 ## Priority: Rust migration first
 
@@ -47,25 +47,25 @@ task was started (decision of the maintainers, 2026-11-27). The phases are
 described in [RUST_MIGRATION.md](RUST_MIGRATION.md) and tracked here as
 `RST-01` to `RST-05`. `RST-01` to `RST-04` are done (2026-11-30): the C++ code
 is removed, and all tasks below are implemented in Rust (`RST-05`). Tickets:
-MSpice#001 (RST-01 to RST-04) and MSpice#002 (takeover into `dev` and `main`).
+LoHuWiKa#001 (RST-01 to RST-04) and LoHuWiKa#002 (takeover into `dev` and `main`).
 Order: [product plan](PRODUCT_PLAN.md#order).
 
 ## Repository split
 
 Tasks are implemented in the repository that owns the code. The engine side
-of every feature stays in MSpice; user interfaces and GPL-dependent parts live
+of every feature stays in LoHuWiKa; user interfaces and GPL-dependent parts live
 elsewhere.
 
 | Repository | Tasks | Earlier labels |
 |---|---|---|
-| MSpice | RST-01..05, LIB-01..08, ENG-01..20, INT-01..09 (computation and file reading), INT-14, SIL-00, SIL-01 (engine side) | V13, V15, V16, V17b, V18, V19, V20, V20a, V21, V24, V26, V27-3/4, V28a/b, V29, V30a, V30b (computation), V31, V33, V34, V35, V36, V37, V38, V39, V40, L1e/f, P2 |
-| mspice-emu | EMU-01..04 (formerly MCU-01..04), emulator side of SIL-01, stages E0-E6 | V22 (emulator side), tickets 004-007 |
-| mspice-studio | Display and editing of the results above: limit violations and traffic light (V30b), parasitics switch (V28, V40), progress and sweeps (V23), test runner (INT-09) | - |
-| mspice-eda (KiCad fork) / mspice-kicad | INT-10, INT-11 (event channel patch), INT-12, INT-13, INT-15; in KiCad: choosing part limits as symbol fields (V30a), parasitics switch per net (V28), dock panel, AI chat | - |
+| LoHuWiKa | RST-01..05, LIB-01..08, ENG-01..20, INT-01..09 (computation and file reading), INT-14, SIL-00, SIL-01 (engine side) | V13, V15, V16, V17b, V18, V19, V20, V20a, V21, V24, V26, V27-3/4, V28a/b, V29, V30a, V30b (computation), V31, V33, V34, V35, V36, V37, V38, V39, V40, L1e/f, P2 |
+| lohuwika-emu | EMU-01..04 (formerly MCU-01..04), emulator side of SIL-01, stages E0-E6 | V22 (emulator side), tickets 004-007 |
+| lohuwika-studio | Display and editing of the results above: limit violations and traffic light (V30b), parasitics switch (V28, V40), progress and sweeps (V23), test runner (INT-09) | - |
+| lohuwika-eda (KiCad fork) / lohuwika-eda | INT-10, INT-11 (event channel patch), INT-12, INT-13, INT-15; in KiCad: choosing part limits as symbol fields (V30a), parasitics switch per net (V28), dock panel, AI chat | - |
 
-`mspice-kicad` (the separate process with API and MCP server, see
+`lohuwika-eda` (the separate process with API and MCP server, see
 [KICAD_FORK.md](integration/KICAD_FORK.md)) is planned in Rust. Proposal (D3): its own repository under the
-MSpice licence once INT-10 starts; until then INT-10 is tracked here.
+LoHuWiKa licence once INT-10 starts; until then INT-10 is tracked here.
 
 ## Earlier labels and where they went
 
@@ -74,7 +74,7 @@ were already finished in the earlier plan (V0-V12, V14, V17a, V25 as a
 measured no-go, V27-1/2, V32) are part of the engine code taken over and
 need no task. V28c was replaced by V39.
 
-| Earlier label | Task in MSpice | Other repositories |
+| Earlier label | Task in LoHuWiKa | Other repositories |
 |---|---|---|
 | F3 | ENG-11 | - |
 | L1 | ENG-06, ENG-08 | - |
@@ -90,16 +90,16 @@ need no task. V28c was replaced by V39.
 | V20 | ENG-13 | - |
 | V20a | ENG-12 | - |
 | V21 | ENG-20 | - |
-| V22 | SIL-01 | mspice-emu E0-E4, EMU-01..04 |
-| V23 | ENG-18 | mspice-studio (progress, sweeps) |
+| V22 | SIL-01 | lohuwika-emu E0-E4, EMU-01..04 |
+| V23 | ENG-18 | lohuwika-studio (progress, sweeps) |
 | V24 | ENG-20 | - |
 | V26 | ENG-20 | - |
 | V27-3/4 | ENG-17 | - |
-| V28a | INT-03 | KiCad fork (switch per net), mspice-studio |
+| V28a | INT-03 | KiCad fork (switch per net), lohuwika-studio |
 | V28b | INT-04 | - |
 | V29 | ENG-10 | - |
 | V30a | LIB-03, ENG-15 | KiCad fork (limits as symbol fields) |
-| V30b | ENG-16 | mspice-studio, KiCad fork (traffic light display) |
+| V30b | ENG-16 | lohuwika-studio, KiCad fork (traffic light display) |
 | V31 | ENG-02 | - |
 | V32 | ENG-18 | - |
 | V33 | ENG-10 | - |
@@ -109,8 +109,8 @@ need no task. V28c was replaced by V39.
 | V37 | INT-02 | - |
 | V38 | LIB-04, INT-05 | - |
 | V39 | LIB-04, INT-06 | - |
-| V40 | INT-07 | KiCad fork, mspice-studio (switch, display) |
-| tickets 004-007 | MCU-01..04 (moved) | mspice-emu EMU-01..04 |
+| V40 | INT-07 | KiCad fork, lohuwika-studio (switch, display) |
+| tickets 004-007 | MCU-01..04 (moved) | lohuwika-emu EMU-01..04 |
 | tickets 023/024 | INT-04, INT-08 | - |
 | ticket 025 | INT-02 | - |
 
@@ -159,14 +159,14 @@ need no task. V28c was replaced by V39.
 | INT-06 | Mated connector model | 4 | open | INT-02, LIB-04, ENG-15 | V39 |
 | INT-07 | Automatic parasitic detection, crosstalk, windowed computation | 4 | open | INT-03, ENG-11 | V40 |
 | INT-08 | EMC near field from simulated currents | 4 | open | INT-03 | tickets 023, 024 |
-| INT-09 | Project sidecar file: off-board devices, probes, tests; `mspice test` | 4 | open | LIB-01, INT-01 | KiCad fork plan |
-| INT-10 | `mspice-kicad` process: KiCad IPC API client, JSON-RPC API, MCP server | 4 | open | INT-01, RST-04 | KiCad fork plan |
+| INT-09 | Project sidecar file: off-board devices, probes, tests; `lohuwika test` | 4 | open | LIB-01, INT-01 | KiCad fork plan |
+| INT-10 | `lohuwika-eda` process: KiCad IPC API client, JSON-RPC API, MCP server | 4 | open | INT-01, RST-04 | KiCad fork plan |
 | INT-11 | Event channel in the fork and activity log (fallbacks: polling, file diff) | 4 | open | INT-10 | KiCad fork plan |
 | INT-13 | Watch mode: user watches the AI edit live (follow view, narration, step mode, undo) | 4 | open | INT-10, INT-11 | KiCad fork plan |
 | INT-14 | Engine API specification (C ABI and JSON-RPC, versioned) | 4 | open | RST-04 | open questions |
 | INT-15 | Security of local servers (API, MCP): token authentication, edit permissions | 4 | open | INT-10 | open questions |
 | INT-12 | Git from the editor and the AI (semantic diff of KiCad files, commit, pull, push) | 4 | open | INT-10 | KiCad fork plan |
-| SIL-00 | Open co-simulation protocol (specification and conformance tests) | 7 | open | - | mspice-emu plan |
+| SIL-00 | Open co-simulation protocol (specification and conformance tests) | 7 | open | - | lohuwika-emu plan |
 | SIL-01 | Emulator coupling through events and checkpoints | 7 | open | SIL-00, ENG-09, ENG-11 | V22 |
 | MCU-01 | RMT peripheral model | 8 | moved | SIL-01 | ticket 004 |
 | MCU-02 | MCPWM peripheral model | 8 | moved | SIL-01 | ticket 005 |
@@ -350,7 +350,7 @@ need no task. V28c was replaced by V39.
 
 ### ENG-04 Fast solver profile as library default
 
-- **Goal.** `mspice run` uses the SPICE-like profile (predictor error
+- **Goal.** `lohuwika run` uses the SPICE-like profile (predictor error
   estimate, Newton limit 10, step cut 8, extrapolated start). The library
   `Settings` default still uses step doubling and up to 200 Newton
   iterations, so programs that use the C++ API directly are slower.
@@ -638,7 +638,7 @@ need no task. V28c was replaced by V39.
   driver with a buck converter, a logic-gate oscillator. Each with netlist,
   expected values and the simulator that produced them (ngspice reference,
   regenerated, never only hand-made). A benchmark table per release:
-  runtime and deviation of MSpice, ngspice and, where available, LTspice.
+  runtime and deviation of LoHuWiKa, ngspice and, where available, LTspice.
 - **Acceptance.** All cases run in CI; the benchmark table is generated by a
   script, not by hand.
 - **Tests.** Negative: a changed expected value without a changed reference
@@ -672,7 +672,7 @@ measurement named here.
 - **Goal.** Roadmap stage 4: simulate a KiCad project without exporting a
   netlist by hand.
 - **Scope.** Read schematic and netlist, map symbols to library parts
-  through fields and a sidecar file `<project>.mspice.toml`, never write to
+  through fields and a sidecar file `<project>.lohuwika.toml`, never write to
   KiCad files.
 - **Acceptance.** Hash of every KiCad file unchanged after every test; a
   test project gives the same results as its hand-written netlist.
@@ -883,13 +883,13 @@ measurement named here.
 
 ---
 
-### INT-09 Project sidecar file and `mspice test`
+### INT-09 Project sidecar file and `lohuwika test`
 
 - **Goal.** Off-board devices, probes, stimulus profiles and test definitions
   per project, without touching KiCad files.
-- **Scope.** `<project>.mspice.toml` format (schema, validator codes),
+- **Scope.** `<project>.lohuwika.toml` format (schema, validator codes),
   attaching devices to connector pins, `[[tests]]` with expectations,
-  `mspice test` CLI with JSON output. See [KICAD_FORK.md](integration/KICAD_FORK.md)
+  `lohuwika test` CLI with JSON output. See [KICAD_FORK.md](integration/KICAD_FORK.md)
   sections 4 and 8.
 - **Acceptance.** Example project with a battery, a fan and an LED strip on
   connectors runs; tests report measured values; KiCad files unchanged (hash
@@ -898,9 +898,9 @@ measurement named here.
   an unknown probe, expectation without tolerance.
 - **Depends on.** LIB-01, INT-01.
 
-### INT-10 `mspice-kicad` process with API and MCP server
+### INT-10 `lohuwika-eda` process with API and MCP server
 
-- **Goal.** One process that connects KiCad (IPC API), MSpice and AI clients.
+- **Goal.** One process that connects KiCad (IPC API), LoHuWiKa and AI clients.
 - **Scope.** As in [KICAD_FORK.md](integration/KICAD_FORK.md) sections 3 and
   10: project model, netlist builder, JSON-RPC API, MCP server (stdio and
   HTTP) with read, simulate, render, check and edit tools; edits only through
@@ -948,7 +948,7 @@ measurement named here.
 ### INT-14 Engine API specification
 
 - **Goal.** A stable, versioned interface for front ends (studio,
-  mspice-kicad, third parties).
+  lohuwika-eda, third parties).
 - **Scope.** C ABI and JSON-RPC methods: load project/netlist/library, run,
   progress, stop, read waveforms (decimated and full), measurements, tests,
   co-simulation endpoint control. Versioning per [VERSIONING.md](VERSIONING.md).
@@ -994,8 +994,8 @@ measurement named here.
 ### SIL-00 Open co-simulation protocol
 
 - **Goal.** One documented protocol between the engine and any firmware
-  endpoint (emulators in the separate GPL repository mspice-emu, other
-  emulators, hardware adapters), so that MSpice never links GPL code and
+  endpoint (emulators in the separate GPL repository lohuwika-emu, other
+  emulators, hardware adapters), so that LoHuWiKa never links GPL code and
   third parties can add endpoints under any licence.
 - **Scope.** Specification in `docs/protocol/`: transport (TCP on localhost,
   Unix socket, Windows named pipe), framing (length-prefixed CBOR, JSON lines
@@ -1005,7 +1005,7 @@ measurement named here.
   messages `edge`, `pwm`, `pulses`, `sample`/`value`, `uart`, optional
   endpoint `checkpoint`/`restore`, `bye`. Conformance test suite usable by
   both sides; a scripted fake endpoint for engine tests. Draft message set:
-  mspice-emu `docs/PLAN.md`.
+  lohuwika-emu `docs/PLAN.md`.
 - **Acceptance.** Specification reviewed by both repositories; the fake
   endpoint passes the conformance suite; the suite runs in CI.
 - **Tests.** Positive: handshake, each message type round trip. Negative:
@@ -1037,6 +1037,6 @@ measurement named here.
 
 ## Stage 8: microcontroller peripheral models
 
-Moved to the [mspice-emu](https://github.com/H-Held/mspice-emu) repository
+Moved to the [lohuwika-emu](https://github.com/H-Held/lohuwika-emu) repository
 (`docs/PLAN.md`, tasks EMU-01 to EMU-04), because the peripheral models run on
 the emulator side, which is GPL-licensed.

@@ -10,7 +10,7 @@ description = """
 PNP bipolar transistor with the Gummel-Poon parameters of the SPICE BJT
 model. Complement of generic_npn with round example values (current gain 150,
 Early voltage 60 V), not fitted to a product."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["bjt", "pnp", "transistor"]

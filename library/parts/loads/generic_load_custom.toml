@@ -18,7 +18,7 @@ description = """
 Template showing the three basic ways to describe a two-pin consumer. All
 three branches are in parallel between p and n; each can be switched off
 with its feature. Default: only the fixed current is on."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["load", "template", "example"]

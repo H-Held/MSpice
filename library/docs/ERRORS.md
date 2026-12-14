@@ -1,4 +1,4 @@
-# Diagnostic codes of mspice-libcheck
+# Diagnostic codes of lohuwika-libcheck
 
 Every diagnostic has a stable code. Codes starting with `E` are errors (the
 file must be fixed; exit code 1), codes starting with `W` are warnings (exit
@@ -7,7 +7,7 @@ meaning; a retired code stays documented.
 
 Long explanations with a wrong and a corrected example are in
 [errors/](errors/) and are built into the tool:
-`mspice-libcheck explain E0004`. `mspice-libcheck codes --format=json` lists
+`lohuwika-libcheck explain E0004`. `lohuwika-libcheck codes --format=json` lists
 all codes for programs.
 
 | Code | Severity | Meaning |
@@ -80,10 +80,10 @@ tests; W0120-E0126 libraries and merging.
 
 ## Adding a code
 
-1. Add it to the table `CODES` in `crates/mspice-libformat/src/diag.rs` (next
+1. Add it to the table `CODES` in `crates/lohuwika-libformat/src/diag.rs` (next
    free number in its range).
 2. Write `docs/errors/<CODE>.md` with the sections `## Wrong` and `## Correct`
-   (the `selftest_passes` test of `mspice-libcheck` fails otherwise).
+   (the `selftest_passes` test of `lohuwika-libcheck` fails otherwise).
 3. Add a negative test `tests/invalid/<CODE>_<what>.toml` with a matching
    `.expected` file (the `every_code_has_negative_test` test fails otherwise).
 4. Add the row to this table and mention the code in SPEC.md.

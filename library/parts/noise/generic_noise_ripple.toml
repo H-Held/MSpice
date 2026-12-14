@@ -11,7 +11,7 @@ Periodic voltage ripple in series with a supply line, for example the output
 ripple of a switching regulator (triangle, tens to hundreds of kHz). Place it
 between the regulator output and the load. For mains-frequency ripple of a
 rectifier, copy the part and set shape = "full_wave" and 100 Hz or 120 Hz."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["noise", "ripple", "interference", "supply"]

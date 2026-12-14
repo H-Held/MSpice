@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-// Copyright 2026 The MSpice Authors
+// Copyright 2026 The LoHuWiKa Authors
 /**
  * @file bench_time.cpp
  * @brief Timing of the benchmark golden circuits with the C++ engine (counterpart of
- *        crates/mspice-core/examples/bench_circuits.rs; same circuits and settings).
+ *        crates/lohuwika-core/examples/bench_circuits.rs; same circuits and settings).
  *
  * Usage: bench_time <case> [runs=7]
  * Prints `<case> <runs> <median_ms> <min_ms> <max_ms> <samples>`; the first run is a warm-up.
  */
-#include <mspice/sim/circuit.hpp>
+#include <lohuwika/sim/circuit.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-using namespace mspice::sim;
+using namespace lohuwika::sim;
 
 namespace {
 

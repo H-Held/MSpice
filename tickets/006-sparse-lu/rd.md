@@ -9,7 +9,7 @@
 - Branch: ticket/006-sparse-lu
 - Merge into: dev
 - Needs: none
-- Related: MSpice#007 (same file `linear_solver.rs`), MSpice#008 (parallel factor builds on this), MSpice#001 (golden data on Linux)
+- Related: LoHuWiKa#007 (same file `linear_solver.rs`), LoHuWiKa#008 (parallel factor builds on this), LoHuWiKa#001 (golden data on Linux)
 - Decision: none
 - Version impact: Y
 
@@ -23,7 +23,7 @@ dependencies, as default for larger matrices.
 
 ## Requirements
 
-- R1: New sparse LU in `crates/mspice-core/src/sim/`. Own code, no new crate
+- R1: New sparse LU in `crates/lohuwika-core/src/sim/`. Own code, no new crate
   dependency. Symbolic analysis with fill-reducing ordering once per sparsity
   pattern. Numeric refactor reuses it while the pattern stays the same. Partial
   or threshold pivoting. Bad pivot: new analysis, then dense LU as last
@@ -69,11 +69,11 @@ dependencies, as default for larger matrices.
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/linear_solver.rs`: backend choice, fallback.
-- New file(s) in `crates/mspice-core/src/sim/` for the sparse LU.
-- `crates/mspice-core/src/sim/circuit/mod.rs`: stats fields (R6).
+- `crates/lohuwika-core/src/sim/linear_solver.rs`: backend choice, fallback.
+- New file(s) in `crates/lohuwika-core/src/sim/` for the sparse LU.
+- `crates/lohuwika-core/src/sim/circuit/mod.rs`: stats fields (R6).
 - `docs/`: `N_MIN` and backend description.
-- `crates/mspice-core/tests/golden.rs`: `Dense` pinned (TC-006-1), new test
+- `crates/lohuwika-core/tests/golden.rs`: `Dense` pinned (TC-006-1), new test
   of R4b (may also be its own test file).
 - `docs/TEST_CHANGES.md` and `tickets/BOARD.md`: row `TC-006-1`.
 
@@ -82,14 +82,14 @@ dependencies, as default for larger matrices.
 - `SparsePlan` and `BatchedPlan`: unchanged.
 - Golden data, golden limits, test files of other tickets. In `golden.rs`
   only the backend pin of R4 and the new test of R4b.
-- Multithreading (MSpice#008), fewer copies (MSpice#007).
+- Multithreading (LoHuWiKa#008), fewer copies (LoHuWiKa#007).
 - C++ generator in `engine-golden/gen/`.
 
 ## Decisions and assumptions
 
 - 2026-12-02: own sparse LU, not `SparsePlan` as default and no external
   library. Henry's choice.
-- 2026-12-02: ready at once, exception from `Needs: MSpice#002` like 005.
+- 2026-12-02: ready at once, exception from `Needs: LoHuWiKa#002` like 005.
   Henry's choice. Merge only when the golden test is green for Base on the
   build system, see 001.
 - 2026-12-02: the gain depends on the input (size, density). Fixed speed

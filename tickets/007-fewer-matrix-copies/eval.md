@@ -5,7 +5,7 @@
 Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
 `CARGO_TARGET_DIR`.
 
-Checksums: `cargo run --release --locked -p mspice-core --example bench_circuits -- <case> 1`
+Checksums: `cargo run --release --locked -p lohuwika-core --example bench_circuits -- <case> 1`
 for `bench_rc_ladder_10`, `bench_rc_ladder_100`, `bench_diode_chain_20`,
 `bench_mos_bank_4`, `bench_mos_bank_32`, on Base and branch. Last field = checksum.
 
@@ -14,7 +14,7 @@ of the code inside the container, not a mounted folder;
 `apt-get install -y valgrind`):
 
 ```sh
-cargo build --release --locked -p mspice-core --example bench_circuits
+cargo build --release --locked -p lohuwika-core --example bench_circuits
 B=target/release/examples/bench_circuits
 for c in bench_rc_ladder_10 bench_rc_ladder_100 bench_diode_chain_20 bench_mos_bank_4 bench_mos_bank_32; do
   valgrind --tool=callgrind --callgrind-out-file=cg.$c.out $B $c 1 >/dev/null 2>&1
@@ -32,7 +32,7 @@ check.
 |---|---|---|---|---|
 | C1 | R1 | positive | checksums on Base and branch, Windows and Linux | all 5 equal per system |
 | C2 | R1 | negative | temporary copy: swap the order of two additions in the stamp of one resistor, checksums | at least one checksum differs from Base |
-| C3 | R1 | positive | `cargo test --release --locked -p mspice-core --test golden`; `cargo test --release --locked -p mspice-cli` | same pass/fail per case as Base |
+| C3 | R1 | positive | `cargo test --release --locked -p lohuwika-core --test golden`; `cargo test --release --locked -p lohuwika-cli` | same pass/fail per case as Base |
 | C4 | R2 | positive | instruction count on Base and branch | `__memcpy*` + `__memmove*` ratio `<= 0.25` for `bench_rc_ladder_100` and `bench_mos_bank_32`, `<= 1.00` for the others |
 | C5 | R2 | negative | instruction count of Base against itself | ratio `1.00`, so C4 does not pass without a change |
 | C6 | R3 | positive | instruction count on Base and branch | `malloc` + `free` + `realloc` + `_int_*` ratio `<= 0.50` in every case |
@@ -45,8 +45,8 @@ check.
 
 ## Required tests
 
-- `cargo test --release --locked -p mspice-core --test golden`
-- `cargo test --release --locked -p mspice-cli`
+- `cargo test --release --locked -p lohuwika-core --test golden`
+- `cargo test --release --locked -p lohuwika-cli`
 - `cargo clippy --workspace --all-targets --locked -- -D warnings`
 
 ## Done when

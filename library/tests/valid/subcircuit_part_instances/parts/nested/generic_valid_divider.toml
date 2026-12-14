@@ -7,7 +7,7 @@ name = "Divider from leaf parts"
 version = "0.1.0"
 category = "test/valid"
 description = "Positive test fixture: Divider from leaf parts."
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 

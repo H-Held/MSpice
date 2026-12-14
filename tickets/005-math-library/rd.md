@@ -9,7 +9,7 @@
 - Branch: ticket/005-math-library
 - Merge into: dev
 - Needs: none
-- Related: MSpice#001 (golden data on Linux)
+- Related: LoHuWiKa#001 (golden data on Linux)
 - Decision: none
 - Version impact: Y
 
@@ -25,12 +25,12 @@ own ticket: that step changes golden results and needs Henry's decision.
 
 ## Requirements
 
-- R1: New crate `crates/mspice-math`. Public `f64` functions `exp`, `ln`,
+- R1: New crate `crates/lohuwika-math`. Public `f64` functions `exp`, `ln`,
   `ln_1p`, `powf`, `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`, `cbrt`.
   Error against correctly rounded reference values (at least 300 per function):
   at most 1 ulp for `exp`, `ln`, `ln_1p`, `powf`, `sin`, `cos`; at most 2 ulp for
   the others. References come from an independent high-precision calculation,
-  not from a maths library and not from MSpice code. The generator is in
+  not from a maths library and not from LoHuWiKa code. The generator is in
   `scripts/`.
 - R2: Special values as listed under "Edge cases and errors".
 - R3: Same result bits on Windows and Linux, and on CPUs with and without FMA.
@@ -69,7 +69,7 @@ The functions never panic. Invalid input gives NaN, no error code.
 
 ## Affected areas
 
-- `crates/mspice-math/`: new crate, tests, example.
+- `crates/lohuwika-math/`: new crate, tests, example.
 - `Cargo.toml`, `Cargo.lock`: new workspace member.
 - `scripts/`: generator of the reference values.
 - `AGENTS.md` (protected): the crate table gets its new row only with Henry's
@@ -78,7 +78,7 @@ The functions never panic. Invalid input gives NaN, no error code.
 
 ## Out of scope
 
-- Use of the library in `mspice-core` or `mspice-spice`, and a CI check against
+- Use of the library in `lohuwika-core` or `lohuwika-spice`, and a CI check against
   direct `std` maths. Own ticket after the decision on golden data.
 - Golden files, golden limits, `deny.toml`, `.github/`.
 - Other platforms (macOS, ARM, MSVC). Do not claim them without a test.
@@ -92,7 +92,7 @@ The functions never panic. Invalid input gives NaN, no error code.
   the commits of this ticket only. New golden data are released for the engine
   ticket; source is the C++ engine (`759ab38`) with the same maths functions.
 - 2026-12-01: Henry ordered this ticket as one of the first. So it has no
-  `Needs: MSpice#002`. It also prepares a fix for MSpice#001.
+  `Needs: LoHuWiKa#002`. It also prepares a fix for LoHuWiKa#001.
 - 2026-12-01: engine switch is not part of this ticket, so the open decision on
   golden data does not block it (assumed).
 - 2026-12-01: no circular wait (assumed). With option C, the golden test on Linux
@@ -100,7 +100,7 @@ The functions never panic. Invalid input gives NaN, no error code.
   this branch (`Base` and `Merge into`: `ticket/005-math-library`). After that,
   both go to `dev` together. First update R8, C15 and "Out of scope" here to the
   decision. With option A or B, this ticket merges alone.
-- 2026-12-01: own crate `mspice-math` (assumed). "Own" means no dependencies;
+- 2026-12-01: own crate `lohuwika-math` (assumed). "Own" means no dependencies;
   ported code with an allowed licence is fine (assumed).
 - 2026-12-01: limits 1 and 2 ulp, 1.05 and 1.10 (assumed). 1.05 and 1.10 are for
   single functions, not for whole circuits.

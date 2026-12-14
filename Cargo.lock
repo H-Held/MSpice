@@ -37,27 +37,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
-name = "mspice-cli"
+name = "lohuwika-cli"
 version = "0.1.0"
 dependencies = [
- "mspice-core",
- "mspice-spice",
+ "lohuwika-core",
+ "lohuwika-spice",
 ]
 
 [[package]]
-name = "mspice-core"
+name = "lohuwika-core"
 version = "0.1.0"
 
 [[package]]
-name = "mspice-libcheck"
+name = "lohuwika-libcheck"
 version = "0.1.0"
 dependencies = [
- "mspice-libformat",
+ "lohuwika-libformat",
  "serde_json",
 ]
 
 [[package]]
-name = "mspice-libformat"
+name = "lohuwika-libformat"
 version = "0.1.0"
 dependencies = [
  "serde_json",
@@ -65,10 +65,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "mspice-spice"
+name = "lohuwika-spice"
 version = "0.1.0"
 dependencies = [
- "mspice-core",
+ "lohuwika-core",
 ]
 
 [[package]]

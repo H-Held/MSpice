@@ -2,7 +2,7 @@
 
 - Result: done. C++ engine and validator replaced by Rust (R0 to R4). Accepted
   by Henry on 2026-12-02 with one exception: 4 golden cases fail on Linux.
-- Merged into: `rust`, `dev`, `main` (`49d1984` on 2026-11-30, see MSpice#002)
+- Merged into: `rust`, `dev`, `main` (`49d1984` on 2026-11-30, see LoHuWiKa#002)
 - Version impact: X
 - Last complete progress: no ticket branch and no `PROGRESS.md`. The entry of
   2026-12-01 in [rd.md](rd.md#decisions-and-assumptions) replaces it.
@@ -34,5 +34,5 @@
 
 - Linux: 4 golden cases fail (`correctness_led_ladder1`, `correctness_led_ladder6`,
   both `solver_bjt_*`). Not run locally on Linux for this summary. Fix:
-  MSpice#005 plus the engine ticket that switches to it.
+  LoHuWiKa#005 plus the engine ticket that switches to it.
 - Benchmark of R4 not repeated for this acceptance.

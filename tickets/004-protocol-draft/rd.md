@@ -9,7 +9,7 @@
 - Branch: ticket/004-protocol-draft
 - Merge into: dev
 - Needs: none
-- Related: MSpice#001, emu stage E0
+- Related: LoHuWiKa#001, emu stage E0
 - Decision: none
 - Version impact: Z
 
@@ -22,7 +22,7 @@ suite, fake endpoint and final review follow later.
 ## Requirements
 
 Source: SIL-00 in [TASKS.md](../../docs/TASKS.md) and the draft message set in
-[mspice-emu `docs/PLAN.md`](https://github.com/H-Held/mspice-emu/blob/dev/docs/PLAN.md).
+[lohuwika-emu `docs/PLAN.md`](https://github.com/H-Held/lohuwika-emu/blob/dev/docs/PLAN.md).
 
 - R1: `docs/protocol/DRAFT.md` defines transport (TCP on localhost, Unix socket,
   Windows named pipe) and framing (length-prefixed CBOR, JSON lines for

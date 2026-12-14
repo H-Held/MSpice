@@ -22,7 +22,7 @@ gnd, +12 V, tach, pwm).
 
 The interface follows the public 4-wire PWM fan specification; current,
 speed and time constants are author estimates for a typical 120 mm fan."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["fan", "motor", "pwm", "tachometer"]

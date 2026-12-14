@@ -1,6 +1,6 @@
 # Tickets
 
-Format for all MSpice repositories. Rules for locks, progress, merge and tests:
+Format for all LoHuWiKa repositories. Rules for locks, progress, merge and tests:
 [docs/WORKFLOW.md](../docs/WORKFLOW.md). Usable without any skill.
 **Only the state on `dev` counts.**
 
@@ -17,7 +17,7 @@ Format for all MSpice repositories. Rules for locks, progress, merge and tests:
 | [archive/INDEX.md](archive/INDEX.md) | List of all archived tickets |
 | [_template/](_template/) | Templates for all files above |
 
-Backlog: `docs/TASKS.md` (MSpice), `docs/PLAN.md` (emu, studio). A ticket links
+Backlog: `docs/TASKS.md` (LoHuWiKa), `docs/PLAN.md` (emu, studio). A ticket links
 to it, for example `Task: SIL-00`.
 
 ## New ticket
@@ -33,7 +33,7 @@ Ticket complete: status `ready` at once. Exceptions: an important decision is
 open, or `Needs` is not fulfilled. Both are `blocked`. Information missing:
 `draft`.
 
-Tickets of other repositories: `MSpice#002`, `emu#001`, `studio#001`, `eda#001`.
+Tickets of other repositories: `LoHuWiKa#002`, `emu#001`, `studio#001`, `eda#001`.
 
 ## Header of `rd.md`
 

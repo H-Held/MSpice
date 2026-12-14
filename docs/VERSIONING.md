@@ -1,6 +1,6 @@
 # Versioning and compatibility
 
-MSpice is split over several repositories. This document defines how their
+LoHuWiKa is split over several repositories. This document defines how their
 versions relate, so that any combination a user installs either works or says
 clearly why not.
 
@@ -8,20 +8,20 @@ clearly why not.
 
 | Repository | Content | Licence |
 |---|---|---|
-| MSpice | engine, CLI, library format and generic parts, protocol and API specifications | Apache-2.0 + Commons Clause; parts CC BY 4.0 |
-| mspice-studio | standalone GUI (Rust) | Apache-2.0 + Commons Clause |
-| mspice-emu | emulator endpoints (ESP32, AVR, STM32) | GPL-2.0-or-later (simavr/ GPL-3.0-or-later) |
-| mspice-eda | optional KiCad fork (C++), base KiCad 10.0.8 | GPLv3 |
-| mspice-kicad (does not exist yet) | connects KiCad and MSpice, API/MCP server, AI chat (Rust) | proposal: like MSpice (D3) |
+| LoHuWiKa | engine, CLI, library format and generic parts, protocol and API specifications | Apache-2.0 + Commons Clause; parts CC BY 4.0 |
+| lohuwika-studio | standalone GUI (Rust) | Apache-2.0 + Commons Clause |
+| lohuwika-emu | emulator endpoints (ESP32, AVR, STM32) | GPL-2.0-or-later (simavr/ GPL-3.0-or-later) |
+| lohuwika-eda | optional KiCad fork (C++), base KiCad 10.0.8 | GPLv3 |
+| lohuwika-eda (does not exist yet) | connects KiCad and LoHuWiKa, API/MCP server, AI chat (Rust) | proposal: like LoHuWiKa (D3) |
 
 ## What carries a version
 
 | Item | Scheme | Where it is declared | Breaking change means |
 |---|---|---|---|
-| Each repository release | SemVer `MAJOR.MINOR.PATCH` | annotated git tag `vX.Y.Z` (mspice-eda: `mspice-eda-vX.Y.Z`), `Cargo.toml` | removed or changed public behaviour |
+| Each repository release | SemVer `MAJOR.MINOR.PATCH` | annotated git tag `vX.Y.Z` (lohuwika-eda: `lohuwika-eda-vX.Y.Z`), `Cargo.toml` | removed or changed public behaviour |
 | Library format | `format_version = "MAJOR.MINOR"` | every `library.toml` and part file | old files no longer valid |
 | Co-simulation protocol | integer `protocol = N` | handshake message | old endpoints cannot talk |
-| Engine API (C ABI, JSON-RPC) | `api = "MAJOR.MINOR"` | every response, `mspice --version --json` | removed method or changed meaning |
+| Engine API (C ABI, JSON-RPC) | `api = "MAJOR.MINOR"` | every response, `lohuwika --version --json` | removed method or changed meaning |
 | A library (collection of parts) | SemVer | its `library.toml` | part removed, pin changed |
 
 Before 1.0, a MINOR increase may break; this is stated in the changelog.
@@ -41,13 +41,13 @@ Full rule: [WORKFLOW.md](WORKFLOW.md#versions).
   ranges.
 - API: clients send the API version they expect; the server answers with its
   own; a different MAJOR is refused with an error that names both.
-- Each repository's README has a compatibility table: "mspice-studio 0.3
-  works with MSpice 0.4 to 0.5 (api 1.x)".
+- Each repository's README has a compatibility table: "lohuwika-studio 0.3
+  works with LoHuWiKa 0.4 to 0.5 (api 1.x)".
 
 ## Combining libraries
 
 Libraries from different sources (the generic library, a company library, a
-project's own parts) are combined with `mspice-libcheck merge` or by listing
+project's own parts) are combined with `lohuwika-libcheck merge` or by listing
 them as dependencies in a project's `library.toml`:
 
 - Ids must be unique; a company prefix (for example `acme_*`) avoids clashes
@@ -60,7 +60,7 @@ them as dependencies in a project's `library.toml`:
 ## Releases
 
 - Branches: `main` (stable, tags), `dev` (integration), `ticket/NNN-slug`; see
-  [WORKFLOW.md](WORKFLOW.md#branches). mspice-eda: `mspice-eda/10.0` (like
+  [WORKFLOW.md](WORKFLOW.md#branches). lohuwika-eda: `mspice-eda/10.0` (like
   `main`), `mspice-eda/10.0-dev` (like `dev`).
 - `rust` takes no new work. It was merged into `dev` and `main` on 2026-11-30.
 - Only Henry, or his AI on his explicit order, updates `main` and sets tags.
@@ -68,5 +68,5 @@ them as dependencies in a project's `library.toml`:
   Changelog style), built and tested by CI on Windows and Linux; binaries are
   attached to the GitHub release.
 - Cross-repository changes (for example a new protocol message) are released
-  in this order: specification in MSpice, MSpice implementation, then the
+  in this order: specification in LoHuWiKa, LoHuWiKa implementation, then the
   other repositories, each declaring the new minimum version.

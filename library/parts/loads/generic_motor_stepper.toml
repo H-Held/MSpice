@@ -17,7 +17,7 @@ The mechanical states are internal nodes (`omega` in rad/s, `theta` in rad,
 both 1 V = 1 unit). Not modelled: detent torque, saturation, mutual
 coupling between phases, resonance damping of real drives. The 1 GOhm
 resistor on `theta` only gives the operating point a defined value."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["motor", "stepper", "electromechanical", "simplified"]

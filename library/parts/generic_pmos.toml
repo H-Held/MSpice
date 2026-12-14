@@ -10,7 +10,7 @@ description = """
 P-channel enhancement MOSFET with the SPICE level 1 (Shichman-Hodges) model,
 body connected to the source. Complement of generic_nmos with round example
 values; the body diode is not part of the model."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["mosfet", "pmos", "transistor"]

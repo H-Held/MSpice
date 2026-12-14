@@ -17,7 +17,7 @@ voltage and the brightness drop along the strip.
 The strip is split into 4 equal segments (fixed in this version; the
 segment count cannot be a parameter in format 0.1). `brightness` scales the
 current, as a PWM dimmer would on average."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["led", "strip", "voltage-drop"]

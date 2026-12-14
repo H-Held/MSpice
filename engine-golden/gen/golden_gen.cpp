@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-// Copyright 2026 The MSpice Authors
+// Copyright 2026 The LoHuWiKa Authors
 //
 // Golden data generator (R2). Builds every circuit that the C++ engine tests simulate (the
 // circuits are copied from engine/tests/*.cpp, same parameters and Settings) and writes for
@@ -10,7 +10,7 @@
 //   <name>.stats.csv  key,value lines: step and iteration counts and solver statistics of
 //                     Result. A failing run is recorded as error,<message> instead.
 // Usage: golden_gen <output-dir> [case-name-filter]
-#include <mspice/sim/circuit.hpp>
+#include <lohuwika/sim/circuit.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 
-using namespace mspice::sim;
+using namespace lohuwika::sim;
 
 namespace {
 

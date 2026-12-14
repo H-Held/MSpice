@@ -23,7 +23,7 @@ counts.
 
 - 008: needs the own sparse LU from 006 on `dev`.
 
-MSpice#002 is done (2026-12-02). New feature tickets need no `Needs: MSpice#002`.
+LoHuWiKa#002 is done (2026-12-02). New feature tickets need no `Needs: LoHuWiKa#002`.
 
 ## Stale locks
 

@@ -26,17 +26,17 @@ license = "CC-BY-4.0"
 parts = ["parts/**/*.toml"]
 
 [[dependencies]]
-name = "mspice-generic"
-path = "../MSpice/library"
+name = "lohuwika-generic"
+path = "../LoHuWiKa/library"
 version = ">=0.1.0, <0.2.0"
 
 [[overrides]]
 id = "generic_temp_sensor_1wire"
-library = "mspice-generic"
+library = "lohuwika-generic"
 reason = "Conversion current measured on 20 samples"
 ```
 
-`mspice-libcheck check acme-parts/` loads the dependency, checks both
+`lohuwika-libcheck check acme-parts/` loads the dependency, checks both
 libraries and resolves references across them.
 
 ## Rules in short
@@ -58,7 +58,7 @@ them.
 ## Merging into one directory
 
 ```sh
-mspice-libcheck merge -o merged/ MSpice/library acme-parts
+lohuwika-libcheck merge -o merged/ LoHuWiKa/library acme-parts
 ```
 
 - Libraries are taken in command line order; each later one is treated as
@@ -73,7 +73,7 @@ mspice-libcheck merge -o merged/ MSpice/library acme-parts
 - `--force` allows writing into a directory that already has a
   `library.toml`.
 
-Check the result with `mspice-libcheck check merged/`.
+Check the result with `lohuwika-libcheck check merged/`.
 
 ## Licences
 

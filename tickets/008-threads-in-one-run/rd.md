@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/008-threads-in-one-run
 - Merge into: dev
-- Needs: MSpice#006 (own sparse LU on `dev`)
-- Related: MSpice#007 (same transient loop)
+- Needs: LoHuWiKa#006 (own sparse LU on `dev`)
+- Related: LoHuWiKa#007 (same transient loop)
 - Decision: none
 - Version impact: Y
 
@@ -28,10 +28,10 @@ Automatic by default, user can set the number.
   reduced to it. For every value: 1 thread when the run is too small to gain
   (`n < N_PAR`, single-core path without thread pool). `N_PAR` chosen by
   measurement, one constant, documented in code comment and `docs/`.
-- R2: CLI `mspice run --threads <N|auto>`. `N` is an integer `>= 1`. Without
-  the option: `auto`. `mspice --help` lists the option.
+- R2: CLI `lohuwika run --threads <N|auto>`. `N` is an integer `>= 1`. Without
+  the option: `auto`. `lohuwika --help` lists the option.
 - R3: Work split inside one run: device evaluation and stamping in blocks, and
-  the numeric factor of the sparse LU of MSpice#006 in independent blocks (for
+  the numeric factor of the sparse LU of LoHuWiKa#006 in independent blocks (for
   example level scheduling of the elimination tree).
 - R4: Results bit-identical for every thread count: checksums of
   `bench_circuits` and golden CSV output for `threads` 1, 2, 4 and `0` equal
@@ -48,8 +48,8 @@ Automatic by default, user can set the number.
 
 - `--threads 0`, `--threads -1`, `--threads abc`, `--threads` without value:
   exit code 2, stderr
-  `mspice: error: option --threads needs a positive integer or 'auto'`, then
-  `Run 'mspice --help' for usage.` No output file written.
+  `lohuwika: error: option --threads needs a positive integer or 'auto'`, then
+  `Run 'lohuwika --help' for usage.` No output file written.
 - `--threads 1000` on a machine with fewer cores: runs, stats `threads` equals
   the available cores.
 - `available_parallelism()` fails: 1 thread, no error.
@@ -58,13 +58,13 @@ Automatic by default, user can set the number.
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/circuit/settings.rs`: `threads`.
-- `crates/mspice-core/src/sim/circuit/transient.rs`: blocks for device
+- `crates/lohuwika-core/src/sim/circuit/settings.rs`: `threads`.
+- `crates/lohuwika-core/src/sim/circuit/transient.rs`: blocks for device
   evaluation and stamping.
-- Sparse LU of MSpice#006: parallel numeric factor.
-- `crates/mspice-core/src/sim/circuit/mod.rs`: stats `threads`.
-- `crates/mspice-cli/src/lib.rs`: option, help text.
-- `crates/mspice-core/examples/bench_circuits.rs`: 2 new cases, option for the
+- Sparse LU of LoHuWiKa#006: parallel numeric factor.
+- `crates/lohuwika-core/src/sim/circuit/mod.rs`: stats `threads`.
+- `crates/lohuwika-cli/src/lib.rs`: option, help text.
+- `crates/lohuwika-core/examples/bench_circuits.rs`: 2 new cases, option for the
   thread count.
 - `docs/`: `N_PAR`, option.
 
@@ -78,7 +78,7 @@ Automatic by default, user can set the number.
 ## Decisions and assumptions
 
 - 2026-12-02: parallel inside one run, like LTspice. Henry's choice.
-- 2026-12-02: ready apart from `Needs`, exception from `Needs: MSpice#002` like
+- 2026-12-02: ready apart from `Needs`, exception from `Needs: LoHuWiKa#002` like
   005. Henry's choice.
 - 2026-12-02: bit-identical results for every thread count (R4), so golden data
   stays valid and runs are reproducible (assumed).

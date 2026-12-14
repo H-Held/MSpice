@@ -11,7 +11,7 @@ N-channel enhancement MOSFET with the SPICE level 1 (Shichman-Hodges) model,
 body connected to the source. The defaults are round example values for a
 small logic-level switching MOSFET. The body diode is not part of the level 1
 model; add a generic_diode in a subcircuit if it matters."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["mosfet", "nmos", "transistor"]

@@ -8,7 +8,7 @@
 
 On GitHub, `main`, `dev` and `rust` have pointed to `49d1984` since 2026-11-30.
 The rules and tickets of 2026-11-29 were not on GitHub yet. Does Henry accept
-this takeover afterwards, and may the checks C7 and C8 of MSpice#002 be replaced?
+this takeover afterwards, and may the checks C7 and C8 of LoHuWiKa#002 be replaced?
 
 ## Why it matters
 
@@ -31,7 +31,7 @@ A. The old tips are contained in `49d1984`, so no history was lost.
 
 ## Blocked
 
-Acceptance of MSpice#002 and the next push to `main`.
+Acceptance of LoHuWiKa#002 and the next push to `main`.
 
 ## Can continue
 

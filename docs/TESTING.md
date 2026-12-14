@@ -12,7 +12,7 @@ repository root.
 | Licences | `cargo deny check` |
 | All tests | `cargo test --workspace --release --locked --no-fail-fast` |
 | Fast tests | `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow` |
-| Library data | `cargo run --release --locked -p mspice-libcheck -- check --deny-warnings library/` |
+| Library data | `cargo run --release --locked -p lohuwika-libcheck -- check --deny-warnings library/` |
 
 4 tests are `#[ignore]`. The tests that compare with C++ binaries are described
 in [RUST_MIGRATION.md](RUST_MIGRATION.md#using-the-c-reference-after-r4).

@@ -46,11 +46,7 @@ struct Uart {
 /// discarded. Bytes whose start bit lies after `t_e` are discarded.
 fn resend_after_stop(u: &Uart, t_e: u64) -> Option<Uart> {
     let frame = frame_ps(u.baud, &u.format);
-    let first = u
-        .data
-        .iter()
-        .enumerate()
-        .position(|(k, _)| u.t + k as u64 * frame > t_e)?;
+    let first = (0..u.data.len()).position(|k| u.t + k as u64 * frame > t_e)?;
     Some(Uart {
         t: u.t + first as u64 * frame,
         baud: u.baud,

@@ -816,8 +816,8 @@ pub static SHUFFLE_COMMITS: AtomicBool = AtomicBool::new(false);
 pub static PANIC_WORKER: AtomicBool = AtomicBool::new(false);
 
 /// Run passes until no conflict, `max_passes`, or `stop`. A worker panic goes on to the
-/// caller (MSpice#126: it was hidden and the worker's nets counted as routed). `on_pass` gets the numbers and
-/// the state after each pass (save point).
+/// caller (MSpice#126: it was hidden and the worker's nets counted as routed). `on_pass`
+/// gets the numbers and the state after each pass (save point).
 pub fn negotiate(
     s: &Setup,
     neg: &mut Negotiation,

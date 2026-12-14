@@ -194,9 +194,9 @@ pub fn repo_doc(rel: &str) -> (String, PathBuf) {
 }
 
 /// Errors of `v` against the JSON Schema subset of the schemas in `docs/api`
-/// (`robust.schema.json`, `report.schema.json`): `type`, `enum`, `required`, `properties`,
-/// `additionalProperties: false`, `items`, `minimum`, local `$ref`. `root` is the schema
-/// that `$ref` points into.
+/// (`robust.schema.json`, `report.schema.json`, `mech.schema.json`): `type`, `enum`,
+/// `required`, `properties`, `additionalProperties: false`, `items`, `minimum`, local
+/// `$ref`. `root` is the schema that `$ref` points into.
 pub fn schema_errors(root: &Value, schema: &Value, v: &Value, at: &str) -> Vec<String> {
     if let Some(r) = schema.get("$ref").and_then(Value::as_str) {
         let target = r

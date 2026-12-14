@@ -79,24 +79,30 @@ fn c2_json_alone_is_an_unknown_command() {
 }
 
 /// `Ok` if `out` is exactly `MSpice <want>` plus newline and `<want>` has the form
-/// `x.y.z` or `x.y.z-pre` (digits without leading zeros).
+/// `x.y.z` or `x.y.z-pre` (digits without leading zeros; pre-release of dot-separated,
+/// non-empty identifiers of ASCII letters, digits and `-`, SemVer 2.0.0).
+/// TC-138-1: same rule as `version_form` in `mspice-core/tests/core_version.rs`;
+/// before, `-` inside the pre-release failed and empty identifiers passed.
 fn version_line(out: &str, want: &str) -> Result<(), String> {
     let v = out
         .strip_prefix("MSpice ")
         .and_then(|rest| rest.strip_suffix('\n'))
         .ok_or_else(|| format!("not 'MSpice <version>': {out:?}"))?;
-    let core = v.split_once('-').map_or(v, |(core, pre)| {
-        if pre.is_empty() || !pre.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.') {
-            ""
-        } else {
-            core
-        }
-    });
-    let parts: Vec<&str> = core.split('.').collect();
-    let number = |p: &&str| {
-        !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) && (*p == "0" || !p.starts_with('0'))
+    let (core, pre) = match v.split_once('-') {
+        Some((core, pre)) => (core, Some(pre)),
+        None => (v, None),
     };
-    if parts.len() != 3 || !parts.iter().all(number) {
+    let parts: Vec<&str> = core.split('.').collect();
+    let number = |p: &str| {
+        !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) && (p == "0" || !p.starts_with('0'))
+    };
+    let identifier =
+        |id: &str| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    let pre_ok = match pre {
+        Some(pre) => pre.split('.').all(identifier),
+        None => true,
+    };
+    if parts.len() != 3 || !parts.iter().all(|p| number(p)) || !pre_ok {
         return Err(format!("not x.y.z[-pre]: {v:?}"));
     }
     if v != want {
@@ -152,6 +158,19 @@ fn c3_wrong_version_lines_fail() {
             "MSpice 0.1.0-\n",
             "0.1.0-",
             Some("not x.y.z[-pre]: \"0.1.0-\""),
+        ),
+        // MSpice#138: SemVer pre-release, same rule as `version_form` in mspice-core.
+        ("MSpice 1.0.0-rc-1\n", "1.0.0-rc-1", None),
+        ("MSpice 1.2.3-rc.1\n", "1.2.3-rc.1", None),
+        (
+            "MSpice 0.1.0-a..b\n",
+            "0.1.0-a..b",
+            Some("not x.y.z[-pre]: \"0.1.0-a..b\""),
+        ),
+        (
+            "MSpice 0.1.0-dev.\n",
+            "0.1.0-dev.",
+            Some("not x.y.z[-pre]: \"0.1.0-dev.\""),
         ),
     ] {
         assert_eq!(

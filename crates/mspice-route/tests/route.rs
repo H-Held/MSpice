@@ -215,6 +215,79 @@ fn via_without_copper_layers_is_a_board_error() {
     mspice_route::check::check_board(&good, None).expect("good via");
 }
 
+/// `small.kicad_pcb` with `In1.Cu` to `In<n-2>.Cu` added: `n` copper layers. `via`: one
+/// through via (no net) at (1, 1).
+fn with_copper(n: usize, via: bool) -> String {
+    let text = fs::read_to_string(fixture("small.kicad_pcb")).expect("fixture");
+    let rows: String = (1..n - 1)
+        .map(|k| format!("\t\t({} \"In{k}.Cu\" signal)\n", 100 + k))
+        .collect();
+    let front = "\t\t(0 \"F.Cu\" signal)\n";
+    assert!(text.contains(front));
+    let text = text.replacen(front, &format!("{front}{rows}"), 1);
+    if !via {
+        return text;
+    }
+    let end = text.rfind(')').expect("closing bracket");
+    format!(
+        "{}\t(via (at 1 1) (size 0.6) (drill 0.3) (layers \"F.Cu\" \"B.Cu\") (net \"\"))\n)\n",
+        &text[..end]
+    )
+}
+
+/// MSpice#139: more than 63 copper layers is E1360 (65 routed wrong: layer 64 wrapped onto
+/// layer 0, exit 3 with unrouted nets; debug build: shift overflow panic). 64 too: a through
+/// via needed the mask `1 << 64`. No output, no state.
+#[test]
+fn more_than_63_copper_layers_is_a_board_error() {
+    for (n, via) in [(65, false), (64, true), (64, false)] {
+        let d = Dir::new(&format!("139-l{n}-{via}"));
+        let board = d.write(&format!("l{n}.kicad_pcb"), &with_copper(n, via));
+        let want = format!(
+            "error E1360: cannot read board '{}': {n} copper layers; at most 63 are supported",
+            board.display()
+        );
+        let mut o = Options::new(&board);
+        o.threads = 1;
+        let e = route(&o).expect_err("too many layers");
+        assert_eq!((e.exit, e.to_string()), (1, want.clone()), "{n} {via}");
+        let e = mspice_route::check::check_board(&board, None).expect_err("too many layers");
+        assert_eq!(e.to_string(), want, "{n} {via}");
+        let mut files: Vec<_> = fs::read_dir(d.path())
+            .expect("dir")
+            .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
+            .collect();
+        files.sort();
+        assert_eq!(
+            files,
+            vec![format!("l{n}.kicad_pcb")],
+            "only the input board"
+        );
+    }
+}
+
+/// MSpice#139: up to 63 copper layers (32 = KiCad maximum) read and route. One net only:
+/// all nets take 27 s (32 layers) and 63 s (63 layers), release.
+#[test]
+fn up_to_63_copper_layers_read_and_route() {
+    let d = Dir::new("139-ok");
+    for n in [32, 63] {
+        let board = d.write(&format!("l{n}.kicad_pcb"), &with_copper(n, true));
+        let (v, _) = mspice_route::check::check_board(&board, None).expect("read");
+        assert_eq!(v, vec![], "{n}");
+        let mut o = Options::new(&board);
+        o.threads = 1;
+        o.nets = Some(vec!["EN".to_owned()]);
+        let (r, text) = route_text(&o);
+        let r = r.expect("route");
+        assert_eq!((r.exit, r.unrouted.len()), (EXIT_OK, 0), "{n}: {text}");
+        assert!(segments(&r.out).iter().any(|s| s.2 == "EN"), "{n}");
+        let (v, u) = mspice_route::check::check_board(&r.out, None).expect("check");
+        assert_eq!(v, vec![], "{n}");
+        assert!(!u.contains(&"EN".to_owned()), "{n}: {u:?}");
+    }
+}
+
 #[test]
 fn c12_missing_and_broken_boards() {
     let d = Dir::new("c12");

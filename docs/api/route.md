@@ -46,7 +46,7 @@ Errors go to standard error, one line, exact text:
 
 | Code | Text |
 |---|---|
-| E1360 | `error E1360: cannot read board '<file>': <reason>`; reason also `not a KiCad 10 board (version <n>)`, `line <n>: <problem>` or `via at (<x>, <y>): layers '<a>', '<b>' are not copper layers` (blind or buried via) |
+| E1360 | `error E1360: cannot read board '<file>': <reason>`; reason also `not a KiCad 10 board (version <n>)`, `line <n>: <problem>` or `via at (<x>, <y>): layers '<a>', '<b>' are not copper layers` (blind or buried via) or `<n> copper layers; at most 63 are supported` (KiCad allows 32) |
 | E1361 | `error E1361: --grid must be > 0 and ≤ 1 mm` |
 | E1362 | `error E1362: route state belongs to another board (hash mismatch)` |
 | E1363 | `error E1363: --out must differ from the input board`; input unchanged |

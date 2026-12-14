@@ -50,6 +50,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `mspice route` and `check_board`: a board with more than 63 copper layers
+  is E1360 `<n> copper layers; at most 63 are supported`, exit 1, nothing
+  written. Before, 65 layers ended with exit 3 and unrouted nets (layer 64
+  wrapped onto layer 0), 64 layers gave through vias no layer, and a debug
+  build panicked. Boards up to 63 layers unchanged (MSpice#139). (Z)
 - `mspice route`: the grid margin covers the middle of a diagonal step also
   for required distances below 0.875 grid (for example a 0.15 mm track at a
   keepout on grid 0.1 mm). Before, such a step could come about 1 um too close
@@ -91,6 +96,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   probe first and print `skipped: folder writable (root?)` (MSpice#121). (Z)
 - Version tests compare with the Cargo version instead of `0.1.0-dev`, so a
   release passes them (MSpice#132, TC-132-1). (none)
+- Version tests: CLI and core form checks use one SemVer pre-release rule
+  (dot-separated non-empty identifiers of letters, digits, `-`): `1.0.0-rc-1`
+  passes, `0.1.0-a..b` and `0.1.0-dev.` fail in both (MSpice#138, TC-138-1).
+  (none)
 - `mspice report --checks ""` (or `","`) is a usage error (exit 2) instead of
   E1306 `all excluded`; `[report] checks = []` gives E1306
   `(empty check list)` (MSpice#130). (Z)

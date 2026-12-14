@@ -7,6 +7,7 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- Cleanup after 117 to 119, 124, 125, 127 to 129: transient loop and drift defaults tidied, no behaviour change, outputs byte-identical (MSpice#134). (Z)
 - README and Getting started name the build needs per system: Windows
   toolchain `stable-x86_64-pc-windows-msvc` with the Build Tools workload
   "Desktop development with C++", GNU toolchain not supported, ARM64 not

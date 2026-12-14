@@ -38,6 +38,7 @@
 //! ```
 
 use crate::expr::parse_spice_number;
+use crate::import::{MAINS_RMS, TELEGRAPH_HIGH, TELEGRAPH_LOW, WIFI_AMP};
 use crate::netlist::{FlatElement, FlatNetlist};
 
 /// Resistance of an open pin or part: high, but finite, so no net loses its DC path.
@@ -169,16 +170,19 @@ fn percent(d: f64) -> String {
 type LevelKey = (&'static str, Option<f64>);
 
 /// Level keys of the interference source functions (`docs/parts/interference.md`) with
-/// their default (`None`: required). Drift scales only these; frequencies, times, seeds,
+/// their default from the importer (`None`: required). Drift scales only these; frequencies, times, seeds,
 /// harmonic orders and percentages stay (MSpice#127).
 const LEVEL_KEYS: &[(&str, &[LevelKey])] = &[
-    ("mains", &[("rms", Some(230.0))]),
+    ("mains", &[("rms", Some(MAINS_RMS))]),
     ("eft", &[("level", None)]),
     ("surge", &[("level", None)]),
     ("esd", &[("level", None)]),
     ("rfam", &[("level", None)]),
-    ("wifi", &[("amp", Some(1.0))]),
-    ("telegraph", &[("low", Some(0.0)), ("high", Some(1.0))]),
+    ("wifi", &[("amp", Some(WIFI_AMP))]),
+    (
+        "telegraph",
+        &[("low", Some(TELEGRAPH_LOW)), ("high", Some(TELEGRAPH_HIGH))],
+    ),
 ];
 
 /// All faults of `parts` (indices into the elements, any order) of the kinds `kinds`, in a

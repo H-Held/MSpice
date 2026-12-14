@@ -44,6 +44,7 @@ use crate::netlist::FlatNetlist;
 pub(crate) use diagnostic::Result;
 pub use diagnostic::{Diagnostic, ImportError};
 use directives::Tran;
+pub(crate) use interference::{MAINS_RMS, TELEGRAPH_HIGH, TELEGRAPH_LOW, WIFI_AMP};
 use nets::NetGraph;
 
 /// Options of [`build_simulation`].

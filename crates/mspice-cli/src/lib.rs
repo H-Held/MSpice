@@ -2,9 +2,10 @@
 // Copyright 2026 The MSpice Authors
 //! `mspice` command line front end (port of `engine/apps/cli`), callable in-process.
 //!
-//! Commands: `run [-o file] [--fixed-step] [--max-steps n] <netlist>`, `robust <netlist>`, `layout <tool>
-//! <board>`, `report`, `trace stats`, `trace compare`, `--version`, `--help`; global option
-//! `--trace <dir>` (or env `MSPICE_TRACE`). Exit codes:
+//! Commands: `run [-o file] [--fixed-step] [--max-steps n] <netlist>`, `robust <netlist>`,
+//! `layout <tool> <board>`, `report`, `mech modal`, `route`, `trace stats`, `trace compare`,
+//! `--version`, `--help` (full list: `mspice --help`); global option `--trace <dir>` (or env
+//! `MSPICE_TRACE`). Exit codes:
 //! [`EXIT_OK`] (0), [`EXIT_INPUT`] (1: netlist or simulation error), [`EXIT_USAGE`] (2),
 //! [`EXIT_CHECK`] (3: a `.check` failed).
 //!

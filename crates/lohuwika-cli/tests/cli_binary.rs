@@ -196,3 +196,26 @@ fn every_cli_golden_case_matches_byte_for_byte() {
         failures.join("\n")
     );
 }
+
+/// The short alias `lhw` and the binary of the old tool name behave like `lohuwika`.
+#[test]
+fn alias_binaries_behave_like_lohuwika() {
+    let main = std::process::Command::new(env!("CARGO_BIN_EXE_lohuwika"))
+        .arg("--version")
+        .output()
+        .expect("run lohuwika");
+    assert!(main.status.success());
+    let aliases = [
+        env!("CARGO_BIN_EXE_lhw"),
+        env!("CARGO_BIN_EXE_mspice"), // alter-name-fallback
+    ];
+    for alias in aliases {
+        let out = std::process::Command::new(alias)
+            .arg("--version")
+            .output()
+            .expect("run alias binary");
+        assert_eq!(out.status.code(), main.status.code(), "{alias}");
+        assert_eq!(out.stdout, main.stdout, "{alias}");
+        assert_eq!(out.stderr, main.stderr, "{alias}");
+    }
+}

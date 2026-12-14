@@ -23,6 +23,23 @@ use lohuwika_spice::netlist::{load_spice_file, FlattenOptions, ReadOptions};
 
 pub use csv::{format_g10, write_csv};
 
+/// Shared `main` of every binary of this crate (`lohuwika`, `lhw` and the old-name alias):
+/// runs [`run`] on the process arguments and flushes both streams.
+pub fn run_main() -> std::process::ExitCode {
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let stdout = std::io::stdout();
+    let stderr = std::io::stderr();
+    let mut out = stdout.lock();
+    let mut err = stderr.lock();
+    let code = run(&args, &mut out, &mut err);
+    let _ = out.flush();
+    let _ = err.flush();
+    std::process::ExitCode::from(u8::try_from(code).unwrap_or(1))
+}
+
 /// Success.
 pub const EXIT_OK: i32 = 0;
 /// Netlist error or failed simulation.

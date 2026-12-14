@@ -34,6 +34,8 @@ target/release/lohuwika run circuit.cir -o circuit.csv
 target/release/lohuwika-libcheck check library/
 ```
 
+The short alias `lhw` runs the same tool. Früher MSpice; der alte Befehl `mspice` funktioniert weiter. <!-- alter-name-fallback -->
+
 Details, the command line usage and the supported netlist subset are in
 [crates/README.md](crates/README.md).
 

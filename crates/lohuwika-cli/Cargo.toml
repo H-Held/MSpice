@@ -19,3 +19,11 @@ lohuwika-spice = { path = "../lohuwika-spice" }
 [[bin]]
 name = "lohuwika"
 path = "src/main.rs"
+
+[[bin]]
+name = "lhw"
+path = "src/bin/lhw.rs"
+
+[[bin]]
+name = "mspice" # alter-name-fallback
+path = "src/old_name.rs"

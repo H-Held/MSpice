@@ -84,7 +84,6 @@ counts.
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 133 | [Cleanup after 121, 123, 120, 122, 132, 126, 130, 131](133-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
-| 140 | [KiCad DRC tests: parallel first start of kicad-cli fails](140-kicad-drc-parallel-start/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 
 ## Releases
 

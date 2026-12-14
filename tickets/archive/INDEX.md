@@ -60,3 +60,4 @@
 | 136 | C5 limit of the coupled-inductor ripple: 0.625 +-10 % | done | 2026-12-14 | dev | [SUMMARY](136-coupled-ripple-limit/SUMMARY.md) |
 | 137 | --fixed-step: settle after switch events too | done | 2026-12-14 | dev | [SUMMARY](137-fixed-step-switch-settling/SUMMARY.md) |
 | 134 | Cleanup after 129, 125, 124, 118, 117, 127, 128, 119 | done | 2026-12-14 | dev | [SUMMARY](134-cleanup/SUMMARY.md) |
+| 140 | KiCad DRC job installs KiCad 9 instead of 10 | done | 2026-12-14 | dev | [SUMMARY](140-kicad-drc-parallel-start/SUMMARY.md) |

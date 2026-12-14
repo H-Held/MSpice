@@ -79,7 +79,8 @@ fn c1_passing_run_json_validates() {
     let v = read_json(&d.file("r.json"));
     assert_eq!(validate(&v), Vec::<String>::new());
     assert_eq!(v["status"], "ok");
-    assert_eq!(v["report_version"], "1.0");
+    // TC-142-1: report 1.1 (LoHuWiKa#142), was "1.0".
+    assert_eq!(v["report_version"], "1.1");
     assert_eq!(v["netlist"], data("rc_check_pass.cir"));
     assert_eq!(v["measurements"][0]["name"], "vmax");
     assert_eq!(v["measurements"][0]["result"], "PASS");

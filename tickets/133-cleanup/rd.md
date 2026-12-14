@@ -1,10 +1,10 @@
 # 133 - Cleanup after 121, 123, 120, 122, 132, 126, 130, 131
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (review and refactor of 8 tickets, behaviour must stay the same)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket")
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/133-cleanup
 - Merge into: dev

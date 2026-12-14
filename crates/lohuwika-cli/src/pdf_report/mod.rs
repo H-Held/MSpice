@@ -7,7 +7,7 @@ mod document;
 mod font;
 mod pdf;
 mod plot;
-mod project;
+pub(crate) mod project;
 mod select;
 mod sources;
 

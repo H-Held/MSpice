@@ -1,6 +1,6 @@
 # 141 - `lohuwika test`: run the `[[tests]]` of a project, JSON test report 1.0
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (new subcommand on existing parts: project loader of `lohuwika report`, transient run, CSV, measurements; format is fixed by this ticket)
 - Task: INT-09 (part: `[[tests]]` and `lohuwika test` only)
 - Requested by: Henry

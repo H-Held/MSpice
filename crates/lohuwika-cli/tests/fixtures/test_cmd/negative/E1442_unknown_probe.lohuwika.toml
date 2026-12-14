@@ -1,0 +1,9 @@
+# args:
+# exit: 1
+# stdout: ERROR nonode: E1442 unknown probe 'v(nonode)' in test 'nonode'
+netlist = "../rc/rc.cir"
+
+[[tests]]
+name = "nonode"
+run = { analysis = "tran", stop = "5 ms" }
+expect = [{ probe = "v(nonode)", at = "1 ms", min = "0.5 V" }]

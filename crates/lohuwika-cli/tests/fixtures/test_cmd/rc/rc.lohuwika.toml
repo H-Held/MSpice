@@ -1,0 +1,12 @@
+# RC low pass, tau = 1 ms (LoHuWiKa#141, eval setup)
+netlist = "rc.cir"
+
+[[tests]]
+name = "settles"
+run = { analysis = "tran", stop = "5 ms" }
+expect = [{ probe = "v(out)", over = "4 ms..5 ms", min = "0.98 V" }]
+
+[[tests]]
+name = "too fast"
+run = { analysis = "tran", stop = "5 ms" }
+expect = [{ probe = "v(out)", at = "1 ms", min = "0.9 V" }]

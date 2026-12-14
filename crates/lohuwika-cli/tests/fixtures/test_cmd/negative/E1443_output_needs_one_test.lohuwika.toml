@@ -1,0 +1,9 @@
+# args: -o {tmp}/out.csv
+# exit: 2
+# stderr: lohuwika: error E1443 -o needs exactly one --test
+netlist = "../rc/rc.cir"
+
+[[tests]]
+name = "settles"
+run = { analysis = "tran", stop = "5 ms" }
+expect = [{ probe = "v(out)", over = "4 ms..5 ms", min = "0.98 V" }]

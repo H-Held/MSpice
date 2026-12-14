@@ -29,7 +29,9 @@ pub fn run(args: &[String]) -> i32 {
             EXIT_OK
         }
         "--version" => {
-            out(&format!("lohuwika-libcheck {VERSION} (library format 0.1)\n"));
+            out(&format!(
+                "lohuwika-libcheck {VERSION} (library format 0.1)\n"
+            ));
             EXIT_OK
         }
         "check" => check::cmd_check(rest),

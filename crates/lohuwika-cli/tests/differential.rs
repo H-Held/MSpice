@@ -105,7 +105,8 @@ fn run_tool(tool: &Path, dir: &Path, args: &[&str]) -> Output {
 #[test]
 #[ignore = "needs the C++ lohuwika binary in LOHUWIKA_CPP"]
 fn rust_cli_matches_cpp_cli_on_all_netlists() {
-    let cpp = std::env::var_os("LOHUWIKA_CPP").expect("set LOHUWIKA_CPP to the C++ lohuwika binary");
+    let cpp =
+        std::env::var_os("LOHUWIKA_CPP").expect("set LOHUWIKA_CPP to the C++ lohuwika binary");
     let cpp = PathBuf::from(cpp);
     let rust = PathBuf::from(env!("CARGO_BIN_EXE_lohuwika"));
 

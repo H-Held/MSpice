@@ -46,7 +46,8 @@ fn help_prints_usage_on_stdout() {
         let o = run(&[flag]);
         assert_eq!(code(&o), Some(0), "{flag}");
         assert!(
-            stdout(&o).starts_with("lohuwika-libcheck 0.1.0 - validator for LoHuWiKa part libraries"),
+            stdout(&o)
+                .starts_with("lohuwika-libcheck 0.1.0 - validator for LoHuWiKa part libraries"),
             "{flag}"
         );
         assert!(stderr(&o).is_empty(), "{flag}");

@@ -17,7 +17,8 @@ pub const EXIT_OUTPUT: i32 = 3;
 pub const VERSION: &str = "0.1.0";
 
 /// Usage text, printed by `--help` (stdout) and on usage errors (stderr).
-pub const USAGE: &str = "lohuwika-libcheck 0.1.0 - validator for LoHuWiKa part libraries (format 0.1)
+pub const USAGE: &str =
+    "lohuwika-libcheck 0.1.0 - validator for LoHuWiKa part libraries (format 0.1)
 
 Usage:
   lohuwika-libcheck check [options] <path>...

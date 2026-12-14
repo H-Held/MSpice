@@ -38,7 +38,14 @@ fn version_string() {
 
 #[test]
 fn version_form_accepts_releases_and_pre_releases() {
-    for ok in ["0.1.0-dev", "0.1.0", "1.0.0", "10.20.30", "1.2.3-rc.1"] {
+    for ok in [
+        "0.1.0-dev",
+        "0.1.0",
+        "1.0.0",
+        "10.20.30",
+        "1.2.3-rc.1",
+        "1.0.0-rc-1",
+    ] {
         assert_eq!(version_form(ok), Ok(()), "{ok}");
     }
 }
@@ -55,6 +62,7 @@ fn version_form_rejects_wrong_texts() {
         ("0.1.0-", "bad pre-release: \"0.1.0-\""),
         ("0.1.0-dev ", "bad pre-release: \"0.1.0-dev \""),
         ("0.1.0-a..b", "bad pre-release: \"0.1.0-a..b\""),
+        ("0.1.0-dev.", "bad pre-release: \"0.1.0-dev.\""),
     ] {
         assert_eq!(version_form(bad), Err(msg.to_owned()), "{bad}");
     }

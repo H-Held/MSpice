@@ -1574,8 +1574,7 @@ impl<'a> Run<'a> {
                     continue;
                 }
                 let tsw = switch_crossing(c, state, next);
-                if tsw < next.t && next.t - tsw > 1e-3 * dt && tsw - state.t > cfg.max_step * 1e-6
-                {
+                if tsw < next.t && next.t - tsw > 1e-3 * dt && tsw - state.t > cfg.max_step * 1e-6 {
                     *h = (tsw - state.t) * (1.0 + 1e-6);
                     continue;
                 }
@@ -1595,7 +1594,9 @@ impl<'a> Run<'a> {
                 // `next` = one full step, `half2` = two half steps; `state` stays the previous point.
                 let attempt = engine
                     .step(state, dt, &mut result.newton_iterations, next)
-                    .and_then(|()| engine.step(state, dt / 2.0, &mut result.newton_iterations, half))
+                    .and_then(|()| {
+                        engine.step(state, dt / 2.0, &mut result.newton_iterations, half)
+                    })
                     .and_then(|()| {
                         engine.step(half, dt / 2.0, &mut result.newton_iterations, half2)
                     });
@@ -1628,9 +1629,7 @@ impl<'a> Run<'a> {
                     continue;
                 }
                 let tsw = switch_crossing(c, state, half2);
-                if tsw < half2.t
-                    && half2.t - tsw > 1e-3 * dt
-                    && tsw - state.t > cfg.max_step * 1e-6
+                if tsw < half2.t && half2.t - tsw > 1e-3 * dt && tsw - state.t > cfg.max_step * 1e-6
                 {
                     *h = (tsw - state.t) * (1.0 + 1e-6);
                     continue;
@@ -1946,7 +1945,81 @@ fn switch_crossing(c: &Circuit, before: &State, after: &State) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Circuit, Settings, Waveform};
+    use super::super::{Circuit, Method, Settings, Waveform};
+    use super::Run;
+
+    /// Bits of every sample value after `from`.
+    fn tail_bits(run: &Run<'_>, from: usize) -> Vec<u64> {
+        run.result.samples[from..]
+            .iter()
+            .flat_map(|s| std::iter::once(s.time).chain(s.volts.iter().copied()))
+            .map(f64::to_bits)
+            .collect()
+    }
+
+    /// MSpice#029 C4: the restore tests detect a wrong state. One flipped bit of one node
+    /// voltage after `apply`, or a step size not restored, changes the samples.
+    #[test]
+    fn step029_c04_flipped_state_bit_changes_samples() {
+        let mut c = Circuit::new();
+        let pulse = Waveform {
+            pulse: true,
+            high: 5.0,
+            delay: 10e-6,
+            rise: 100e-9,
+            fall: 100e-9,
+            on: 50e-6,
+            period: 100e-6,
+            ..Waveform::default()
+        };
+        c.voltage(
+            "VDD",
+            "0",
+            Waveform {
+                high: 12.0,
+                ..Waveform::default()
+            },
+            "",
+        )
+        .expect("vdd");
+        c.voltage("G", "0", pulse, "").expect("gate");
+        for i in 0..4 {
+            let d = format!("D{i}");
+            c.resistor("VDD", &d, 100.0).expect("r");
+            c.nmos(&d, "G", "0", 0.5, 2.0, 0.01).expect("m");
+            c.capacitor(&d, "0", 1e-9).expect("c");
+        }
+        let s = Settings {
+            stop: 70e-6,
+            max_step: 1e-7,
+            method: Method::BackwardEuler,
+            adaptive: true,
+            ..Settings::default()
+        };
+        let mut run = Run::start(&c, &s).expect("start");
+        // Inside the gate edge (10 us to 10.1 us): reduced steps, moving voltages.
+        run.advance(10.05e-6).expect("advance");
+        let saved = run.capture();
+        let from = run.result.samples.len();
+        run.advance(s.stop).expect("advance");
+        let reference = tail_bits(&run, from);
+        // Unchanged state: the same samples (positive control).
+        run.apply(&saved);
+        run.advance(s.stop).expect("advance");
+        assert_eq!(tail_bits(&run, from), reference);
+        // One bit of one node voltage (bit 32 of the mantissa, relative change 1e-7; the
+        // lowest bit is lost in the Newton tolerance on a settled node).
+        run.apply(&saved);
+        run.state.x[2] = f64::from_bits(run.state.x[2].to_bits() ^ (1 << 32));
+        run.advance(s.stop).expect("advance");
+        assert_ne!(tail_bits(&run, from), reference);
+        // Step size left at its later value.
+        run.apply(&saved);
+        run.h = s.max_step;
+        assert_ne!(saved.h, run.h, "test needs a reduced step at the snapshot");
+        run.advance(s.stop).expect("advance");
+        assert_ne!(tail_bits(&run, from), reference);
+    }
 
     /// MSpice#051 C2: a probed `Bi` without function keeps the current columns aligned and
     /// reports 0 A (its stamp uses a zero function too).

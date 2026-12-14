@@ -121,7 +121,10 @@ impl<'a> Transient<'a> {
     /// A transient that is not started yet.
     #[must_use]
     pub fn new() -> Self {
-        Self { run: None, now: 0.0 }
+        Self {
+            run: None,
+            now: 0.0,
+        }
     }
 
     /// Start the run of `circuit` with `settings` at t = 0: validate, find the operating

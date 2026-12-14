@@ -42,10 +42,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub use device::{Behaviour, BehaviourGrad};
 pub use interference::{Dip, Harmonic, Interference};
-pub use stepwise::{Snapshot, Transient};
 pub use settings::{
     BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings, MIN_DEFAULT_STEPS,
 };
+pub use stepwise::{Snapshot, Transient};
 pub use waveform::{WavePoint, Waveform};
 
 /// Largest control count that gets an exact dual-number gradient; larger expressions keep

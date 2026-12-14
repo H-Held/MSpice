@@ -871,3 +871,74 @@ fn real_mspice_emu_scripted() {
         assert!((t.at("v(tx)", 1.75e-6) - led).abs() < 1e-6);
     }
 }
+
+// C16 (speed_slow, Linux): real ESP32-S3 `blink` of mspice-emu (GPIO2 toggles every
+// 1 ms after a boot of about 43 ms) on a LED net. Needs env MSPICE_EMU (binary) and
+// MSPICE_EMU_ROOT (mspice-emu checkout with `downloads/` from scripts/fetch-esp32.sh and
+// the built examples): `cargo test --release -p mspice-cli --test cosim -- --ignored`.
+#[cfg(target_os = "linux")]
+mod speed_slow {
+    use super::*;
+
+    #[test]
+    #[ignore = "needs mspice-emu with ESP32-S3 QEMU: env MSPICE_EMU, MSPICE_EMU_ROOT"]
+    fn c16_esp32s3_blink_on_a_led() {
+        let emu = std::env::var("MSPICE_EMU").expect("MSPICE_EMU");
+        let root = std::env::var("MSPICE_EMU_ROOT").expect("MSPICE_EMU_ROOT");
+        let mut child = std::process::Command::new(emu)
+            .current_dir(root)
+            .args(["serve", "--target", "esp32s3"])
+            .args(["--firmware", "downloads/examples/esp32s3/blink.bin"])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let addr = emu_port(&mut child);
+        let mut s = Scratch::new();
+        let cir = "* C16 blink\nR1 led a 330\nD1 a 0 ledmod\n.model ledmod d(is=1e-20 n=1.8)\n.tran 10u 84m\n.end\n";
+        let toml = format!(
+            "[[endpoint]]\nname = \"esp\"\naddress = \"{addr}\"\ntarget = \"esp32s3\"\n{}",
+            out_pin("GPIO2", "led")
+        );
+        let ev = s.path("ev.jsonl").to_string_lossy().into_owned();
+        let r = run(&mut s, cir, &toml, &["--events", &ev]);
+        let status = child.wait().unwrap();
+        assert_eq!(r.code, 0, "{}", r.err);
+        assert!(status.success(), "{status:?}");
+        let lines = std::fs::read_to_string(&ev).unwrap();
+        let _ = std::fs::remove_file(&ev);
+        let edges: Vec<(f64, u64)> = lines
+            .lines()
+            .map(|l| {
+                let v: Value = serde_json::from_str(l).unwrap();
+                (v["t"].as_f64().unwrap(), v["value"].as_u64().unwrap())
+            })
+            .collect();
+        assert!(edges.len() >= 40, "{edges:?}");
+        assert_eq!(edges[0].1, 1, "first edge rising");
+        for w in edges.windows(2) {
+            assert_ne!(w[0].1, w[1].1, "levels alternate");
+            let dt = w[1].0 - w[0].0;
+            assert!((dt - 1e-3).abs() <= 1e-5, "toggle every 1 ms +-1 %: {dt}");
+        }
+        // The LED net: 20 rising crossings of half the high level, each at its event.
+        let t = table(&r.out);
+        let (time, v) = (t.col("time"), t.col("v(led)"));
+        let high = v.iter().copied().fold(0.0, f64::max);
+        let rises: Vec<f64> = (1..time.len())
+            .filter(|&i| v[i - 1] < high / 2.0 && v[i] >= high / 2.0)
+            .map(|i| time[i])
+            .collect();
+        assert!(rises.len() >= 20, "{rises:?}");
+        let events: Vec<f64> = edges.iter().filter(|e| e.1 == 1).map(|e| e.0).collect();
+        for (r, e) in rises.iter().zip(&events) {
+            assert!(r - e >= 0.0 && r - e <= 10e-6, "rise {r} event {e}");
+        }
+        for w in rises.windows(2) {
+            assert!(
+                (w[1] - w[0] - 2e-3).abs() <= 2e-5,
+                "rising period 2 ms +-1 %"
+            );
+        }
+    }
+}

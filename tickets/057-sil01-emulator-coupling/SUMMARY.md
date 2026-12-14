@@ -1,15 +1,15 @@
 # 057 - Summary
 
-- Result: R1 to R9 met; eval C1 to C15, C17 to C22 pass; C16 (real ESP32-S3
-  `blink`) not run: no QEMU/ESP-IDF build of mspice-emu here (open point 1).
-  Status stays `in-progress` until C16 runs.
+- Result: done. R1 to R9 met; eval C1 to C22 pass (C16 against real
+  ESP32-S3 `blink` in QEMU, see below).
 - New crate `mspice-cosim` (value model, own CBOR codec, JSON lines, framing,
   session, config, pin logic, time loop); engine hooks in `mspice-core`
   (`Circuit::pin_driver`, `Transient::drive`, `Transient::advance_past`,
   E0355 to E0357); CLI `mspice run --cosim <toml> [--events <file>]`.
   No new dependency (`serde_json` was already in the tree). Version impact: Y.
 - Commits: `d812311` plan, `a0cbecb` engine, `8460b56` cosim crate,
-  `a4b7858` edge ramp, `a778e71` CLI, tests, docs. Not merged, not pushed.
+  `a4b7858` edge ramp, `a778e71` CLI, tests, docs, then C16 test and
+  summary. Not merged, not pushed.
 
 ## Requirements and eval checks
 
@@ -30,7 +30,7 @@
 | C13 | - | pass `c13_c20_timeout`: E1022 < 2 s, `# stopped at`, `bye` P0006 |
 | C14 | - | pass `c14_endpoint_bye_with_code`: `E1023: endpoint u1 stopped: P0014 <text>` |
 | C15 | - | pass `c15_pin_and_net_errors`: E1024, E1025, E1026 exact |
-| C16 | - | open: needs esp32s3 target of mspice-emu (QEMU + ESP-IDF) |
+| C16 | - | pass `speed_slow::c16_esp32s3_blink_on_a_led` (ignored, env): 84 ms, >= 40 GPIO2 edges 1 ms apart +-1 %, first at 43.0 ms (boot), 20 rising crossings on LED net, 2 ms apart, each <= 10 us after its event. Deviation: `blink` toggles every 1 ms, so 20 rising edges need 40 ms after boot, rising period 2 ms (eval wording "1 ms period" = toggle interval) |
 | C17 | R5 | pass `c17_uart_input_only_with_uart_baud` (with baud: 1 byte 0x41, no edges) |
 | C18 | R6 | pass `c18_input_at_t_acc_needs_no_restore` |
 | C19 | R7 | pass `c19_no_events_file_without_option`; `--events` without `--cosim`: usage error |
@@ -43,6 +43,23 @@ Also: `adc_sample_gets_the_node_voltage` (+ missing capability E1029),
 client checks), unit tests (RFC 8949 vectors, config line:col, DRAFT texts,
 UART, detector), `real_mspice_emu_scripted` (`#[ignore]`, env `MSPICE_EMU`):
 passed against mspice-emu `dev` `7c061c1`, CBOR and JSON.
+
+## C16 run (2026-12-14)
+
+mspice-emu `dev` `7c061c1` (scratch worktree, `downloads` linked to a shared
+download folder with QEMU and built examples), `cargo build --release -p
+mspice-emu`, then from the repo root:
+
+```sh
+MSPICE_EMU=<emu>/target/release/mspice-emu MSPICE_EMU_ROOT=<emu> \
+  cargo test --release -p mspice-cli --test cosim -- --ignored
+```
+
+`test result: ok. 2 passed; 0 failed; 0 ignored; ... 20 filtered out;
+finished in 5.88s`. The test starts `serve --target esp32s3 --firmware
+downloads/examples/esp32s3/blink.bin` (CBOR) in `<emu>`. After the run no
+`mspice-emu` or QEMU process was left. By hand (62 ms): 19 edges, first
+`t 0.043003656`, exit 0, 3.6 s.
 
 ## Tests
 
@@ -77,7 +94,7 @@ passed against mspice-emu `dev` `7c061c1`, CBOR and JSON.
 
 ## Open points
 
-1. C16: build mspice-emu esp32s3 (QEMU, ESP-IDF) and run `blink`, 20 ms.
+1. C16 runs only by hand (env); not in CI.
 2. mspice-emu has no `checkpoint` (`bridge/src/protocol/endpoint.rs:188`):
    with emu, inputs found late go to `t_acc` with a notice.
 3. mspice-emu `decode_bye` accepts only P0001 to P0013

@@ -1,6 +1,6 @@
 # 057 - SIL-01 engine side: co-simulation with mspice-emu endpoint
 
-- Status: in-progress
+- Status: done
 - Difficulty: expert (time master over socket, event location, rollback, timeouts)
 - Task: SIL-01 (engine side)
 - Requested by: Henry

@@ -65,3 +65,4 @@
 | 043 | Protocol draft: error code for endpoint-internal errors; rule for advance to now | done | 2026-12-14 | dev | [SUMMARY](043-protocol-endpoint-error/SUMMARY.md) |
 | 029 | Stepwise engine: advance_to, snapshot, restore | done | 2026-12-14 | dev | [SUMMARY](029-stepwise-engine/SUMMARY.md) |
 | 138 | Version tests: one pre-release rule in CLI and core | done | 2026-12-14 | dev | [SUMMARY](138-version-form-pre-release/SUMMARY.md) |
+| 139 | Route: boards with more than 63 copper layers | done | 2026-12-14 | dev | [SUMMARY](139-route-copper-layer-limit/SUMMARY.md) |

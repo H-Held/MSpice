@@ -477,6 +477,9 @@ impl Builder<'_> {
     }
 }
 
+/// Most copper layers of a board (bit k of a `u64` layer mask = copper layer k).
+const MAX_COPPER: usize = 63;
+
 /// Build the problem from a parsed board, its rules and the layer modes (`blocked` names).
 /// `Err`: the reason of an invalid item (E1360 with [`board_error`]).
 pub fn build(root: &Sx, rules: Rules, blocked: &[String]) -> Result<Problem, String> {
@@ -495,6 +498,14 @@ pub fn build(root: &Sx, rules: Rules, blocked: &[String]) -> Result<Problem, Str
                 .collect()
         })
         .unwrap_or_default();
+    // Layer masks are `u64`; 63 keeps the through-via mask `(1 << n) - 1` in range
+    // (MSpice#139). KiCad allows 32.
+    if copper.len() > MAX_COPPER {
+        return Err(format!(
+            "{} copper layers; at most {MAX_COPPER} are supported",
+            copper.len()
+        ));
+    }
     copper.sort_by_key(|n| layer_rank(n));
     let mut b = Builder {
         copper,

@@ -186,6 +186,54 @@ pub fn broken_links(text: &str, base: &Path) -> Vec<String> {
     out
 }
 
+/// GitHub anchor of a heading (protocol draft link checks, MSpice#097 and MSpice#043).
+pub fn anchor(heading: &str) -> String {
+    heading
+        .trim_start_matches('#')
+        .trim()
+        .to_lowercase()
+        .chars()
+        .filter_map(|c| match c {
+            ' ' => Some('-'),
+            c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Links `](#x)` and `](file#x)` whose anchor is missing; `docs` maps a file name of
+/// the protocol folder to its text.
+pub fn broken_anchors(text: &str, docs: &[(&str, &str)]) -> Vec<String> {
+    let anchors = |t: &str| -> std::collections::BTreeSet<String> {
+        t.lines()
+            .filter(|l| l.starts_with('#'))
+            .map(anchor)
+            .collect()
+    };
+    let mut out = Vec::new();
+    for (p, _) in text.match_indices("](") {
+        let rest = &text[p + 2..];
+        let Some(end) = rest.find(')') else { continue };
+        let link = &rest[..end];
+        let Some((file, frag)) = link.split_once('#') else {
+            continue;
+        };
+        let target = if file.is_empty() {
+            Some(text)
+        } else {
+            docs.iter()
+                .find(|(n, _)| file.ends_with(n))
+                .map(|(_, t)| *t)
+        };
+        if let Some(t) = target {
+            if !anchors(t).contains(frag) {
+                out.push(link.to_owned());
+            }
+        }
+    }
+    out
+}
+
 /// Text of the markdown file `rel` under [`ROOT`] and its directory (base of its links).
 pub fn repo_doc(rel: &str) -> (String, PathBuf) {
     let path = Path::new(ROOT).join(rel);

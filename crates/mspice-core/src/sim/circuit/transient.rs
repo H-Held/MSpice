@@ -12,6 +12,7 @@ use super::device::{
     junction_charge, limited_exp, mos_id, pmos_id, BehaviourGrad, Device, Junction, Kind, Term,
     BDF2_MAX_RATIO, GMIN, HUGE, NEWTON_STEP_LIMIT,
 };
+use super::drive::{Driver, Schedule};
 use super::settings::{LteMethod, Method, Settings};
 use super::{Circuit, Sample, SimResult};
 use crate::error::{invalid, Error, Result};
@@ -119,6 +120,9 @@ impl State {
 /// Behavioural control values and the matrix column of a control term.
 struct Controls<'a> {
     branch: &'a [usize],
+    /// Pin drivers and their schedules (MSpice#057).
+    drivers: &'a [Driver],
+    drives: &'a [Schedule],
 }
 
 impl Controls<'_> {
@@ -322,6 +326,8 @@ struct Engine<'a> {
     /// Largest scaled Newton update and its unknown when the last step failed to
     /// converge (MSpice#061, E1040); set only on that path.
     newton_failure: Option<(f64, usize)>,
+    /// Level schedule per pin driver (MSpice#057).
+    drives: Vec<Schedule>,
 }
 
 impl<'a> Engine<'a> {
@@ -406,6 +412,8 @@ impl<'a> Engine<'a> {
         };
         let ctl = Controls {
             branch: &self.branch,
+            drivers: &c.drivers,
+            drives: &self.drives,
         };
         for it in 0..newton_max {
             *iterations += 1;
@@ -697,7 +705,14 @@ fn stamp_device(
     match d.kind() {
         Kind::R => mna.conduct(d.a, d.b, 1.0 / d.v),
         Kind::I => {
-            let value = if d.shaped { -d.wave.at(ts) } else { -d.v };
+            let value = if d.shaped {
+                -match d.drive {
+                    Some(k) => ctl.drivers[k].amps(&ctl.drives[k], ts),
+                    None => d.wave.at(ts),
+                }
+            } else {
+                -d.v
+            };
             mna.inject(d.a, d.b, value);
         }
         Kind::C => {
@@ -1033,6 +1048,11 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         predict_guess: cfg.predict_guess,
         lte_hits: vec![0; n],
         newton_failure: None,
+        drives: c
+            .drivers
+            .iter()
+            .map(|d| Schedule::new(d.high_at_start))
+            .collect(),
     };
     let result = SimResult {
         nodes: c.names.clone(),
@@ -1161,7 +1181,11 @@ fn behaviour_jump(
     after: &State,
     buf: &mut JumpBuf,
 ) -> bool {
-    let ctl = Controls { branch };
+    let ctl = Controls {
+        branch,
+        drivers: &[],
+        drives: &[],
+    };
     let tm = 0.5 * (before.t + after.t);
     let JumpBuf { v0, v1, mid } = buf;
     for d in &c.devices {
@@ -1257,6 +1281,7 @@ pub(super) struct RunState {
     mna_nonzero: Vec<usize>,
     lte_hits: Vec<u32>,
     newton_failure: Option<(f64, usize)>,
+    drives: Vec<Schedule>,
 }
 
 impl RunState {
@@ -1292,6 +1317,8 @@ impl RunState {
             + bytes(&self.mna_touched)
             + bytes(&self.mna_nonzero)
             + bytes(&self.lte_hits)
+            + bytes(&self.drives)
+            + self.drives.iter().map(Schedule::heap_bytes).sum::<usize>()
     }
 }
 
@@ -1369,6 +1396,11 @@ impl<'a> Run<'a> {
         self.result
     }
 
+    /// Add `seg` to the schedule of pin driver `k` (MSpice#057); the caller checked both.
+    pub(super) fn drive(&mut self, k: usize, seg: super::drive::DriveSegment, now: f64) {
+        self.engine.drives[k].push(seg, now);
+    }
+
     /// Add a piece end before `stop` as breakpoint (MSpice#029): the run lands on it as on
     /// a breakpoint of the circuit.
     pub(super) fn add_stop(&mut self, t: f64) {
@@ -1403,6 +1435,7 @@ impl<'a> Run<'a> {
             mna_nonzero: e.mna_nonzero.clone(),
             lte_hits: e.lte_hits.clone(),
             newton_failure: e.newton_failure,
+            drives: e.drives.clone(),
         }
     }
 
@@ -1435,6 +1468,7 @@ impl<'a> Run<'a> {
         e.mna_nonzero.clone_from(&s.mna_nonzero);
         e.lte_hits.clone_from(&s.lte_hits);
         e.newton_failure = s.newton_failure;
+        e.drives.clone_from(&s.drives);
         self.finish();
     }
 
@@ -1477,7 +1511,11 @@ impl<'a> Run<'a> {
             // Interference sources (MSpice#104) need fine steps on their pulse fronts.
             let mut wave_step = f64::INFINITY;
             for d in &c.devices {
-                if d.kind() == Kind::V || (d.kind() == Kind::I && d.shaped) {
+                if let Some(k) = d.drive {
+                    // Same tolerance as for breakpoints and piece ends below (MSpice#057).
+                    let after = state.t + smax(1e-15, state.t.abs() * 1e-12);
+                    limit = smin(limit, engine.drives[k].next_event(after) - state.t);
+                } else if d.kind() == Kind::V || (d.kind() == Kind::I && d.shaped) {
                     limit = smin(limit, d.wave.next_event(state.t) - state.t);
                     wave_step = smin(wave_step, d.wave.step_limit(state.t));
                 }
@@ -1670,7 +1708,15 @@ impl<'a> Run<'a> {
                     let mut ramp = false;
                     if !engine.linear && state.steps > 0 {
                         for part in c.devices.iter() {
-                            if (part.kind() == Kind::V || (part.kind() == Kind::I && part.shaped))
+                            if let Some(k) = part.drive {
+                                let (dr, s) = (&c.drivers[k], &engine.drives[k]);
+                                if dr.amps(s, state.t + dt * 0.25)
+                                    != dr.amps(s, state.t + dt * 0.75)
+                                {
+                                    ramp = true;
+                                }
+                            } else if (part.kind() == Kind::V
+                                || (part.kind() == Kind::I && part.shaped))
                                 && part.wave.at(state.t + dt * 0.25)
                                     != part.wave.at(state.t + dt * 0.75)
                             {
@@ -1831,7 +1877,11 @@ fn record(c: &Circuit, branch: &[usize], s: &State, result: &mut SimResult) {
         amps: Vec::new(),
     };
     sample.volts.extend_from_slice(&s.x[..c.names.len() - 1]);
-    let ctl = Controls { branch };
+    let ctl = Controls {
+        branch,
+        drivers: &[],
+        drives: &[],
+    };
     for (pi, p) in c.devices.iter().enumerate() {
         if let Some(curve) = &p.curve {
             let amps = s.x[branch[pi]];

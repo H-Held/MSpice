@@ -26,6 +26,7 @@
 
 pub mod describe;
 pub mod device;
+pub mod drive;
 pub mod interference;
 pub mod settings;
 pub mod stepwise;
@@ -41,6 +42,7 @@ use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub use device::{Behaviour, BehaviourGrad};
+pub use drive::{ps_to_s, DriveSegment, PinDrive};
 pub use interference::{Dip, Harmonic, Interference};
 pub use settings::{
     BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings, MIN_DEFAULT_STEPS,
@@ -232,6 +234,8 @@ pub struct Circuit {
     pub(crate) current_instance: Option<usize>,
     /// Magnetic couplings of linear inductors (MSpice#109).
     pub(crate) couplings: Vec<Coupling>,
+    /// Pin drivers (MSpice#057), index = [`Device::drive`].
+    pub(crate) drivers: Vec<drive::Driver>,
     /// Unique per circuit object of the process: a [`Snapshot`] restores only into a run
     /// of the circuit it was taken from (MSpice#029).
     pub(crate) id: u64,
@@ -285,6 +289,7 @@ impl Circuit {
             instances: Vec::new(),
             current_instance: None,
             couplings: Vec::new(),
+            drivers: Vec::new(),
             id: NEXT_CIRCUIT_ID.fetch_add(1, Ordering::Relaxed),
         }
     }
@@ -545,6 +550,49 @@ impl Circuit {
         d.shaped = true;
         self.add(d);
         Ok(())
+    }
+
+    /// Pin driver on `net` (MSpice#057): logic output with levels `drive.low` and
+    /// `drive.high` behind `drive.ohms`, at `high_at_start` from t = 0 on. Built as a
+    /// resistor `ohms` from `net` to ground and a current source `level / ohms` into `net`
+    /// (Norton form: same net voltage, no extra node). The level follows the schedule set
+    /// with [`Transient::drive`]; returns the driver index for it.
+    ///
+    /// ```
+    /// use mspice_core::sim::circuit::{Circuit, PinDrive, Settings};
+    /// let mut c = Circuit::new();
+    /// let pin = c.pin_driver("led", PinDrive { low: 0.0, high: 3.3, ohms: 25.0 }, true).unwrap();
+    /// assert_eq!(pin, 0);
+    /// c.resistor("led", "0", 25.0).unwrap();
+    /// let r = c.run(&Settings { stop: 1e-6, max_step: 1e-7, ..Settings::default() }).unwrap();
+    /// assert!((r.samples.last().unwrap().volts[1] - 1.65).abs() < 1e-9);
+    /// ```
+    ///
+    /// # Errors
+    /// Levels not finite, or `ohms` not positive and finite.
+    pub fn pin_driver(&mut self, net: &str, drive: PinDrive, high_at_start: bool) -> Result<usize> {
+        if !(drive.low.is_finite() && drive.high.is_finite() && positive(drive.ohms)) {
+            return invalid("pin driver needs finite levels and a positive finite resistance");
+        }
+        self.resistor(net, "0", drive.ohms)?;
+        let index = self.drivers.len();
+        let nb = self.node(net);
+        let mut d = Device::new(Kind::I, 0, nb);
+        d.shaped = true;
+        d.drive = Some(index);
+        self.add(d);
+        self.drivers.push(drive::Driver {
+            amps_low: drive.low / drive.ohms,
+            amps_high: drive.high / drive.ohms,
+            high_at_start,
+        });
+        Ok(index)
+    }
+
+    /// Number of pin drivers ([`pin_driver`](Self::pin_driver)).
+    #[must_use]
+    pub fn pin_drivers(&self) -> usize {
+        self.drivers.len()
     }
 
     /// Simple exponential diode `is*(exp(v/vt)-1)` from anode `a` to cathode `b`.

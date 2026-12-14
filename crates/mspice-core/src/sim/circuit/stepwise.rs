@@ -34,6 +34,8 @@
 //! assert_eq!(t.result().unwrap().samples, first);
 //! ```
 
+mod pins;
+
 use super::transient::{Run, RunState};
 use super::{Circuit, Settings, SimResult};
 use crate::error::{invalid, Error, Result};

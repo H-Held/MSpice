@@ -85,3 +85,29 @@ Errors are `mspice_core::Error` values; the message starts with the code.
 | E0354 | `E0354: advance_to: time <t> is after stop time <stop>`; `E0354: advance_to: time must be a number, got NaN` |
 
 Times: Rust `f64` display (shortest exact form, e.g. `0.0001`, `inf`).
+
+## Pin drivers and runs without piece ends (Rust API)
+
+Ticket: MSpice#057 (co-simulation, [cosim.md](cosim.md)). No CLI option of
+its own.
+
+- `Circuit::pin_driver(net, PinDrive {low, high, ohms}, high_at_start)`:
+  logic output on `net`. Built as resistor `ohms` net to ground plus current
+  source `level / ohms` into the net (Norton form of an ideal source behind
+  `ohms`; no extra node). Returns the driver index. Error text:
+  `pin driver needs finite levels and a positive finite resistance`.
+- `Transient::drive(driver, DriveSegment)`: level schedule. Segment = start
+  in ps plus `(level, duration_ps)` items, once (then `idle`) or repeated.
+  A segment replaces the ones that start at or after its start. The level
+  changes just after each boundary (at the boundary time the old level
+  holds); boundaries are breakpoints. Snapshots hold the schedule.
+- `Transient::advance_past(t)`: run until the time reaches `t`, without a
+  breakpoint at `t`; returns the time reached (the end of the last step).
+  Pieces give the same samples, bit for bit, as one run without pieces.
+  Errors E0352 to E0354 as for `advance_to`, with `advance_past` in the text.
+
+| Code | Text |
+|---|---|
+| E0355 | `E0355: drive: unknown pin driver <k>, the circuit has <n>` |
+| E0356 | `E0356: drive: start <t> is before current time <t0>` |
+| E0357 | `E0357: drive: <problem>`; problems: `item duration must be at least 1 ps`, `repeat needs at least one item`, `end of the items is beyond the time range` |

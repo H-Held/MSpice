@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! Scripted fake endpoint for co-simulation tests (MSpice#057). JSON lines only, written
+//! with `serde_json` and independent of the `mspice-cosim` codec. Follows DRAFT
+//! section 7 like mspice-emu (`bridge/src/protocol/endpoint.rs`): early stop at the first
+//! scripted output, inputs after it discarded, `checkpoint`/`restore` when offered.
+#![allow(dead_code, clippy::unwrap_used)]
+
+use std::io::{BufRead, BufReader, Write};
+use std::net::{TcpListener, TcpStream};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+
+/// What the fake does.
+#[derive(Clone, Debug)]
+pub struct Script {
+    pub protocol: (u64, u64),
+    pub capabilities: Vec<&'static str>,
+    /// `(name, modes)`.
+    pub pins: Vec<(&'static str, Vec<&'static str>)>,
+    pub resolution_ps: u64,
+    /// Output messages (without nothing else to add), sorted by `t`.
+    pub outputs: Vec<Value>,
+    /// `sample` requests `(t, pin)`.
+    pub samples: Vec<(u64, &'static str)>,
+    /// Answer this many `advance` messages, then stay silent.
+    pub silent_after: Option<usize>,
+    /// On the first `advance` whose horizon reaches this time: send this `bye`.
+    pub bye_at: Option<(u64, Value)>,
+}
+
+impl Default for Script {
+    fn default() -> Self {
+        Self {
+            protocol: (0, 0),
+            capabilities: vec!["pwm", "pulses", "uart", "sample"],
+            pins: vec![
+                ("LED", vec!["out"]),
+                ("TX", vec!["out"]),
+                ("IN", vec!["in"]),
+            ],
+            resolution_ps: 1,
+            outputs: Vec::new(),
+            samples: Vec::new(),
+            silent_after: None,
+            bye_at: None,
+        }
+    }
+}
+
+/// What the fake saw.
+#[derive(Clone, Debug, Default)]
+pub struct Record {
+    pub connections: usize,
+    /// Every message of the engine, in order.
+    pub received: Vec<Value>,
+    /// Inputs that stayed applied (`edge`, `uart` with `t <= ` the stop time).
+    pub applied: Vec<Value>,
+    /// The engine closed the connection after its `bye` (or at all).
+    pub closed: bool,
+    /// Values answered to `sample`.
+    pub values: Vec<Value>,
+    /// Time from the last message received to the close of the connection.
+    pub close_after: Option<Duration>,
+}
+
+impl Record {
+    pub fn of_type(&self, ty: &str) -> Vec<&Value> {
+        self.received.iter().filter(|m| m["type"] == ty).collect()
+    }
+}
+
+pub struct Fake {
+    pub port: u16,
+    handle: Option<JoinHandle<Record>>,
+}
+
+impl Fake {
+    pub fn start(script: Script) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let handle = std::thread::spawn(move || serve(&listener, &script));
+        Self {
+            port,
+            handle: Some(handle),
+        }
+    }
+
+    pub fn address(&self) -> String {
+        format!("tcp:127.0.0.1:{}", self.port)
+    }
+
+    /// Wait for the end of the connection (at most 20 s) and return the record.
+    pub fn finish(mut self) -> Record {
+        self.handle.take().unwrap().join().unwrap()
+    }
+}
+
+/// A port with nothing listening.
+pub fn closed_port() -> u16 {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    l.local_addr().unwrap().port()
+}
+
+fn send(w: &mut TcpStream, v: &Value) -> bool {
+    let mut line = v.to_string();
+    line.push('\n');
+    w.write_all(line.as_bytes()).is_ok()
+}
+
+struct Saved {
+    t_acc: u64,
+    next_out: usize,
+    next_sample: usize,
+}
+
+fn serve(listener: &TcpListener, s: &Script) -> Record {
+    let mut rec = Record::default();
+    listener.set_nonblocking(false).unwrap();
+    // Accept with a deadline: a test that never connects ends after 20 s.
+    listener.set_nonblocking(true).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let stream = loop {
+        match listener.accept() {
+            Ok((st, _)) => break st,
+            Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(2)),
+            Err(_) => return rec,
+        }
+    };
+    rec.connections = 1;
+    stream.set_nonblocking(false).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(20)))
+        .unwrap();
+    let mut w = stream.try_clone().unwrap();
+    let mut r = BufReader::new(stream);
+    let mut t_acc = 0_u64;
+    let mut next_out = 0_usize;
+    let mut next_sample = 0_usize;
+    let mut advances = 0_usize;
+    let mut pending: Vec<Value> = Vec::new();
+    let mut saved: Option<Saved> = None;
+    let mut last = Instant::now();
+    loop {
+        let mut line = String::new();
+        match r.read_line(&mut line) {
+            Ok(0) | Err(_) => {
+                rec.closed = true;
+                rec.close_after = Some(last.elapsed());
+                return rec;
+            }
+            Ok(_) => {}
+        }
+        last = Instant::now();
+        let m: Value = serde_json::from_str(line.trim_end()).unwrap();
+        rec.received.push(m.clone());
+        match m["type"].as_str().unwrap() {
+            "hello" => {
+                let pins: Vec<Value> = s
+                    .pins
+                    .iter()
+                    .map(|(n, modes)| json!({"name": n, "modes": modes}))
+                    .collect();
+                // The engine supports 0 only: the lowest version of the fake.
+                let selected = s.protocol.0;
+                let reply = json!({
+                    "type": "hello", "role": "endpoint",
+                    "protocol": {"min": s.protocol.0, "max": s.protocol.1},
+                    "selected": selected,
+                    "software": {"name": "fake", "version": "1"},
+                    "capabilities": s.capabilities,
+                    "targets": [{"id": "scripted", "name": "Fake", "resolution_ps": s.resolution_ps, "pins": pins}],
+                });
+                send(&mut w, &reply);
+            }
+            "edge" | "uart" => pending.push(m.clone()),
+            "checkpoint" => {
+                saved = Some(Saved {
+                    t_acc,
+                    next_out,
+                    next_sample,
+                });
+                send(
+                    &mut w,
+                    &json!({"type": "checkpoint", "id": m["id"], "at": t_acc}),
+                );
+            }
+            "restore" => {
+                let sv = saved.as_ref().unwrap();
+                t_acc = sv.t_acc;
+                next_out = sv.next_out;
+                next_sample = sv.next_sample;
+                pending.clear();
+                rec.applied.retain(|a| a["t"].as_u64().unwrap() <= t_acc);
+                send(
+                    &mut w,
+                    &json!({"type": "restore", "id": m["id"], "at": t_acc}),
+                );
+            }
+            "advance" => {
+                advances += 1;
+                if s.silent_after.is_some_and(|n| advances > n) {
+                    continue;
+                }
+                let until = m["until"].as_u64().unwrap();
+                if let Some((t, bye)) = &s.bye_at {
+                    if *t <= until {
+                        send(&mut w, bye);
+                        continue;
+                    }
+                }
+                // Samples before the first output.
+                let te = s
+                    .outputs
+                    .get(next_out)
+                    .map(|o| o["t"].as_u64().unwrap())
+                    .filter(|&t| t <= until);
+                while let Some(&(ts, pin)) = s.samples.get(next_sample) {
+                    if ts > te.unwrap_or(until) {
+                        break;
+                    }
+                    next_sample += 1;
+                    send(
+                        &mut w,
+                        &json!({"type": "sample", "id": next_sample, "t": ts, "pin": pin}),
+                    );
+                    let mut answer = String::new();
+                    if r.read_line(&mut answer).unwrap_or(0) == 0 {
+                        rec.closed = true;
+                        return rec;
+                    }
+                    let v: Value = serde_json::from_str(answer.trim_end()).unwrap();
+                    rec.received.push(v.clone());
+                    rec.values.push(v);
+                }
+                let at = match te {
+                    Some(te) => {
+                        while let Some(o) = s.outputs.get(next_out) {
+                            if o["t"].as_u64().unwrap() != te {
+                                break;
+                            }
+                            send(&mut w, o);
+                            next_out += 1;
+                        }
+                        send(
+                            &mut w,
+                            &json!({"type": "stopped", "at": te, "reason": "event"}),
+                        );
+                        te
+                    }
+                    None => {
+                        send(
+                            &mut w,
+                            &json!({"type": "stopped", "at": until, "reason": "horizon"}),
+                        );
+                        until
+                    }
+                };
+                for p in pending.drain(..) {
+                    if p["t"].as_u64().unwrap() <= at {
+                        rec.applied.push(p);
+                    }
+                }
+                t_acc = at;
+            }
+            "bye" => {
+                rec.closed = true;
+                rec.close_after = Some(Duration::ZERO);
+                return rec;
+            }
+            _ => {}
+        }
+    }
+}

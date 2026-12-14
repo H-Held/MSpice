@@ -29,6 +29,9 @@ use crate::pins::{pulses_segment, pwm_segments, uart_segment, Detector, RxByte, 
 use crate::protocol::{Incoming, Uart};
 use crate::session::Session;
 
+/// Node of a pin and its driver index (`out` pins).
+type PinNode = (usize, Option<usize>);
+
 /// Result of [`run`].
 #[derive(Debug)]
 pub struct Outcome {
@@ -118,10 +121,7 @@ fn find_net(c: &Circuit, net: &str) -> Option<usize> {
 ///
 /// # Errors
 /// E1025, E1026, or a driver the circuit refuses (E1027).
-pub fn connect_pins(
-    circuit: &mut Circuit,
-    cfg: &Config,
-) -> Result<Vec<Vec<(usize, Option<usize>)>>, CosimError> {
+pub fn connect_pins(circuit: &mut Circuit, cfg: &Config) -> Result<Vec<Vec<PinNode>>, CosimError> {
     let mut nodes = Vec::new();
     let mut drivers: Vec<(usize, String)> = Vec::new();
     for e in &cfg.endpoints {
@@ -164,6 +164,7 @@ pub fn connect_pins(
                             low: p.v_low,
                             high: p.v_high,
                             ohms: p.r_out,
+                            edge: p.t_edge,
                         },
                         false,
                     )
@@ -192,6 +193,8 @@ struct Loop<'c, 'w> {
     next_sample: usize,
     events: Option<&'w mut dyn Write>,
     notices: Vec<String>,
+    /// Event lines of the open window `(t, line)`.
+    window_log: Vec<(u64, String)>,
     stop: f64,
     stop_ps: u64,
     window: f64,
@@ -247,6 +250,7 @@ fn run_loop<'c>(
         next_sample: 0,
         events,
         notices: Vec::new(),
+        window_log: Vec::new(),
         stop: settings.stop,
         stop_ps: ps_ceil(settings.stop),
         window: settings.max_step,
@@ -370,7 +374,7 @@ impl Loop<'_, '_> {
     }
 
     fn log_event(&mut self, ep: &str, pin: &str, t: u64, kind: &str, value: serde_json::Value) {
-        if let Some(w) = self.events.as_mut() {
+        if self.events.is_some() {
             let line = serde_json::json!({
                 "t": seconds(t),
                 "endpoint": ep,
@@ -378,8 +382,19 @@ impl Loop<'_, '_> {
                 "kind": kind,
                 "value": value,
             });
-            let _ = writeln!(w, "{line}");
+            self.window_log.push((t, line.to_string()));
         }
+    }
+
+    /// Write the events of the committed window, in time order.
+    fn flush_log(&mut self) {
+        self.window_log.sort_by_key(|l| l.0);
+        if let Some(w) = self.events.as_mut() {
+            for (_, line) in &self.window_log {
+                let _ = writeln!(w, "{line}");
+            }
+        }
+        self.window_log.clear();
     }
 
     fn run(&mut self) -> Result<(), CosimError> {
@@ -434,6 +449,9 @@ impl Loop<'_, '_> {
             && self.eps.iter().all(|e| e.s.agreed("checkpoint"));
         let mut checkpoints: Vec<Option<u64>> = vec![None; self.eps.len()];
         let mut stops: Vec<Option<(u64, Vec<Incoming>)>> = vec![None; self.eps.len()];
+        fn stops_event(s: &(u64, Vec<Incoming>)) -> bool {
+            !s.1.is_empty()
+        }
         let mut earliest: Option<u64> = None;
         for ei in 0..self.eps.len() {
             let grant = earliest.unwrap_or(until);
@@ -443,28 +461,35 @@ impl Loop<'_, '_> {
             if use_checkpoint {
                 checkpoints[ei] = Some(self.eps[ei].s.checkpoint(0)?);
             }
-            self.send_inputs(ei, grant)?;
-            let samples: &[mspice_core::sim::circuit::Sample] = self
-                .tr
-                .result()
-                .map(|r| r.samples.as_slice())
-                .unwrap_or(&[]);
-            let ep = &mut self.eps[ei];
-            let pins: Vec<(String, usize)> = ep
-                .pins
-                .iter()
-                .map(|p| (p.cfg.pin.clone(), p.node))
-                .collect();
-            let mut volts = |t: u64, pin: &str| -> f64 {
-                let node = pins.iter().find(|p| p.0 == pin).map_or(0, |p| p.1);
-                Self::volts_at(samples, node, t)
-            };
-            let stop = ep.s.advance(grant, &mut volts)?;
-            self.settle_inputs(ei, stop.at);
-            if stop.event {
-                earliest = Some(stop.at);
+            let stop = self.grant(ei, grant)?;
+            if stop.0 < grant || stops_event(&stop) {
+                earliest = Some(stop.0);
             }
-            stops[ei] = Some((stop.at, stop.events));
+            stops[ei] = Some(stop);
+        }
+        // Lockstep: an endpoint that ran past the earliest early stop goes back to its
+        // checkpoint and runs to that stop again (it had no event before it).
+        if let Some(mut te) = earliest {
+            for _ in 0..4 * self.eps.len() {
+                let Some(ej) = (0..self.eps.len()).find(|&j| {
+                    checkpoints[j].is_some() && stops[j].as_ref().is_some_and(|s| s.0 > te)
+                }) else {
+                    break;
+                };
+                let at = checkpoints[ej].unwrap_or(0);
+                self.eps[ej].s.restore(0, at)?;
+                self.eps[ej].applied = saved_applied[ej].clone();
+                let stop = if at < te {
+                    self.grant(ej, te)?
+                } else {
+                    (at, Vec::new())
+                };
+                if stop.0 < te {
+                    te = stop.0;
+                }
+                stops[ej] = Some(stop);
+            }
+            earliest = Some(te);
         }
         // 4. Early stop: back to the snapshot, land on t_e.
         if let Some(te) = earliest {
@@ -490,14 +515,57 @@ impl Loop<'_, '_> {
                 return self.window_step(now, Some(te));
             }
         }
-        // Commit: log and apply the output events.
+        // Commit: apply the output events, log every event of the window in time order.
         for (ei, st) in stops.into_iter().enumerate() {
             let Some((_, evs)) = st else { continue };
             for m in evs {
                 self.apply_output(ei, &m)?;
             }
         }
+        for k in 0..self.inputs.len() {
+            let (ei, pi) = self.owner[k];
+            let slot = self.slot(ei, k);
+            let from = saved_applied[ei].get(slot).map_or(0, Vec::len);
+            let new: Vec<InEvent> = self.eps[ei].applied[slot]
+                .iter()
+                .skip(from)
+                .copied()
+                .collect();
+            let ep = self.eps[ei].s.name.clone();
+            let pin = self.eps[ei].pins[pi].cfg.pin.clone();
+            for f in new {
+                let (kind, value) = match f.p {
+                    Payload::Level(l) => ("edge", serde_json::Value::from(u8::from(l))),
+                    Payload::Byte(b) => ("uart", serde_json::json!([b])),
+                };
+                self.log_event(&ep, &pin, f.t, kind, value);
+            }
+        }
+        self.flush_log();
         Ok(())
+    }
+
+    /// Inputs and `advance` of endpoint `ei` up to `grant`; returns `(at, output events)`.
+    fn grant(&mut self, ei: usize, grant: u64) -> Result<(u64, Vec<Incoming>), CosimError> {
+        self.send_inputs(ei, grant)?;
+        let samples: &[mspice_core::sim::circuit::Sample] = self
+            .tr
+            .result()
+            .map(|r| r.samples.as_slice())
+            .unwrap_or(&[]);
+        let ep = &mut self.eps[ei];
+        let pins: Vec<(String, usize)> = ep
+            .pins
+            .iter()
+            .map(|p| (p.cfg.pin.clone(), p.node))
+            .collect();
+        let mut volts = |t: u64, pin: &str| -> f64 {
+            let node = pins.iter().find(|p| p.0 == pin).map_or(0, |p| p.1);
+            Self::volts_at(samples, node, t)
+        };
+        let stop = ep.s.advance(grant, &mut volts)?;
+        self.settle_inputs(ei, stop.at);
+        Ok((stop.at, stop.events))
     }
 
     /// Whether an input event that the endpoints have not got lies before their `t_acc`,
@@ -620,16 +688,7 @@ impl Loop<'_, '_> {
                 .take_while(|f| f.t <= at)
                 .copied()
                 .collect();
-            let ep = self.eps[ei].s.name.clone();
-            let pin = self.eps[ei].pins[pi].cfg.pin.clone();
-            for f in &new {
-                // A late input went out at the old t_acc; log the time it was sent.
-                let (kind, value) = match f.p {
-                    Payload::Level(l) => ("edge", serde_json::Value::from(u8::from(l))),
-                    Payload::Byte(b) => ("uart", serde_json::json!([b])),
-                };
-                self.log_event(&ep, &pin, f.t, kind, value);
-            }
+            let _ = pi;
             self.eps[ei].applied[slot].extend(new);
         }
     }

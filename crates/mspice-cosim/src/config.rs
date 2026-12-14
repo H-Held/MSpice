@@ -43,6 +43,9 @@ pub struct PinConfig {
     pub v_low: f64,
     pub v_high: f64,
     pub r_out: f64,
+    /// `out`: length of a level change in seconds (optional `t_edge`, default
+    /// [`DEFAULT_T_EDGE`]).
+    pub t_edge: f64,
     /// `in`: hysteresis thresholds.
     pub threshold_low: f64,
     pub threshold_high: f64,
@@ -88,13 +91,18 @@ fn at(pos: Pos, message: String) -> ConfigError {
 }
 
 const ENDPOINT_KEYS: [&str; 6] = ["name", "address", "timeout_ms", "encoding", "target", "pin"];
-const PIN_KEYS: [&str; 10] = [
+/// Default `t_edge`: 1 ns, about an MCU pin. An ideal step into a diode can leave Newton
+/// without a solution (057: 3.3 V, 330 Ohm, LED failed at dt 1e-13 s).
+pub const DEFAULT_T_EDGE: f64 = 1e-9;
+
+const PIN_KEYS: [&str; 11] = [
     "pin",
     "net",
     "mode",
     "v_high",
     "v_low",
     "r_out",
+    "t_edge",
     "threshold_low",
     "threshold_high",
     "uart_baud",
@@ -303,6 +311,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
                 v_low: 0.0,
                 v_high: 0.0,
                 r_out: 0.0,
+                t_edge: DEFAULT_T_EDGE,
                 threshold_low: 0.0,
                 threshold_high: 0.0,
                 uart_baud: None,
@@ -315,7 +324,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
                 "uart_baud",
                 "uart_format",
             ];
-            const OUT_KEYS: [&str; 3] = ["v_high", "v_low", "r_out"];
+            const OUT_KEYS: [&str; 4] = ["v_high", "v_low", "r_out", "t_edge"];
             match mode {
                 Mode::Out => {
                     p.only_for(&IN_KEYS, mode)?;
@@ -324,6 +333,12 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
                     cfg.r_out = p.float("r_out")?;
                     if cfg.r_out <= 0.0 {
                         return Err(at(p.pos("r_out"), "'r_out' must be greater than 0".into()));
+                    }
+                    if pt.contains("t_edge") {
+                        cfg.t_edge = p.float("t_edge")?;
+                        if cfg.t_edge < 0.0 {
+                            return Err(at(p.pos("t_edge"), "'t_edge' must be at least 0".into()));
+                        }
                     }
                 }
                 Mode::In => {
@@ -415,6 +430,9 @@ uart_baud = 115200
         assert_eq!(e.timeout_ms, 500);
         assert_eq!(e.encoding, Encoding::Json);
         assert_eq!(e.pins[0].r_out, 25.0);
+        assert_eq!(e.pins[0].t_edge, DEFAULT_T_EDGE);
+        let c = parse(&GOOD.replace("r_out = 25", "r_out = 25\nt_edge = 0")).expect("t_edge 0");
+        assert_eq!(c.endpoints[0].pins[0].t_edge, 0.0);
         assert_eq!(e.pins[0].line, 8);
         assert_eq!(e.pins[1].uart_baud, Some(115_200));
         assert_eq!(e.pins[1].uart_format, UartFormat::N1);
@@ -440,6 +458,10 @@ uart_baud = 115200
         assert_eq!(
             fault(&GOOD.replace("r_out = 25", "r_out = 0")),
             "14:9: 'r_out' must be greater than 0"
+        );
+        assert_eq!(
+            fault(&GOOD.replace("r_out = 25", "r_out = 25\nt_edge = -1e-9")),
+            "15:10: 't_edge' must be at least 0"
         );
         assert_eq!(
             fault(&GOOD.replace("timeout_ms = 500", "timeout_ms = 50")),

@@ -169,7 +169,7 @@ need no task. V28c was replaced by V39.
 | INT-15 | Security of local servers (API, MCP): token authentication, edit permissions | 4 | open | INT-10 | open questions |
 | INT-12 | Git from the editor and the AI (semantic diff of KiCad files, commit, pull, push) | 4 | open | INT-10 | KiCad fork plan |
 | SIL-00 | Open co-simulation protocol (specification and conformance tests) | 7 | open | - | mspice-emu plan |
-| SIL-01 | Emulator coupling through events and checkpoints | 7 | open | SIL-00, ENG-09, ENG-11 | V22 |
+| SIL-01 | Emulator coupling through events and checkpoints | 7 | in progress | SIL-00, ENG-09, ENG-11 | V22 |
 | MCU-01 | RMT peripheral model | 8 | moved | SIL-01 | ticket 004 |
 | MCU-02 | MCPWM peripheral model | 8 | moved | SIL-01 | ticket 005 |
 | MCU-03 | PCNT peripheral model with fan tachometer load | 8 | moved | SIL-01, LIB-02 | ticket 006 |

@@ -141,7 +141,10 @@ impl Session {
             }
         };
         let (min, max) = hello.protocol;
+        // PROTOCOL_MIN and PROTOCOL_MAX are both 0 today; the bounds stay for later versions.
+        #[allow(clippy::unnecessary_min_or_max)]
         let low = min.max(PROTOCOL_MIN);
+        #[allow(clippy::unnecessary_min_or_max)]
         let high = max.min(PROTOCOL_MAX);
         if low > high {
             let e = ProtocolError::new(
@@ -178,11 +181,7 @@ impl Session {
                 format!("must equal {high}"),
             )));
         }
-        s.agreed = protocol::ENGINE_CAPABILITIES
-            .iter()
-            .filter(|c| hello.capabilities.iter().any(|h| h == *c))
-            .map(|c| (*c).to_owned())
-            .collect();
+        s.agreed = protocol::agree(&protocol::ENGINE_CAPABILITIES, &hello.capabilities);
         let target = match &cfg.target {
             Some(id) => hello.targets.iter().find(|t| &t.id == id),
             None => hello.targets.first(),
@@ -365,10 +364,7 @@ impl Session {
         if self.state != State::HelloSent {
             if let Some(cap) = capability_of(&ty) {
                 if !self.agreed(cap) {
-                    return Err(self.fail(ProtocolError::new(
-                        "P0009",
-                        format!("message '{ty}' needs capability '{cap}', which was not agreed"),
-                    )));
+                    return Err(self.fail(protocol::not_agreed(&ty, cap)));
                 }
             }
         }
@@ -412,22 +408,7 @@ impl Session {
     }
 
     fn check_time(&self, t: u64, until: u64) -> Result<(), ProtocolError> {
-        if t < self.t_acc {
-            return Err(ProtocolError::new(
-                "P0003",
-                format!(
-                    "time {t} ps is before the start of the granted horizon {} ps",
-                    self.t_acc
-                ),
-            ));
-        }
-        if t > until {
-            return Err(ProtocolError::new(
-                "P0007",
-                format!("time {t} ps is after the end of the granted horizon {until} ps"),
-            ));
-        }
-        Ok(())
+        protocol::check_time(t, self.t_acc, until)
     }
 
     /// Send an input `edge` (state `idle`, pin mode `in`, `t >= t_acc`).

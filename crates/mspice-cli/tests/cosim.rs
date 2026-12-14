@@ -1,0 +1,873 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The MSpice Authors
+//! MSpice#057: `mspice run --cosim <file.toml> [--events <file>]` against a scripted fake
+//! endpoint. Check numbers `cNN` follow `tickets/057-sil01-emulator-coupling/eval.md`.
+#![allow(clippy::unwrap_used)]
+
+#[path = "../../mspice-cosim/tests/support/fake.rs"]
+mod fake;
+mod support;
+
+use std::net::TcpStream;
+use std::time::{Duration, Instant};
+
+use fake::{closed_port, Fake, Record, Script};
+use serde_json::{json, Value};
+use support::{cli, Run, Scratch, Table};
+
+/// LED behind 330 Ohm on net `pin`.
+const LED: &str =
+    "* led\nR1 pin a 330\nD1 a 0 ledmod\n.model ledmod d(is=1e-20 n=1.8)\n.tran 1u 3m\n.end\n";
+
+fn endpoint(name: &str, address: &str, extra: &str) -> String {
+    format!(
+        "[[endpoint]]\nname = \"{name}\"\naddress = \"{address}\"\nencoding = \"json\"\ntimeout_ms = 5000\n{extra}"
+    )
+}
+
+fn out_pin(pin: &str, net: &str) -> String {
+    format!(
+        "[[endpoint.pin]]\npin = \"{pin}\"\nnet = \"{net}\"\nmode = \"out\"\nv_high = 3.3\nv_low = 0.0\nr_out = 25.0\n"
+    )
+}
+
+fn in_pin(pin: &str, net: &str, low: f64, high: f64, extra: &str) -> String {
+    format!(
+        "[[endpoint.pin]]\npin = \"{pin}\"\nnet = \"{net}\"\nmode = \"in\"\nthreshold_low = {low:?}\nthreshold_high = {high:?}\n{extra}"
+    )
+}
+
+fn edge(t: u64, pin: &str, level: u8) -> Value {
+    json!({"type": "edge", "t": t, "pin": pin, "level": level})
+}
+
+/// CSV without the `# stopped at` line.
+fn table(out: &str) -> Table {
+    let body: String = out
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    Table::parse(&body)
+}
+
+/// Run netlist `cir` with config `toml` (and `extra` arguments).
+fn run(s: &mut Scratch, cir: &str, toml: &str, extra: &[&str]) -> Run {
+    let net = s.write("c.cir", cir);
+    let cfg = s.write("c.toml", toml);
+    let mut args = vec!["run", net.as_str(), "--cosim", cfg.as_str()];
+    args.extend_from_slice(extra);
+    cli(&args)
+}
+
+/// Port of a finished fake no longer accepts connections.
+fn port_closed(port: u16) -> bool {
+    TcpStream::connect_timeout(
+        &format!("127.0.0.1:{port}").parse().unwrap(),
+        Duration::from_millis(500),
+    )
+    .is_err()
+}
+
+fn bye_of(rec: &Record) -> Value {
+    rec.of_type("bye")
+        .last()
+        .map(|v| (*v).clone())
+        .unwrap_or(Value::Null)
+}
+
+// C1 (R1, R2): handshake, pin map, run to the end.
+#[test]
+fn c01_handshake_and_run() {
+    let fake = Fake::start(Script {
+        outputs: vec![edge(1_000_000_000, "LED", 1)],
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let toml = endpoint("u1", &fake.address(), &out_pin("LED", "pin"));
+    let r = run(&mut s, LED, &toml, &[]);
+    let rec = fake.finish();
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.err, "");
+    let hello = &rec.received[0];
+    assert_eq!(hello["type"], "hello");
+    assert_eq!(hello["role"], "engine");
+    assert_eq!(hello["protocol"], json!({"min": 0, "max": 0}));
+    assert_eq!(
+        hello["capabilities"],
+        json!(["pwm", "pulses", "uart", "sample", "checkpoint"])
+    );
+    assert_eq!(hello["timeout_ms"], 5000);
+    assert_eq!(
+        rec.received[1],
+        json!({"type": "pinmap", "target": "scripted", "pins": [{"pin": "LED", "node": "pin", "mode": "out"}]})
+    );
+    // Every advance grants more than the last t_acc, the last one reaches tstop.
+    let untils: Vec<u64> = rec
+        .of_type("advance")
+        .iter()
+        .map(|a| a["until"].as_u64().unwrap())
+        .collect();
+    assert!(untils.windows(2).all(|w| w[1] > w[0]), "{untils:?}");
+    assert_eq!(*untils.last().unwrap(), 3_000_000_000);
+    let t = table(&r.out);
+    assert_eq!(*t.col("time").last().unwrap(), 3e-3);
+}
+
+// C2 (R1, negative): config without `address`.
+#[test]
+fn c02_config_without_address() {
+    let mut s = Scratch::new();
+    let toml = format!("[[endpoint]]\nname = \"u1\"\n{}", out_pin("LED", "pin"));
+    let cfg_path = s.path("c.toml").to_string_lossy().into_owned();
+    let r = run(&mut s, LED, &toml, &[]);
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        format!("mspice: error E1027: {cfg_path}:1:1: missing key 'address' in [[endpoint]]\n")
+    );
+    assert_eq!(r.out, "");
+}
+
+/// First sample at or after `t0` where `col` reaches `level`.
+fn first_reach(t: &Table, col: &str, t0: f64, level: f64) -> f64 {
+    let time = t.col("time");
+    let v = t.col(col);
+    (0..time.len())
+        .find(|&i| time[i] >= t0 && v[i] >= level)
+        .map(|i| time[i])
+        .unwrap()
+}
+
+// C3 (R3): edge high at 1 ms on the LED pin; v(pin) crosses 50 % of its high level at
+// 1 ms within one maximum step (1 us).
+#[test]
+fn c03_c09_edge_drives_the_pin() {
+    let fake = Fake::start(Script {
+        outputs: vec![edge(1_000_000_000, "LED", 1)],
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let toml = endpoint("u1", &fake.address(), &out_pin("LED", "pin"));
+    let ev = s.path("ev.jsonl").to_string_lossy().into_owned();
+    let r = run(&mut s, LED, &toml, &["--events", &ev]);
+    fake.finish();
+    assert_eq!(r.code, 0, "{}", r.err);
+    let t = table(&r.out);
+    let high = *t.col("v(pin)").last().unwrap();
+    assert!(high > 3.0 && high < 3.3, "{high}");
+    let cross = first_reach(&t, "v(pin)", 0.0, high / 2.0);
+    assert!((1e-3..=1e-3 + 1e-6).contains(&cross), "{cross}");
+    // Low before: the sample at 1 ms still has the old level.
+    assert!(t.at("v(pin)", 0.999e-3).abs() < 1e-9);
+    // C9 (R7): one line for the one event, time as in C3.
+    let lines = std::fs::read_to_string(&ev).unwrap();
+    assert_eq!(
+        lines,
+        "{\"endpoint\":\"u1\",\"kind\":\"edge\",\"pin\":\"LED\",\"t\":0.001,\"value\":1}\n"
+    );
+    let _ = std::fs::remove_file(&ev);
+}
+
+/// RC behind the pin so that the waveform depends on every edge.
+const RC: &str = "* rc\nR1 pin a 1k\nC1 a 0 100n\n.tran 2u 5m\n.end\n";
+
+// C4 (R3, negative): `pwm` 1 kHz 25 % gives the same CSV as the same edges one by one.
+#[test]
+fn c04_pwm_equals_single_edges() {
+    let pwm = json!({"type": "pwm", "t": 1_000_000_000_u64, "channel": "t1", "pin": "LED",
+                     "period_ps": 1_000_000_000_u64, "high_ps": 250_000_000_u64, "polarity": "high"});
+    let a = Fake::start(Script {
+        outputs: vec![pwm],
+        ..Script::default()
+    });
+    let mut edges = Vec::new();
+    for k in 0..4_u64 {
+        edges.push(edge(1_000_000_000 * (k + 1), "LED", 1));
+        edges.push(edge(1_000_000_000 * (k + 1) + 250_000_000, "LED", 0));
+    }
+    let b = Fake::start(Script {
+        outputs: edges,
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let ra = run(
+        &mut s,
+        RC,
+        &endpoint("u1", &a.address(), &out_pin("LED", "pin")),
+        &[],
+    );
+    let rb = run(
+        &mut s,
+        RC,
+        &endpoint("u1", &b.address(), &out_pin("LED", "pin")),
+        &[],
+    );
+    a.finish();
+    b.finish();
+    assert_eq!(ra.code, 0, "{}", ra.err);
+    assert_eq!(rb.code, 0, "{}", rb.err);
+    let (ta, tb) = (table(&ra.out), table(&rb.out));
+    assert_eq!(ta.col("time"), tb.col("time"));
+    for (x, y) in ta.col("v(a)").iter().zip(tb.col("v(a)")) {
+        assert!((x - y).abs() <= 1e-9, "{x} {y}");
+    }
+    // The PWM is really there: v(a) rises in each high phase.
+    assert!(ta.at("v(a)", 1.25e-3) > 2.0, "{}", ta.at("v(a)", 1.25e-3));
+    assert!(ta.at("v(a)", 1.99e-3) < 0.5);
+}
+
+/// Input net `in`: RC charged by a step so that it reaches 1.65 V at 2.300 ms.
+const RC_IN: &str = "* rc in\nV1 src 0 pulse(0 3.3 1.606853m 1n 1n 10m 20m)\nR1 src in 1k\nC1 in 0 1u\n.tran 1u 4m\n.end\n";
+
+fn applied_edges(rec: &Record) -> Vec<(u64, u64)> {
+    rec.applied
+        .iter()
+        .filter(|m| m["type"] == "edge")
+        .map(|m| (m["t"].as_u64().unwrap(), m["level"].as_u64().unwrap()))
+        .collect()
+}
+
+// C5 (R4): crossing of 1.65 V at 2.300 ms is sent as `edge` within one max step (1 us).
+#[test]
+fn c05_input_crossing_is_located() {
+    let fake = Fake::start(Script::default());
+    let mut s = Scratch::new();
+    let toml = endpoint("u1", &fake.address(), &in_pin("IN", "in", 1.0, 1.65, ""));
+    let r = run(&mut s, RC_IN, &toml, &[]);
+    let rec = fake.finish();
+    assert_eq!(r.code, 0, "{}", r.err);
+    let e = applied_edges(&rec);
+    assert_eq!(e.len(), 1, "{e:?}");
+    assert_eq!(e[0].1, 1);
+    let dt = e[0].0 as f64 - 2.3e9;
+    assert!(dt.abs() <= 1e6, "{} ps off", dt);
+    assert_eq!(
+        rec.received[1]["pins"][0],
+        json!({"pin": "IN", "node": "in", "mode": "in", "v_il": 1.0, "v_ih": 1.65})
+    );
+}
+
+// C6 (R4, negative): +-50 mV around 1.65 V inside the hysteresis band: no edge. Without
+// the band (1.64 V / 1.66 V) the same signal does give edges.
+#[test]
+fn c06_noise_inside_hysteresis_sends_nothing() {
+    let cir = "* noise\nV1 in 0 sin(1.65 0.05 10k)\n.tran 1u 1m\n.end\n";
+    let mut counts = Vec::new();
+    for (low, high) in [(1.55, 1.75), (1.64, 1.66)] {
+        let fake = Fake::start(Script::default());
+        let mut s = Scratch::new();
+        let toml = endpoint("u1", &fake.address(), &in_pin("IN", "in", low, high, ""));
+        let r = run(&mut s, cir, &toml, &[]);
+        let rec = fake.finish();
+        assert_eq!(r.code, 0, "{}", r.err);
+        counts.push(rec.of_type("edge").len());
+    }
+    assert_eq!(counts[0], 0);
+    assert!(counts[1] >= 18, "{counts:?}");
+}
+
+// C7 (R5 out): `uart` "A" at 115200 baud: one event with byte 0x41; the pin shows start
+// bit, 8 data bits and stop bit, 8.68 us per bit within 1 %.
+#[test]
+fn c07_uart_output_becomes_edges() {
+    let t0 = 100_000_000_u64;
+    let fake = Fake::start(Script {
+        outputs: vec![
+            edge(50_000_000, "TX", 1),
+            json!({"type": "uart", "t": t0, "pin": "TX", "baud": 115200, "format": "8N1", "data": [0x41]}),
+        ],
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let cir = "* tx\nR1 tx 0 10k\n.tran 0.5u 250u\n.end\n";
+    let ev = s.path("ev.jsonl").to_string_lossy().into_owned();
+    let r = run(
+        &mut s,
+        cir,
+        &endpoint("u1", &fake.address(), &out_pin("TX", "tx")),
+        &["--events", &ev],
+    );
+    fake.finish();
+    assert_eq!(r.code, 0, "{}", r.err);
+    let lines = std::fs::read_to_string(&ev).unwrap();
+    let _ = std::fs::remove_file(&ev);
+    let uart: Vec<&str> = lines.lines().filter(|l| l.contains("\"uart\"")).collect();
+    assert_eq!(
+        uart,
+        ["{\"endpoint\":\"u1\",\"kind\":\"uart\",\"pin\":\"TX\",\"t\":0.0001,\"value\":[65]}"]
+    );
+    // Level changes of v(tx): time of the last sample with the old level.
+    let t = table(&r.out);
+    let (time, v) = (t.col("time"), t.col("v(tx)"));
+    let mut changes = Vec::new();
+    for i in 1..time.len() {
+        if (v[i] > 1.65) != (v[i - 1] > 1.65) {
+            changes.push((time[i - 1], v[i] > 1.65));
+        }
+    }
+    // 0x41 = 0100 0001, LSB first: start 0, 1,0,0,0,0,0,1,0, stop 1.
+    let bit = 1.0 / 115_200.0;
+    let start = t0 as f64 * 1e-12;
+    let expect = [
+        (0, false),
+        (1, true),
+        (2, false),
+        (7, true),
+        (8, false),
+        (9, true),
+    ];
+    assert_eq!(changes.len(), 1 + expect.len(), "{changes:?}");
+    assert!(
+        (changes[0].0 - 50e-6).abs() < 1e-12 && changes[0].1,
+        "idle high first"
+    );
+    for ((tc, level), (k, want)) in changes[1..].iter().zip(expect) {
+        assert_eq!(*level, want);
+        let should = start + k as f64 * bit;
+        assert!(
+            (tc - should).abs() <= 0.01 * bit,
+            "bit {k}: {tc} vs {should}"
+        );
+    }
+    // Per-bit time from start bit to stop bit.
+    let per_bit = (changes[6].0 - changes[1].0) / 9.0;
+    assert!((per_bit - 8.68e-6).abs() <= 0.01 * 8.68e-6, "{per_bit}");
+}
+
+/// PWL voltage that looks like `byte` sent at 115200 baud 8N1 from `t0`, idle high.
+fn uart_pwl(byte: u8, t0: f64) -> String {
+    let bit = 1.0 / 115_200.0;
+    let mut levels = vec![false];
+    for k in 0..8 {
+        levels.push(byte >> k & 1 == 1);
+    }
+    levels.push(true);
+    let mut pts = vec![(0.0, 3.3)];
+    let mut last = true;
+    for (k, &l) in levels.iter().enumerate() {
+        if l != last {
+            let t = t0 + k as f64 * bit;
+            pts.push((t, if last { 3.3 } else { 0.0 }));
+            pts.push((t + 10e-9, if l { 3.3 } else { 0.0 }));
+            last = l;
+        }
+    }
+    let body: Vec<String> = pts.iter().map(|(t, v)| format!("{t:e} {v}")).collect();
+    format!(
+        "* uart in\nV1 src 0 pwl({})\nR1 src rx 100\nC1 rx 0 1n\n.tran 0.5u 200u\n.end\n",
+        body.join(" ")
+    )
+}
+
+// C17 (R5, negative) and R5 in (positive): the same UART-like waveform gives a `uart`
+// byte only when the pin has `uart_baud`; without it, edges and no `uart`.
+#[test]
+fn c17_uart_input_only_with_uart_baud() {
+    let cir = uart_pwl(0x41, 20e-6);
+    let mut recs = Vec::new();
+    for extra in ["", "uart_baud = 115200\n"] {
+        let fake = Fake::start(Script::default());
+        let mut s = Scratch::new();
+        let toml = endpoint("u1", &fake.address(), &in_pin("IN", "rx", 1.0, 2.3, extra));
+        let r = run(&mut s, &cir, &toml, &[]);
+        assert_eq!(r.code, 0, "{}", r.err);
+        recs.push(fake.finish());
+    }
+    assert!(recs[0].of_type("uart").is_empty());
+    assert!(
+        recs[0].of_type("edge").len() >= 5,
+        "{:?}",
+        recs[0].of_type("edge")
+    );
+    let u = recs[1].of_type("uart");
+    assert_eq!(u.len(), 1, "{u:?}");
+    assert_eq!(u[0]["data"], json!([65]));
+    assert_eq!(u[0]["baud"], 115200);
+    assert_eq!(u[0]["format"], "8N1");
+    let dt = u[0]["t"].as_u64().unwrap() as f64 - 20e6;
+    assert!(dt.abs() <= 1e6, "start bit {dt} ps off");
+    assert!(
+        recs[1].of_type("edge").is_empty(),
+        "UART pin sends no edges"
+    );
+}
+
+/// LED pin of endpoint B drives net `drv`, which is the input of endpoint A. The edge at
+/// 1.0003 ms lies inside a window, not on a window end.
+const B_EDGE: u64 = 1_000_300_000;
+
+/// LED pin of endpoint B drives net `drv`, which is the input of endpoint A.
+const LOCKSTEP: &str = "* lockstep\nR1 drv 0 1k\n.tran 1u 2m\n.end\n";
+
+fn lockstep(a_first: bool) -> (Run, Record, Record) {
+    let a = Fake::start(Script {
+        capabilities: vec!["pwm", "pulses", "uart", "sample", "checkpoint"],
+        ..Script::default()
+    });
+    let b = Fake::start(Script {
+        capabilities: vec!["pwm", "pulses", "uart", "sample", "checkpoint"],
+        outputs: vec![edge(B_EDGE, "LED", 1)],
+        ..Script::default()
+    });
+    let ea = endpoint("a", &a.address(), &in_pin("IN", "drv", 1.0, 2.0, ""));
+    let eb = endpoint("b", &b.address(), &out_pin("LED", "drv"));
+    let toml = if a_first {
+        format!("{ea}\n{eb}")
+    } else {
+        format!("{eb}\n{ea}")
+    };
+    let mut s = Scratch::new();
+    let r = run(&mut s, LOCKSTEP, &toml, &[]);
+    (r, a.finish(), b.finish())
+}
+
+// C8 (R6): endpoint A ran past the early stop of B; its input from B's edge lies before
+// the time it was granted. A goes back by `restore` and gets the input in time; the CSV
+// equals the run in the order B, A (no rollback) within 1e-9 V.
+#[test]
+fn c08_rollback_with_restore() {
+    let (r1, a1, _) = lockstep(true);
+    let (r2, a2, _) = lockstep(false);
+    assert_eq!(r1.code, 0, "{}", r1.err);
+    assert_eq!(r2.code, 0, "{}", r2.err);
+    assert!(!a1.of_type("restore").is_empty(), "A got restore");
+    assert!(
+        a2.of_type("restore").is_empty(),
+        "order B, A needs no restore"
+    );
+    let (e1, e2) = (applied_edges(&a1), applied_edges(&a2));
+    assert_eq!(e1, e2);
+    assert_eq!(e1.len(), 1);
+    assert!(e1[0].0 > B_EDGE && e1[0].0 <= B_EDGE + 1_000_000, "{e1:?}");
+    let (t1, t2) = (table(&r1.out), table(&r2.out));
+    assert_eq!(t1.col("time"), t2.col("time"));
+    for (x, y) in t1.col("v(drv)").iter().zip(t2.col("v(drv)")) {
+        assert!((x - y).abs() <= 1e-9);
+    }
+    assert!(r1.err.is_empty(), "{}", r1.err);
+}
+
+// C8 without `checkpoint`: no restore possible, the input goes out late with a notice.
+#[test]
+fn c08_without_checkpoint_input_is_late() {
+    let a = Fake::start(Script::default());
+    let b = Fake::start(Script {
+        outputs: vec![edge(B_EDGE, "LED", 1)],
+        ..Script::default()
+    });
+    let toml = format!(
+        "{}\n{}",
+        endpoint("a", &a.address(), &in_pin("IN", "drv", 1.0, 2.0, "")),
+        endpoint("b", &b.address(), &out_pin("LED", "drv"))
+    );
+    let mut s = Scratch::new();
+    let r = run(&mut s, LOCKSTEP, &toml, &[]);
+    let (ra, _) = (a.finish(), b.finish());
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(ra.of_type("restore").is_empty());
+    assert!(
+        r.err
+            .starts_with("mspice: notice: cosim: a.IN: input sent late at "),
+        "{}",
+        r.err
+    );
+    assert_eq!(applied_edges(&ra).len(), 1);
+}
+
+// C18 (R6, negative): the input event lies exactly at the new t_acc: no restore.
+#[test]
+fn c18_input_at_t_acc_needs_no_restore() {
+    let fake = Fake::start(Script {
+        capabilities: vec!["pwm", "pulses", "uart", "sample", "checkpoint"],
+        outputs: vec![edge(1_000_000_000, "LED", 1)],
+        ..Script::default()
+    });
+    let cir = "* ramp\nV1 in 0 pwl(0 0 2m 3.3)\nR1 pin 0 1k\n.tran 10u 2m\n.end\n";
+    let pins = format!(
+        "{}{}",
+        out_pin("LED", "pin"),
+        in_pin("IN", "in", 1.0, 1.65, "")
+    );
+    let mut s = Scratch::new();
+    let r = run(&mut s, cir, &endpoint("u1", &fake.address(), &pins), &[]);
+    let rec = fake.finish();
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(rec.of_type("restore").is_empty());
+    assert_eq!(applied_edges(&rec), [(1_000_000_000, 1)]);
+}
+
+// C10 (R8) and C11: after a run the fake got `bye` and its port is closed; with nothing
+// listening: E1020 within 6 s, no CSV.
+#[test]
+fn c10_c11_bye_and_unreachable_endpoint() {
+    let fake = Fake::start(Script::default());
+    let port = fake.port;
+    let mut s = Scratch::new();
+    let r = run(
+        &mut s,
+        LED,
+        &endpoint("u1", &fake.address(), &out_pin("LED", "pin")),
+        &[],
+    );
+    let rec = fake.finish();
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(bye_of(&rec), json!({"type": "bye", "reason": "done"}));
+    assert!(rec.closed);
+    assert!(port_closed(port));
+
+    let port = closed_port();
+    let started = Instant::now();
+    let addr = format!("tcp:127.0.0.1:{port}");
+    let r = run(
+        &mut s,
+        LED,
+        &endpoint("u1", &addr, &out_pin("LED", "pin")),
+        &[],
+    );
+    assert!(started.elapsed() < Duration::from_secs(6));
+    assert_eq!(r.code, 1);
+    assert!(
+        r.err.starts_with(&format!(
+            "mspice: error E1020: endpoint u1: cannot connect to {addr}: "
+        )),
+        "{}",
+        r.err
+    );
+    assert_eq!(r.err.lines().count(), 1);
+    assert_eq!(r.out, "");
+}
+
+// C12: the fake offers protocol 99 only: E1021, the fake gets `bye` with P0001.
+#[test]
+fn c12_no_common_version() {
+    let fake = Fake::start(Script {
+        protocol: (99, 99),
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let r = run(
+        &mut s,
+        LED,
+        &endpoint("u1", &fake.address(), &out_pin("LED", "pin")),
+        &[],
+    );
+    let rec = fake.finish();
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        "mspice: error E1021: endpoint u1: protocol 99 not supported, engine supports 0\n"
+    );
+    assert_eq!(r.out, "");
+    assert_eq!(
+        bye_of(&rec),
+        json!({"type": "bye", "reason": "error", "code": "P0001",
+               "text": "no common protocol version: engine supports 0..0, endpoint supports 99..99"})
+    );
+}
+
+// C13 and C20: the fake stops answering; timeout 500 ms: E1022 within 2 s, partial CSV
+// with `# stopped at`, the fake gets `bye` P0006 and the connection closes.
+#[test]
+fn c13_c20_timeout() {
+    let fake = Fake::start(Script {
+        silent_after: Some(3),
+        ..Script::default()
+    });
+    let port = fake.port;
+    let mut s = Scratch::new();
+    let toml = endpoint("u1", &fake.address(), &out_pin("LED", "pin"))
+        .replace("timeout_ms = 5000", "timeout_ms = 500");
+    let started = Instant::now();
+    let r = run(&mut s, LED, &toml, &[]);
+    let took = started.elapsed();
+    let rec = fake.finish();
+    assert!(took < Duration::from_secs(2), "{took:?}");
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        "mspice: error E1022: endpoint u1: no reply within 500 ms\n"
+    );
+    let last = r.out.lines().last().unwrap();
+    assert!(
+        last.starts_with("# stopped at ") && last.ends_with(" s"),
+        "{last}"
+    );
+    let t = table(&r.out);
+    let at: f64 = last["# stopped at ".len()..last.len() - 2].parse().unwrap();
+    assert!(at > 0.0);
+    assert!(*t.col("time").last().unwrap() <= at);
+    assert_eq!(
+        bye_of(&rec),
+        json!({"type": "bye", "reason": "error", "code": "P0006",
+               "text": "timeout: no reply to 'advance' within 500 ms"})
+    );
+    assert!(rec.closed);
+    assert!(rec.close_after.unwrap() <= Duration::from_secs(1));
+    assert!(port_closed(port));
+}
+
+// C14: the fake ends with `bye` P0014: E1023 with code and text, partial CSV.
+#[test]
+fn c14_endpoint_bye_with_code() {
+    let text = "endpoint error: EMU012: ADC channel 0 has no mapped node";
+    let fake = Fake::start(Script {
+        bye_at: Some((
+            1_000_000_000,
+            json!({"type": "bye", "reason": "error", "code": "P0014", "text": text}),
+        )),
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let r = run(
+        &mut s,
+        LED,
+        &endpoint("u1", &fake.address(), &out_pin("LED", "pin")),
+        &[],
+    );
+    let rec = fake.finish();
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        format!("mspice: error E1023: endpoint u1 stopped: P0014 {text}\n")
+    );
+    assert!(r.out.lines().last().unwrap().starts_with("# stopped at "));
+    assert!(rec.closed);
+}
+
+// C15: unknown pin, unknown net, two drivers on one net.
+#[test]
+fn c15_pin_and_net_errors() {
+    // E1024: the fake has no pin PB9.
+    let fake = Fake::start(Script::default());
+    let mut s = Scratch::new();
+    let r = run(
+        &mut s,
+        LED,
+        &endpoint("u1", &fake.address(), &out_pin("PB9", "pin")),
+        &[],
+    );
+    let rec = fake.finish();
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        "mspice: error E1024: endpoint u1: unknown pin 'PB9'\n"
+    );
+    assert_eq!(r.out, "");
+    assert_eq!(bye_of(&rec)["type"], "bye");
+    assert!(rec.of_type("pinmap").is_empty(), "no pin map sent");
+
+    // E1025: net not in the netlist; nothing is connected.
+    let fake = Fake::start(Script::default());
+    let r = run(
+        &mut s,
+        LED,
+        &endpoint("u1", &fake.address(), &out_pin("LED", "nope")),
+        &[],
+    );
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        "mspice: error E1025: cosim pin LED: unknown net 'nope'\n"
+    );
+    drop(fake);
+
+    // E1026: two out pins on one net.
+    let fake = Fake::start(Script::default());
+    let pins = format!("{}{}", out_pin("LED", "pin"), out_pin("TX", "pin"));
+    let r = run(&mut s, LED, &endpoint("u1", &fake.address(), &pins), &[]);
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        "mspice: error E1026: net 'pin' driven by two endpoint pins (u1.LED, u1.TX)\n"
+    );
+    drop(fake);
+}
+
+// C19 (R7, negative): without --events no events file is written; --events without
+// --cosim is a usage error.
+#[test]
+fn c19_no_events_file_without_option() {
+    let fake = Fake::start(Script {
+        outputs: vec![edge(1_000_000_000, "LED", 1)],
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let r = run(
+        &mut s,
+        LED,
+        &endpoint("u1", &fake.address(), &out_pin("LED", "pin")),
+        &[],
+    );
+    fake.finish();
+    assert_eq!(r.code, 0, "{}", r.err);
+    let dir = s.path("");
+    let mut names: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["c.cir", "c.toml"]);
+    let net = s.write("x.cir", LED);
+    let r = cli(&["run", &net, "--events", "ev.jsonl"]);
+    assert_eq!(r.code, 2);
+    assert_eq!(
+        r.err,
+        "mspice: error: option --events needs --cosim\nRun 'mspice --help' for usage.\n"
+    );
+}
+
+// A `sample` on an `adc` pin gets the node voltage at its time.
+#[test]
+fn adc_sample_gets_the_node_voltage() {
+    let fake = Fake::start(Script {
+        pins: vec![("PC0", vec!["adc"])],
+        samples: vec![(500_000_000, "PC0"), (1_500_000_000, "PC0")],
+        ..Script::default()
+    });
+    let cir = "* adc\nV1 in 0 pwl(0 0 2m 2)\n.tran 10u 2m\n.end\n";
+    let toml = endpoint(
+        "u1",
+        &fake.address(),
+        "[[endpoint.pin]]\npin = \"PC0\"\nnet = \"in\"\nmode = \"adc\"\n",
+    );
+    let mut s = Scratch::new();
+    let r = run(&mut s, cir, &toml, &[]);
+    let rec = fake.finish();
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(rec.values.len(), 2);
+    for (v, want) in rec.values.iter().zip([0.5, 1.5]) {
+        assert!((v["volts"].as_f64().unwrap() - want).abs() < 1e-9, "{v}");
+        assert_eq!(v["type"], "value");
+    }
+    // Negative: no `sample` capability offered: the adc pin is refused before the run.
+    let fake = Fake::start(Script {
+        pins: vec![("PC0", vec!["adc"])],
+        capabilities: vec!["pwm"],
+        ..Script::default()
+    });
+    let toml = endpoint(
+        "u1",
+        &fake.address(),
+        "[[endpoint.pin]]\npin = \"PC0\"\nnet = \"in\"\nmode = \"adc\"\n",
+    );
+    let r = run(&mut s, cir, &toml, &[]);
+    fake.finish();
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        "mspice: error E1029: endpoint u1: pin 'PC0' needs capability 'sample', which the endpoint does not offer\n"
+    );
+}
+
+// The engine checks the messages of the endpoint: an edge before t_acc is P0003, E1028.
+#[test]
+fn endpoint_protocol_error_is_answered_with_bye() {
+    let fake = Fake::start(Script {
+        outputs: vec![edge(1_000_000_000, "LED", 1), edge(1_000_000_000, "TX", 7)],
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let pins = format!("{}{}", out_pin("LED", "pin"), out_pin("TX", "a"));
+    let r = run(&mut s, LED, &endpoint("u1", &fake.address(), &pins), &[]);
+    let rec = fake.finish();
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        "mspice: error E1028: endpoint u1: error P0010: invalid value for 'level' in 'edge': must be 0 or 1\n"
+    );
+    assert_eq!(
+        bye_of(&rec),
+        json!({"type": "bye", "reason": "error", "code": "P0010",
+               "text": "invalid value for 'level' in 'edge': must be 0 or 1"})
+    );
+}
+
+// C21, C22 (R9): links of docs/api/cosim.md resolve; a broken link is found.
+#[test]
+fn c21_c22_cosim_doc_links() {
+    let (text, base) = support::repo_doc("docs/api/cosim.md");
+    assert_eq!(support::broken_links(&text, &base), Vec::<String>::new());
+    let broken = format!("{text}\nSee [nothing](no-such-file.md).\n");
+    assert_eq!(support::broken_links(&broken, &base), ["no-such-file.md"]);
+    // Every code E1020 to E1029 has a row, and every code the sources use is in range.
+    for k in 20..=29 {
+        assert!(text.contains(&format!("| E10{k} |")), "E10{k}");
+    }
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let mut used = std::collections::BTreeSet::new();
+    for dir in ["mspice-cosim/src", "mspice-cli/src"] {
+        for f in std::fs::read_dir(format!("{root}/{dir}")).unwrap() {
+            let src = std::fs::read_to_string(f.unwrap().path()).unwrap_or_default();
+            for (i, _) in src.match_indices("\"E102") {
+                used.insert(src[i + 1..i + 6].to_owned());
+            }
+        }
+    }
+    assert!(used.len() >= 10, "{used:?}");
+    for code in &used {
+        assert!(text.contains(&format!("| {code} |")), "{code} has no row");
+    }
+    let cut = text.replace("| E1026 |", "| E1026x |");
+    assert!(!cut.contains("| E1026 |"));
+}
+
+/// Port printed by `mspice-emu serve` (`listening on tcp:127.0.0.1:<port>`).
+fn emu_port(child: &mut std::process::Child) -> String {
+    use std::io::BufRead;
+    let out = child.stdout.take().unwrap();
+    let mut line = String::new();
+    std::io::BufReader::new(out).read_line(&mut line).unwrap();
+    line.trim().trim_start_matches("listening on ").to_owned()
+}
+
+// Real endpoint: `mspice-emu serve --target scripted`, CBOR and JSON lines. Needs env
+// MSPICE_EMU = path of the mspice-emu binary:
+// `cargo test -p mspice-cli --test cosim -- --ignored`.
+#[test]
+#[ignore = "needs a mspice-emu binary in env MSPICE_EMU"]
+fn real_mspice_emu_scripted() {
+    let emu = std::env::var("MSPICE_EMU").expect("MSPICE_EMU");
+    for encoding in ["cbor", "json"] {
+        let mut child = std::process::Command::new(&emu)
+            .args([
+                "serve",
+                "--target",
+                "scripted",
+                "--listen",
+                "tcp:127.0.0.1:0",
+            ])
+            .args(["--encoding", encoding])
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let addr = emu_port(&mut child);
+        let mut s = Scratch::new();
+        let cir = "* emu\nR1 led 0 1k\nR2 tx 0 1k\n.tran 10n 3u\n.end\n";
+        let toml = format!(
+            "[[endpoint]]\nname = \"emu\"\naddress = \"{addr}\"\nencoding = \"{encoding}\"\n{}{}",
+            out_pin("LED", "led"),
+            out_pin("TX", "tx")
+        );
+        let ev = s.path("ev.jsonl").to_string_lossy().into_owned();
+        let r = run(&mut s, cir, &toml, &["--events", &ev]);
+        let status = child.wait().unwrap();
+        assert_eq!(r.code, 0, "{encoding}: {}", r.err);
+        assert!(status.success(), "{encoding}: {status:?}");
+        let lines = std::fs::read_to_string(&ev).unwrap();
+        let _ = std::fs::remove_file(&ev);
+        assert_eq!(
+            lines,
+            "{\"endpoint\":\"emu\",\"kind\":\"edge\",\"pin\":\"LED\",\"t\":1e-6,\"value\":1}\n\
+             {\"endpoint\":\"emu\",\"kind\":\"edge\",\"pin\":\"TX\",\"t\":1.5e-6,\"value\":1}\n\
+             {\"endpoint\":\"emu\",\"kind\":\"edge\",\"pin\":\"LED\",\"t\":2e-6,\"value\":0}\n\
+             {\"endpoint\":\"emu\",\"kind\":\"edge\",\"pin\":\"TX\",\"t\":2e-6,\"value\":0}\n",
+            "{encoding}"
+        );
+        let t = table(&r.out);
+        let led = 3.3 * 1000.0 / 1025.0;
+        assert!((t.at("v(led)", 1.5e-6) - led).abs() < 1e-6);
+        assert!(t.at("v(led)", 2.5e-6).abs() < 1e-6);
+        assert!((t.at("v(tx)", 1.75e-6) - led).abs() < 1e-6);
+    }
+}

@@ -1,0 +1,169 @@
+# Co-simulation with firmware endpoints (`--cosim`)
+
+Circuit and real firmware run together. MSpice is time master and drives
+one or more endpoints (mspice-emu, later hardware adapters) by the protocol
+in [DRAFT.md](../protocol/DRAFT.md). Ticket: MSpice#057 (task SIL-01,
+engine side). Engine hooks (pin drivers, `advance_past`):
+[transient.md](transient.md#pin-drivers-and-runs-without-piece-ends-rust-api).
+
+```sh
+mspice-emu serve --target scripted --listen tcp:127.0.0.1:4000 &
+mspice run board.cir --cosim board.toml --events events.jsonl -o board.csv
+```
+
+- `--cosim <file.toml>`: endpoints and pin map. The netlist needs `.tran`.
+- `--events <file>`: also write every pin event as a JSON line (only with
+  `--cosim`; without the option no file is written).
+- MSpice does not start the endpoint process; it connects to a running one.
+- Without `--cosim` the run is the same as before, bit for bit.
+
+## Config file
+
+TOML, next to the netlist. One `[[endpoint]]` per endpoint, one
+`[[endpoint.pin]]` per connected pin.
+
+```toml
+[[endpoint]]
+name = "u1"                      # used in messages and in the events file
+address = "tcp:127.0.0.1:4000"   # or "unix:/run/emu.sock"
+timeout_ms = 10000               # T_REPLY, 100 to 3600000, default 10000
+encoding = "cbor"                # "cbor" (default) or "json"
+target = "scripted"              # optional, default: first target of the endpoint
+
+[[endpoint.pin]]
+pin = "LED"                      # pin name of the endpoint
+net = "led"                      # net of the netlist
+mode = "out"
+v_high = 3.3
+v_low = 0.0
+r_out = 25.0                     # ohms, greater than 0
+t_edge = 1e-9                    # optional, seconds, default 1e-9, 0 = ideal step
+
+[[endpoint.pin]]
+pin = "RX"
+net = "rx"
+mode = "in"
+threshold_low = 1.0              # falling edge below this
+threshold_high = 2.3             # rising edge above this
+uart_baud = 115200               # optional: decode UART, send bytes
+uart_format = "8N1"              # optional: 8N1 (default), 8E1, 8O1, 8N2
+
+[[endpoint.pin]]
+pin = "PC0"
+net = "sense"
+mode = "adc"                     # endpoint asks the voltage with `sample`
+```
+
+| Key | Table | Rule |
+|---|---|---|
+| `name` | endpoint | required, text, unique |
+| `address` | endpoint | required; `tcp:<host>:<port>` with host `127.0.0.1`, `[::1]` or `localhost`; `unix:<path>` |
+| `timeout_ms` | endpoint | integer 100 to 3600000 |
+| `encoding`, `target` | endpoint | optional |
+| `pin`, `net`, `mode` | pin | required; `mode` is `out`, `in` or `adc` |
+| `v_high`, `v_low`, `r_out` | pin | required for `out`, not allowed otherwise |
+| `t_edge` | pin | optional for `out` |
+| `threshold_low`, `threshold_high` | pin | required for `in`, low < high |
+| `uart_baud`, `uart_format` | pin | optional for `in`; `uart_format` needs `uart_baud` |
+
+Unknown keys and wrong types are errors (E1027 with file, line and column).
+A net is found by its exact name, else by a unique case-insensitive match.
+
+## Pins
+
+- `out`: ideal source with `r_out` (built as resistor plus current source,
+  no extra net in the CSV). Starts at `v_low`. `edge` sets `v_high` or
+  `v_low` from its time on; the change is a ramp of `t_edge` (an ideal step
+  into a diode can stop the Newton solver at any step size). `pwm`,
+  `pulses` and `uart` become the same level schedule as the single edges:
+  the CSV is the same. `pwm` with `dead_ps`: both edges of the pin are
+  delayed by the dead time. `uart`: start bit, data bits LSB first,
+  parity, stop bits, idle high after the frame; bit time
+  `floor(1e12 / baud)` ps.
+- `in`: the engine finds threshold crossings with hysteresis (rising above
+  `threshold_high`, falling below `threshold_low`) and sends `edge` at the
+  crossing time, interpolated linearly between two samples (error at most
+  one step). Noise inside the band sends nothing. The first level is sent
+  at time 0 only when it is high. With `uart_baud`: the engine decodes UART
+  frames instead (sampled at the bit middles) and sends each good byte as
+  `uart` at the start bit time; a frame with wrong stop bit or parity is
+  dropped with a notice; no `edge` for this pin.
+- `adc`: the endpoint sends `sample {t, pin}`; the engine answers `value`
+  with the net voltage at `t` (linear between samples).
+
+The `pinmap` sends `v_il`/`v_ih` = `threshold_low`/`threshold_high` for
+`in` pins; `out` and `adc` pins go without levels.
+
+## Timing rules
+
+Times on the wire are whole picoseconds; in the CSV and the events file
+seconds (`ps / 1e12`). One window:
+
+1. Snapshot at circuit time `T`. Run on to `T + max step` without a
+   breakpoint (longer while a UART frame on an input pin is open). `until`
+   = time reached, rounded up to ps. Protocol windows do not change the
+   steps of the engine.
+2. Input events from the new samples.
+3. Per endpoint (in file order): `checkpoint` (only for endpoints with
+   input pins that offer `checkpoint`), inputs in `[t_acc, until]`,
+   `advance {until}`. An early stop at `t_e` (output event) shrinks `until`
+   for the next endpoints; an endpoint that ran past `t_e` goes back by
+   `restore` and runs to `t_e`.
+4. Early stop: the engine goes back to its snapshot, lands on `t_e` and
+   sets the output events. The level changes just after `t_e`.
+5. An input found again after that can lie before the time an endpoint has
+   run to. With `checkpoint`: `restore` and the window runs again once.
+   Without: the input goes out late at `t_acc` with the notice
+   `mspice: notice: cosim: <endpoint>.<pin>: input sent late at <t> s: ...`.
+
+`advance` never repeats `t_acc`. Every endpoint message restarts the reply
+timer `timeout_ms`. At the end (or on any error) every endpoint gets `bye`
+and the connection closes.
+
+## Events file
+
+One JSON object per line, keys sorted, times in seconds, in time order per
+window. Both directions.
+
+```json
+{"endpoint":"u1","kind":"edge","pin":"LED","t":0.001,"value":1}
+{"endpoint":"u1","kind":"uart","pin":"TX","t":0.0001,"value":[65]}
+{"endpoint":"u1","kind":"pwm","pin":"LED","t":0.001,"value":{"channel":"t1","high_ps":250000000,"period_ps":1000000000,"polarity":"high"}}
+{"endpoint":"u1","kind":"pulses","pin":"LED","t":0.002,"value":{"channel":"t1","idle":0,"items":[[1,1000],[0,1000]]}}
+```
+
+`value`: `edge` 0 or 1; `uart` list of bytes; `pwm` the fields of the
+message (`dead_ps` only when not 0); `pulses` the items `[level, ps]` and
+the idle level.
+
+## Errors
+
+Messages go to standard error as `mspice: error <code>: <text>`, exit 1.
+No CSV for E1020, E1021, E1024 to E1027 and E1029. For E1022, E1023 and
+E1028 the CSV holds the samples up to the last time every endpoint
+accepted, and its last line is `# stopped at <t> s`.
+
+| Code | Text | When |
+|---|---|---|
+| E1020 | `endpoint <name>: cannot connect to <address>: <reason>` | no connection within 5 s |
+| E1021 | `endpoint <name>: protocol <found> not supported, engine supports <list>` | no common protocol version; the endpoint gets `bye` P0001 |
+| E1022 | `endpoint <name>: no reply within <ms> ms` | `timeout_ms` passed; the endpoint gets `bye` P0006 |
+| E1023 | `endpoint <name> stopped: <code> <text>` | the endpoint sent `bye` with an error (`done` when it ended without one) |
+| E1024 | `endpoint <name>: unknown pin '<pin>'` | pin not in the target of the endpoint |
+| E1025 | `cosim pin <pin>: unknown net '<net>'` | net not in the netlist; nothing is connected |
+| E1026 | `net '<net>' driven by two endpoint pins (<a>, <b>)` | two `out` pins on one net |
+| E1027 | `<file>:<line>:<col>: <problem>`, `<file>: cannot read: <reason>`, `<file>: --cosim needs a .tran analysis`, `cannot write events file <file>: <reason>`, `cosim pin <pin>: <driver problem>` | config file or events file |
+| E1028 | `endpoint <name>: error <Pcode>: <text>`, `endpoint <name>: connection lost: <reason>` | the endpoint broke the protocol (the endpoint gets `bye` with that code) or the connection broke |
+| E1029 | `endpoint <name>: unknown target '<id>', endpoint offers <list>`, `endpoint <name>: pin '<pin>' does not offer mode '<mode>'`, `endpoint <name>: pin '<pin>' needs capability '<cap>', which the endpoint does not offer` | target, mode or capability missing |
+
+A failing simulation step stays `<netlist>: error: simulation failed:
+<engine message>` (E1013 in the run report), with the partial CSV as for
+E1022.
+
+## Limits
+
+- Hosts: loopback only (DRAFT section 3).
+- mspice-emu does not offer `checkpoint` yet: inputs found late go out at
+  `t_acc` with a notice.
+- `power` messages are checked and otherwise ignored (no supply current
+  model yet).

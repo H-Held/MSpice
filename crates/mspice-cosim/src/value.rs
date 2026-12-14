@@ -202,16 +202,21 @@ fn cbor_arg(b: &[u8], pos: &mut usize, ai: u8) -> Result<u64, Detail> {
     })
 }
 
+/// `2^k`, exact, for `k` in the normal range of f64.
+fn pow2(k: i32) -> f64 {
+    f64::from_bits(u64::try_from(k + 1023).unwrap_or(0) << 52)
+}
+
 /// IEEE half precision to f64.
 fn half(h: u16) -> f64 {
     let sign = if h & 0x8000 != 0 { -1.0 } else { 1.0 };
     let exp = i32::from((h >> 10) & 0x1f);
     let frac = f64::from(h & 0x3ff);
     let mag = match exp {
-        0 => frac * 2f64.powi(-24),
+        0 => frac * pow2(-24),
         31 if frac == 0.0 => f64::INFINITY,
         31 => f64::NAN,
-        e => (1.0 + frac / 1024.0) * 2f64.powi(e - 15),
+        e => (1.0 + frac / 1024.0) * pow2(e - 15),
     };
     sign * mag
 }

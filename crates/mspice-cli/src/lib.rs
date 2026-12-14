@@ -17,6 +17,7 @@
 //! assert_eq!(String::from_utf8(out).unwrap(), "MSpice 0.1.0-dev\n");
 //! ```
 
+mod cosim_cmd;
 mod csv;
 mod interrupt;
 mod layout_cmd;
@@ -83,6 +84,8 @@ Options of run:
   --op-out <file>       also write the DC operating point as CSV (name,value,unit)
   --report json|junit <file>
                         also write a run report (docs/api/report.md); may repeat
+  --cosim <file.toml>   co-simulation with firmware endpoints (docs/api/cosim.md)
+  --events <file>       with --cosim: write every pin event as a JSON line
   Measurements in the netlist (docs/api/measurements.md): .meas tran <name> ...
   (max, min, avg, rms, pp, integ, find, trig/targ, duty) and .check <name>
   [min=<v>] [max=<v>]; table on standard error, exit code 3 when a .check fails.
@@ -272,6 +275,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut opt = ImportOptions::default();
     let mut reports: Vec<(report::Format, String)> = Vec::new();
     let mut max_steps = None;
+    let mut cosim = Cosim::default();
     let mut k = 0;
     while k < args.len() {
         let a = args[k].as_str();
@@ -307,6 +311,16 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 Some(file) => op_out = file.clone(),
                 None => return usage_error(err, "option --op-out needs a file name"),
             }
+        } else if a == "--cosim" || a == "--events" {
+            k += 1;
+            let Some(file) = args.get(k) else {
+                return usage_error(err, &format!("option {a} needs a file name"));
+            };
+            if a == "--cosim" {
+                cosim.config = file.clone();
+            } else {
+                cosim.events = file.clone();
+            }
         } else if a == "--fixed-step" {
             opt.adaptive = false;
         } else if a == "--max-steps" {
@@ -335,8 +349,13 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     if netlist.is_empty() {
         return usage_error(err, "run needs a netlist file");
     }
+    if !cosim.events.is_empty() && cosim.config.is_empty() {
+        return usage_error(err, "option --events needs --cosim");
+    }
     let started = std::time::Instant::now();
-    let run = simulate(&netlist, &output, &op_out, &opt, max_steps, out, err);
+    let run = simulate(
+        &netlist, &output, &op_out, &opt, max_steps, &cosim, out, err,
+    );
     if reports.is_empty() {
         return run.code;
     }
@@ -379,13 +398,22 @@ fn cannot_write(err: &mut dyn Write, path: &str) -> RunOutcome {
     RunOutcome::error(report::RUN, format!("cannot write '{path}'"))
 }
 
+/// `--cosim` and `--events` of `run` (MSpice#057); empty: not given.
+#[derive(Default)]
+pub(crate) struct Cosim {
+    config: String,
+    events: String,
+}
+
 /// Read, import and simulate `netlist`; CSV to `out` or `output`, table to `err`.
+#[allow(clippy::too_many_arguments)]
 fn simulate(
     netlist: &str,
     output: &str,
     op_out: &str,
     opt: &ImportOptions,
     max_steps: Option<u64>,
+    cosim: &Cosim,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> RunOutcome {
@@ -412,6 +440,11 @@ fn simulate(
     for n in &simulation.notices {
         let _ = writeln!(err, "{}", n.format_with("notice"));
     }
+    if !simulation.transient && !cosim.config.is_empty() {
+        let text = format!("{}: --cosim needs a .tran analysis", cosim.config);
+        let _ = writeln!(err, "mspice: error E1027: {text}");
+        return RunOutcome::error("E1027", text);
+    }
     if !simulation.transient {
         // `.op` alone (MSpice#061): the operating point CSV instead of the transient.
         let op = match op_cmd::compute(&simulation, netlist, err) {
@@ -434,11 +467,43 @@ fn simulate(
         };
     }
 
-    let result = match simulation.circuit.run(&simulation.settings) {
-        Ok(r) => r,
-        Err(e) => {
-            let _ = writeln!(err, "{netlist}: error: simulation failed: {}", e.message());
-            return RunOutcome::error(report::RUN, format!("simulation failed: {}", e.message()));
+    let result = if cosim.config.is_empty() {
+        match simulation.circuit.run(&simulation.settings) {
+            Ok(r) => r,
+            Err(e) => {
+                let _ = writeln!(err, "{netlist}: error: simulation failed: {}", e.message());
+                return RunOutcome::error(
+                    report::RUN,
+                    format!("simulation failed: {}", e.message()),
+                );
+            }
+        }
+    } else {
+        match cosim_cmd::run(netlist, &mut simulation, &cosim.config, &cosim.events, err) {
+            cosim_cmd::Ran::Done(r) => r,
+            cosim_cmd::Ran::Failed(failed) => return failed,
+            cosim_cmd::Ran::Stopped { result, at, failed } => {
+                let stopped = |w: &mut dyn Write| -> std::io::Result<()> {
+                    write_csv(&result, simulation.start, w)?;
+                    let mut line = String::from("# stopped at ");
+                    csv::push_g10(&mut line, at);
+                    line.push_str(" s\n");
+                    w.write_all(line.as_bytes())
+                };
+                if output.is_empty() {
+                    let _ = stopped(out);
+                } else {
+                    let written = File::create(output).and_then(|f| {
+                        let mut w = BufWriter::new(f);
+                        stopped(&mut w)?;
+                        w.flush()
+                    });
+                    if written.is_err() {
+                        return cannot_write(err, output);
+                    }
+                }
+                return failed;
+            }
         }
     };
     if output.is_empty() {

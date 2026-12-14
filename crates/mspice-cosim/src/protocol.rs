@@ -242,6 +242,48 @@ impl Incoming {
     }
 }
 
+/// Time `t` of an endpoint event inside the granted horizon `[t_acc, until]`.
+///
+/// # Errors
+/// `P0003` before `t_acc`, `P0007` after `until`.
+pub fn check_time(t: u64, t_acc: u64, until: u64) -> Result<(), ProtocolError> {
+    if t < t_acc {
+        return Err(ProtocolError::new(
+            "P0003",
+            format!("time {t} ps is before the start of the granted horizon {t_acc} ps"),
+        ));
+    }
+    if t > until {
+        return Err(ProtocolError::new(
+            "P0007",
+            format!("time {t} ps is after the end of the granted horizon {until} ps"),
+        ));
+    }
+    Ok(())
+}
+
+/// Agreed capabilities: offered by both sides, sorted (DRAFT section 5).
+#[must_use]
+pub fn agree(engine: &[&str], endpoint: &[String]) -> Vec<String> {
+    let mut v: Vec<String> = engine
+        .iter()
+        .filter(|c| endpoint.iter().any(|h| h == *c))
+        .map(|c| (*c).to_owned())
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// `P0009` for a message whose capability was not agreed.
+#[must_use]
+pub fn not_agreed(ty: &str, cap: &str) -> ProtocolError {
+    ProtocolError::new(
+        "P0009",
+        format!("message '{ty}' needs capability '{cap}', which was not agreed"),
+    )
+}
+
 /// Type name of a message value: `Ok(type)` or the `P0004` error.
 ///
 /// # Errors

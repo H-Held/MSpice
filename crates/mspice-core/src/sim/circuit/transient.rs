@@ -1194,336 +1194,611 @@ fn behaviour_jump(
     false
 }
 
-/// Validate and run the transient. Public entry point is `Circuit::run`.
-pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
-    let c = circuit;
-    let Setup {
-        mut engine,
-        mut state,
-        branch,
-        mut result,
-        n,
-        nodes,
-        lte_unknown,
-        lte_floor,
-    } = setup(circuit, cfg)?;
-    if cfg.operating_point && find_operating_point(&mut engine, &mut state, &mut result)?.is_err() {
-        result.warning = "Operating point not found; transient starts from 0 V.".into();
+/// A transient run in progress: everything the time loop carries from one step to the next
+/// (MSpice#029). [`run`] drives it to `Settings::stop` in one piece, the public
+/// [`Transient`](super::stepwise::Transient) in pieces.
+pub(super) struct Run<'a> {
+    circuit: &'a Circuit,
+    cfg: &'a Settings,
+    engine: Engine<'a>,
+    /// Last accepted point.
+    state: State,
+    /// Branch unknown per device (`usize::MAX` for none).
+    branch: Vec<usize>,
+    result: SimResult,
+    n: usize,
+    nodes: usize,
+    lte_unknown: Vec<bool>,
+    lte_floor: Vec<f64>,
+    // Step results; a state is swapped in on acceptance, never cloned. Their contents do
+    // not carry from one loop pass to the next.
+    next: State,
+    half: State,
+    half2: State,
+    middle: State,
+    /// Proposed size of the next step.
+    h: f64,
+    /// Step attempts so far, against `max_steps`.
+    count: u64,
+    max_steps: u64,
+    /// Fixed step: adaptive steps from a behavioural-source jump (MSpice#119) or a switch
+    /// event (MSpice#137) until the local error allows the maximum step again.
+    settling: bool,
+    jump_buf: JumpBuf,
+    /// Piece ends before `stop` (MSpice#029), sorted: breakpoints on top of the circuit's.
+    stops: Vec<f64>,
+}
+
+/// Copy of everything a [`Run`] needs to continue from one point (MSpice#029). Scratch
+/// buffers whose contents never carry over (step results, Newton buffers) are left out.
+#[derive(Clone, Debug)]
+pub(super) struct RunState {
+    state: State,
+    h: f64,
+    count: u64,
+    settling: bool,
+    stops: Vec<f64>,
+    /// Samples recorded up to this point.
+    samples: usize,
+    switch_events: u32,
+    accepted: u32,
+    rejected: u32,
+    newton_iterations: u32,
+    post_switch_skipped: u32,
+    warning: String,
+    notices: Vec<String>,
+    operating_point: bool,
+    /// Linear solver with its factors and pivot order: a reused or rebuilt factorization
+    /// must give the same bits as in the original run.
+    cache: LinearSolver,
+    reused: u32,
+    mna_stamped: Vec<bool>,
+    mna_touched: Vec<usize>,
+    mna_nonzero: Vec<usize>,
+    lte_hits: Vec<u32>,
+    newton_failure: Option<(f64, usize)>,
+}
+
+impl RunState {
+    /// Time of the last accepted point.
+    pub(super) fn time(&self) -> f64 {
+        self.state.t
     }
-    record(c, &branch, &state, &mut result);
-    // Step results; a state is swapped in on acceptance, never cloned.
-    let mut next = state.clone();
-    let mut half = state.clone();
-    let mut half2 = state.clone();
-    let mut middle = state.clone();
-    let mut h = cfg.max_step;
-    let mut count = 0_u64;
-    let max_steps = cfg.step_limit();
-    // Fixed step: adaptive steps from a behavioural-source jump (MSpice#119) or a switch
-    // event (MSpice#137) until the local error allows the maximum step again.
-    let mut settling = false;
-    let mut jump_buf = JumpBuf::default();
-    while state.t < cfg.stop - 1e-14 {
-        count += 1;
-        if count > max_steps {
-            return Err(Error::Solver(format!(
-                "maximum step count {max_steps} exceeded at t = {:.6e} s; raise it with --max-steps",
-                state.t
-            )));
+
+    /// Bytes held on the heap (vector lengths, not capacities).
+    pub(super) fn heap_bytes(&self) -> usize {
+        fn bytes<T>(v: &[T]) -> usize {
+            std::mem::size_of_val(v)
         }
-        let events_before = result.switch_events;
-        let mut limit = cfg.stop - state.t;
-        // Interference sources (MSpice#104) need fine steps on their pulse fronts.
-        let mut wave_step = f64::INFINITY;
-        for d in &c.devices {
-            if d.kind() == Kind::V || (d.kind() == Kind::I && d.shaped) {
-                limit = smin(limit, d.wave.next_event(state.t) - state.t);
-                wave_step = smin(wave_step, d.wave.step_limit(state.t));
-            }
-        }
-        for &due in &state.pending {
-            if due > state.t {
-                limit = smin(limit, due - state.t);
-            }
-        }
+        let s = &self.state;
+        bytes(&s.x)
+            + bytes(&s.x2)
+            + bytes(&s.x3)
+            + bytes(&s.cap_current)
+            + bytes(&s.on)
+            + bytes(&s.sensed)
+            + bytes(&s.pending_level)
+            + bytes(&s.pending)
+            + bytes(&s.junction_current)
+            + bytes(&self.stops)
+            + self.warning.len()
+            + self
+                .notices
+                .iter()
+                .map(|n| std::mem::size_of::<String>() + n.len())
+                .sum::<usize>()
+            + self.cache.heap_bytes()
+            + bytes(&self.mna_stamped)
+            + bytes(&self.mna_touched)
+            + bytes(&self.mna_nonzero)
+            + bytes(&self.lte_hits)
+    }
+}
+
+impl<'a> Run<'a> {
+    /// Validate the settings, find the operating point if asked, record the first sample.
+    pub(super) fn start(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Self> {
+        let Setup {
+            mut engine,
+            mut state,
+            branch,
+            mut result,
+            n,
+            nodes,
+            lte_unknown,
+            lte_floor,
+        } = setup(circuit, cfg)?;
+        if cfg.operating_point
+            && find_operating_point(&mut engine, &mut state, &mut result)?.is_err()
         {
-            // Same tolerance as Waveform::next_event: a breakpoint just reached is not hit again.
-            let after = state.t + smax(1e-15, state.t.abs() * 1e-12);
-            if let Some(&bp) = c.breakpoints.iter().find(|&&b| b > after) {
-                limit = smin(limit, bp - state.t);
-            }
+            result.warning = "Operating point not found; transient starts from 0 V.".into();
         }
-        let mut dt = smin(smin(h, limit), wave_step);
-        // As ngspice after a breakpoint: the first-order restart step is kept short.
-        if state.restart && state.steps > 0 {
-            dt = smin(dt, smax(0.1 * h, cfg.max_step * 1e-6));
+        record(circuit, &branch, &state, &mut result);
+        Ok(Self {
+            circuit,
+            cfg,
+            engine,
+            next: state.clone(),
+            half: state.clone(),
+            half2: state.clone(),
+            middle: state.clone(),
+            state,
+            branch,
+            result,
+            n,
+            nodes,
+            lte_unknown,
+            lte_floor,
+            h: cfg.max_step,
+            count: 0,
+            max_steps: cfg.step_limit(),
+            settling: false,
+            jump_buf: JumpBuf::default(),
+            stops: Vec::new(),
+        })
+    }
+
+    /// The circuit of the run.
+    pub(super) fn circuit(&self) -> &'a Circuit {
+        self.circuit
+    }
+
+    /// The settings of the run.
+    pub(super) fn settings(&self) -> &'a Settings {
+        self.cfg
+    }
+
+    /// Time of the last accepted point.
+    pub(super) fn time(&self) -> f64 {
+        self.state.t
+    }
+
+    /// Unknowns of the MNA system.
+    pub(super) fn unknowns(&self) -> usize {
+        self.n
+    }
+
+    /// Samples, counters and warnings so far (counters of the linear solver as of the
+    /// last [`finish`](Self::finish)).
+    pub(super) fn result(&self) -> &SimResult {
+        &self.result
+    }
+
+    /// Take the result out of the run.
+    pub(super) fn into_result(self) -> SimResult {
+        self.result
+    }
+
+    /// Add a piece end before `stop` as breakpoint (MSpice#029): the run lands on it as on
+    /// a breakpoint of the circuit.
+    pub(super) fn add_stop(&mut self, t: f64) {
+        if let Err(pos) = self.stops.binary_search_by(|x| x.total_cmp(&t)) {
+            self.stops.insert(pos, t);
         }
-        if cfg.method == Method::BDF2 && state.previous_h > 0.0 {
-            dt = smin(dt, BDF2_MAX_RATIO * state.previous_h);
+    }
+
+    /// Copy of the state needed to continue from the last accepted point.
+    pub(super) fn capture(&self) -> RunState {
+        let e = &self.engine;
+        let r = &self.result;
+        RunState {
+            state: self.state.clone(),
+            h: self.h,
+            count: self.count,
+            settling: self.settling,
+            stops: self.stops.clone(),
+            samples: r.samples.len(),
+            switch_events: r.switch_events,
+            accepted: r.accepted,
+            rejected: r.rejected,
+            newton_iterations: r.newton_iterations,
+            post_switch_skipped: r.post_switch_skipped,
+            warning: r.warning.clone(),
+            notices: r.notices.clone(),
+            operating_point: r.operating_point,
+            cache: e.cache.clone(),
+            reused: e.reused,
+            mna_stamped: e.mna_stamped.clone(),
+            mna_touched: e.mna_touched.clone(),
+            mna_nonzero: e.mna_nonzero.clone(),
+            lte_hits: e.lte_hits.clone(),
+            newton_failure: e.newton_failure,
         }
-        let hits_event = limit < h && limit < cfg.stop - state.t;
-        if dt <= 0.0 {
-            return Err(Error::Solver("non-positive simulation timestep".into()));
-        }
-        // Predictor error estimate needs three smooth trapezoid points.
-        let predict = cfg.adaptive
-            && cfg.lte_method == LteMethod::Predictor
-            && cfg.method == Method::Trapezoid
-            && !state.restart
-            && state.smooth >= 3
-            && state.previous_h > 0.0
-            && state.previous_h2 > 0.0;
-        if predict {
-            // `next` is the corrected solution; `state` stays the previous point until accepted.
-            match engine.step(&state, dt, &mut result.newton_iterations, &mut next) {
-                Ok(()) => {}
-                Err(Error::Solver(message)) => {
-                    if dt < cfg.max_step * 1e-6 {
-                        return Err(Error::Solver(format!(
-                            "{message} (t={} s, dt={} s)",
-                            format_g(state.t, 9),
-                            format_g(dt, 3)
-                        )));
-                    }
-                    h = dt / engine.newton_cut;
-                    result.rejected += 1;
-                    continue;
+    }
+
+    /// Go back to a captured point of a run of the same circuit. Samples recorded after it
+    /// are removed.
+    pub(super) fn apply(&mut self, s: &RunState) {
+        self.state.assign(&s.state);
+        self.h = s.h;
+        self.count = s.count;
+        self.settling = s.settling;
+        self.stops.clone_from(&s.stops);
+        let r = &mut self.result;
+        r.samples.truncate(s.samples);
+        r.switch_events = s.switch_events;
+        r.accepted = s.accepted;
+        r.rejected = s.rejected;
+        r.newton_iterations = s.newton_iterations;
+        r.post_switch_skipped = s.post_switch_skipped;
+        r.warning.clone_from(&s.warning);
+        r.notices.clone_from(&s.notices);
+        r.operating_point = s.operating_point;
+        let e = &mut self.engine;
+        e.cache.clone_from(&s.cache);
+        e.reused = s.reused;
+        // Every Newton iteration clears the touched entries before stamping, all others
+        // are zero: a zero matrix is the same start as at capture time.
+        e.mna_a.fill(0.0);
+        e.mna_stamped.clone_from(&s.mna_stamped);
+        e.mna_touched.clone_from(&s.mna_touched);
+        e.mna_nonzero.clone_from(&s.mna_nonzero);
+        e.lte_hits.clone_from(&s.lte_hits);
+        e.newton_failure = s.newton_failure;
+        self.finish();
+    }
+
+    /// Step until the time reaches `until` (at most `Settings::stop`). The time loop of the
+    /// C++ `Circuit::run`; on error the state stays at the last accepted point.
+    pub(super) fn advance(&mut self, until: f64) -> Result<()> {
+        let Run {
+            circuit: c,
+            cfg,
+            engine,
+            state,
+            branch,
+            result,
+            n,
+            nodes,
+            lte_unknown,
+            lte_floor,
+            next,
+            half,
+            half2,
+            middle,
+            h,
+            count,
+            max_steps,
+            settling,
+            jump_buf,
+            stops,
+        } = self;
+        let (c, cfg, n, nodes, max_steps) = (*c, *cfg, *n, *nodes, *max_steps);
+        while state.t < until - 1e-14 {
+            *count += 1;
+            if *count > max_steps {
+                return Err(Error::Solver(format!(
+                    "maximum step count {max_steps} exceeded at t = {:.6e} s; raise it with --max-steps",
+                    state.t
+                )));
+            }
+            let events_before = result.switch_events;
+            let mut limit = cfg.stop - state.t;
+            // Interference sources (MSpice#104) need fine steps on their pulse fronts.
+            let mut wave_step = f64::INFINITY;
+            for d in &c.devices {
+                if d.kind() == Kind::V || (d.kind() == Kind::I && d.shaped) {
+                    limit = smin(limit, d.wave.next_event(state.t) - state.t);
+                    wave_step = smin(wave_step, d.wave.step_limit(state.t));
                 }
-                Err(e) => return Err(e),
             }
-            // Quadratic Lagrange extrapolation through t_n, t_{n-1}, t_{n-2} to t_n + dt; the
-            // predictor error scales to the corrector LTE (Milne's device, as ngspice CKTterr).
-            let h1 = state.previous_h;
-            let h2 = state.previous_h2;
-            let l0 = (dt + h1) * (dt + h1 + h2) / (h1 * (h1 + h2));
-            let l1 = -dt * (dt + h1 + h2) / (h1 * h2);
-            let l2 = dt * (dt + h1) / (h2 * (h1 + h2));
-            let trap = dt * dt * dt / 12.0;
-            let scale = trap / (trap + dt * (dt + h1) * (dt + h1 + h2) / 6.0);
-            let mut ratio = 0.0_f64;
-            let mut worst_i: Option<usize> = None;
-            for i in 0..n {
-                if !lte_unknown[i] {
-                    continue;
-                }
-                let xp = l0 * state.x[i] + l1 * state.x2[i] + l2 * state.x3[i];
-                let norm = smax(cfg.abs_tol + cfg.rel_tol * next.x[i].abs(), lte_floor[i]);
-                let r = (next.x[i] - xp).abs() * scale / norm;
-                if r > ratio {
-                    ratio = r;
-                    worst_i = Some(i);
+            for &due in &state.pending {
+                if due > state.t {
+                    limit = smin(limit, due - state.t);
                 }
             }
-            ratio /= cfg.trtol;
-            if engine.steplog.is_some() && ratio > 0.5 {
-                if let Some(i) = worst_i {
-                    engine.lte_hits[i] += 1;
-                }
-            }
-            if ratio > 1.0 && dt > cfg.max_step * 1e-6 {
-                result.rejected += 1;
-                h = dt * (0.9 / mspice_math::cbrt(ratio)).clamp(0.2, 0.8);
-                continue;
-            }
-            let tsw = switch_crossing(c, &state, &next);
-            if tsw < next.t && next.t - tsw > 1e-3 * dt && tsw - state.t > cfg.max_step * 1e-6 {
-                h = (tsw - state.t) * (1.0 + 1e-6);
-                continue;
-            }
-            // `next` now holds the previous point.
-            std::mem::swap(&mut state, &mut next);
-            state.restart = hits_event;
-            h = if ratio > 1.0 {
-                smin(cfg.max_step, 2.0 * dt)
-            } else {
-                smin(
-                    cfg.max_step,
-                    dt * (0.9 / mspice_math::cbrt(smax(ratio, 1e-6))).clamp(0.2, 2.0),
-                )
-            };
-            settle(c, &next, &mut state, &mut result);
-        } else if cfg.adaptive || settling {
-            // `next` = one full step, `half2` = two half steps; `state` stays the previous point.
-            let attempt = engine
-                .step(&state, dt, &mut result.newton_iterations, &mut next)
-                .and_then(|()| {
-                    engine.step(&state, dt / 2.0, &mut result.newton_iterations, &mut half)
-                })
-                .and_then(|()| {
-                    engine.step(&half, dt / 2.0, &mut result.newton_iterations, &mut half2)
-                });
-            match attempt {
-                Ok(()) => {}
-                Err(Error::Solver(message)) => {
-                    if dt < cfg.max_step * 1e-6 {
-                        return Err(Error::Solver(format!(
-                            "{message} (t={} s, dt={} s)",
-                            format_g(state.t, 9),
-                            format_g(dt, 3)
-                        )));
-                    }
-                    h = dt / engine.newton_cut;
-                    result.rejected += 1;
-                    continue;
-                }
-                Err(e) => return Err(e),
-            }
-            // Local error only on node potentials and inductor currents.
-            let mut worst = 0.0_f64;
-            for i in (0..n).filter(|&i| lte_unknown[i]) {
-                let norm = cfg.abs_tol + cfg.rel_tol * smax(next.x[i].abs(), half2.x[i].abs());
-                worst = smax(worst, (next.x[i] - half2.x[i]).abs() / norm);
-            }
-            worst /= cfg.trtol;
-            if worst > 1.0 && dt > cfg.max_step * 1e-6 {
-                result.rejected += 1;
-                h = dt * (0.85 / worst.sqrt()).clamp(0.2, 0.8);
-                continue;
-            }
-            let tsw = switch_crossing(c, &state, &half2);
-            if tsw < half2.t && half2.t - tsw > 1e-3 * dt && tsw - state.t > cfg.max_step * 1e-6 {
-                h = (tsw - state.t) * (1.0 + 1e-6);
-                continue;
-            }
-            // Settling (MSpice#119): a B-source jump is placed to `1e-9` of the maximum step
-            // as on a fixed-step source ramp (MSpice#117); the local error does not see it
-            // when the jumping node stores no charge.
-            if settling
-                && dt > cfg.max_step * FIXED_MIN_STEP
-                && behaviour_jump(c, &branch, &state, &half2, &mut jump_buf)
             {
-                result.rejected += 1;
-                h = dt / 2.0;
-                continue;
+                // Same tolerance as Waveform::next_event: a breakpoint just reached is not hit again.
+                let after = state.t + smax(1e-15, state.t.abs() * 1e-12);
+                let own = c.breakpoints.iter().find(|&&b| b > after);
+                // Piece ends count as breakpoints of the circuit (MSpice#029).
+                let piece = stops.iter().find(|&&b| b > after);
+                let first = match (own, piece) {
+                    (Some(&a), Some(&b)) => Some(smin(a, b)),
+                    (a, b) => a.or(b).copied(),
+                };
+                if let Some(bp) = first {
+                    limit = smin(limit, bp - state.t);
+                }
             }
-            // `half2` now holds the previous point.
-            std::mem::swap(&mut state, &mut half2);
-            state.restart = hits_event;
-            h = if worst > 1.0 {
-                smin(cfg.max_step, 2.0 * dt)
-            } else {
-                smin(
-                    cfg.max_step,
-                    dt * (0.85 / smax(worst, 1e-6).sqrt()).clamp(0.6, 2.0),
-                )
-            };
-            settle(c, &half2, &mut state, &mut result);
-            if settling && worst <= 1.0 && dt >= cfg.max_step * (1.0 - 1e-9) {
-                settling = false;
-                h = cfg.max_step;
+            let mut dt = smin(smin(*h, limit), wave_step);
+            // As ngspice after a breakpoint: the first-order restart step is kept short.
+            if state.restart && state.steps > 0 {
+                dt = smin(dt, smax(0.1 * *h, cfg.max_step * 1e-6));
             }
-        } else {
-            // Nonlinear algebraic outputs can bend sharply even under a linear input ramp.
-            // `state` stays the point before the step until the candidate `next` is accepted.
-            loop {
-                engine.step(&state, dt, &mut result.newton_iterations, &mut next)?;
-                // The initial zero state is not a solved algebraic operating point.
-                let mut ramp = false;
-                if !engine.linear && state.steps > 0 {
-                    for part in c.devices.iter() {
-                        if (part.kind() == Kind::V || (part.kind() == Kind::I && part.shaped))
-                            && part.wave.at(state.t + dt * 0.25)
-                                != part.wave.at(state.t + dt * 0.75)
-                        {
-                            ramp = true;
+            if cfg.method == Method::BDF2 && state.previous_h > 0.0 {
+                dt = smin(dt, BDF2_MAX_RATIO * state.previous_h);
+            }
+            let hits_event = limit < *h && limit < cfg.stop - state.t;
+            if dt <= 0.0 {
+                return Err(Error::Solver("non-positive simulation timestep".into()));
+            }
+            // Predictor error estimate needs three smooth trapezoid points.
+            let predict = cfg.adaptive
+                && cfg.lte_method == LteMethod::Predictor
+                && cfg.method == Method::Trapezoid
+                && !state.restart
+                && state.smooth >= 3
+                && state.previous_h > 0.0
+                && state.previous_h2 > 0.0;
+            if predict {
+                // `next` is the corrected solution; `state` stays the previous point until accepted.
+                match engine.step(state, dt, &mut result.newton_iterations, next) {
+                    Ok(()) => {}
+                    Err(Error::Solver(message)) => {
+                        if dt < cfg.max_step * 1e-6 {
+                            return Err(Error::Solver(format!(
+                                "{message} (t={} s, dt={} s)",
+                                format_g(state.t, 9),
+                                format_g(dt, 3)
+                            )));
                         }
-                    }
-                }
-                let mut worst = 0.0_f64;
-                // Every node off the interpolation sits at one end of the step: a jump
-                // (threshold of a B source, MSpice#117), not a smooth bend.
-                let mut only_jumps = true;
-                if ramp {
-                    engine.step(&state, dt / 2.0, &mut result.newton_iterations, &mut middle)?;
-                    for i in 0..nodes {
-                        let interpolated = (state.x[i] + next.x[i]) / 2.0;
-                        let scale = cfg.abs_tol
-                            + cfg.rel_tol
-                                * state.x[i].abs().max(next.x[i].abs()).max(middle.x[i].abs());
-                        let e = (middle.x[i] - interpolated).abs() / scale;
-                        if e > 1.0
-                            && (middle.x[i] - state.x[i]).abs() > scale
-                            && (middle.x[i] - next.x[i]).abs() > scale
-                        {
-                            only_jumps = false;
-                        }
-                        worst = smax(worst, e);
-                    }
-                }
-                // A jump never meets the interpolation tolerance. At the smallest step it is
-                // placed to within `1e-9` of the maximum step: accept it instead of failing
-                // (MSpice#117). Steps before that point are as before, so results that ran
-                // before stay bit-identical.
-                if worst > 1.0 && only_jumps && dt <= cfg.max_step * FIXED_MIN_STEP {
-                    worst = 0.0;
-                }
-                if worst <= 1.0 {
-                    let tsw = switch_crossing(c, &state, &next);
-                    if tsw < next.t
-                        && next.t - tsw > 1e-3 * dt
-                        && tsw - state.t > cfg.max_step * 1e-9
-                    {
-                        dt = (tsw - state.t) * (1.0 + 1e-6);
+                        *h = dt / engine.newton_cut;
+                        result.rejected += 1;
                         continue;
                     }
-                    if behaviour_jump(c, &branch, &state, &next, &mut jump_buf) {
-                        // Redo this step with adaptive steps (MSpice#119).
-                        settling = true;
+                    Err(e) => return Err(e),
+                }
+                // Quadratic Lagrange extrapolation through t_n, t_{n-1}, t_{n-2} to t_n + dt; the
+                // predictor error scales to the corrector LTE (Milne's device, as ngspice CKTterr).
+                let h1 = state.previous_h;
+                let h2 = state.previous_h2;
+                let l0 = (dt + h1) * (dt + h1 + h2) / (h1 * (h1 + h2));
+                let l1 = -dt * (dt + h1 + h2) / (h1 * h2);
+                let l2 = dt * (dt + h1) / (h2 * (h1 + h2));
+                let trap = dt * dt * dt / 12.0;
+                let scale = trap / (trap + dt * (dt + h1) * (dt + h1 + h2) / 6.0);
+                let mut ratio = 0.0_f64;
+                let mut worst_i: Option<usize> = None;
+                for i in 0..n {
+                    if !lte_unknown[i] {
+                        continue;
+                    }
+                    let xp = l0 * state.x[i] + l1 * state.x2[i] + l2 * state.x3[i];
+                    let norm = smax(cfg.abs_tol + cfg.rel_tol * next.x[i].abs(), lte_floor[i]);
+                    let r = (next.x[i] - xp).abs() * scale / norm;
+                    if r > ratio {
+                        ratio = r;
+                        worst_i = Some(i);
+                    }
+                }
+                ratio /= cfg.trtol;
+                if engine.steplog.is_some() && ratio > 0.5 {
+                    if let Some(i) = worst_i {
+                        engine.lte_hits[i] += 1;
+                    }
+                }
+                if ratio > 1.0 && dt > cfg.max_step * 1e-6 {
+                    result.rejected += 1;
+                    *h = dt * (0.9 / mspice_math::cbrt(ratio)).clamp(0.2, 0.8);
+                    continue;
+                }
+                let tsw = switch_crossing(c, state, next);
+                if tsw < next.t && next.t - tsw > 1e-3 * dt && tsw - state.t > cfg.max_step * 1e-6
+                {
+                    *h = (tsw - state.t) * (1.0 + 1e-6);
+                    continue;
+                }
+                // `next` now holds the previous point.
+                std::mem::swap(state, next);
+                state.restart = hits_event;
+                *h = if ratio > 1.0 {
+                    smin(cfg.max_step, 2.0 * dt)
+                } else {
+                    smin(
+                        cfg.max_step,
+                        dt * (0.9 / mspice_math::cbrt(smax(ratio, 1e-6))).clamp(0.2, 2.0),
+                    )
+                };
+                settle(c, next, state, result);
+            } else if cfg.adaptive || *settling {
+                // `next` = one full step, `half2` = two half steps; `state` stays the previous point.
+                let attempt = engine
+                    .step(state, dt, &mut result.newton_iterations, next)
+                    .and_then(|()| engine.step(state, dt / 2.0, &mut result.newton_iterations, half))
+                    .and_then(|()| {
+                        engine.step(half, dt / 2.0, &mut result.newton_iterations, half2)
+                    });
+                match attempt {
+                    Ok(()) => {}
+                    Err(Error::Solver(message)) => {
+                        if dt < cfg.max_step * 1e-6 {
+                            return Err(Error::Solver(format!(
+                                "{message} (t={} s, dt={} s)",
+                                format_g(state.t, 9),
+                                format_g(dt, 3)
+                            )));
+                        }
+                        *h = dt / engine.newton_cut;
+                        result.rejected += 1;
+                        continue;
+                    }
+                    Err(e) => return Err(e),
+                }
+                // Local error only on node potentials and inductor currents.
+                let mut worst = 0.0_f64;
+                for i in (0..n).filter(|&i| lte_unknown[i]) {
+                    let norm = cfg.abs_tol + cfg.rel_tol * smax(next.x[i].abs(), half2.x[i].abs());
+                    worst = smax(worst, (next.x[i] - half2.x[i]).abs() / norm);
+                }
+                worst /= cfg.trtol;
+                if worst > 1.0 && dt > cfg.max_step * 1e-6 {
+                    result.rejected += 1;
+                    *h = dt * (0.85 / worst.sqrt()).clamp(0.2, 0.8);
+                    continue;
+                }
+                let tsw = switch_crossing(c, state, half2);
+                if tsw < half2.t
+                    && half2.t - tsw > 1e-3 * dt
+                    && tsw - state.t > cfg.max_step * 1e-6
+                {
+                    *h = (tsw - state.t) * (1.0 + 1e-6);
+                    continue;
+                }
+                // Settling (MSpice#119): a B-source jump is placed to `1e-9` of the maximum step
+                // as on a fixed-step source ramp (MSpice#117); the local error does not see it
+                // when the jumping node stores no charge.
+                if *settling
+                    && dt > cfg.max_step * FIXED_MIN_STEP
+                    && behaviour_jump(c, branch, state, half2, jump_buf)
+                {
+                    result.rejected += 1;
+                    *h = dt / 2.0;
+                    continue;
+                }
+                // `half2` now holds the previous point.
+                std::mem::swap(state, half2);
+                state.restart = hits_event;
+                *h = if worst > 1.0 {
+                    smin(cfg.max_step, 2.0 * dt)
+                } else {
+                    smin(
+                        cfg.max_step,
+                        dt * (0.85 / smax(worst, 1e-6).sqrt()).clamp(0.6, 2.0),
+                    )
+                };
+                settle(c, half2, state, result);
+                if *settling && worst <= 1.0 && dt >= cfg.max_step * (1.0 - 1e-9) {
+                    *settling = false;
+                    *h = cfg.max_step;
+                }
+            } else {
+                // Nonlinear algebraic outputs can bend sharply even under a linear input ramp.
+                // `state` stays the point before the step until the candidate `next` is accepted.
+                loop {
+                    engine.step(state, dt, &mut result.newton_iterations, next)?;
+                    // The initial zero state is not a solved algebraic operating point.
+                    let mut ramp = false;
+                    if !engine.linear && state.steps > 0 {
+                        for part in c.devices.iter() {
+                            if (part.kind() == Kind::V || (part.kind() == Kind::I && part.shaped))
+                                && part.wave.at(state.t + dt * 0.25)
+                                    != part.wave.at(state.t + dt * 0.75)
+                            {
+                                ramp = true;
+                            }
+                        }
+                    }
+                    let mut worst = 0.0_f64;
+                    // Every node off the interpolation sits at one end of the step: a jump
+                    // (threshold of a B source, MSpice#117), not a smooth bend.
+                    let mut only_jumps = true;
+                    if ramp {
+                        engine.step(state, dt / 2.0, &mut result.newton_iterations, middle)?;
+                        for i in 0..nodes {
+                            let interpolated = (state.x[i] + next.x[i]) / 2.0;
+                            let scale = cfg.abs_tol
+                                + cfg.rel_tol
+                                    * state.x[i].abs().max(next.x[i].abs()).max(middle.x[i].abs());
+                            let e = (middle.x[i] - interpolated).abs() / scale;
+                            if e > 1.0
+                                && (middle.x[i] - state.x[i]).abs() > scale
+                                && (middle.x[i] - next.x[i]).abs() > scale
+                            {
+                                only_jumps = false;
+                            }
+                            worst = smax(worst, e);
+                        }
+                    }
+                    // A jump never meets the interpolation tolerance. At the smallest step it is
+                    // placed to within `1e-9` of the maximum step: accept it instead of failing
+                    // (MSpice#117). Steps before that point are as before, so results that ran
+                    // before stay bit-identical.
+                    if worst > 1.0 && only_jumps && dt <= cfg.max_step * FIXED_MIN_STEP {
+                        worst = 0.0;
+                    }
+                    if worst <= 1.0 {
+                        let tsw = switch_crossing(c, state, next);
+                        if tsw < next.t
+                            && next.t - tsw > 1e-3 * dt
+                            && tsw - state.t > cfg.max_step * 1e-9
+                        {
+                            dt = (tsw - state.t) * (1.0 + 1e-6);
+                            continue;
+                        }
+                        if behaviour_jump(c, branch, state, next, jump_buf) {
+                            // Redo this step with adaptive steps (MSpice#119).
+                            *settling = true;
+                            break;
+                        }
+                        // `next` now holds the point before the step.
+                        std::mem::swap(state, next);
                         break;
                     }
-                    // `next` now holds the point before the step.
-                    std::mem::swap(&mut state, &mut next);
-                    break;
+                    if dt <= cfg.max_step * FIXED_MIN_STEP {
+                        return Err(Error::Solver(
+                            "source-ramp interpolation tolerance not reached".into(),
+                        ));
+                    }
+                    dt *= (0.8 / worst.sqrt()).clamp(0.1, 0.5);
+                    result.rejected += 1;
                 }
-                if dt <= cfg.max_step * FIXED_MIN_STEP {
-                    return Err(Error::Solver(
-                        "source-ramp interpolation tolerance not reached".into(),
-                    ));
+                if *settling {
+                    result.rejected += 1;
+                    *h = cfg.max_step;
+                    continue;
                 }
-                dt *= (0.8 / worst.sqrt()).clamp(0.1, 0.5);
-                result.rejected += 1;
+                state.restart = hits_event && (dt - limit).abs() <= dt * 1e-9;
+                settle(c, next, state, result);
             }
-            if settling {
-                result.rejected += 1;
-                h = cfg.max_step;
-                continue;
-            }
-            state.restart = hits_event && (dt - limit).abs() <= dt * 1e-9;
-            settle(c, &next, &mut state, &mut result);
-        }
-        result.accepted += 1;
-        record(c, &branch, &state, &mut result);
-        if result.switch_events != events_before && state.t < cfg.stop - 1e-14 {
-            // A switch or gate driver changed at the end of this step: re-solve the algebraic
-            // nodes after a vanishing BE step, so the right-hand limit appears at the switch.
-            let tiny = smax(1e-15, 1e-9 * cfg.max_step);
-            state.restart = true;
-            match engine.step(&state, tiny, &mut result.newton_iterations, &mut next) {
-                Ok(()) => {
-                    next.restart = true;
-                    std::mem::swap(&mut state, &mut next);
-                    result.accepted += 1;
-                    record(c, &branch, &state, &mut result);
+            result.accepted += 1;
+            record(c, branch, state, result);
+            if result.switch_events != events_before && state.t < cfg.stop - 1e-14 {
+                // A switch or gate driver changed at the end of this step: re-solve the algebraic
+                // nodes after a vanishing BE step, so the right-hand limit appears at the switch.
+                let tiny = smax(1e-15, 1e-9 * cfg.max_step);
+                state.restart = true;
+                match engine.step(state, tiny, &mut result.newton_iterations, next) {
+                    Ok(()) => {
+                        next.restart = true;
+                        std::mem::swap(state, next);
+                        result.accepted += 1;
+                        record(c, branch, state, result);
+                    }
+                    Err(Error::Solver(_)) => {
+                        state.restart = true;
+                        result.post_switch_skipped += 1;
+                    }
+                    Err(e) => return Err(e),
                 }
-                Err(Error::Solver(_)) => {
-                    state.restart = true;
-                    result.post_switch_skipped += 1;
+                // Fixed step: settle after a switch event as after a B-source jump (MSpice#137).
+                if !cfg.adaptive {
+                    *settling = true;
                 }
-                Err(e) => return Err(e),
-            }
-            // Fixed step: settle after a switch event as after a B-source jump (MSpice#137).
-            if !cfg.adaptive {
-                settling = true;
             }
         }
+        Ok(())
     }
-    if !cfg.adaptive && cfg.max_step > cfg.stop / 5.0 {
-        result.warning =
-            "Coarse fixed step: fast dynamics may be lost; use adaptive mode or smaller step."
-                .into();
+
+    /// Warning of a coarse fixed step and the counters of the linear solver.
+    pub(super) fn finish(&mut self) {
+        let (cfg, engine, result) = (self.cfg, &self.engine, &mut self.result);
+        if !cfg.adaptive && cfg.max_step > cfg.stop / 5.0 {
+            result.warning =
+                "Coarse fixed step: fast dynamics may be lost; use adaptive mode or smaller step."
+                    .into();
+        }
+        result.matrix_reuses = engine.reused;
+        result.sparse_symbolic_analyses = engine.cache.symbolic_analyses();
+        result.sparse_fallbacks = engine.cache.sparse_fallbacks();
+        result.plan_builds = engine.cache.plan_builds();
+        result.plan_fallbacks = engine.cache.plan_fallbacks();
+        result.backend = if engine.cache.using_plan() {
+            "plan".into()
+        } else if engine.cache.using_sparse() {
+            "sparse-LU".into()
+        } else {
+            "dense-LU".into()
+        };
     }
-    if engine.steplog.is_some() {
-        // Diagnostics: unknowns that most often limited the predictor LTE (ratio > 0.5).
+
+    /// Diagnostics with a step log: unknowns that most often limited the predictor LTE
+    /// (ratio > 0.5), on standard error.
+    fn print_lte_limits(&self) {
+        let (engine, n, nodes) = (&self.engine, self.n, self.nodes);
+        if engine.steplog.is_none() {
+            return;
+        }
         let mut order: Vec<usize> = (0..n).collect();
         order.sort_by(|&x, &y| engine.lte_hits[y].cmp(&engine.lte_hits[x]));
         for &i in order.iter().take(15.min(n)) {
@@ -1531,26 +1806,22 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
                 break;
             }
             let name = if i < nodes {
-                c.names[i + 1].as_str()
+                self.circuit.names[i + 1].as_str()
             } else {
                 "(Zweigstrom)"
             };
             eprintln!("LTE-limit {:6}  {}", engine.lte_hits[i], name);
         }
     }
-    result.matrix_reuses = engine.reused;
-    result.sparse_symbolic_analyses = engine.cache.symbolic_analyses();
-    result.sparse_fallbacks = engine.cache.sparse_fallbacks();
-    result.plan_builds = engine.cache.plan_builds();
-    result.plan_fallbacks = engine.cache.plan_fallbacks();
-    result.backend = if engine.cache.using_plan() {
-        "plan".into()
-    } else if engine.cache.using_sparse() {
-        "sparse-LU".into()
-    } else {
-        "dense-LU".into()
-    };
-    Ok(result)
+}
+
+/// Validate and run the transient. Public entry point is `Circuit::run`.
+pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
+    let mut run = Run::start(circuit, cfg)?;
+    run.advance(cfg.stop)?;
+    run.finish();
+    run.print_lte_limits();
+    Ok(run.into_result())
 }
 
 /// Record the state as a sample (node potentials and probed currents).

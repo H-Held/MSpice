@@ -572,6 +572,29 @@ impl LinearSolver {
     pub fn plan_fallbacks(&self) -> u32 {
         self.plan.fallbacks
     }
+
+    /// Bytes held on the heap (vector lengths, factors included), for snapshot sizes
+    /// (MSpice#029).
+    pub(crate) fn heap_bytes(&self) -> usize {
+        use std::mem::size_of_val as b;
+        let p = &self.plan;
+        let s = &self.sparse;
+        b(&self.original_index[..])
+            + b(&self.original_value[..])
+            + b(&self.rhs[..])
+            + b(&self.lu[..])
+            + b(&self.pivots[..])
+            + b(&p.mask[..])
+            + b(&p.pattern.row[..])
+            + b(&p.pattern.col[..])
+            + b(&p.index[..])
+            + b(&p.gathered[..])
+            + b(&p.vals[..])
+            + p.plan.as_ref().map_or(0, SparsePlan::heap_bytes)
+            + b(&p.residual[..])
+            + s.lu.as_ref().map_or(0, SparseLu::heap_bytes)
+            + b(&s.mask[..])
+    }
 }
 
 #[cfg(test)]

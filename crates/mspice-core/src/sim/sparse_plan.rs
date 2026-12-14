@@ -141,6 +141,27 @@ pub struct SparsePlan {
 }
 
 impl SparsePlan {
+    /// Bytes held on the heap (vector lengths), for snapshot sizes (MSpice#029).
+    pub(crate) fn heap_bytes(&self) -> usize {
+        use std::mem::size_of_val as b;
+        b(&self.perm_r[..])
+            + b(&self.perm_c[..])
+            + b(&self.diag[..])
+            + b(&self.build_ratio[..])
+            + b(&self.orig_row_ptr[..])
+            + b(&self.ldiv_ptr[..])
+            + b(&self.ldiv[..])
+            + b(&self.upd_ptr[..])
+            + b(&self.upd[..])
+            + b(&self.fwd_ptr[..])
+            + b(&self.fwd[..])
+            + b(&self.bwd_ptr[..])
+            + b(&self.bwd[..])
+            + b(&self.csr_ptr[..])
+            + b(&self.csr_col[..])
+            + b(&self.csr_slot[..])
+    }
+
     /// Pivot threshold: a candidate needs |a| >= `PIVOT_THRESHOLD` * max |active column|.
     pub const PIVOT_THRESHOLD: f64 = 1e-3;
     /// `factor` rejects |pivot| < `ROW_SCALE_TOL` * max |original row entry|.

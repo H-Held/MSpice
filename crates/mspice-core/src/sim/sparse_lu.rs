@@ -75,6 +75,31 @@ pub struct SparseLu {
 }
 
 impl SparseLu {
+    /// Bytes held on the heap (vector lengths), for snapshot sizes (MSpice#029).
+    pub(crate) fn heap_bytes(&self) -> usize {
+        use std::mem::size_of_val as b;
+        b(&self.a_colptr[..])
+            + b(&self.a_row[..])
+            + b(&self.a_src[..])
+            + b(&self.q[..])
+            + b(&self.perm[..])
+            + b(&self.pinv[..])
+            + b(&self.l_ptr[..])
+            + b(&self.l_row[..])
+            + b(&self.l_step[..])
+            + b(&self.l_val[..])
+            + b(&self.u_ptr[..])
+            + b(&self.u_row[..])
+            + b(&self.u_step[..])
+            + b(&self.u_val[..])
+            + b(&self.u_diag[..])
+            + b(&self.x[..])
+            + b(&self.mark[..])
+            + b(&self.stack[..])
+            + b(&self.reach[..])
+            + b(&self.z[..])
+    }
+
     /// Pattern from a dense row-major stamp mask (`true` = entry may be non-zero), with the
     /// minimum-degree column order.
     ///

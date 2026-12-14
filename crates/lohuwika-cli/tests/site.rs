@@ -36,7 +36,7 @@ const END: &str = "<!-- releases:end -->";
 /// Links into this repository: checked against the files here.
 const OWN_REPO: &str = "https://github.com/H-Held/lohuwika/blob/main/";
 /// Path of the site on GitHub Pages; the 404 page links from there (`<base>`).
-const BASE: &str = "/LoHuWiKa/";
+const BASE: &str = "/lohuwika/";
 
 fn site_dir() -> std::path::PathBuf {
     Path::new(ROOT).join("site")
@@ -349,7 +349,7 @@ fn c5_c13_c14_dead_links_and_missing_images_fail() {
 fn c10_not_found_page_links_home() {
     let files = site_files();
     let nf = text(&files, "404.html");
-    assert!(nf.contains("<base href=\"/LoHuWiKa/\">"));
+    assert!(nf.contains("<base href=\"/lohuwika/\">"));
     assert!(nf.contains("<a href=\"index.html\">Go to the home page</a>"));
 }
 

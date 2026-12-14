@@ -18,7 +18,7 @@ simulation, own checks and CI in 15 minutes.
 | [crates/](crates/) | Rust workspace: simulator core, SPICE front end, the `lohuwika` command line tool and the library validator `lohuwika-libcheck` |
 | [library/](library/) | Part library format, generic parts, load models, guides |
 | [engine-golden/](engine-golden/) | Reference outputs of the former C++ engine and the benchmark comparison |
-| [site/](site/) | Website with downloads ([h-held.github.io/LoHuWiKa](https://h-held.github.io/LoHuWiKa/), from release 0.1.0); images: `scripts/site_images.py` |
+| [site/](site/) | Website with downloads ([h-held.github.io/LoHuWiKa](https://h-held.github.io/lohuwika/), from release 0.1.0); images: `scripts/site_images.py` |
 | [docs/](docs/) | Design notes, [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [tasks](docs/TASKS.md), [open questions](docs/OPEN_QUESTIONS.md), [versioning](docs/VERSIONING.md), [product plan](docs/PRODUCT_PLAN.md), [workflow](docs/WORKFLOW.md), [testing](docs/TESTING.md) |
 | [tickets/](tickets/) | Ticket board and tickets. Valid only on `dev` |
 | [decisions/](decisions/) | Open and closed decisions. Valid only on `dev` |

@@ -27,7 +27,7 @@ D numbers: [open questions](https://github.com/H-Held/lohuwika/blob/dev/docs/OPE
   adapter. No target-specific code in Studio. Studio reads the available
   targets from emu.
 - **No duplicate logic.** Studio has no engine or validation logic of its own.
-- **Protocol changes** go to `LoHuWiKa/docs/protocol/` first.
+- **Protocol changes** go to `lohuwika/docs/protocol/` first.
 - **No mixing of LoHuWiKa and KiCad code.** Studio and LoHuWiKa code (Commons
   Clause) must not be built into or linked with KiCad (GPLv3), not even as a
   DLL. The fork starts Studio as a separate program, or shows data in its own

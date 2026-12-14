@@ -34,8 +34,8 @@
   placeholder `div` with `role="img"` and `aria-label` (no broken image).
 - 2026-12-11: social images 1280 × 640 by `scripts/site_images.py`
   (Pillow, Noto Sans or DejaVu Sans; OFL / free fonts).
-- 2026-12-11: GitHub Pages path `/LoHuWiKa/`: all pages link relative; the
-  404 page has `<base href="/LoHuWiKa/">` (it is served for any missing path)
+- 2026-12-11: GitHub Pages path `/lohuwika/`: all pages link relative; the
+  404 page has `<base href="/lohuwika/">` (it is served for any missing path)
   and no skip link (with `<base>`, `#main` would go to the home page).
 - 2026-12-11: licence texts (R6): emu is GPL-2.0-or-later (`simavr/`
   GPL-3.0-or-later) as in its README; Studio also named (Apache-2.0 with
@@ -62,7 +62,7 @@
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker) | pass (after `strip_prefix` in the test) |
 | CI of `ticket/073-website` (run 48756734306) | Linux, Windows, cargo deny green |
-| local server, `/LoHuWiKa/` as on Pages, headless Chromium | 5 pages 200, `/LoHuWiKa/nope.html` 404; screenshots of Home, Features, Download checked |
+| local server, `/lohuwika/` as on Pages, headless Chromium | 5 pages 200, `/lohuwika/nope.html` 404; screenshots of Home, Features, Download checked |
 
 Checks: C1 `c1_site_links_images_and_navigation` + local server; C2/C3
 `c2_c3_release_rows_and_missing_parts`; C4

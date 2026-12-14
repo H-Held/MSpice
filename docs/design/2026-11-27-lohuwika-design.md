@@ -78,7 +78,7 @@ Research notes with sources: [licensing-research.md](licensing-research.md).
 ## Repository layout
 
 ```
-LoHuWiKa/
+lohuwika/
   crates/         Rust workspace: core, SPICE front end, CLI `lohuwika`,
                   library format and validator `lohuwika-libcheck`
   library/        format spec, schema, generic parts, loads, guides

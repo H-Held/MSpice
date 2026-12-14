@@ -1,10 +1,10 @@
 # 139 - Route: boards with more than 63 copper layers
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (one limit check in the board model)
 - Task: none
 - Requested by: cleanup 133 (bug found in review)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/139-route-copper-layer-limit
 - Merge into: dev

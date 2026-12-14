@@ -1,10 +1,10 @@
 # 029 - Stepwise engine: `advance_to`, snapshot, restore
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (restructure of the transient loop, results must stay bit-identical, state capture must be complete)
 - Task: ENG-11
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/029-stepwise-engine
 - Merge into: dev

@@ -1,6 +1,6 @@
 # 139 - Route: boards with more than 63 copper layers
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (one limit check in the board model)
 - Task: none
 - Requested by: cleanup 133 (bug found in review)

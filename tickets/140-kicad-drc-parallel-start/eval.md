@@ -1,17 +1,17 @@
-# 140 - KiCad DRC tests: parallel first start of kicad-cli fails - Eval
+# 140 - KiCad DRC job installs KiCad 9 instead of 10 - Eval
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | `HOME=$(mktemp -d) cargo test -p mspice-route --release --locked --test kicad_drc -- --ignored` (KiCad 10) | 4 passed |
-| C2 | R1 | negative | same on base (without the lock) | at least one test fails with `error 17: File exists` (race; repeat up to 5 times) |
-| C3 | R1 | positive | `kicad-drc` CI job on the branch | green |
-| C4 | R2 | negative | `git diff <base>..HEAD -- crates/mspice-route/tests/kicad_drc.rs` | empty |
+| C1 | R1 | positive | `kicad-drc` CI job on the branch (manual start) | install step prints 10.x, 4 tests pass |
+| C2 | R1 | negative | job log of run 49270629164 (base) | `kicad 9.0.8+dfsg-1` installed, 4 tests fail |
+| C3 | R1 | negative | `kicad-cli version` = 9.x in the check line (local shell) | exit 1 with `error: kicad-cli is not KiCad 10` |
+| C4 | R2 | negative | `git diff <base>..HEAD -- crates/` | empty |
 
 ## Required tests
 
-- `kicad_drc` (ignored set), fast run of `mspice-route`.
+- `kicad_drc` (ignored set) in the CI job.
 
 ## Done when
 

@@ -1,12 +1,12 @@
-# 140 - KiCad DRC tests: parallel first start of kicad-cli fails
+# 140 - KiCad DRC job installs KiCad 9 instead of 10
 
 - Status: in-progress
-- Difficulty: easy (one lock in the test helper)
+- Difficulty: easy (runner image of one CI job)
 - Task: none
 - Requested by: DennisPockrandt (found by the first `kicad-drc` CI run, on 133)
 - Locked by: DennisPockrandt
 - Base: dev
-- Branch: ticket/140-kicad-drc-parallel-start
+- Branch: ticket/140-kicad-drc-parallel-start (name from the first guess)
 - Merge into: dev
 - Needs: none
 - Related: 107, 133
@@ -16,34 +16,38 @@
 ## Goal
 
 The `kicad-drc` CI job (active since 2026-12-13) passes on a fresh runner.
-Its first run (ticket/133-cleanup, run 49270629164) failed all 4 tests:
-4 `kicad-cli` processes start at once, each creates its config folders
-(`~/.config/kicad`, `~/.local/share/kicad/...`), the losers end with
-`Directory ... couldn't be created (error 17: File exists)` and write no
-DRC report.
+Its first run (ticket/133-cleanup, run 49270629164) failed all 4 tests
+with "no DRC report". Cause: `ubuntu-latest` is Ubuntu 26.04, whose apt
+reads `amd64v3` package lists; `ppa:kicad/kicad-10.0-releases` has `amd64`
+only (10.0.9), so apt installed Ubuntu's `kicad 9.0.8+dfsg-1`. KiCad 9
+cannot read the KiCad 10 boards. The `error 17: File exists` lines in
+the output are noise (also for `~/.cache`, which exists).
 
 ## Requirements
 
-- R1: `crates/mspice-route/tests/common/mod.rs` `kicad_drc` runs one
-  `kicad-cli` at a time (process-wide lock), so the 4 tests pass with a
-  fresh `HOME` and default test threads.
-- R2: Results unchanged: same boards, same checks, no test removed or
+- R1: The job runs on `ubuntu-24.04` (PPA has KiCad 10.0.9 there) and
+  fails at once with `error: kicad-cli is not KiCad 10` if another
+  version is installed.
+- R2: Tests unchanged: same boards, same checks, no test removed or
   weakened.
 
 ## Edge cases and errors
 
-- A test panics while holding the lock: the next test still runs
-  (poisoned lock is taken over).
+- PPA without KiCad 10 for the runner: job red in the install step with
+  the message above, not later with "no DRC report".
 
 ## Affected areas
 
-- `crates/mspice-route/tests/common/mod.rs`.
+- `.github/workflows/kicad-drc.yml` (protected: implements Henry's order
+  of 2026-12-13, KiCad 10 DRC job).
 
 ## Out of scope
 
-- `.github/workflows/kicad-drc.yml`.
+- Test code.
 
 ## Decisions and assumptions
 
-- 2026-12-14: lock in the test helper instead of `--test-threads=1` in the
-  workflow (protected file not needed).
+- 2026-12-14: first guess (parallel start race) was wrong: locally 4 of 4
+  pass with a fresh `HOME`, 3 runs. The CI log shows KiCad 9.0.8.
+- 2026-12-14: workflow fix under Henry's order of 2026-12-13 (KiCad DRC
+  job with KiCad 10); Henry is told by mail.

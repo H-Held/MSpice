@@ -29,7 +29,10 @@ env:
 jobs:
   kicad-drc:
     name: route acceptance with kicad-cli (KiCad 10)
-    runs-on: ubuntu-latest
+    # ubuntu-24.04, not -latest: 26.04 runners read only amd64v3 package
+    # lists, the KiCad PPA has amd64 only, so apt took Ubuntu's KiCad 9
+    # (MSpice#140).
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -38,6 +41,8 @@ jobs:
           sudo add-apt-repository --yes ppa:kicad/kicad-10.0-releases
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends kicad
+          kicad-cli version
+          kicad-cli version | grep -q '^10\.' || { echo "error: kicad-cli is not KiCad 10"; exit 1; }
       - name: Install Rust
         run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
       - name: KiCad DRC of the routed reference boards

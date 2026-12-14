@@ -1,10 +1,10 @@
 # 057 - SIL-01 engine side: co-simulation with mspice-emu endpoint
 
-- Status: ready
+- Status: in-progress
 - Difficulty: expert (time master over socket, event location, rollback, timeouts)
 - Task: SIL-01 (engine side)
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/057-sil01-coupling
 - Merge into: dev

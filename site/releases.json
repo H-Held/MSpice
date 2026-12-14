@@ -1,6 +1,6 @@
 {
   "parts": [
-    { "repo": "LoHuWiKa", "name": "LoHuWiKa simulator (command line)", "release": null },
+    { "repo": "lohuwika", "name": "LoHuWiKa simulator (command line)", "release": null },
     { "repo": "lohuwika-studio", "name": "LoHuWiKa Studio", "release": null },
     { "repo": "lohuwika-emu", "name": "lohuwika-emu (firmware in the loop)", "release": null },
     { "repo": "lohuwika-eda", "name": "lohuwika-eda (schematic and board editor)", "release": null }

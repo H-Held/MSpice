@@ -9,7 +9,9 @@
 //! continues): test level outside the levels of the standard, and a `.tran` maximum step
 //! larger than the source needs (the solver then limits the step near the pulses).
 
-use lohuwika_core::sim::circuit::interference::{format_g6, EFT_BURST_PERIOD, EFT_PULSES_PER_BURST};
+use lohuwika_core::sim::circuit::interference::{
+    format_g6, EFT_BURST_PERIOD, EFT_PULSES_PER_BURST,
+};
 use lohuwika_core::sim::circuit::{Dip, Harmonic, Interference, WavePoint, Waveform};
 
 use super::diagnostic::{fail, Diagnostic, Result};

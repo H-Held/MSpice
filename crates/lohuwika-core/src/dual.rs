@@ -444,10 +444,18 @@ impl<const N: usize> Scalar for Dual<N> {
         }
     }
     fn sin(self) -> Self {
-        chain(&self, lohuwika_math::sin(self.v), lohuwika_math::cos(self.v))
+        chain(
+            &self,
+            lohuwika_math::sin(self.v),
+            lohuwika_math::cos(self.v),
+        )
     }
     fn cos(self) -> Self {
-        chain(&self, lohuwika_math::cos(self.v), -lohuwika_math::sin(self.v))
+        chain(
+            &self,
+            lohuwika_math::cos(self.v),
+            -lohuwika_math::sin(self.v),
+        )
     }
     fn atan(self) -> Self {
         chain(
@@ -457,10 +465,18 @@ impl<const N: usize> Scalar for Dual<N> {
         )
     }
     fn sinh(self) -> Self {
-        chain(&self, lohuwika_math::sinh(self.v), lohuwika_math::cosh(self.v))
+        chain(
+            &self,
+            lohuwika_math::sinh(self.v),
+            lohuwika_math::cosh(self.v),
+        )
     }
     fn cosh(self) -> Self {
-        chain(&self, lohuwika_math::cosh(self.v), lohuwika_math::sinh(self.v))
+        chain(
+            &self,
+            lohuwika_math::cosh(self.v),
+            lohuwika_math::sinh(self.v),
+        )
     }
     fn floor(self) -> Self {
         Dual::constant(self.v.floor())

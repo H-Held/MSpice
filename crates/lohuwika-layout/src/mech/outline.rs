@@ -172,7 +172,10 @@ fn shape(g: &Sx, map: &dyn Fn(Pt) -> Pt, open: &mut Vec<Vec<Pt>>, closed: &mut V
                     (0..n)
                         .map(|k| {
                             let a = (k as f64 / n as f64) * std::f64::consts::TAU;
-                            (c.0 + r * lohuwika_math::cos(a), c.1 + r * lohuwika_math::sin(a))
+                            (
+                                c.0 + r * lohuwika_math::cos(a),
+                                c.1 + r * lohuwika_math::sin(a),
+                            )
                         })
                         .collect(),
                 );
@@ -211,7 +214,10 @@ fn arc(s: Pt, m: Pt, e: Pt) -> Vec<Pt> {
     let mut out = vec![s];
     for k in 1..n {
         let a = a0 + sweep * k as f64 / n as f64;
-        out.push((c.0 + r * lohuwika_math::cos(a), c.1 + r * lohuwika_math::sin(a)));
+        out.push((
+            c.0 + r * lohuwika_math::cos(a),
+            c.1 + r * lohuwika_math::sin(a),
+        ));
     }
     out.push(e);
     out

@@ -126,7 +126,9 @@ fn browser() -> PathBuf {
         found.push(PathBuf::from(p));
     }
     found.into_iter().find(|p| p.is_file()).unwrap_or_else(|| {
-        panic!("no headless browser: install Chromium, Chrome or Edge, or set LOHUWIKA_TEST_BROWSER")
+        panic!(
+            "no headless browser: install Chromium, Chrome or Edge, or set LOHUWIKA_TEST_BROWSER"
+        )
     })
 }
 

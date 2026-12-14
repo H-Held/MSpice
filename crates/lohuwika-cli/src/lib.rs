@@ -363,7 +363,10 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut code = run.code;
     for (format, path) in &reports {
         if let Err(e) = report::write(&doc, *format, path) {
-            let _ = writeln!(err, "lohuwika: error E1011: cannot write report {path}: {e}");
+            let _ = writeln!(
+                err,
+                "lohuwika: error E1011: cannot write report {path}: {e}"
+            );
             code = EXIT_INPUT;
         }
     }

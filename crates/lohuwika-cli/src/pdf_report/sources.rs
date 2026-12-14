@@ -221,8 +221,9 @@ pub(crate) fn collect(project: &Project) -> Result<Results, Failure> {
             Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
                 .map_err(|e| e.to_string())
                 .and_then(|v| {
-                    classify(v)
-                        .ok_or_else(|| "not an LoHuWiKa run report or layout JSON result".to_owned())
+                    classify(v).ok_or_else(|| {
+                        "not an LoHuWiKa run report or layout JSON result".to_owned()
+                    })
                 }),
             Err(e) => Err(e.to_string()),
         };

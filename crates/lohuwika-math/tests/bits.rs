@@ -88,7 +88,13 @@ const CASES: [Case; 11] = [
         |x, _| lohuwika_math::ln_1p(x),
         0xbc01_1986_7c5b_07a7,
     ),
-    ("powf", 0.0, 100.0, lohuwika_math::powf, 0xa901_466a_54a6_9dd0),
+    (
+        "powf",
+        0.0,
+        100.0,
+        lohuwika_math::powf,
+        0xa901_466a_54a6_9dd0,
+    ),
     (
         "sin",
         -1e6,

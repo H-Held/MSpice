@@ -75,7 +75,8 @@ fn c1_track_lengths_and_zone_area_equal_kicad() {
 
 #[test]
 fn pad_positions_equal_kicad() {
-    let (b, _) = lohuwika_layout::board::read(&fixture("two_layer_small.kicad_pcb")).expect("board");
+    let (b, _) =
+        lohuwika_layout::board::read(&fixture("two_layer_small.kicad_pcb")).expect("board");
     // KiCad 10 GetPosition (README).
     for (addr, x, y) in [
         ("R1.1", 9.175, 10.0),

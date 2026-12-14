@@ -270,7 +270,11 @@ impl LedCurve {
     pub fn siemens(&self, u: f64) -> f64 {
         let x = (u - self.u0 + self.tc_v_per_k * (self.temp_c - 20.0)) / self.s;
         let base = (self.s * super::device::softplus(x)).max(1e-300);
-        self.k * self.p * lohuwika_math::powf(base, self.p - 1.0) * super::device::logistic(x) * 1e-3
+        self.k
+            * self.p
+            * lohuwika_math::powf(base, self.p - 1.0)
+            * super::device::logistic(x)
+            * 1e-3
     }
 }
 

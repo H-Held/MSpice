@@ -25,7 +25,12 @@ const PAGES: [&str; 5] = [
     "docs.html",
     "licence.html",
 ];
-const REPOS: [&str; 4] = ["LoHuWiKa", "lohuwika-studio", "lohuwika-emu", "lohuwika-eda"];
+const REPOS: [&str; 4] = [
+    "lohuwika",
+    "lohuwika-studio",
+    "lohuwika-emu",
+    "lohuwika-eda",
+];
 const START: &str = "<!-- releases:start -->\n";
 const END: &str = "<!-- releases:end -->";
 /// Links into this repository: checked against the files here.
@@ -174,7 +179,7 @@ fn download_page_matches_releases_json() {
 }
 
 const TEST_RELEASE: &str = r#"{ "parts": [
-  { "repo": "LoHuWiKa", "name": "LoHuWiKa simulator", "release": { "version": "0.1.0", "tag": "v0.1.0",
+  { "repo": "lohuwika", "name": "LoHuWiKa simulator", "release": { "version": "0.1.0", "tag": "v0.1.0",
     "assets": [ { "file": "lohuwika-0.1.0-x86_64-unknown-linux-gnu.tar.gz", "size": 4718592,
       "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ABCDEF" } ] } },
   { "repo": "lohuwika-studio", "name": "LoHuWiKa Studio", "release": null },
@@ -312,8 +317,8 @@ fn c5_c13_c14_dead_links_and_missing_images_fail() {
     assert_eq!(
         change(
             "licence.html",
-            "LoHuWiKa/blob/main/library/LICENSE",
-            "LoHuWiKa/blob/main/library/LICENCE"
+            "lohuwika/blob/main/library/LICENSE",
+            "lohuwika/blob/main/library/LICENCE"
         ),
         ["licence.html: dead link https://github.com/H-Held/lohuwika/blob/main/library/LICENCE"]
     );
@@ -404,7 +409,7 @@ fn c6_c11_social_images_are_1280_by_640() {
         assert_eq!(png_size(png), Some((1280, 640)), "{repo}");
     }
     // C11: 1280 x 641 fails.
-    let mut wrong = files["img/social-LoHuWiKa.png"].clone();
+    let mut wrong = files["img/social-lohuwika.png"].clone();
     wrong[20..24].copy_from_slice(&641_u32.to_be_bytes());
     assert_eq!(png_size(&wrong), Some((1280, 641)));
     assert!(png_size(b"not a png at all, really not").is_none());

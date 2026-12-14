@@ -61,7 +61,10 @@ fn c1_three_calls_give_three_complete_records() {
         assert_eq!(r["detail"], "none");
         assert_eq!(r["paged"], false);
         let t = r["t_start"].as_str().expect("t_start");
-        assert!(lohuwika_trace::time::parse_utc_ms(t).is_some(), "t_start {t}");
+        assert!(
+            lohuwika_trace::time::parse_utc_ms(t).is_some(),
+            "t_start {t}"
+        );
         assert!(r["duration_ms"].as_f64().is_some_and(|d| d >= 0.0));
     }
     assert_eq!(recs[0]["result_bytes"], 1024);

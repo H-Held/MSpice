@@ -21,7 +21,8 @@ struct Dir(PathBuf);
 
 impl Dir {
     fn new(name: &str) -> Self {
-        let p = std::env::temp_dir().join(format!("lohuwika-cli-mech-{}-{name}", std::process::id()));
+        let p =
+            std::env::temp_dir().join(format!("lohuwika-cli-mech-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).expect("scratch directory");
         Self(p)

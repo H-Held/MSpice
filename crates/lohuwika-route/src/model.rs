@@ -184,7 +184,10 @@ pub fn arc_points(s: Pt, m: Pt, e: Pt, n: usize) -> Vec<Pt> {
     (0..=n)
         .map(|k| {
             let a = a0 + sweep * k as f64 / n as f64;
-            (c.0 + r * lohuwika_math::cos(a), c.1 + r * lohuwika_math::sin(a))
+            (
+                c.0 + r * lohuwika_math::cos(a),
+                c.1 + r * lohuwika_math::sin(a),
+            )
         })
         .collect()
 }
@@ -284,7 +287,10 @@ impl Builder<'_> {
                 let pts = (0..32)
                     .map(|k| {
                         let a = std::f64::consts::TAU * f64::from(k) / 32.0;
-                        map((c.0 + r * lohuwika_math::cos(a), c.1 + r * lohuwika_math::sin(a)))
+                        map((
+                            c.0 + r * lohuwika_math::cos(a),
+                            c.1 + r * lohuwika_math::sin(a),
+                        ))
                     })
                     .collect();
                 Some((pts, true, filled))

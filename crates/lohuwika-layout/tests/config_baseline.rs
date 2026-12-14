@@ -355,7 +355,10 @@ fn c9_group_baseline_has_its_own_file() {
         .path()
         .join(".lohuwika-layout/baseline-info-a.json")
         .is_file());
-    assert!(!d.path().join(".lohuwika-layout/baseline-info.json").exists());
+    assert!(!d
+        .path()
+        .join(".lohuwika-layout/baseline-info.json")
+        .exists());
 }
 
 #[test]

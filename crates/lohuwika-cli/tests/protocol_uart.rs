@@ -226,8 +226,14 @@ fn c1_c3_c4_draft_checks_find_faults() {
         doc_problems(&per_message),
         ["section 7 lacks 'the endpoint discards every byte whose start bit lies after `t_e`'"]
     );
-    let no_row = d.replace("| 2026-12-11 | LoHuWiKa#123 |", "| 2026-12-11 | LoHuWiKa#000 |");
-    assert_eq!(doc_problems(&no_row), ["change list has no LoHuWiKa#123 row"]);
+    let no_row = d.replace(
+        "| 2026-12-11 | LoHuWiKa#123 |",
+        "| 2026-12-11 | LoHuWiKa#000 |",
+    );
+    assert_eq!(
+        doc_problems(&no_row),
+        ["change list has no LoHuWiKa#123 row"]
+    );
 }
 
 /// C2: a message whose bytes all start at or before `t_e` loses nothing.

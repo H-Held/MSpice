@@ -19,7 +19,9 @@ fn find_doc(code: &str) -> Option<&'static [u8]> {
 /// `explain <code>`.
 pub fn cmd_explain(args: &[String]) -> i32 {
     if args.len() != 1 {
-        return usage_error("explain needs exactly one code, e.g. `lohuwika-libcheck explain E0004`");
+        return usage_error(
+            "explain needs exactly one code, e.g. `lohuwika-libcheck explain E0004`",
+        );
     }
     let Some(c) = find_code(&args[0]) else {
         let codes: Vec<&str> = CODES.iter().map(|c| c.code).collect();

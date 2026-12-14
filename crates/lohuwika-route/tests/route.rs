@@ -358,7 +358,10 @@ fn unknown_net_and_bad_config() {
             cfg.display()
         )
     );
-    let cfg = d.write("lohuwika-layout.toml", "[route.layers]\n\"B.Cu\" = \"off\"\n");
+    let cfg = d.write(
+        "lohuwika-layout.toml",
+        "[route.layers]\n\"B.Cu\" = \"off\"\n",
+    );
     assert_eq!(
         route(&Options::new(&board)).expect_err("mode").to_string(),
         format!(

@@ -1,10 +1,10 @@
 # 043 - Protocol draft: error code for endpoint-internal errors; rule for `advance` to now
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (draft text, error table, conformance examples; no engine code)
 - Task: SIL-00
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/043-protocol-endpoint-error
 - Merge into: dev

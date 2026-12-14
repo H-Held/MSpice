@@ -256,6 +256,11 @@ Both sides track the same state. A message not allowed in the current state:
 | `closed` | `bye` sent or received, error, connection lost | - | - |
 
 - `running` ends with `stopped` (to `idle`) or `bye` (to `closed`).
+- `bye` with `reason` `"error"` is allowed from both sides in every state
+  except `closed`, also before the handshake is finished. This includes `P0014`
+  (`endpoint error: <endpoint code>: <message>`) from the endpoint, for example
+  in state `hello_sent` when the emulator fails before its `hello`. See
+  [9.13](#913-bye).
 - Connection lost without `bye` (end of stream): `closed`. The engine reports
   it as `error P0006` only if a reply was due; otherwise as end of session.
 
@@ -364,6 +369,11 @@ Example:
 ```json
 {"type": "advance", "until": 1000000000}
 ```
+
+The engine never sends `advance` with `until` equal to `t_acc`; to wait without
+time passing it sends nothing. Reason: the endpoint answers such an `advance`
+with `P0010`, and every protocol error ends the session. Example:
+[11.6](#116-advance-to-now).
 
 ### 9.4 `stopped`
 
@@ -578,7 +588,7 @@ Direction: both. Any state. Ends the connection.
 | `text` | text | `"error"` only, required there | - | exact text from section 10, at most 1024 bytes | error text |
 
 After sending `bye` the sender sends nothing more and waits `T_BYE` for the
-other side to close. The receiver closes at once. No reply.
+other side to close. The receiver closes at once. No reply to a valid `bye`.
 
 Example:
 
@@ -590,6 +600,35 @@ Example:
   "text": "unknown pin 'PB9' for target 'scripted'"
 }
 ```
+
+**Endpoint error `P0014`.** The endpoint reports its own error with `bye`
+`reason` `"error"`, `code` `"P0014"` and `text`
+`endpoint error: <endpoint code>: <message>`. Its own error = an error of the
+emulator, adapter or hardware that ends the session and is no protocol error
+(example: mspice-emu `EMU012`, ADC channel without mapped node). Rules:
+
+- Allowed in every state except `closed`, also before the handshake is
+  finished ([section 8](#8-states)).
+- Only the endpoint sends `P0014`. The engine never sends it.
+- `<endpoint code>`: the endpoint's own code, free text, at least 1 byte, no
+  `:` and no whitespace (example `EMU012`). `<message>`: free text, at least
+  1 byte. Whole `text` at most 1024 bytes, as for every `bye`.
+- The engine shows it as `error P0014: <text>`. It does not report the end as
+  lost connection or `P0006`.
+
+A faulty `bye` is a protocol error like any other
+([section 10](#10-errors)): the receiver sends `bye` with that code if it can
+still write, then closes. Checks for `code` `"P0014"`, in this order:
+
+| Fault | Code | Exact text |
+|---|---|---|
+| sent by the engine | `P0010` | `invalid value for 'code' in 'bye': P0014 is sent only by the endpoint` |
+| `text` does not fit the template above | `P0010` | `invalid value for 'text' in 'bye': must match 'endpoint error: <endpoint code>: <message>'` |
+
+In the second text `<endpoint code>` and `<message>` are literal, angle
+brackets included. A missing field `text` stays `P0004`
+(`malformed frame: missing field 'text' in 'bye'`), as for every required
+field. Examples: [11.7](#117-endpoint-error).
 
 ### 9.14 `power`
 
@@ -680,7 +719,7 @@ Invalid examples (JSON lines, horizon `[0, 2000]`, `>` and `<` as in
 
 ## 10. Errors
 
-Protocol codes `P0001` to `P0013`. Own range, separate from the engine
+Protocol codes `P0001` to `P0014`. Own range, separate from the engine
 diagnostics `E0001`... and the local emu codes `EMU...`. A side shows them as
 `error <code>: <text>`.
 
@@ -693,6 +732,10 @@ diagnostics `E0001`... and the local emu codes `EMU...`. A side shows them as
 
 No retry inside the connection. A new session needs a new connection and a new
 handshake.
+
+`P0014` is no protocol error. The endpoint uses it to report its own error,
+which ends the session the same way (`bye`, `T_BYE`, `closed`). Rules:
+[9.13](#913-bye).
 
 Placeholders: `<t>`, `<h>`, `<u>`, `<n>` decimal integers; `<a>..<b>` version
 ranges; `'<x>'` names in single quotes, as sent.
@@ -712,6 +755,7 @@ ranges; `'<x>'` names in single quotes, as sent.
 | `P0011` | `unknown checkpoint <id>` | endpoint | `restore` |
 | `P0012` | `unknown target '<target>'` | endpoint | `pinmap` |
 | `P0013` | `only one client at a time` | endpoint | [section 2](#2-transport) |
+| `P0014` | `endpoint error: <endpoint code>: <message>` | endpoint (own error, not a protocol error); the engine never sends it | [9.13](#913-bye) |
 
 `P0004` details (exact):
 
@@ -733,6 +777,9 @@ ranges; `'<x>'` names in single quotes, as sent.
 (`<type>` = the message that made the reply due), `close after bye`.
 
 `<state>` in `P0008`: a state name from [section 8](#8-states).
+
+`<endpoint code>` and `<message>` in `P0014`: set by the endpoint, limits in
+[9.13](#913-bye).
 
 ### 10.1 Invalid examples
 
@@ -902,6 +949,43 @@ floor(10 * 10^12 / 115200) = 86805555. Bytes of the message: `72` at
 With `t_e` = 973611110 (start of `10`) nothing is discarded: every byte starts
 at or before `t_e`.
 
+### 11.6 `advance` to now
+
+After step 5 of [11.3](#113-advance-early-stop-horizon), `t_acc` = 250000000.
+An `advance` with `until` = `t_acc` breaks the limit of [9.3](#93-advance):
+
+```text
+> {"type":"advance","until":250000000}
+< {"type":"bye","reason":"error","code":"P0010","text":"invalid value for 'until' in 'advance': must be greater than 250000000"}
+```
+
+Session `closed`. Hence the engine rule of [9.3](#93-advance): to wait without
+time passing, the engine sends nothing.
+
+### 11.7 Endpoint error
+
+Pin map as in [9.2](#92-pinmap), but without `PC0`. The firmware reads ADC
+channel 0 (pin `PC0`), which has no mapped node. The endpoint stops with its
+own error `EMU012`:
+
+```text
+> {"type":"advance","until":1000000000}
+< {"type":"bye","reason":"error","code":"P0014","text":"endpoint error: EMU012: ADC channel 0 has no mapped node"}
+```
+
+The engine shows
+`error P0014: endpoint error: EMU012: ADC channel 0 has no mapped node`. Session `closed`. No `stopped`, `t_acc` unchanged.
+
+The same `bye` is allowed before the handshake is finished, for example in
+state `hello_sent` right after the engine `hello`.
+
+Faulty: `text` without `<message>`. The engine rejects it with `P0010`:
+
+```text
+< {"type":"bye","reason":"error","code":"P0014","text":"endpoint error: EMU012"}
+> {"type":"bye","reason":"error","code":"P0010","text":"invalid value for 'text' in 'bye': must match 'endpoint error: <endpoint code>: <message>'"}
+```
+
 ## 12. Open points
 
 For the final version (SIL-00). Not blocking this draft.
@@ -925,5 +1009,6 @@ Protocol version stays `0` for every change below.
 
 | Date | Ticket | Change |
 |---|---|---|
+| 2026-12-14 | MSpice#043 | New code `P0014` `endpoint error: <endpoint code>: <message>`: the endpoint reports its own error (example mspice-emu `EMU012`) with `bye`, in every state ([9.13](#913-bye), [section 10](#10-errors)); examples [11.7](#117-endpoint-error). Engine rule in [9.3](#93-advance): never `advance` with `until` = `t_acc` (`P0010`, unchanged); example [11.6](#116-advance-to-now). Additive. A receiver that does not know `P0014` yet rejects it as unknown code (mspice-emu until emu#010) |
 | 2026-12-11 | MSpice#123 | Early stop and `uart` inputs: the discard rule of [section 7](#7-time-model) holds per byte (start bit after `t_e`), the engine resends the discarded bytes as a new `uart` message; example [11.5](#115-uart-input-cut-by-an-early-stop). Clarification, no wire change; matches mspice-emu |
 | 2026-12-11 | MSpice#097 | New capability `power` and message `power` ([9.14](#914-power)), endpoint to engine, output event. Additive: a side without `power` never sends it and agrees no `power` |

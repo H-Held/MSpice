@@ -1,6 +1,6 @@
 # 140 - KiCad DRC job installs KiCad 9 instead of 10
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (runner image of one CI job)
 - Task: none
 - Requested by: DennisPockrandt (found by the first `kicad-drc` CI run, on 133)

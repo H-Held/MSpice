@@ -123,6 +123,8 @@ pub(crate) struct Device {
     pub instance: Option<usize>,
     /// Saturation curve of an `L` (MSpice#109); `None`: linear with `v` henries.
     pub curve: Option<crate::magnetics::InductorCurve>,
+    /// Pin driver index of a driven `I` (MSpice#057); its value follows the run's schedule.
+    pub drive: Option<usize>,
 }
 
 impl Device {

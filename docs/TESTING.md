@@ -14,8 +14,13 @@ repository root.
 | Fast tests | `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow` |
 | Library data | `cargo run --release --locked -p mspice-libcheck -- check --deny-warnings library/` |
 
-4 tests are `#[ignore]`. The tests that compare with C++ binaries are described
-in [RUST_MIGRATION.md](RUST_MIGRATION.md#using-the-c-reference-after-r4).
+10 tests are `#[ignore]`. The tests that compare with C++ binaries are described
+in [RUST_MIGRATION.md](RUST_MIGRATION.md#using-the-c-reference-after-r4). The
+KiCad DRC tests need `kicad-cli`. The co-simulation test against a real
+endpoint needs env `MSPICE_EMU` (path of a `mspice-emu` binary); the ESP32-S3
+test (C16 of MSpice#057, `speed_slow`, Linux) also needs `MSPICE_EMU_ROOT`, a
+mspice-emu checkout with `downloads/` (QEMU and the built examples):
+`cargo test --release -p mspice-cli --test cosim -- --ignored`.
 
 ## Windows GNU: linker
 

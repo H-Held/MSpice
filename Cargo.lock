@@ -98,6 +98,7 @@ version = "0.1.0-dev"
 dependencies = [
  "ctrlc",
  "mspice-core",
+ "mspice-cosim",
  "mspice-layout",
  "mspice-libformat",
  "mspice-math",
@@ -114,6 +115,15 @@ version = "0.1.0-dev"
 dependencies = [
  "mspice-libformat",
  "mspice-math",
+]
+
+[[package]]
+name = "mspice-cosim"
+version = "0.1.0-dev"
+dependencies = [
+ "mspice-core",
+ "mspice-libformat",
+ "serde_json",
 ]
 
 [[package]]

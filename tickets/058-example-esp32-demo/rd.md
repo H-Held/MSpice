@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/058-example-esp32-demo
 - Merge into: dev
-- Needs: 057 (`--cosim`, `--events` on `dev`); emu#020 (demo firmware on emu `dev`)
+- Needs: 057 (done); emu#020 (demo firmware on emu `dev`)
 - Related: studio#011 (opens this example), 059
 - Decision: none
 - Version impact: Y

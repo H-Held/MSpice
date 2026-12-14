@@ -137,6 +137,17 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `mspice run --cosim <file.toml> [--events <file>]`: co-simulation with
+  firmware endpoints (mspice-emu) over the protocol draft, MSpice is time
+  master. Output pins as sources with `r_out` (`edge`, `pwm`, `pulses`,
+  `uart`), input pins with hysteresis threshold detection and optional UART
+  decoding, `adc` pins answer `sample`; early stop, rollback through
+  snapshots, endpoint `checkpoint`/`restore`; CBOR and JSON lines; errors
+  E1020 to E1029. New crate `mspice-cosim` (own CBOR codec, no new
+  dependency); engine: `Circuit::pin_driver`, `Transient::drive`,
+  `Transient::advance_past` (E0355 to E0357). Results without `--cosim`
+  unchanged. Docs: `docs/api/cosim.md` (MSpice#057). (Y)
+
 - Engine: stepwise transient `Transient` (`start`, `advance_to`, `snapshot`,
   `restore`, `result`) and `Snapshot` (cloneable, `size_bytes`) in
   `mspice-core`; `Circuit::run` is one piece of it, results bit-identical.

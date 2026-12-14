@@ -5,7 +5,7 @@ PDF report of chosen checks (`lohuwika report`): see
 
 Results of `lohuwika run` as files for CI systems and AI: JSON with a versioned
 schema, and JUnit XML that GitHub, GitLab and Jenkins show as test results.
-Ticket: LoHuWiKa#055. Measurements and checks: [measurements.md](measurements.md).
+Tickets: LoHuWiKa#055, LoHuWiKa#142 (report 1.1, `time`). Measurements and checks: [measurements.md](measurements.md).
 
 ```sh
 lohuwika run rc.cir -o rc.csv --report json rc.json --report junit rc.xml
@@ -36,6 +36,7 @@ Schema: [report.schema.json](report.schema.json) (JSON Schema 2020-12).
       "min": 4.9,
       "name": "vmax",
       "result": "PASS",
+      "time": 0.02,
       "unit": "V",
       "value": 4.999999971990374
     },
@@ -44,28 +45,53 @@ Schema: [report.schema.json](report.schema.json) (JSON Schema 2020-12).
       "min": null,
       "name": "rise",
       "result": "-",
+      "time": 0.0033025762055512533,
       "unit": "s",
       "value": 0.0021972035929898517
     }
   ],
   "lohuwika": "0.1.0-dev",
   "netlist": "rc.cir",
-  "report_version": "1.0",
+  "report_version": "1.1",
   "status": "ok"
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `report_version` | `"1.0"` |
+| `report_version` | `"1.1"` |
 | `lohuwika` | version of LoHuWiKa |
 | `netlist` | netlist path as given on the command line |
 | `status` | `ok` (exit 0), `failed` (exit 3, a check failed), `error` (exit 1) |
 | `duration_ms` | wall time of reading, simulating and measuring, whole ms |
-| `measurements` | one entry per `.meas` in netlist order: `name`, `value` (full precision; `null` when undefined), `unit`, `min`, `max` (limits of its `.check` or `null`), `result` (`PASS`, `FAIL`, `-` without check) |
+| `measurements` | one entry per `.meas` in netlist order: `name`, `value` (full precision; `null` when undefined), `time` (s, full precision, or `null`; [below](#time-of-a-measurement)), `unit`, `min`, `max` (limits of its `.check` or `null`), `result` (`PASS`, `FAIL`, `-` without check) |
 | `errors` | `{code, message}`: E1001 when checks failed, the netlist errors, or the simulation error |
 
 Keys are sorted by name. Numbers are JSON numbers with full precision.
+
+### Time of a measurement
+
+`time`: the time the reported value belongs to (same meaning as
+`failure.time` of `lohuwika test`). For example, Studio moves its waveform
+cursor there.
+
+| Function | `time` |
+|---|---|
+| `find ... at=<t>` | `t` |
+| `max`, `min` | first point of the window with that value; a window end is interpolated as the value is. Flat signal: start of the window |
+| `trig ... targ ...` | time of the `targ` crossing (end of the measured interval), interpolated between samples as the value |
+| `avg`, `rms`, `pp`, `integ`, `duty` | `null` (value of a window, no single time) |
+| any, value `null` (e.g. `targ not reached`) | `null` |
+
+### Version history
+
+| Version | Change |
+|---|---|
+| 1.0 | first version (LoHuWiKa#055) |
+| 1.1 | new field `time` in every entry of `measurements` (LoHuWiKa#142); all 1.0 fields unchanged |
+
+The schema describes the current version (1.1); a 1.0 report has no `time`.
+`lohuwika report` reads both.
 
 ## JUnit XML
 

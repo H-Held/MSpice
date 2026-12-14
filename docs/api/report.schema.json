@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/H-Held/lohuwika/docs/api/report.schema.json",
-  "title": "LoHuWiKa run report 1.0 (lohuwika run --report json)",
+  "title": "LoHuWiKa run report 1.1 (lohuwika run --report json)",
   "type": "object",
   "required": ["report_version", "lohuwika", "netlist", "status", "duration_ms", "measurements", "errors"],
   "additionalProperties": false,
   "properties": {
-    "report_version": { "type": "string", "enum": ["1.0"] },
+    "report_version": { "type": "string", "enum": ["1.1"] },
     "lohuwika": { "type": "string" },
     "netlist": { "type": "string" },
     "status": { "type": "string", "enum": ["ok", "failed", "error"] },
@@ -15,11 +15,12 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "value", "unit", "min", "max", "result"],
+        "required": ["name", "value", "time", "unit", "min", "max", "result"],
         "additionalProperties": false,
         "properties": {
           "name": { "type": "string" },
           "value": { "type": ["number", "null"] },
+          "time": { "type": ["number", "null"] },
           "unit": { "type": "string", "enum": ["V", "A", "V*s", "A*s", "s", "%"] },
           "min": { "type": ["number", "null"] },
           "max": { "type": ["number", "null"] },

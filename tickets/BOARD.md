@@ -81,7 +81,6 @@ counts.
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 141 | [`lohuwika test`: run the `[[tests]]` of a project, JSON test report 1.0](141-lohuwika-test-cli/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
-| 142 | [Run report 1.1: time of each measurement](142-report-time-field/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 
 ## Releases
 
@@ -98,7 +97,6 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 ## Can start now
 
 - 141: `lohuwika test` (part of INT-09). studio#019 waits for it. Henry, 2026-12-14.
-- 142: report 1.1 time field (studio#014 cursor for trig/targ). Henry, 2026-12-14.
 - 124 to 132: bugs found by cleanup 116 (2026-12-11), all `Needs: none`. 125 and 126 share `lohuwika-route`; 128 and 129 share the interference code.
 - 117 to 123: bugs and gaps found by the ultrasonic board simulation (Lucas, 2026-12-11). All `Needs: none`, can run in parallel: 117, 118, 119 share `transient.rs` (merge early), 123 shares `docs/protocol/DRAFT.md` with 043; 120, 121, 122 touch separate files.
 - 096, 097, 100, 103, 104, 107, 109: Henry's request of 2026-12-11 (report,
@@ -194,3 +192,4 @@ Entries stay after archiving.
 - 132: TC-132-1 version tests compare with `CARGO_PKG_VERSION` and the form
 - 137: TC-137-1 new golden data of 4 fixed-step switch cases (sample counts; values of `models_gate_driver_gate`, decision `2026-12-13-137-gate-driver-golden-values`) (archived)
 - 138: TC-138-1, CLI version test pre-release rule, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
+- 142: TC-142-1, report test c1 expects `report_version` "1.1". Row in `docs/TEST_CHANGES.md`.

@@ -16,7 +16,7 @@ use crate::measure_cmd::{num, value_text};
 use crate::{RunOutcome, EXIT_CHECK, EXIT_OK, EXIT_USAGE};
 
 /// Version of the report format.
-pub(crate) const REPORT_VERSION: &str = "1.0";
+pub(crate) const REPORT_VERSION: &str = "1.1";
 /// Code of netlist errors that have no own code (file not readable, invalid line).
 pub(crate) const INPUT: &str = "E1012";
 /// Code of a failed simulation or an unwritable CSV file.
@@ -102,6 +102,7 @@ impl Report {
                 json!({
                     "name": o.name,
                     "value": o.value,
+                    "time": o.time,
                     "unit": o.unit,
                     "min": o.check.and_then(|c| c.min),
                     "max": o.check.and_then(|c| c.max),
@@ -289,6 +290,7 @@ mod tests {
         Outcome {
             name: name.into(),
             value,
+            time: None,
             unit: "V".into(),
             check,
             verdict,

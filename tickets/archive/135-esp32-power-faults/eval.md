@@ -2,11 +2,11 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`
+`cargo build --release --locked -p lohuwika-cli`
 
 ## Checks
 
-All in `crates/mspice-cli/tests/esp32_power.rs`. "detected" = exit 3, named
+All in `crates/lohuwika-cli/tests/esp32_power.rs`. "detected" = exit 3, named
 rows `FAIL`, last line `error E1001: <n> of <m> checks failed`.
 
 | # | Req | Kind | Step | Pass when |
@@ -31,7 +31,7 @@ rows `FAIL`, last line `error E1001: <n> of <m> checks failed`.
 
 ## Required tests
 
-- `cargo test --release --locked -p mspice-cli --test esp32_power`, plus all
+- `cargo test --release --locked -p lohuwika-cli --test esp32_power`, plus all
   fast tests.
 
 ## Done when

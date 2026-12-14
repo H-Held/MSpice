@@ -2,7 +2,7 @@
 
 ## Setup
 
-Linux. mspice-emu `dev` built incl. QEMU (emu fetch scripts), `esp32s3-demo.elf` from emu#020. `cargo build --release --locked`.
+Linux. lohuwika-emu `dev` built incl. QEMU (emu fetch scripts), `esp32s3-demo.elf` from emu#020. `cargo build --release --locked`.
 
 ## Checks
 

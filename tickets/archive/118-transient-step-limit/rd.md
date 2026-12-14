@@ -26,7 +26,7 @@ fails after about 2 s.
 
 ## Requirements
 
-- R1: New option `mspice run --max-steps <n>` (`n` >= 1). Default: the larger
+- R1: New option `lohuwika run --max-steps <n>` (`n` >= 1). Default: the larger
   of 3 000 000 and `100 * stop / max_step` (assumed; record the decision).
   `repro/r2_step_limit.cir` runs with the default.
 - R2: The error names the limit, the time reached and the option:
@@ -41,8 +41,8 @@ fails after about 2 s.
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/circuit/transient.rs` (limit from config),
-  the transient config, `crates/mspice-cli` (option, help), `docs/` CLI page,
+- `crates/lohuwika-core/src/sim/circuit/transient.rs` (limit from config),
+  the transient config, `crates/lohuwika-cli` (option, help), `docs/` CLI page,
   `CHANGELOG.md`.
 
 ## Out of scope

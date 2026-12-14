@@ -15,10 +15,10 @@
 
 ## Goal
 
-`mspice report div.cir --pdf r.pdf --checks ""` (also `--checks ","`) gives
+`lohuwika report div.cir --pdf r.pdf --checks ""` (also `--checks ","`) gives
 `error E1306: report selects no check (all excluded)` although nothing was
 excluded (seen 2026-12-11): an empty list becomes `include = Some([])`.
-Found by cleanup 116 (review of MSpice#096).
+Found by cleanup 116 (review of LoHuWiKa#096).
 
 ## Requirements
 
@@ -33,11 +33,11 @@ Found by cleanup 116 (review of MSpice#096).
 
 ## Affected areas
 
-- `crates/mspice-cli/src/pdf_report/mod.rs`, `select.rs`, `docs/api/report.md`, `crates/mspice-cli/tests/pdf_report.rs`.
+- `crates/lohuwika-cli/src/pdf_report/mod.rs`, `select.rs`, `docs/api/report.md`, `crates/lohuwika-cli/tests/pdf_report.rs`.
 
 ## Out of scope
 
-- Other behaviour of `mspice report`.
+- Other behaviour of `lohuwika report`.
 
 ## Decisions and assumptions
 

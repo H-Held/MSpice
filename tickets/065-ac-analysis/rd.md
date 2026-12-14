@@ -40,7 +40,7 @@ analysis after transient.
 
 ## Affected areas
 
-- `crates/mspice-core/` (small-signal stamps per model), `crates/mspice-math/` (complex solve), directive parsing, CLI, docs, `CHANGELOG.md`.
+- `crates/lohuwika-core/` (small-signal stamps per model), `crates/lohuwika-math/` (complex solve), directive parsing, CLI, docs, `CHANGELOG.md`.
 
 ## Out of scope
 

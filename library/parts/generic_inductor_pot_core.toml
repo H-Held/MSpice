@@ -9,7 +9,7 @@ category = "passive/inductor"
 description = """
 Pot core: the ferrite encloses the winding almost completely. Very low stray
 field; gap in the center leg."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "inductor", "pot_core"]
@@ -17,7 +17,7 @@ tags = ["passive", "inductor", "pot_core"]
 [part.source]
 kind = "estimate"
 title = "Generic pot-core inductor; estimate"
-notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+notes = "Generic values for comparing inductor constructions (LoHuWiKa#109); not data of a real product. See docs/parts/inductors.md."
 
 [[pins]]
 name = "p"

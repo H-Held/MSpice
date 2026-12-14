@@ -1,6 +1,6 @@
 # 036 - Summary
 
-- Result: done. Tool `mspice layout dc`: DC current distribution and voltage
+- Result: done. Tool `lohuwika layout dc`: DC current distribution and voltage
   drop in the copper of the saved board. Grid per copper layer, pads and
   via lands as ideal conductors, via barrels, parts between pads, sources
   and sinks by pad or area, CG solver. Results (currents, pad voltages,
@@ -26,9 +26,9 @@
   ports on the same copper, no copper layer, wrong size of the temperature
   field) and E0904 (cannot write `--loss-out` or `--png`). Range E0900 to
   E0999 is ours (rd, 2026-12-08).
-- 2026-12-09: own CG solver, not the sparse LU of `mspice-core`: the grid
-  has up to 50·10⁶ unknowns; LU fill-in would not fit. `mspice-layout`
-  stays without dependency on `mspice-core`.
+- 2026-12-09: own CG solver, not the sparse LU of `lohuwika-core`: the grid
+  has up to 50·10⁶ unknowns; LU fill-in would not fit. `lohuwika-layout`
+  stays without dependency on `lohuwika-core`.
 - 2026-12-09: solver aims at relative residual 10⁻¹³; accepts 10⁻¹⁰ when
   round-off stops it (a 1 Ω sink next to mΩ copper). The matrix product
   works on voltage differences, so a large common voltage loses no digits.
@@ -51,7 +51,7 @@ windows-latest, cargo deny: success.
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 794 passed, 4 ignored |
-| `cargo test -p mspice-layout --test dc` (3 runs) | 18 passed each |
+| `cargo test -p lohuwika-layout --test dc` (3 runs) | 18 passed each |
 | `cargo fmt --all --check`; clippy (Rust 1.100) Linux and `--target x86_64-pc-windows-gnu` | pass |
 | `cargo deny check` | ok |
 
@@ -61,7 +61,7 @@ with 70 µm); C3 conservation < 10⁻⁹ on all fixtures; C4 2.5 A each within
 0.1 %; C5 branch 1 6.35 A, 2 and 4 1.46 A, 3 0.73 A; C6 factor 1.393;
 C7 identical JSON; C8 E0900 (no sink, and sink on another net); C9 E0901.
 
-C4 runtime (`mspice layout dc fan_sym --json`, release, median of 5):
+C4 runtime (`lohuwika layout dc fan_sym --json`, release, median of 5):
 235 ms.
 
 ## Test changes

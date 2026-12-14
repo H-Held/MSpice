@@ -3,7 +3,7 @@
 - Result: done. Interference source functions in the engine (`mains`, `eft`,
   `surge`, `esd`, `rfam`, `wifi`, `telegraph`), SPICE subcircuit library
   `library/spice/interference.lib` (R1 to R4), reference tests
-  `crates/mspice-cli/tests/interference.rs` (R5, 26 tests), example
+  `crates/lohuwika-cli/tests/interference.rs` (R5, 26 tests), example
   `examples/emc-immunity/` (R6), docs `docs/parts/interference.md` (R7),
   CHANGELOG (Y).
 - Merged into: `dev`
@@ -35,14 +35,14 @@ All 26 tests run in under 2 s together (release), no time class.
 
 ## Decisions
 
-- 2026-12-11: The engine cannot instantiate TOML library parts yet (MSpice#010
+- 2026-12-11: The engine cannot instantiate TOML library parts yet (LoHuWiKa#010
   open, 011 blocked). The runnable library parts are SPICE subcircuits
   `generic_*` in `library/spice/interference.lib` (one `.include`, one `X`
   line); the waveforms are native source functions of V and I elements.
   Reason: works and is tested today; TOML parts can map onto the same
   functions when 010/011 land. No TOML part files and no new `noise_source`
   types in format 0.1 here (untestable data plus a format change).
-- 2026-12-11: E1340 is an import error of `mspice run` (libcheck has no such
+- 2026-12-11: E1340 is an import error of `lohuwika run` (libcheck has no such
   parts, see above). New E1341 (reserved range E1340 to E1349) covers all
   other invalid arguments of the interference functions.
 - 2026-12-11: `<ref>` in messages is the element name as in all other import

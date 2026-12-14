@@ -20,7 +20,7 @@ transport vibration) and how heavy parts and mounting holes shift them.
 
 ## Requirements
 
-- R1: `mspice mech modal <board.kicad_pcb> [--modes <n>] [--config <toml>] [--json <file>] [--png-dir <dir>]`.
+- R1: `lohuwika mech modal <board.kicad_pcb> [--modes <n>] [--config <toml>] [--json <file>] [--png-dir <dir>]`.
   Default 6 modes.
 - R2: Plate model: board outline and cutouts from Edge.Cuts, thickness from
   the board stack-up, material from config `[mech]` (default FR-4: E 22 GPa,
@@ -52,7 +52,7 @@ transport vibration) and how heavy parts and mounting holes shift them.
 
 ## Affected areas
 
-- New module `mech` in `crates/mspice-layout` or a new crate; `crates/mspice-cli`; `docs/api/mech.md`; `CHANGELOG.md`.
+- New module `mech` in `crates/lohuwika-layout` or a new crate; `crates/lohuwika-cli`; `docs/api/mech.md`; `CHANGELOG.md`.
 
 ## Out of scope
 

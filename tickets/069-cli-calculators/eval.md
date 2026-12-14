@@ -1,4 +1,4 @@
-# 069 - CLI calculators `mspice calc` - Eval
+# 069 - CLI calculators `lohuwika calc` - Eval
 
 ## Setup
 

@@ -1,8 +1,8 @@
 # Measurements and checks (`.meas`, `.check`)
 
 Measure values on the transient result and put limits on them, so that a CI
-job fails when the circuit misses its spec. Ticket: MSpice#054. Report files
-(JSON, JUnit): [report.md](report.md) (MSpice#055).
+job fails when the circuit misses its spec. Ticket: LoHuWiKa#054. Report files
+(JSON, JUnit): [report.md](report.md) (LoHuWiKa#055).
 
 ```spice
 * RC low-pass, tau 1 ms, 5 V step at 1 ms
@@ -18,7 +18,7 @@ C1 out 0 1u
 ```
 
 ```text
-$ mspice run rc.cir -o rc.csv
+$ lohuwika run rc.cir -o rc.csv
 name | value     | unit | min | max    | result
 vmax | 5         | V    | 4.9 | 5.1    | PASS
 rise | 0.0021972 | s    | -   | 0.0025 | PASS
@@ -28,7 +28,7 @@ rise | 0.0021972 | s    | -   | 0.0025 | PASS
 
 Subset of the LTspice syntax. Names and keywords are not case sensitive.
 `.measure` is the same as `.meas`. Only `tran` (`.meas ac`, `.meas dc` come
-with MSpice#065 and MSpice#064).
+with LoHuWiKa#065 and LoHuWiKa#064).
 
 | Form | Value | Unit |
 |---|---|---|
@@ -80,7 +80,7 @@ unchanged):
 
 No `.meas`: no table. Netlist or simulation error: no table.
 
-## Exit codes of `mspice run`
+## Exit codes of `lohuwika run`
 
 | Code | Meaning |
 |---|---|

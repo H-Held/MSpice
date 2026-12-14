@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-// Copyright 2026 The MSpice Authors
-//! C ABI of `mspice-math` for the C++ golden generator (MSpice#009 R4). Exports
-//! `mspice_math_<name>`; `gen/math_override.cpp` maps the C library names (`exp`, `log`,
+// Copyright 2026 The LoHuWiKa Authors
+//! C ABI of `lohuwika-math` for the C++ golden generator (LoHuWiKa#009 R4). Exports
+//! `lohuwika_math_<name>`; `gen/math_override.cpp` maps the C library names (`exp`, `log`,
 //! ...) to them at link time, so the C++ engine of `759ab38` uses the same maths as the Rust
 //! engine without a change of its sources.
 //!
@@ -13,26 +13,26 @@ macro_rules! export1 {
     ($($c:ident => $f:ident),* $(,)?) => {$(
         #[no_mangle]
         pub extern "C" fn $c(x: f64) -> f64 {
-            mspice_math::$f(x)
+            lohuwika_math::$f(x)
         }
     )*};
 }
 
 export1! {
-    mspice_math_exp => exp,
-    mspice_math_log => ln,
-    mspice_math_log1p => ln_1p,
-    mspice_math_sin => sin,
-    mspice_math_cos => cos,
-    mspice_math_atan => atan,
-    mspice_math_tanh => tanh,
-    mspice_math_sinh => sinh,
-    mspice_math_cosh => cosh,
-    mspice_math_cbrt => cbrt,
+    lohuwika_math_exp => exp,
+    lohuwika_math_log => ln,
+    lohuwika_math_log1p => ln_1p,
+    lohuwika_math_sin => sin,
+    lohuwika_math_cos => cos,
+    lohuwika_math_atan => atan,
+    lohuwika_math_tanh => tanh,
+    lohuwika_math_sinh => sinh,
+    lohuwika_math_cosh => cosh,
+    lohuwika_math_cbrt => cbrt,
 }
 
 /// `pow(x, y)`.
 #[no_mangle]
-pub extern "C" fn mspice_math_pow(x: f64, y: f64) -> f64 {
-    mspice_math::powf(x, y)
+pub extern "C" fn lohuwika_math_pow(x: f64, y: f64) -> f64 {
+    lohuwika_math::powf(x, y)
 }

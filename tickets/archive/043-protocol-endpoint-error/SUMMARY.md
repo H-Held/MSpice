@@ -14,13 +14,13 @@
 - R3: 9.3: "The engine never sends `advance` with `until` equal to `t_acc`; to
   wait without time passing it sends nothing." Example 11.6 with the `P0010`
   answer (`invalid value for 'until' in 'advance': must be greater than
-  250000000`, same text as mspice-emu `endpoint.rs` today).
+  250000000`, same text as lohuwika-emu `endpoint.rs` today).
 - R4: example 11.7: valid `bye` `P0014` (`EMU012`), and a faulty one
   (`text` without `<message>`) answered with `P0010`.
-- R5: draft change row 2026-12-14 MSpice#043; `CHANGELOG.md` (Z). Draft
+- R5: draft change row 2026-12-14 LoHuWiKa#043; `CHANGELOG.md` (Z). Draft
   version stays 0.
 - R6: section 12 listed neither item. Unchanged.
-- New test `crates/mspice-cli/tests/protocol_endpoint_error.rs`: reference
+- New test `crates/lohuwika-cli/tests/protocol_endpoint_error.rs`: reference
   check of a `P0014` `bye`, ties table, rule texts and examples 11.6/11.7 to
   it, negative cases for each check, link check incl. a broken `#p0014`.
 - `anchor` and `broken_anchors` moved from `protocol_draft.rs` to
@@ -33,13 +33,13 @@
   error: <endpoint code>: <message>'`). An absent field `text` stays `P0004`
   (`malformed frame: missing field 'text' in 'bye'`) by the existing rule for
   required fields; the draft says so. Reason: no exception to section 10;
-  mspice-emu `decode_bye` already gives `P0004` for an absent field.
+  lohuwika-emu `decode_bye` already gives `P0004` for an absent field.
 - 2026-12-14: `P0014` from the engine is rejected with `P0010`
   `invalid value for 'code' in 'bye': P0014 is sent only by the endpoint`.
   Reason: R1 "sender endpoint"; one exact text per fault as elsewhere.
 - 2026-12-14: a faulty `bye` is a protocol error like any other: receiver
   sends `bye` with the code if it can still write. 9.13 "No reply" now reads
-  "No reply to a valid `bye`". Matches mspice-emu (decode error -> `bye`).
+  "No reply to a valid `bye`". Matches lohuwika-emu (decode error -> `bye`).
 - 2026-12-14: examples in section 11, no new conformance `.jsonl`: the
   vector format (`conformance/README.md`) has no `bye` direction/state field;
   a new format is out of scope. Test checks the examples instead.
@@ -59,14 +59,14 @@
 
 ## Tests
 
-- `cargo test --release --locked -p mspice-cli --test protocol_endpoint_error --test protocol_draft --test protocol_uart`: 4 + 8 + 5 passed.
+- `cargo test --release --locked -p lohuwika-cli --test protocol_endpoint_error --test protocol_draft --test protocol_uart`: 4 + 8 + 5 passed.
 - Fast run `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow`:
   1254 passed, 0 failed, 4 ignored (Linux).
 - `cargo fmt --all --check`: ok.
 - Clippy (local rustc 1.97.0): `-D warnings` fails on `dev` too, 2 old lints
   outside this ticket (`manual_range_contains` in
-  `mspice-libformat/src/part/params.rs:308`, `needless_range_loop` in
-  `mspice-layout`). With `-A clippy::manual_range_contains -A
+  `lohuwika-libformat/src/part/params.rs:308`, `needless_range_loop` in
+  `lohuwika-layout`). With `-A clippy::manual_range_contains -A
   clippy::needless_range_loop`: 0 warnings. CI toolchain not checked.
 - Not run: full run incl. `speed_medium`/`speed_slow` (docs and test-only
   change; before merge per WORKFLOW).
@@ -77,7 +77,7 @@
 
 ## Open points
 
-- emu#010 can start. mspice-emu `bridge/src/protocol/error.rs` knows only
+- emu#010 can start. lohuwika-emu `bridge/src/protocol/error.rs` knows only
   `P0001` to `P0013`; `decode_bye` rejects other codes with `P0010`
   `must be a code P0001 to P0013`. emu#010 adds `P0014` and sends it.
 - No question for Henry: additive code in draft version 0, ordered by Henry

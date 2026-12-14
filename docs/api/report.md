@@ -1,14 +1,14 @@
 # Run report files (`--report json|junit`)
 
-PDF report of chosen checks (`mspice report`): see
-[PDF report](#pdf-report-mspice-report) below.
+PDF report of chosen checks (`lohuwika report`): see
+[PDF report](#pdf-report-lohuwika-report) below.
 
-Results of `mspice run` as files for CI systems and AI: JSON with a versioned
+Results of `lohuwika run` as files for CI systems and AI: JSON with a versioned
 schema, and JUnit XML that GitHub, GitLab and Jenkins show as test results.
-Ticket: MSpice#055. Measurements and checks: [measurements.md](measurements.md).
+Ticket: LoHuWiKa#055. Measurements and checks: [measurements.md](measurements.md).
 
 ```sh
-mspice run rc.cir -o rc.csv --report json rc.json --report junit rc.xml
+lohuwika run rc.cir -o rc.csv --report json rc.json --report junit rc.xml
 ```
 
 - `--report <format> <file>`, formats `json` and `junit`. The option may
@@ -16,7 +16,7 @@ mspice run rc.cir -o rc.csv --report json rc.json --report junit rc.xml
 - The files are written after the run, also when a check fails (exit 3) or
   the netlist or the simulation fails (exit 1). The exit code stays as
   without `--report` (0, 1 or 3), see
-  [exit codes](measurements.md#exit-codes-of-mspice-run).
+  [exit codes](measurements.md#exit-codes-of-lohuwika-run).
 - Command line errors (exit 2, e.g. no netlist): no report file.
 - CSV on standard output or `-o`, the table and the messages on standard
   error are the same as without `--report`.
@@ -48,7 +48,7 @@ Schema: [report.schema.json](report.schema.json) (JSON Schema 2020-12).
       "value": 0.0021972035929898517
     }
   ],
-  "mspice": "0.1.0-dev",
+  "lohuwika": "0.1.0-dev",
   "netlist": "rc.cir",
   "report_version": "1.0",
   "status": "ok"
@@ -58,7 +58,7 @@ Schema: [report.schema.json](report.schema.json) (JSON Schema 2020-12).
 | Field | Meaning |
 |---|---|
 | `report_version` | `"1.0"` |
-| `mspice` | version of MSpice |
+| `lohuwika` | version of LoHuWiKa |
 | `netlist` | netlist path as given on the command line |
 | `status` | `ok` (exit 0), `failed` (exit 3, a check failed), `error` (exit 1) |
 | `duration_ms` | wall time of reading, simulating and measuring, whole ms |
@@ -93,43 +93,43 @@ Keys are sorted by name. Numbers are JSON numbers with full precision.
 
 | Code | Text | Exit |
 |---|---|---|
-| E1010 | `mspice: error E1010: unknown report format '<f>'; known: json, junit` | 2, nothing written |
-| E1011 | `mspice: error E1011: cannot write report <path>: <reason>` | 1; CSV and other reports are still written |
+| E1010 | `lohuwika: error E1010: unknown report format '<f>'; known: json, junit` | 2, nothing written |
+| E1011 | `lohuwika: error E1011: cannot write report <path>: <reason>` | 1; CSV and other reports are still written |
 | E1012 | in the report: netlist error without own code (file not readable, invalid line) | 1 |
 | E1013 | in the report: simulation failed, or CSV file (`-o`) not writable | 1 |
-| E1014 | `mspice: error E1014: --report path <p> given twice` | 2, nothing written |
+| E1014 | `lohuwika: error E1014: --report path <p> given twice` | 2, nothing written |
 | E1040 | operating point did not converge ([operating-point.md](operating-point.md)) | 1 |
 
 Errors with their own code (E1000, E1002 to E1004) keep it in the report.
 
-## PDF report (`mspice report`)
+## PDF report (`lohuwika report`)
 
 Printable report per project: which checks ran, PASS/FAIL, values, limits,
 plots, netlist lines. Made from result files; it does not simulate.
-Regenerates itself with `--watch`. Ticket: MSpice#096.
+Regenerates itself with `--watch`. Ticket: LoHuWiKa#096.
 
 ```sh
-mspice run circuit.cir -o circuit.csv --report json circuit.json
-mspice report circuit.cir --pdf report.pdf
-mspice report circuit.cir --list-checks
-mspice report circuit.cir --pdf report.pdf --watch
+lohuwika run circuit.cir -o circuit.csv --report json circuit.json
+lohuwika report circuit.cir --pdf report.pdf
+lohuwika report circuit.cir --list-checks
+lohuwika report circuit.cir --pdf report.pdf --watch
 ```
 
 ### Command line
 
 ```text
-mspice report <project|netlist|folder> --pdf <file> [--checks <list>]
+lohuwika report <project|netlist|folder> --pdf <file> [--checks <list>]
               [--exclude <list>] [--date <ISO>] [--watch]
-mspice report <project|netlist|folder> --list-checks
+lohuwika report <project|netlist|folder> --list-checks
 ```
 
 | Option | Meaning |
 |---|---|
-| `<project>` | project file `<name>.mspice.toml` |
-| `<netlist>` | netlist; `<stem>.mspice.toml` next to it is read if it exists |
-| `<folder>` | its only `*.mspice.toml`; without one, its only `*.cir` or `*.sp` is the netlist |
+| `<project>` | project file `<name>.lohuwika.toml` |
+| `<netlist>` | netlist; `<stem>.lohuwika.toml` next to it is read if it exists |
+| `<folder>` | its only `*.lohuwika.toml`; without one, its only `*.cir` or `*.sp` is the netlist |
 | `--pdf <file>` | write the report. Written to a temporary file in the same folder, then renamed: an old report stays unchanged when writing fails |
-| `--checks <list>` | comma separated names or patterns; wins over `[report] checks`. An empty list (`""`, `","`) is a usage error: `mspice: error: option --checks needs at least one name or pattern`, exit 2 |
+| `--checks <list>` | comma separated names or patterns; wins over `[report] checks`. An empty list (`""`, `","`) is a usage error: `lohuwika: error: option --checks needs at least one name or pattern`, exit 2 |
 | `--exclude <list>` | comma separated names or patterns; wins over `[report] exclude` |
 | `--date <ISO>` | date on the title page, `YYYY-MM-DDTHH:MM:SSZ`; default now (UTC) |
 | `--watch` | after the first report, write it again when an input changes (below) |
@@ -141,14 +141,14 @@ on standard output.
 
 ### Project file
 
-`<name>.mspice.toml`. Only `netlist` and `[report]` are read here; other keys
+`<name>.lohuwika.toml`. Only `netlist` and `[report]` are read here; other keys
 belong to other parts of the project file and are not checked.
 
 ```toml
 netlist = "circuit.cir"          # relative to the project file
 
 [report]
-title = "Buck converter 12 V to 5 V"   # default: file name without .mspice.toml
+title = "Buck converter 12 V to 5 V"   # default: file name without .lohuwika.toml
 checks = ["vout*", "layout.kelvin.*"]  # default: all checks
 exclude = ["ripple"]
 sources = ["../results/board-dc.json"] # further result files
@@ -172,11 +172,11 @@ time (UTC).
 
 | Source | Made by | Checks |
 |---|---|---|
-| run report | `mspice run --report json <file>` ([above](#json)) | one per `.meas`: name as in the netlist; result `PASS`, `FAIL` or `-` (no `.check`); kind = function (`max`, `find`, `trig/targ`, ...), `meas` when the netlist is not readable. A run that stopped with an error: one check `run`, FAIL |
-| waveforms | `mspice run -o <file>`: `<report stem>.csv` next to the run report, else `<netlist stem>.csv` next to the netlist | none; curves of the plots |
-| layout result | `mspice layout <tool> <board> --json > <file>.json` ([layout.md](layout.md#json---json)) | `layout.<tool>`: number of findings, limit 0; one `layout.<tool>.<kind>.<item>` per finding, FAIL. With `--group`: `layout.<tool>.<group>...` |
+| run report | `lohuwika run --report json <file>` ([above](#json)) | one per `.meas`: name as in the netlist; result `PASS`, `FAIL` or `-` (no `.check`); kind = function (`max`, `find`, `trig/targ`, ...), `meas` when the netlist is not readable. A run that stopped with an error: one check `run`, FAIL |
+| waveforms | `lohuwika run -o <file>`: `<report stem>.csv` next to the run report, else `<netlist stem>.csv` next to the netlist | none; curves of the plots |
+| layout result | `lohuwika layout <tool> <board> --json > <file>.json` ([layout.md](layout.md#json---json)) | `layout.<tool>`: number of findings, limit 0; one `layout.<tool>.<kind>.<item>` per finding, FAIL. With `--group`: `layout.<tool>.<group>...` |
 
-Robustness and tolerance results (MSpice#063) are not there yet; they are
+Robustness and tolerance results (LoHuWiKa#063) are not there yet; they are
 added as source when their result file exists.
 
 Names that occur in two sources get the source file stem as prefix
@@ -187,10 +187,10 @@ file name is the same.
 
 ### Content
 
-A4 portrait, PDF 1.7. Font: own stroke font of MSpice, embedded as Type 3
+A4 portrait, PDF 1.7. Font: own stroke font of LoHuWiKa, embedded as Type 3
 font (ASCII; other characters print as `?`).
 
-- Title page: project name, MSpice version, date (UTC), Git commit when the
+- Title page: project name, LoHuWiKa version, date (UTC), Git commit when the
   folder is in a Git checkout (read from `.git`, Git is not run), netlist,
   number of checks, sources.
 - Summary: number, check, kind, value, limit `[min, max] unit` (`-` = no
@@ -216,10 +216,10 @@ is new within 2 s after the last change. Each time one line:
 - or `report: regeneration failed: <error>` on standard error. The old PDF
   stays unchanged; watching continues.
 
-When the first report fails, `mspice report` ends with exit 1. Ctrl+C ends
+When the first report fails, `lohuwika report` ends with exit 1. Ctrl+C ends
 watching with exit 0.
 
-### Codes of `mspice report`
+### Codes of `lohuwika report`
 
 | Code | Text | Exit |
 |---|---|---|

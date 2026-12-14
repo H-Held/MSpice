@@ -1,10 +1,10 @@
 # 005 - Summary
 
-- Result: done. New crate `mspice-math`: `exp`, `ln`, `ln_1p`, `powf`,
+- Result: done. New crate `lohuwika-math`: `exp`, `ln`, `ln_1p`, `powf`,
   `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`, `cbrt` (and `powi` from
-  MSpice#009) with the same result bits on every system and CPU (no FMA, no
+  LoHuWiKa#009) with the same result bits on every system and CPU (no FMA, no
   runtime path). Speed limit 1.70 against `std` per function (decision
-  2026-12-08-005). Used by the engine since MSpice#009, merged together with
+  2026-12-08-005). Used by the engine since LoHuWiKa#009, merged together with
   it (decision 2026-12-01-001, option C).
 - Merged into: `dev` (together with 009)
 - Version impact: Y
@@ -13,7 +13,7 @@
 
 ## Design
 
-- `crates/mspice-math`, no dependency, no unsafe, no `mul_add`, no runtime
+- `crates/lohuwika-math`, no dependency, no unsafe, no `mul_add`, no runtime
   path. Rust does not contract `a * b + c`, so `+fma` builds give the same
   bits.
 - `exp`, `ln`, `powf`: ARM Optimized Routines v24.01, non-FMA variant
@@ -42,17 +42,17 @@
 | C4 | pass: same file, NaN cases and `powf(NaN, 0)`, `powf(1, NaN)` = 1 |
 | C5 | pass: same hashes in release, debug, `+fma`, `target-cpu=native`, Rust 1.80, and Windows GNU cross build under wine (not real Windows). No runtime path |
 | C6 | pass: `one_changed_bit_changes_the_hash` |
-| C7 | pass: `cargo tree` only `mspice-math`; `cargo deny check licenses bans sources` ok; `cargo deny check` fails on dev already (RUSTSEC-2026-0649/0650, serde_json, not this ticket); both sources in `THIRD_PARTY.md`, full licence text in `aor/mod.rs` and `fdlibm/mod.rs` |
+| C7 | pass: `cargo tree` only `lohuwika-math`; `cargo deny check licenses bans sources` ok; `cargo deny check` fails on dev already (RUSTSEC-2026-0649/0650, serde_json, not this ticket); both sources in `THIRD_PARTY.md`, full licence text in `aor/mod.rs` and `fdlibm/mod.rs` |
 | C8 | pass: temporary copy with a local `GPL-3.0-only` crate: `error[rejected]`, names `gpl-only-probe`, exit 4 (a registry crate without lib target was dropped by cargo, so a path crate was used) |
 | C9 | pass with limit 1.70: 5 runs exit 0 (2026-12-08 13:15, load 5 to 7). Before (1.15): exit 1, `too slow: ln`, `too slow: powf`. Windows: Henry's evidence max 1.567 (`sin`) |
-| C10 | pass: `MSPICE_BENCH_SLOW_EXP=2`: exit 1, `too slow: exp 2.303` (limit 1.70) |
+| C10 | pass: `LOHUWIKA_BENCH_SLOW_EXP=2`: exit 1, `too slow: exp 2.303` (limit 1.70) |
 | C11 | pass: Linux medians max 1.417 (`powf`), eval exit 0; Windows max 1.567, WSL max 1.161, slower/faster system max 1.223 (Henry's AI, same Ryzen 5 5600, decision file) |
 | C12 | pass: `--scale copy:exp:1.5`: `over limit: exp: slower system 1.500 times the faster > 1.35` |
-| C13 | pass: `cargo +1.80.0 build --release -p mspice-math` in a workspace with only this crate; tests pass with 1.80 too |
+| C13 | pass: `cargo +1.80.0 build --release -p lohuwika-math` in a workspace with only this crate; tests pass with 1.80 too |
 | C14 | pass: `error: core::f64::<impl f64>::from_bits is not yet stable as a const fn` |
 | C15 | pass: diff empty; golden 69/73 as merge base, same 4 Linux cases, same values |
 | C16 | pass: temporary copy, `solver_rl_probe` value +2e-6 relative: `solver_rl_probe: sample t=0.000002 got ..., reference ... (rel 2.04e-6)`, 5 cases differ |
-| C17 | pass for `mspice-math` (`cargo clippy -p mspice-math --all-targets --locked -- -D warnings`, `cargo fmt --all --check`); workspace clippy red on dev already with local clippy 1.97 (see 007) |
+| C17 | pass for `lohuwika-math` (`cargo clippy -p lohuwika-math --all-targets --locked -- -D warnings`, `cargo fmt --all --check`); workspace clippy red on dev already with local clippy 1.97 (see 007) |
 
 ## Measurements (R6, Linux)
 
@@ -103,9 +103,9 @@ Before the speed changes: `tanh` 1.35 to 1.50, `sinh` 1.69 to 1.72, `sin`
 | Command | Result (summary line) |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` (Linux, `916cc99`, with 009) | 666 passed, 0 failed, 4 ignored (golden 73/73) |
-| `cargo test --release --locked -p mspice-math` | reference 12, special 9, bits 2, `powi_bits`, `maths_check`: all passed |
+| `cargo test --release --locked -p lohuwika-math` | reference 12, special 9, bits 2, `powi_bits`, `maths_check`: all passed |
 | same, Windows GNU cross build under wine; CI windows-latest run 48083947624 | all passed |
-| `cargo +1.80.0 test --release -p mspice-math` (own workspace) | all passed |
+| `cargo +1.80.0 test --release -p lohuwika-math` (own workspace) | all passed |
 
 ## Test changes
 

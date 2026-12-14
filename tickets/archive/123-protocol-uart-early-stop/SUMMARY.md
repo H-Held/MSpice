@@ -11,11 +11,11 @@
 - Section 11.5: 3-byte message at 115200 bit/s `8N1`, early stop at
   850000000 ps after the first byte, resend of `[105, 10]` at 886805555 ps;
   plus the no-discard case at the start of the last byte (R2).
-- Section 13: change row MSpice#123, protocol version stays `0` (R3).
+- Section 13: change row LoHuWiKa#123, protocol version stays `0` (R3).
 
 ## Tests
 
-- New `crates/mspice-cli/tests/protocol_uart.rs`: reference model of the
+- New `crates/lohuwika-cli/tests/protocol_uart.rs`: reference model of the
   per-byte rule; checks rule text, the numbers of 11.5 and the change row
   (C1, C3, C4), finds faults in altered drafts (whole message resent, wrong
   resend start, wrong `frame_ps`, per-message rule, missing change row), C2
@@ -26,7 +26,7 @@
 ## Decisions
 
 - 2026-12-11: byte times use `frame_ps` rounded down once, then multiplied
-  (`t + k * frame_ps`), exactly as mspice-emu `bridge/src/qemu.rs`
+  (`t + k * frame_ps`), exactly as lohuwika-emu `bridge/src/qemu.rs`
   (`input_uart`) computes them, so engine and emu discard the same bytes.
 - 2026-12-11: `frame_bits` for `8N2` is 11 (1 + 8 + 2), as emu's
   `frame_bits`.

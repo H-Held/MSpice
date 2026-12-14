@@ -1,7 +1,7 @@
 # DC operating point (`.op`)
 
 Node voltages and voltage source currents at DC: the first check of every
-circuit. Ticket: MSpice#061.
+circuit. Ticket: LoHuWiKa#061.
 
 ```spice
 * Divider
@@ -13,7 +13,7 @@ R2 mid 0 1k
 ```
 
 ```text
-$ mspice run div.cir
+$ lohuwika run div.cir
 name,value,unit
 i(v1),-0.005000000012,A
 v(in),10,V
@@ -22,7 +22,7 @@ v(mid),4.999999997,V
 
 ## Output
 
-- Netlist with `.op` and without `.tran`: `mspice run` prints the CSV
+- Netlist with `.op` and without `.tran`: `lohuwika run` prints the CSV
   `name,value,unit` instead of the transient CSV (to standard output or
   `-o <file>`).
 - Rows: every node voltage `v(<net>)` in V and every voltage source current
@@ -57,13 +57,13 @@ notice: op converged with pseudo-transient continuation
 | Newton does not converge | `<netlist>: error E1040: operating point did not converge (largest update <r> at node <n>)` | 1 | E1040 |
 | Singular matrix, e.g. two voltage sources in parallel | `<netlist>: error: simulation failed: <engine message>` (as for the transient) | 1 | E1013 |
 | `.op` with an argument | `<file>:<line>: error: .op: unexpected argument '<arg>'` | 1 | E1012 |
-| `--op-out` without file name | `mspice: error: option --op-out needs a file name` | 2 | - |
-| `--op-out` file not writable | `mspice: error: cannot write '<file>'` | 1 | E1013 |
+| `--op-out` without file name | `lohuwika: error: option --op-out needs a file name` | 2 | - |
+| `--op-out` file not writable | `lohuwika: error: cannot write '<file>'` | 1 | E1013 |
 
 - `<r>`: largest scaled Newton update `|Δx| / (abstol + reltol · |x|)` of the
   last iteration. `<n>`: its node, or the probe name of a branch current
   (`i(<source>)`).
 - Floating nodes are reported before the run, as for the transient.
 
-Rust: `mspice_core::sim::circuit::Circuit::operating_point`, result
+Rust: `lohuwika_core::sim::circuit::Circuit::operating_point`, result
 `OpOutcome::Converged(OperatingPoint)` or `OpOutcome::NotConverged`.

@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/049-peec-hf-current
 - Merge into: dev
-- Needs: MSpice#036: DC current solver (grid, conductivity, ports) in `mspice-layout`
-- Related: MSpice#047 (viewer HF mode), MSpice#046, INT-03, INT-08, ENG-08
+- Needs: LoHuWiKa#036: DC current solver (grid, conductivity, ports) in `lohuwika-layout`
+- Related: LoHuWiKa#047 (viewer HF mode), LoHuWiKa#046, INT-03, INT-08, ENG-08
 - Decision: none
 - Version impact: Y
 
@@ -28,7 +28,7 @@ computes that distribution per frequency, as base for the EMC view (047).
 - R2: Solve `(R + jωL)·I = V` per frequency with the ports of 036 (sources,
   sinks). Output per frequency: complex current per segment, |J| and phase
   per cell, current per port. Same file format as 036 plus `freq_hz`.
-- R3: Command `mspice layout hf <board> --config <file> --freq <list>`.
+- R3: Command `lohuwika layout hf <board> --config <file> --freq <list>`.
   Frequencies in Hz, list or `log:<from>:<to>:<per_decade>`.
 - R4: Accuracy: self inductance of a straight rectangular conductor and
   mutual inductance of two parallel conductors within 2 % of the formulas.
@@ -47,7 +47,7 @@ computes that distribution per frequency, as base for the EMC view (047).
 
 ## Affected areas
 
-- `crates/mspice-layout/` (module `peec`), `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout/` (module `peec`), `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

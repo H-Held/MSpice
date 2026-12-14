@@ -4,13 +4,13 @@
 
 Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
 `CARGO_TARGET_DIR`. Reference numbers by
-`crates/mspice-cli/tests/data/sources/reference.py` into `reference.json`
+`crates/lohuwika-cli/tests/data/sources/reference.py` into `reference.json`
 (analytic formulas of the rd, OCV values read from the shipped CSV).
 
 ```sh
-cargo build --release --locked -p mspice-cli
-./target/release/mspice-libcheck check --deny-warnings library/
-./target/release/mspice library-test library/
+cargo build --release --locked -p lohuwika-cli
+./target/release/lohuwika-libcheck check --deny-warnings library/
+./target/release/lohuwika library-test library/
 ```
 
 ## Checks
@@ -77,9 +77,9 @@ cargo build --release --locked -p mspice-cli
 
 ## Required tests
 
-- `src016_c01` ... `src016_c57` in `crates/mspice-cli/tests/sources.rs` (long ones `speed_medium`, a 30 minute battery run uses large time steps, runtime recorded in `SUMMARY.md`)
+- `src016_c01` ... `src016_c57` in `crates/lohuwika-cli/tests/sources.rs` (long ones `speed_medium`, a 30 minute battery run uses large time steps, runtime recorded in `SUMMARY.md`)
 - `library_reference_tests`, `library_reference_tests_detects_wrong_value`
-- `mspice-libcheck check --deny-warnings library/`
+- `lohuwika-libcheck check --deny-warnings library/`
 
 ## Done when
 

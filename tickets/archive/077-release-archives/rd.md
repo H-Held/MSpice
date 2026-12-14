@@ -1,4 +1,4 @@
-# 077 - Release archives of MSpice with checksums
+# 077 - Release archives of LoHuWiKa with checksums
 
 - Status: done
 - Difficulty: medium (two OS, reproducible packing, checksums)
@@ -16,22 +16,22 @@
 ## Goal
 
 0.1.0 ships per-repository downloads, no joint installer (Henry,
-2026-12-09). MSpice needs archives that users and the Action (056) can
+2026-12-09). LoHuWiKa needs archives that users and the Action (056) can
 download and check.
 
 ## Requirements
 
 - R1: `scripts/package.sh` (Linux) and `scripts/package.ps1` (Windows):
-  build `--release --locked`, pack `mspice` / `mspice.exe`, `LICENSE`,
+  build `--release --locked`, pack `lohuwika` / `lohuwika.exe`, `LICENSE`,
   `NOTICE` (if present), `THIRD_PARTY.md`, `README.md`, `CHANGELOG.md`,
   `examples/`, `library/` into
-  `dist/mspice-<version>-x86_64-unknown-linux-gnu.tar.gz` or
-  `dist/mspice-<version>-x86_64-pc-windows-msvc.zip`. Version from `Cargo.toml`.
+  `dist/lohuwika-<version>-x86_64-unknown-linux-gnu.tar.gz` or
+  `dist/lohuwika-<version>-x86_64-pc-windows-msvc.zip`. Version from `Cargo.toml`.
 - R2: `dist/SHA256SUMS` in `sha256sum` format; script appends or replaces
   the line of its own archive.
 - R3: Same commit and toolchain give byte-identical archives (fixed file
   order, fixed time stamps from the commit time).
-- R4: Unpacked archive runs `mspice --version` and `mspice run examples/rc-lowpass/circuit.cir` (if 059 merged) without other files.
+- R4: Unpacked archive runs `lohuwika --version` and `lohuwika run examples/rc-lowpass/circuit.cir` (if 059 merged) without other files.
 - R5: Docs `docs/RELEASING.md`: how to build archives and upload them to a
   GitHub release (manual step by Henry or his AI on order).
 

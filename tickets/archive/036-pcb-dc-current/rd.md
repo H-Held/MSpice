@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/036-pcb-dc-current
 - Merge into: dev
-- Needs: MSpice#032: board reader in `mspice-layout` (tracks, zones, vias, layers)
-- Related: MSpice#037, MSpice#039, INT-03
+- Needs: LoHuWiKa#032: board reader in `lohuwika-layout` (tracks, zones, vias, layers)
+- Related: LoHuWiKa#037, LoHuWiKa#039, INT-03
 - Decision: none
 - Version impact: Y
 
@@ -17,8 +17,8 @@
 
 Where does the current flow in the copper? Example: 200 A enter by a screw,
 split over several fuses. Current divides inverse to resistance, so parts
-near the screw get more. Base for heat (MSpice#037) and the fuse cascade test
-(MSpice#039).
+near the screw get more. Base for heat (LoHuWiKa#037) and the fuse cascade test
+(LoHuWiKa#039).
 
 ## Requirements
 
@@ -30,10 +30,10 @@ near the screw get more. Base for heat (MSpice#037) and the fuse cascade test
   (current A, or voltage V), `[[dc_sink]]`: pad to a fixed voltage or through a
   resistor (Ω) to a node. Parts between two pads: `[[dc_element]]` with
   resistance (Ω). Pads are ideal conductors (equipotential).
-- R3: Command `mspice layout dc <board> --config <file> [--png <out>]`.
+- R3: Command `lohuwika layout dc <board> --config <file> [--png <out>]`.
   Output: current per source, sink and element (A), voltage per pad (V),
   max current density (A/mm²) with position, total loss (W), loss per cell
-  as file for MSpice#037 (`--loss-out <file>`, binary f64 plus JSON header).
+  as file for LoHuWiKa#037 (`--loss-out <file>`, binary f64 plus JSON header).
 - R4: Hook for temperature: σ per cell from a temperature field,
   `ρ(T) = ρ20·(1 + 0.00393·(T − 20 °C))`. API function, used by 037.
 - R5: Accuracy: straight strip L × W gives `R = ρ·L/(W·t)` within 1 % at
@@ -49,11 +49,11 @@ near the screw get more. Base for heat (MSpice#037) and the fuse cascade test
 
 ## Affected areas
 
-- `crates/mspice-layout/` (module `dc`, solver), maybe `crates/mspice-core/src/sim/` sparse solver reuse (MSpice#006), `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout/` (module `dc`, solver), maybe `crates/lohuwika-core/src/sim/` sparse solver reuse (LoHuWiKa#006), `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 
-- AC, skin effect, inductance. Heat (MSpice#037). Fuse models (MSpice#038).
+- AC, skin effect, inductance. Heat (LoHuWiKa#037). Fuse models (LoHuWiKa#038).
 
 ## Decisions and assumptions
 
@@ -66,4 +66,4 @@ near the screw get more. Base for heat (MSpice#037) and the fuse cascade test
   and W. Deviation from R3 accepted.
 - 2026-12-09: Henry confirmed: E0900 also without `[[dc_sink]]`, E0903
   without `[[dc_source]]`; new codes E0903 (setup) and E0904 (write); own CG
-  solver instead of the sparse LU of `mspice-core`.
+  solver instead of the sparse LU of `lohuwika-core`.

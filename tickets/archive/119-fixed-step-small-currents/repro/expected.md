@@ -1,9 +1,9 @@
 # Expected values for `endstufe/e02_offen_24v.cir`
 
-MSpice `dev` `8bc87d7` with `--fixed-step` (trapezoid) and ngspice 45, Linux
-container, 2026-12-11. R3: large values within 0.3 % of the MSpice column.
+LoHuWiKa `dev` `8bc87d7` with `--fixed-step` (trapezoid) and ngspice 45, Linux
+container, 2026-12-11. R3: large values within 0.3 % of the LoHuWiKa column.
 
-| Value | MSpice | ngspice | Kind |
+| Value | LoHuWiKa | ngspice | Kind |
 |---|---|---|---|
 | vin_avg | 23.983 | 23.983 | large |
 | vm_avg | 22.808 | 22.807 | large |

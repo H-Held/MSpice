@@ -7,11 +7,11 @@
 | 004 | SIL-00 part 1: protocol draft | done | 2026-12-07 | dev | [SUMMARY](004-protocol-draft/SUMMARY.md) |
 | 007 | Fewer matrix copies and allocations per step | done | 2026-12-08 | dev | [SUMMARY](007-fewer-matrix-copies/SUMMARY.md) |
 | 006 | Own sparse LU as default solver | done | 2026-12-08 | dev | [SUMMARY](006-sparse-lu/SUMMARY.md) |
-| 044 | Golden test on Linux: strict list of the 4 known deviations until MSpice#009 | done | 2026-12-08 | dev | [SUMMARY](044-golden-linux-expected/SUMMARY.md) |
+| 044 | Golden test on Linux: strict list of the 4 known deviations until LoHuWiKa#009 | done | 2026-12-08 | dev | [SUMMARY](044-golden-linux-expected/SUMMARY.md) |
 | 005 | Own maths library, same bits and equally fast on Windows and Linux | done | 2026-12-08 | dev (with 009) | [SUMMARY](005-math-library/SUMMARY.md) |
 | 009 | Engine uses own maths library, new golden data from C++ with the same maths | done | 2026-12-08 | ticket/005-math-library, then dev | [SUMMARY](009-math-engine-switch/SUMMARY.md) |
 | 048 | Cleanup after 001 to 007 | done | 2026-12-08 | dev | [SUMMARY](048-cleanup/SUMMARY.md) |
-| 045 | Trace log for tool calls and runs (`mspice-trace`) | done | 2026-12-09 | dev | [SUMMARY](045-trace-log/SUMMARY.md) |
+| 045 | Trace log for tool calls and runs (`lohuwika-trace`) | done | 2026-12-09 | dev | [SUMMARY](045-trace-log/SUMMARY.md) |
 | 032 | Layout analysis core: read `.kicad_pcb`, config file, baseline compare | done | 2026-12-09 | dev | [SUMMARY](032-layout-analysis-core/SUMMARY.md) |
 | 036 | PCB copper: DC current distribution and voltage drop | done | 2026-12-09 | dev | [SUMMARY](036-pcb-dc-current/SUMMARY.md) |
 | 046 | Current flow on the board as vector field, interactive viewer | done | 2026-12-09 | dev | [SUMMARY](046-current-field-viewer/SUMMARY.md) |
@@ -20,11 +20,11 @@
 | 055 | Run report as JSON and JUnit XML | done | 2026-12-09 | dev | [SUMMARY](055-run-report-json-junit/SUMMARY.md) |
 | 056 | GitHub Action and Docker image for circuit tests in CI | done | 2026-12-09 | dev | [SUMMARY](056-ci-action-docker/SUMMARY.md) |
 | 050 | Reject non-finite NMOS, diode and LED parameters | done | 2026-12-09 | dev | [SUMMARY](050-finite-device-parameters/SUMMARY.md) |
-| 077 | Release archives of MSpice with checksums | done | 2026-12-09 | dev | [SUMMARY](077-release-archives/SUMMARY.md) |
+| 077 | Release archives of LoHuWiKa with checksums | done | 2026-12-09 | dev | [SUMMARY](077-release-archives/SUMMARY.md) |
 | 051 | Probed behavioural current source without function keeps current columns aligned | done | 2026-12-09 | dev | [SUMMARY](051-probed-bi-without-function/SUMMARY.md) |
 | 052 | Sparse LU refactor rejects a NaN below the pivot | done | 2026-12-09 | dev | [SUMMARY](052-sparse-refactor-nan-pivot-column/SUMMARY.md) |
 | 092 | Cleanup after 055, 056, 050, 077, 051 | done | 2026-12-11 | dev | [SUMMARY](092-cleanup/SUMMARY.md) |
-| 020 | MSpice version and API version for compatibility checks | done | 2026-12-11 | dev | [SUMMARY](020-version-api/SUMMARY.md) |
+| 020 | LoHuWiKa version and API version for compatibility checks | done | 2026-12-11 | dev | [SUMMARY](020-version-api/SUMMARY.md) |
 | 059 | Basic examples: RC, buck converter, LED PWM, op-amp | done | 2026-12-11 | dev | [SUMMARY](059-examples-basic/SUMMARY.md) |
 | 061 | DC operating point analysis `.op` | done | 2026-12-11 | dev | [SUMMARY](061-operating-point/SUMMARY.md) |
 | 076 | Getting started guide | done | 2026-12-11 | dev | [SUMMARY](076-getting-started/SUMMARY.md) |
@@ -36,8 +36,8 @@
 | 096 | PDF report of chosen checks with --watch | done | 2026-12-11 | dev | [SUMMARY](096-pdf-report/SUMMARY.md) |
 | 097 | Protocol draft: capability and message power | done | 2026-12-11 | dev | [SUMMARY](097-protocol-power-message/SUMMARY.md) |
 | 100 | Robustness test: open, short, drift of one part at a time | done | 2026-12-11 | dev | [SUMMARY](100-robustness-fault-test/SUMMARY.md) |
-| 103 | Board eigenfrequencies: mspice mech modal | done | 2026-12-11 | dev | [SUMMARY](103-pcb-modal-analysis/SUMMARY.md) |
-| 107 | Rust autorouter: mspice route | done | 2026-12-11 | dev | [SUMMARY](107-rust-autorouter/SUMMARY.md) |
+| 103 | Board eigenfrequencies: lohuwika mech modal | done | 2026-12-11 | dev | [SUMMARY](103-pcb-modal-analysis/SUMMARY.md) |
+| 107 | Rust autorouter: lohuwika route | done | 2026-12-11 | dev | [SUMMARY](107-rust-autorouter/SUMMARY.md) |
 | 109 | Inductor types: [inductor] table, L(I), coupling, bead | done | 2026-12-11 | dev | [SUMMARY](109-inductor-types/SUMMARY.md) |
 | 116 | Cleanup after 095, 115, 104, 096, 097, 100, 103, 107, 109 | done | 2026-12-11 | dev | [SUMMARY](116-cleanup/SUMMARY.md) |
 | 121 | Test c14_read_only_folder_is_e1333 fails when run as root | done | 2026-12-11 | dev | [SUMMARY](121-root-read-only-test/SUMMARY.md) |
@@ -66,4 +66,4 @@
 | 029 | Stepwise engine: advance_to, snapshot, restore | done | 2026-12-14 | dev | [SUMMARY](029-stepwise-engine/SUMMARY.md) |
 | 138 | Version tests: one pre-release rule in CLI and core | done | 2026-12-14 | dev | [SUMMARY](138-version-form-pre-release/SUMMARY.md) |
 | 139 | Route: boards with more than 63 copper layers | done | 2026-12-14 | dev | [SUMMARY](139-route-copper-layer-limit/SUMMARY.md) |
-| 057 | SIL-01 engine side: co-simulation with mspice-emu endpoint | done | 2026-12-14 | dev | [SUMMARY](057-sil01-emulator-coupling/SUMMARY.md) |
+| 057 | SIL-01 engine side: co-simulation with lohuwika-emu endpoint | done | 2026-12-14 | dev | [SUMMARY](057-sil01-emulator-coupling/SUMMARY.md) |

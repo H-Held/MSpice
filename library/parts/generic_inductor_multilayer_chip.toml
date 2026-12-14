@@ -10,7 +10,7 @@ description = """
 Multilayer chip inductor (printed ferrite layers): cheapest and smallest; the
 inductance falls early with DC current, so it suits signal and low-current
 supply filters, not power stages."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "inductor", "multilayer_chip"]
@@ -18,7 +18,7 @@ tags = ["passive", "inductor", "multilayer_chip"]
 [part.source]
 kind = "estimate"
 title = "Generic multilayer chip inductor; estimate"
-notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+notes = "Generic values for comparing inductor constructions (LoHuWiKa#109); not data of a real product. See docs/parts/inductors.md."
 
 [[pins]]
 name = "p"

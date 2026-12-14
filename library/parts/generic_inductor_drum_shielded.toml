@@ -10,7 +10,7 @@ description = """
 Drum core in a ferrite sleeve without a discrete air gap. Low stray field.
 Ungapped ferrite saturates sharply: the inductance drops by more than half
 within 20 % above the rated current."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "inductor", "drum_shielded"]
@@ -18,7 +18,7 @@ tags = ["passive", "inductor", "drum_shielded"]
 [part.source]
 kind = "estimate"
 title = "Generic shielded ferrite inductor, ungapped; saturation shape estimate"
-notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+notes = "Generic values for comparing inductor constructions (LoHuWiKa#109); not data of a real product. See docs/parts/inductors.md."
 
 [[pins]]
 name = "p"

@@ -1,12 +1,12 @@
 # ESP32 / ESP32-S3 power-on and fault scenarios
 
-Ticket: MSpice#135. Test: `crates/mspice-cli/tests/esp32_power.rs` (C1 to C16).
-Every scenario is a SPICE netlist run by `mspice run`. `.meas tran` measures,
+Ticket: LoHuWiKa#135. Test: `crates/lohuwika-cli/tests/esp32_power.rs` (C1 to C16).
+Every scenario is a SPICE netlist run by `lohuwika run`. `.meas tran` measures,
 `.check` holds the limit. Safe variant: exit 0, all `PASS`. Bad variant:
 exit 3, `FAIL` rows, last line `error E1001: <n> of <m> checks failed`.
 Measurements: [api/measurements.md](api/measurements.md).
 
-**No destruction model.** MSpice does not break the chip. It compares
+**No destruction model.** LoHuWiKa does not break the chip. It compares
 voltages and currents with the limits below. Above a limit = detected, not
 simulated damage.
 
@@ -133,7 +133,7 @@ Circuit: TX burst 500 mA for 2 ms. `.tran 1u 5m`. Limit: `vdd_min` at least
 - C16 matches `(5 - 1.1 - 2.01 x 0.42) / (1 + 2.01 / 41.25)` within 0.5 %.
 - Bulk cap does not fix C14: 0.84 mC per burst needs over 1 mF for 0.8 V.
 
-## What MSpice detects, what not
+## What LoHuWiKa detects, what not
 
 Detects (by `.meas` + `.check`, exit 3, `E1001`):
 
@@ -143,7 +143,7 @@ Detects (by `.meas` + `.check`, exit 3, `E1001`):
 
 Cannot (gaps, engine unchanged):
 
-- No part ratings / abs-max check on elements (MSpice#070 not done): every
+- No part ratings / abs-max check on elements (LoHuWiKa#070 not done): every
   limit is a `.check` line in the netlist.
 - No destruction, latch-up or ESD-diode heating model.
 - No brown-out or reset model of the chip; window checked by the test.

@@ -1,12 +1,12 @@
 # 032 - Summary
 
-- Result: done. New crate `mspice-layout`: own s-expression reader for the
+- Result: done. New crate `lohuwika-layout`: own s-expression reader for the
   saved KiCad 10 board (`.kicad_pcb`, no KiCad at run time), board model
   (footprints, pads with absolute position, tracks, arcs, vias, zones,
-  copper layers, Edge.Cuts box), config `mspice-layout.toml` (entries,
+  copper layers, Edge.Cuts box), config `lohuwika-layout.toml` (entries,
   groups, `same_percent`), byte-identical JSON, SHA-256 of board and config,
   baseline save and compare with trend per value, `--detail summary|full`.
-  Tool `info`. CLI `mspice layout <tool> <board> [options]`, recorded by
+  Tool `info`. CLI `lohuwika layout <tool> <board> [options]`, recorded by
   `--trace` as tool `layout <tool>`. Docs `docs/api/layout.md`.
 - Merged into: `dev`
 - Version impact: Y
@@ -34,8 +34,8 @@
 - Extra codes: E0705 config not readable or invalid, E0706 unknown tool,
   E0707 baseline not valid JSON, E0708 baseline not writable. E0703 also for
   unknown group and unknown group member.
-- Config parser: `mspice-libformat::toml` (line numbers for E0702).
-- Geometry through `mspice-math` (`sin`, `cos`, `atan`), own `atan2` and
+- Config parser: `lohuwika-libformat::toml` (line numbers for E0702).
+- Geometry through `lohuwika-math` (`sin`, `cos`, `atan`), own `atan2` and
   `sqrt` distance: same bits on Windows and Linux.
 - Own SHA-256 (FIPS vectors) instead of a new crate.
 - `--save-baseline` always saves the full answer without compare fields.
@@ -57,7 +57,7 @@ Eval map:
 
 | Check | Test |
 |---|---|
-| C1 | `c1_counts_equal_the_hand_counts`, `c1_track_lengths_and_zone_area_equal_kicad` (`tests/info.rs`), `c1_info_json_through_the_binary` (`mspice-cli/tests/layout_cli.rs`) |
+| C1 | `c1_counts_equal_the_hand_counts`, `c1_track_lengths_and_zone_area_equal_kicad` (`tests/info.rs`), `c1_info_json_through_the_binary` (`lohuwika-cli/tests/layout_cli.rs`) |
 | C2 | `c2_kicad6_board_is_rejected`, `c2_other_files_are_not_boards` |
 | C3 | `c3_unknown_tokens_are_skipped` |
 | C4 | `c4_group_limits_the_entries`, `c4_default_config_next_to_the_board`, `c4_unknown_group` (`tests/config_baseline.rs`) |
@@ -72,7 +72,7 @@ Eval map:
 | C13 | `c13_full_keeps_all_30` |
 
 Fixtures are made with KiCad 10.0.8 `pcbnew`
-(`crates/mspice-layout/tests/fixtures/make_fixtures.py`); reference values
+(`crates/lohuwika-layout/tests/fixtures/make_fixtures.py`); reference values
 from KiCad in the fixture `README.md`. `tests/doc.rs` checks that
 `docs/api/layout.md` names every error code of the source.
 
@@ -84,4 +84,4 @@ None.
 
 - 033 to 036 add tools to `TOOLS` and give their values a direction
   (`better`/`worse`).
-- MSpice#042 wraps `mspice layout` for MCP.
+- LoHuWiKa#042 wraps `lohuwika layout` for MCP.

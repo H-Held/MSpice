@@ -1,7 +1,7 @@
 # 135 - Summary
 
 - Result: done. Five ESP32 / ESP32-S3 power-on and fault scenarios as
-  SPICE netlists through `mspice run`, each with a safe and a bad variant:
+  SPICE netlists through `lohuwika run`, each with a safe and a bad variant:
   hot plug with only ceramic capacitors, UART before power
   (back-powering), 5 V on an ADC pin, VDD ramp against the EN RC, Wi-Fi TX
   peak on a weak supply. Limits as `.meas`/`.check` lines; the bad variant
@@ -30,9 +30,9 @@ Docker (Ubuntu 24.04, rustup stable), release.
 
 | Command | Result (summary line) |
 |---|---|
-| `cargo test --release --locked -p mspice-cli --test esp32_power` | `ok. 16 passed; 0 failed; 0 ignored` |
-| `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow` | 59 binaries, 591 passed, 2 ignored; `mspice-layout --test field` 4 failed without a browser in the container |
-| `cargo test --release --locked -p mspice-layout --test field` with Chrome installed | `ok. 19 passed; 0 failed` |
+| `cargo test --release --locked -p lohuwika-cli --test esp32_power` | `ok. 16 passed; 0 failed; 0 ignored` |
+| `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow` | 59 binaries, 591 passed, 2 ignored; `lohuwika-layout --test field` 4 failed without a browser in the container |
+| `cargo test --release --locked -p lohuwika-layout --test field` with Chrome installed | `ok. 19 passed; 0 failed` |
 | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` | clean |
 
 After merging `origin/dev` only `tickets/` changed: no new run.

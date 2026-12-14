@@ -11,4 +11,4 @@ Recommendation: A. Background: tickets/119-fixed-step-small-currents/SUMMARY.md.
 the 4 golden tests (`models_switch`, `models_gate_driver_load`,
 `models_gate_driver_gate`, `models_switch_timing_fixed`).
 
-- Implementation: MSpice#137.
+- Implementation: LoHuWiKa#137.

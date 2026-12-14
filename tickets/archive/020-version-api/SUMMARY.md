@@ -1,7 +1,7 @@
 # 020 - Summary
 
-- Result: done. `mspice --version --json` (R1), `--version` text unchanged
-  (R2), `mspice_core::version` with `VersionInfo`, `check_compat`,
+- Result: done. `lohuwika --version --json` (R1), `--version` text unchanged
+  (R2), `lohuwika_core::version` with `VersionInfo`, `check_compat`,
   `API_VERSION = "0.1"`, `PROTOCOL_VERSION = 0`, `LIBRARY_FORMAT = "0.1"`,
   `RPC_INCOMPATIBLE = -32010` (R3), spec `docs/api/VERSION.md` with valid and
   invalid example (R4), README compatibility table (R5).
@@ -13,7 +13,7 @@
 ## Decisions and assumptions
 
 - 2026-12-11: `version` in JSON = `Cargo.toml` (`0.1.0`, R1/C1), while
-  `mspice --version` keeps `MSpice 0.1.0-dev` (R2, byte for byte). Both
+  `lohuwika --version` keeps `LoHuWiKa 0.1.0-dev` (R2, byte for byte). Both
   rules from `rd.md`; the texts differ until a release drops `-dev`. Note for
   Henry.
 - 2026-12-11: `--version` followed by anything but exactly `--json`: usage
@@ -21,15 +21,15 @@
   '<x>'`. Before: `unknown command '--version'` for `--version extra`. No test
   covered the old text; `usage_errors_and_help` unchanged and passing.
 - 2026-12-11: `library_format` = new constant `LIBRARY_FORMAT = "0.1"` in
-  `mspice_core::version`; `mspice-libformat` (not in Affected areas) keeps its
+  `lohuwika_core::version`; `lohuwika-libformat` (not in Affected areas) keeps its
   own `"0.1"` literal. A test checks `library/library.toml` uses the same value.
 - 2026-12-11: JSON-RPC: version check fields `expect_api` and
-  `client {name, version}` as top-level request members, like `mspice_api` in
+  `client {name, version}` as top-level request members, like `lohuwika_api` in
   the response. `expect_api` without `client`: name `client`, version `0.0.0`.
   An invalid version text also gives `-32010`.
-- 2026-12-11: `check_compat` reports `(MSpice <Cargo.toml version>)`, the same
+- 2026-12-11: `check_compat` reports `(LoHuWiKa <Cargo.toml version>)`, the same
   value as `version` in the JSON.
-- 2026-12-11: doc examples in `VERSION.md` name MSpice 0.1.0; the test checks
+- 2026-12-11: doc examples in `VERSION.md` name LoHuWiKa 0.1.0; the test checks
   them against the build, so they change with each release.
 
 ## Rejected approaches
@@ -48,7 +48,7 @@
 
 Checks: C1 `c1_version_json_fields`, C2 `c2_json_alone_is_an_unknown_command`,
 C3 `c3_plain_version_unchanged`, C4 `c4_other_arguments_after_version_are_usage_errors`,
-C5 to C7c unit tests in `mspice-core/src/version.rs`, C8/C9
+C5 to C7c unit tests in `lohuwika-core/src/version.rs`, C8/C9
 `c8_c9_rpc_examples_follow_the_rule`, `c9_rule_details`, C10
 `c10_api_version_defined_once`, C11 `c11_readme_shows_the_api`.
 `usage_errors_and_help` unchanged and passing. Not verified locally: Windows
@@ -56,7 +56,7 @@ C5 to C7c unit tests in `mspice-core/src/version.rs`, C8/C9
 
 ## Test changes
 
-None. Existing test files unchanged; new file `mspice-cli/tests/version.rs`.
+None. Existing test files unchanged; new file `lohuwika-cli/tests/version.rs`.
 
 ## Open points
 

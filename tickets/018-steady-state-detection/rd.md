@@ -9,7 +9,7 @@
 - Branch: ticket/018-steady-state-detection
 - Merge into: dev
 - Needs: none
-- Related: MSpice#019 (reports the result), MSpice#007 and MSpice#008 (same transient loop, `transient.rs`), MSpice#029, MSpice#030, MSpice#031 (stepwise engine, shooting, period cache)
+- Related: LoHuWiKa#019 (reports the result), LoHuWiKa#007 and LoHuWiKa#008 (same transient loop, `transient.rs`), LoHuWiKa#029, LoHuWiKa#030, LoHuWiKa#031 (stepwise engine, shooting, period cache)
 - Decision: none
 - Version impact: Y
 
@@ -17,14 +17,14 @@
 
 Henry wants recurring electrical patterns detected: a circuit settles, then
 repeats the same cycle. The engine shall tell when the cycle repeats (period,
-settling time) so that later work (period cache, MSpice#019 progress info) can
+settling time) so that later work (period cache, LoHuWiKa#019 progress info) can
 stop simulating every cycle. This ticket only detects and reports. It never
 changes the result: a run with detection gives bit-identical samples to a run
 without it, up to the end of the run or, with `--steady-stop`, up to the stop.
 
 ## Requirements
 
-- R1: CLI options on `mspice run`: `--steady <probe>|auto`, `--steady-tol <rel>`
+- R1: CLI options on `lohuwika run`: `--steady <probe>|auto`, `--steady-tol <rel>`
   (default 1e-3), `--steady-abstol <abs>` (default 1e-6, in V or A), `--steady-cycles <n>`
   (default 3, at least 2), `--steady-stop` (end the run when settled),
   `--steady-extra-cycles <n>` (with stop: simulate n more cycles first, default 0).
@@ -42,7 +42,7 @@ without it, up to the end of the run or, with `--steady-stop`, up to the stop.
   satisfies `|m_k - m_(k-1)| <= abstol + tol * |m_k|`. Period length uses `tol` against the period.
 - R4: Result object `PatternReport { probe, level, status, period_s, settled_at_s,
   settle_cycles, largest_change, largest_change_metric, edges_seen }`,
-  `status` in `settled`, `not_settled`, `no_pattern`. Public in `mspice-core`
+  `status` in `settled`, `not_settled`, `no_pattern`. Public in `lohuwika-core`
   (rustdoc example as doc test), printed by the CLI to stderr as one line
   `steady: settled at t=<s> s, period=<s> s, cycles=<n>` or
   `steady: not settled, largest change <x> in <metric> over last period` or
@@ -54,12 +54,12 @@ without it, up to the end of the run or, with `--steady-stop`, up to the stop.
   bit-identical to the run without detection.
 - R7: Without any option no code path of detection runs and the golden tests are unchanged.
 - R8: Works on: switching regulator test circuit (buck converter from the
-  existing benchmark/test circuits or a new one in `crates/mspice-cli/tests/data/steady/`),
+  existing benchmark/test circuits or a new one in `crates/lohuwika-cli/tests/data/steady/`),
   astable multivibrator, RC-filtered PWM.
 
 ## Edge cases and errors
 
-Codes E0320-E0329 and W0320 reserved (assumed). Text format as in MSpice#010. Exit codes: E-errors 1, success 0.
+Codes E0320-E0329 and W0320 reserved (assumed). Text format as in LoHuWiKa#010. Exit codes: E-errors 1, success 0.
 
 - E0320 `steady: probe '<p>' not found` (before the run starts, exit 1, no CSV).
 - E0321 `steady: --steady-cycles must be at least 2` ; `--steady-tol` <= 0: `steady: --steady-tol must be > 0`.
@@ -70,15 +70,15 @@ Codes E0320-E0329 and W0320 reserved (assumed). Text format as in MSpice#010. Ex
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/circuit/transient.rs`: read-only observer on accepted steps (rebase onto 007/008 if they merged first).
-- `crates/mspice-core/src/`: new module `pattern.rs`; `lib.rs` export.
-- `crates/mspice-cli/src/lib.rs`: options, message.
+- `crates/lohuwika-core/src/sim/circuit/transient.rs`: read-only observer on accepted steps (rebase onto 007/008 if they merged first).
+- `crates/lohuwika-core/src/`: new module `pattern.rs`; `lib.rs` export.
+- `crates/lohuwika-cli/src/lib.rs`: options, message.
 - `docs/` explain texts E0320, E0321, W0320; `CHANGELOG.md`; `docs/TASKS.md` row ENG-12.
 
 ## Out of scope
 
 - Period cache, shooting, snapshot/restore (ENG-11, ENG-13, ENG-14).
-- JSON progress output (MSpice#019).
+- JSON progress output (LoHuWiKa#019).
 - Detecting non-periodic patterns (chirps, digital protocols).
 
 ## Decisions and assumptions

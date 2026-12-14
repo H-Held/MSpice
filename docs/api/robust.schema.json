@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/H-Held/MSpice/docs/api/robust.schema.json",
-  "title": "MSpice robustness test 1.0 (mspice robust --json)",
+  "$id": "https://github.com/H-Held/lohuwika/docs/api/robust.schema.json",
+  "title": "LoHuWiKa robustness test 1.0 (lohuwika robust --json)",
   "type": "object",
-  "required": ["robust_version", "mspice", "netlist", "faults", "drift_percent", "baseline", "variants", "parts", "summary"],
+  "required": ["robust_version", "lohuwika", "netlist", "faults", "drift_percent", "baseline", "variants", "parts", "summary"],
   "additionalProperties": false,
   "properties": {
     "robust_version": { "type": "string", "enum": ["1.0"] },
-    "mspice": { "type": "string" },
+    "lohuwika": { "type": "string" },
     "netlist": { "type": "string" },
     "faults": { "type": "array", "items": { "type": "string", "enum": ["open", "short", "drift"] } },
     "drift_percent": { "type": "number", "minimum": 0 },

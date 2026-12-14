@@ -10,18 +10,18 @@ counts.
 | 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | ready | expert | - | dev | none |
 | 011 | [Loads, state machines and noise sources in the engine](011-loads-state-machines-noise/rd.md) | blocked | expert | - | dev | 010 |
 | 012 | [Stimulus modes for driving quantities and measurement files](012-stimulus-modes-measurements/rd.md) | blocked | hard | - | dev | 011 |
-| 013 | [Fit unknown part parameters to measurements (`mspice fit`)](013-parameter-fit/rd.md) | blocked | expert | - | dev | 012 |
+| 013 | [Fit unknown part parameters to measurements (`lohuwika fit`)](013-parameter-fit/rd.md) | blocked | expert | - | dev | 012 |
 | 014 | [Motors: DC, AC (symmetric and asymmetric), stepper](014-motors-dc-ac-stepper/rd.md) | blocked | hard | - | dev | 011, 012 |
 | 015 | [Servo, relay, lamps, LED, push button, potentiometer](015-servo-relay-lamp-controls/rd.md) | blocked | hard | - | dev | 011, 012 |
 | 016 | [Sources and storage: lab supply, batteries, solar panel, wind turbine](016-sources-lab-battery-solar-wind/rd.md) | blocked | expert | - | dev | 011, 012 |
 | 017 | [Motors as generators: DC, BLDC, e-scooter hub motor with regenerative braking](017-motor-generator-mode/rd.md) | blocked | expert | - | dev | 014, 016 |
 | 018 | [Steady-state and recurring-pattern detection](018-steady-state-detection/rd.md) | ready | hard | - | dev | none |
 | 019 | [Progress output `--progress=json` with pattern and cache info](019-progress-json-patterns/rd.md) | blocked | medium | - | dev | 018 |
-| 021 | [mspice-kicad core: MCP server, KiCad connection, security, version check](021-kicad-mcp-core/rd.md) | ready | expert | - | dev | 020 (done) |
+| 021 | [lohuwika-eda core: MCP server, KiCad connection, security, version check](021-kicad-mcp-core/rd.md) | ready | expert | - | dev | 020 (done) |
 | 022 | [MCP tools: edit the PCB](022-mcp-pcb-edit/rd.md) | blocked | hard | - | dev | 021 |
 | 023 | [MCP tools: images of schematic sheets and PCB areas](023-mcp-render/rd.md) | blocked | hard | - | dev | 021 |
 | 024 | [MCP tools: run KiCad DRC and ERC](024-mcp-checks/rd.md) | blocked | medium | - | dev | 021 |
-| 025 | [MCP tools: run MSpice simulation and simulation tests](025-mcp-simulation/rd.md) | blocked | hard | - | dev | 021, INT-01, INT-09 |
+| 025 | [MCP tools: run LoHuWiKa simulation and simulation tests](025-mcp-simulation/rd.md) | blocked | hard | - | dev | 021, INT-01, INT-09 |
 | 026 | [Live event stream for humans and AI, activity log](026-event-listener-log/rd.md) | blocked | hard | - | dev | 021, eda#004 |
 | 027 | [AI step log with trace, undo and removal of single steps](027-step-log-undo/rd.md) | blocked | expert | - | dev | 022, 026 |
 | 028 | [MCP tools: edit the schematic](028-mcp-sch-edit/rd.md) | blocked | hard | - | dev | 021, eda#002 |
@@ -38,7 +38,7 @@ counts.
 | 042 | [MCP tools: layout analysis for AI](042-mcp-layout-tools/rd.md) | blocked | medium | - | dev | 021, 032 (done) |
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046 (done), 049 |
 | 049 | [PEEC: high-frequency current distribution on the board (R + jωL)](049-peec-hf-current/rd.md) | ready | expert | - | dev | 036 (done) |
-| 053 | [Main installer: MSpice and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020 (done), legal question "Joint installer" |
+| 053 | [Main installer: LoHuWiKa and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020 (done), legal question "Joint installer" |
 | 058 | [Example: ESP32-S3 demo circuit with firmware co-simulation](058-example-esp32-demo/rd.md) | ready | medium | - | dev | 057 (done), emu#020 (done) |
 | 060 | [FFT of transient results: spectrum, THD, SNR, SINAD, SFDR, ENOB](060-fft-analysis/rd.md) | ready | hard | - | dev | none |
 | 062 | [Parameter step `.step`](062-parameter-step/rd.md) | ready | medium | - | dev | none |
@@ -48,12 +48,12 @@ counts.
 | 066 | [Noise analysis `.noise`](066-noise-analysis/rd.md) | blocked | expert | - | dev | 065 (AC solver on `dev`) |
 | 067 | [Pole-zero analysis `.pz` and loop gain](067-pole-zero/rd.md) | blocked | expert | - | dev | 065 (small-signal stamps on `dev`) |
 | 068 | [Layout: IPC-2221 trace width check from `layout dc` currents](068-layout-ipc-check/rd.md) | ready | medium | - | dev | none (036 done) |
-| 069 | [CLI calculators `mspice calc`](069-cli-calculators/rd.md) | ready | easy | - | dev | none |
+| 069 | [CLI calculators `lohuwika calc`](069-cli-calculators/rd.md) | ready | easy | - | dev | none |
 | 070 | [Part ratings: voltage, current, power limits and violation count](070-part-ratings-warnings/rd.md) | ready | hard | - | dev | none |
 | 071 | [HTML report of a simulation run](071-html-run-report/rd.md) | ready | medium | - | dev | 055 (done) |
 | 072 | [Import LTspice schematics (`.asc`)](072-ltspice-asc-import/rd.md) | ready | hard | - | dev | none |
 | 074 | [Live session: change values while the simulation runs](074-live-session-rpc/rd.md) | blocked | expert | - | dev | 029 (`advance_to`, snapshot, restore on `dev`) |
-| 075 | [Trace log as HTML page (`mspice trace ... --html`)](075-trace-html-report/rd.md) | ready | easy | - | dev | none (045 done) |
+| 075 | [Trace log as HTML page (`lohuwika trace ... --html`)](075-trace-html-report/rd.md) | ready | easy | - | dev | none (045 done) |
 | 078 | [Laplace controlled sources (`laplace=`)](078-laplace-source/rd.md) | ready | hard | - | dev | none |
 | 079 | [Vector fitting: rational models from frequency data](079-vector-fitting/rd.md) | blocked | expert | - | dev | 078 (Laplace source on `dev`, carries the result) |
 | 080 | [Model order reduction (PRIMA) for PEEC board networks](080-prima-reduction/rd.md) | blocked | expert | - | dev | 049 (PEEC RLC network of a board on `dev`) |
@@ -80,7 +80,7 @@ counts.
 | 112 | [Monte Carlo live: results and statistics as a stream while the runs go](112-monte-carlo-live-stream/rd.md) | blocked | hard | - | dev | 063 |
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
-| 141 | [`mspice test`: run the `[[tests]]` of a project, JSON test report 1.0](141-mspice-test-cli/rd.md) | ready | medium | - | dev | none |
+| 141 | [`lohuwika test`: run the `[[tests]]` of a project, JSON test report 1.0](141-lohuwika-test-cli/rd.md) | ready | medium | - | dev | none |
 
 ## Releases
 
@@ -96,8 +96,8 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
-- 141: `mspice test` (part of INT-09). studio#019 waits for it. Henry, 2026-12-14.
-- 124 to 132: bugs found by cleanup 116 (2026-12-11), all `Needs: none`. 125 and 126 share `mspice-route`; 128 and 129 share the interference code.
+- 141: `lohuwika test` (part of INT-09). studio#019 waits for it. Henry, 2026-12-14.
+- 124 to 132: bugs found by cleanup 116 (2026-12-11), all `Needs: none`. 125 and 126 share `lohuwika-route`; 128 and 129 share the interference code.
 - 117 to 123: bugs and gaps found by the ultrasonic board simulation (Lucas, 2026-12-11). All `Needs: none`, can run in parallel: 117, 118, 119 share `transient.rs` (merge early), 123 shares `docs/protocol/DRAFT.md` with 043; 120, 121, 122 touch separate files.
 - 096, 097, 100, 103, 104, 107, 109: Henry's request of 2026-12-11 (report,
   power message, robustness, modal analysis, interference, autorouter, inductors).
@@ -108,22 +108,22 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 - 003
 - 010: library parts in the engine. Start of the part chain 011 to 017.
 - 018: pattern detection. Start of 019 and the cache chain.
-- 020 merged 2026-12-11: `mspice --version --json`, `check_compat`. 021 ready; eda#006, studio#007 can use it.
+- 020 merged 2026-12-11: `lohuwika --version --json`, `check_compat`. 021 ready; eda#006, studio#007 can use it.
 - 033, 035: layout tools on top of 032 (merged 2026-12-09).
-- 036 merged 2026-12-09: `mspice layout dc`. 037, 049 can start.
-- 046 merged 2026-12-09: `mspice layout field` (current flow viewer).
+- 036 merged 2026-12-09: `lohuwika layout dc`. 037, 049 can start.
+- 046 merged 2026-12-09: `lohuwika layout field` (current flow viewer).
   Board physics order (Henry, 2026-12-08): 037 (thermal, same viewer) next.
   047 (HF/EMC) after 049 (PEEC).
 - 041: timing tolerance per protocol. Used later by SIL-01.
 - 044 merged 2026-12-08: Linux CI green again.
 - 048 merged 2026-12-08: cleanup, 23 findings fixed, no behaviour change.
-- 005 and 009 merged 2026-12-08: engine uses `mspice-math`, golden data
+- 005 and 009 merged 2026-12-08: engine uses `lohuwika-math`, golden data
   from C++ with the same maths; golden 73/73 on Linux and Windows, Linux
   list of 044 removed.
-- 045 merged 2026-12-09: trace log `mspice-trace`, `--trace`, `trace stats`,
+- 045 merged 2026-12-09: trace log `lohuwika-trace`, `--trace`, `trace stats`,
   `trace compare`.
-- 032 merged 2026-12-09: layout analysis core `mspice-layout`,
-  `mspice layout info`, config, baseline compare.
+- 032 merged 2026-12-09: layout analysis core `lohuwika-layout`,
+  `lohuwika layout info`, config, baseline compare.
 - New 2026-12-09 (Henry): 054 (start of CI pack), 059, 060, 061, 062, 064,
   068, 069, 070, 072, 073, 075. Order for release 0.1.0:
   [docs/RELEASE_0.1.0.md](../docs/RELEASE_0.1.0.md).
@@ -183,7 +183,7 @@ Entries stay after archiving.
 - 001: TC-001-1, CLI golden test, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
 - 006: TC-006-1, golden cases pin `LinearBackend::Dense` (archived)
 - 044: TC-044-1, Linux list in the golden test (archived; removed by 009 R10, done)
-- 009: TC-009-1 (`formula_ma` and `Scalar` test use `mspice_math`), TC-009-2 (new golden data, Linux list removed) (archived)
+- 009: TC-009-1 (`formula_ma` and `Scalar` test use `lohuwika_math`), TC-009-2 (new golden data, Linux list removed) (archived)
 - 061: TC-061-1, slow netlist of the 059 example check C7 (archived)
 - 095: TC-095-1 E1040 text `largest update`; TC-095-2 stricter licence page check
 - 115: TC-115-1 VERSION.md examples compared without `-dev`

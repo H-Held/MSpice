@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/015-servo-relay-lamp-controls
 - Merge into: dev
-- Needs: MSpice#011: loads, state machines, noise on `dev`; MSpice#012: drives and measurement files on `dev`
-- Related: MSpice#013 (fits these parts), MSpice#014 (motors)
+- Needs: LoHuWiKa#011: loads, state machines, noise on `dev`; LoHuWiKa#012: drives and measurement files on `dev`
+- Related: LoHuWiKa#013 (fits these parts), LoHuWiKa#014 (motors)
 - Decision: none
 - Version impact: Y
 
@@ -19,7 +19,7 @@ Actuators (hobby servo, relay) and lighting/controls (LED, LED strip,
 incandescent bulb, push button, potentiometer) as customisable generic parts
 that can model real devices and be compared with measurements. All states,
 currents and powers are probes; user inputs (pulse, button, wiper position,
-load torque) are drives (MSpice#012).
+load torque) are drives (LoHuWiKa#012).
 
 ## Requirements
 
@@ -29,7 +29,7 @@ Common to all parts:
   extended), `generic_led_strip` (exists, extended), `generic_lamp_incandescent`,
   `generic_button_push`, `generic_potentiometer`. No vendor model, no copied
   datasheet data; `quality = "draft"`, `kind = "estimate"` or `"textbook"`.
-  `mspice-libcheck check --deny-warnings library/` passes. Description lists
+  `lohuwika-libcheck check --deny-warnings library/` passes. Description lists
   what is not modelled.
 - R2: Every constant is a `[[parameters]]` entry with unit, `default`, `min`,
   `max` where sensible, all adjustable. Existing reference tests of LED and
@@ -67,7 +67,7 @@ Common to all parts:
   `v_drop_out` < `v_pull_in` (else E0202 by the part's own range rule, see edge cases).
 - R10: Pull-in when coil current `>= v_pull_in / r_coil`; drop-out when it falls
   to `<= v_drop_out / r_coil`. After pull-in the contacts switch after
-  `t_operate`; after drop-out after `t_release` (within 1 ns, MSpice#011). Coil is
+  `t_operate`; after drop-out after `t_release` (within 1 ns, LoHuWiKa#011). Coil is
   `r_coil` + `l_coil` in series, always (armature position effect not modelled).
 - R11: `+bounce`: after each contact switch the contact toggles
   `2 * bounce_count` more times inside `bounce_time` (intervals from `seed`),
@@ -117,7 +117,7 @@ Common to all parts:
 
 ## Edge cases and errors
 
-No new codes; engine codes of MSpice#010-012 (E0202, E0203, E0267, W0260).
+No new codes; engine codes of LoHuWiKa#010-012 (E0202, E0203, E0267, W0260).
 
 - Relay `v_drop_out >= v_pull_in` on an instance: E0202 (the part declares
   `v_drop_out` `max` through an expression-free default and the instance check is done by an
@@ -138,7 +138,7 @@ No new codes; engine codes of MSpice#010-012 (E0202, E0203, E0267, W0260).
 
 ## Out of scope
 
-- Brushless/hub motors (MSpice#017), DC servo with internal motor model (internal control loop is first-order here).
+- Brushless/hub motors (LoHuWiKa#017), DC servo with internal motor model (internal control loop is first-order here).
 - RGB LED protocols (exist), solenoid, heater, pump.
 - Optics beyond relative light output.
 

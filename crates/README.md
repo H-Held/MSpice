@@ -1,17 +1,17 @@
-# MSpice crates
+# LoHuWiKa crates
 
-The Rust workspace of MSpice: the simulator core, the SPICE front end, the command line
-tool `mspice` and the part library validator `mspice-libcheck`.
+The Rust workspace of LoHuWiKa: the simulator core, the SPICE front end, the command line
+tool `lohuwika` and the part library validator `lohuwika-libcheck`.
 
 | Crate | Content |
 |---|---|
-| [mspice-core](mspice-core/) | Circuit, MNA assembly, linear solvers, devices, transient engine |
-| [mspice-spice](mspice-spice/) | SPICE lexer, netlist reader and flattener, expressions, import onto `mspice-core`, measurements (`.meas`, `.check`) |
-| [mspice-cli](mspice-cli/) | Binary `mspice` |
-| [mspice-layout](mspice-layout/) | Layout analysis of saved KiCad 10 boards: `info`, DC current in the copper `dc`, current flow viewer `field` (see [docs/api/layout.md](../docs/api/layout.md)); board eigenfrequencies `mspice mech modal` (see [docs/api/mech.md](../docs/api/mech.md)) |
-| [mspice-trace](mspice-trace/) | Trace log of tool calls (see [docs/api/trace.md](../docs/api/trace.md)) |
-| [mspice-libformat](mspice-libformat/) | Part library data model, TOML loading, validation |
-| [mspice-libcheck](mspice-libcheck/) | Binary `mspice-libcheck` (see [library/README.md](../library/README.md)) |
+| [lohuwika-core](lohuwika-core/) | Circuit, MNA assembly, linear solvers, devices, transient engine |
+| [lohuwika-spice](lohuwika-spice/) | SPICE lexer, netlist reader and flattener, expressions, import onto `lohuwika-core`, measurements (`.meas`, `.check`) |
+| [lohuwika-cli](lohuwika-cli/) | Binary `lohuwika` |
+| [lohuwika-layout](lohuwika-layout/) | Layout analysis of saved KiCad 10 boards: `info`, DC current in the copper `dc`, current flow viewer `field` (see [docs/api/layout.md](../docs/api/layout.md)); board eigenfrequencies `lohuwika mech modal` (see [docs/api/mech.md](../docs/api/mech.md)) |
+| [lohuwika-trace](lohuwika-trace/) | Trace log of tool calls (see [docs/api/trace.md](../docs/api/trace.md)) |
+| [lohuwika-libformat](lohuwika-libformat/) | Part library data model, TOML loading, validation |
+| [lohuwika-libcheck](lohuwika-libcheck/) | Binary `lohuwika-libcheck` (see [library/README.md](../library/README.md)) |
 
 What the engine contains:
 
@@ -42,7 +42,7 @@ tracked.
 cargo build --release
 ```
 
-The binaries are `target/release/mspice` and `target/release/mspice-libcheck` (`.exe` on
+The binaries are `target/release/lohuwika` and `target/release/lohuwika-libcheck` (`.exe` on
 Windows). On Windows both the MSVC toolchain (`x86_64-pc-windows-msvc`, needs the Visual
 Studio C++ build tools) and the GNU toolchain (`x86_64-pc-windows-gnu`, needs no Visual
 Studio) work. For the GNU toolchain, read the
@@ -58,7 +58,7 @@ The tests cover the solvers, device models, integration methods, the expression 
 netlist flattening, the command line tool and the library validator. Engine results are
 compared with the reference data in [engine-golden/](../engine-golden/), which the former
 C++ engine produced. The command line tests run both in-process and against the built
-`mspice` binary; the negative cases check the exit code and the exact error text.
+`lohuwika` binary; the negative cases check the exit code and the exact error text.
 
 Before every commit, also run:
 
@@ -71,15 +71,15 @@ cargo deny check
 ## Command line usage
 
 ```text
-mspice [--trace <dir>] <command>
-mspice run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
-mspice robust <netlist> [options]
+lohuwika [--trace <dir>] <command>
+lohuwika run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
+lohuwika robust <netlist> [options]
                                  open, short and drift of every part, one at a time
-mspice layout <tool> <board.kicad_pcb> [options]
-mspice trace stats <file|dir> [--json]
-mspice trace compare <old> <new> [--json] [--fail-above <percent>]
-mspice --version [--json]        print the version; --json: also api, protocol, library format
-mspice --help                    print the help
+lohuwika layout <tool> <board.kicad_pcb> [options]
+lohuwika trace stats <file|dir> [--json]
+lohuwika trace compare <old> <new> [--json] [--fail-above <percent>]
+lohuwika --version [--json]        print the version; --json: also api, protocol, library format
+lohuwika --help                    print the help
 
 Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
@@ -94,14 +94,14 @@ Options of run:
   name,value,unit (node voltages, voltage source currents) instead of the transient.
 ```
 
-`mspice robust circuit.cir [--faults open,short,drift] [--drift <percent>] [--parts <list>]
+`lohuwika robust circuit.cir [--faults open,short,drift] [--drift <percent>] [--parts <list>]
 [--json <file>] [--threads <n>]` changes one part at a time and reports which fault breaks
 which `.check`: [docs/api/robust.md](../docs/api/robust.md).
 
-`mspice layout info board.kicad_pcb` reads a saved KiCad 10 board; options, config file,
+`lohuwika layout info board.kicad_pcb` reads a saved KiCad 10 board; options, config file,
 JSON format and baselines: [docs/api/layout.md](../docs/api/layout.md).
 
-`--trace <dir>` (or env `MSPICE_TRACE=<dir>`) records every call as a JSON line; format and
+`--trace <dir>` (or env `LOHUWIKA_TRACE=<dir>`) records every call as a JSON line; format and
 the two `trace` commands: [docs/api/trace.md](../docs/api/trace.md).
 
 Example netlist `rc.cir` (an RC low-pass with a time constant of 1 ms driven by a 1 V step).
@@ -117,7 +117,7 @@ C1 out 0 1u
 ```
 
 ```sh
-target/release/mspice run rc.cir -o rc.csv
+target/release/lohuwika run rc.cir -o rc.csv
 ```
 
 The CSV has one column for the time, one per node voltage (`v(<node>)`) and one per
@@ -158,14 +158,14 @@ simulation error, `2` invalid command line, `3` a `.check` failed.
 Example error:
 
 ```text
-$ mspice run bad.cir
+$ lohuwika run bad.cir
 bad.cir:3: error: z1: element type not supported
 ```
 
 ## Benchmarks
 
-`cargo run --release -p mspice-core --example bench_circuits` times the benchmark circuits
-of the golden set, `cargo run --release -p mspice-core --example batch_bench` the batched
+`cargo run --release -p lohuwika-core --example bench_circuits` times the benchmark circuits
+of the golden set, `cargo run --release -p lohuwika-core --example batch_bench` the batched
 sparse LU. The comparison with the former C++ engine is in
 [engine-golden/BENCHMARK.md](../engine-golden/BENCHMARK.md).
 

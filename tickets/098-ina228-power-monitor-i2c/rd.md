@@ -18,13 +18,13 @@
 A circuit with a current shunt and an INA228-type monitor shall simulate
 completely: the analog front end sees the real shunt and bus voltage, the
 part converts like the real chip, and any I²C master (firmware through
-mspice-emu or a stimulus) reads correct register values over SDA/SCL.
+lohuwika-emu or a stimulus) reads correct register values over SDA/SCL.
 
 ## Requirements
 
 - R1: Library part `generic_power_monitor_20bit_i2c`, `compatible = ["INA228"]`.
   Pins: IN+, IN−, VBUS, VS, GND, SDA, SCL, ALERT, A0, A1. Part data
-  (TOML, libformat) with reference tests as for every part (MSpice#010).
+  (TOML, libformat) with reference tests as for every part (LoHuWiKa#010).
 - R2: Measurement core as its own module, reusable by 099: shunt voltage
   (differential IN+ − IN−), bus voltage (VBUS to GND), die temperature
   (from the engine's temperature, fixed value if no thermal model), with

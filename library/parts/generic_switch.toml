@@ -11,7 +11,7 @@ Ideal voltage-controlled switch with hysteresis, as the SPICE switch element:
 closed (r_on) when V(cp, cn) is above v_threshold + v_hysteresis, open
 (r_off) when below v_threshold - v_hysteresis. Useful for relays, analog
 switches and fault injection. Contact bounce is not modelled."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["switch", "relay"]

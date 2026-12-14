@@ -1,4 +1,4 @@
-* MSpice example: LED dimmed by PWM through an N-channel MOSFET
+* LoHuWiKa example: LED dimmed by PWM through an N-channel MOSFET
 * 5 V supply, 300 Ohm series resistor, 1 kHz PWM with 25 % duty cycle.
 V1 vcc 0 5
 VPWM gate 0 pulse(0 5 0 1u 1u 249u 1m)

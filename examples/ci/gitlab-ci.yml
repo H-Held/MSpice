@@ -1,17 +1,17 @@
-# Example for GitLab CI with the Docker image (build it from the MSpice Dockerfile and
-# push it to your registry as mspice:0.1.0). MSpice#056, docs/ci.md.
+# Example for GitLab CI with the Docker image (build it from the LoHuWiKa Dockerfile and
+# push it to your registry as lohuwika:0.1.0). LoHuWiKa#056, docs/ci.md.
 circuits:
   image:
-    name: mspice:0.1.0
+    name: lohuwika:0.1.0
     entrypoint: [""]
   script:
-    - mkdir -p mspice-reports
+    - mkdir -p lohuwika-reports
     - status=0
-    - for f in circuits/*.cir; do n=$(basename "$f" .cir); mspice run "$f" -o "mspice-reports/$n.csv" --report junit "mspice-reports/$n.xml" --report json "mspice-reports/$n.json" || status=1; done
+    - for f in circuits/*.cir; do n=$(basename "$f" .cir); lohuwika run "$f" -o "lohuwika-reports/$n.csv" --report junit "lohuwika-reports/$n.xml" --report json "lohuwika-reports/$n.json" || status=1; done
     - exit $status
   artifacts:
     when: always
     reports:
-      junit: mspice-reports/*.xml
+      junit: lohuwika-reports/*.xml
     paths:
-      - mspice-reports/
+      - lohuwika-reports/

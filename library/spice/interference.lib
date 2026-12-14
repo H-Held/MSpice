@@ -1,5 +1,5 @@
 * SPDX-License-Identifier: CC-BY-4.0
-* MSpice interference library (MSpice#104): mains, odd mains loads, burst (EFT),
+* LoHuWiKa interference library (LoHuWiKa#104): mains, odd mains loads, burst (EFT),
 * surge, ESD, conducted RF and Wi-Fi near-field coupling, as SPICE subcircuits.
 * Use: .include <path>/library/spice/interference.lib
 * Parameters, standards and model limits: docs/parts/interference.md.
@@ -94,7 +94,7 @@ Cc int out 33n
 * ---------------------------------------------------------------------------
 * Surge (IEC 61000-4-5 style) combination wave generator: 1.2/50 us
 * open-circuit voltage with peak level, 8/20 us short-circuit current with peak
-* level / 2 Ohm. Network fitted to the front and duration times (MSpice#104):
+* level / 2 Ohm. Network fitted to the front and duration times (LoHuWiKa#104):
 * energy capacitor cc (charged by the surge() step), rs1, lr, rm, rs2.
 * Coupling: line-line 18 uF (2 Ohm total), line-earth 10 Ohm + 9 uF (12 Ohm).
 * ---------------------------------------------------------------------------

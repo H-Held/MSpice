@@ -1,4 +1,4 @@
-* MSpice example: buck converter 12 V to 5 V, 100 kHz, 1 A load
+* LoHuWiKa example: buck converter 12 V to 5 V, 100 kHz, 1 A load
 * Ideal switch with 50 mOhm on-resistance, freewheeling diode, LC filter.
 V1 vin 0 12
 * Gate drive: 100 kHz; above the 2.5 V threshold for about 4.54 us of 10 us (duty 45.4 %)

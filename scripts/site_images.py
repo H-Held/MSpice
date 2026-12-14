@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
-"""Images of the website (MSpice#073): example plots and social preview images.
+# Copyright 2026 The LoHuWiKa Authors
+"""Images of the website (LoHuWiKa#073): example plots and social preview images.
 
-Usage: python3 scripts/site_images.py <mspice binary>
+Usage: python3 scripts/site_images.py <lohuwika binary>
 
 - site/img/example-rc-lowpass.svg, example-buck.svg: waveforms of the examples
-  (059), simulated with the given mspice binary.
+  (059), simulated with the given lohuwika binary.
 - site/img/social-<repo>.png, 1280 x 640: social preview images (needs Pillow
   and the Noto Sans or DejaVu Sans font).
 
@@ -29,10 +29,10 @@ LEFT, RIGHT, TOP, BOTTOM = 70, 20, 20, 50
 COLOURS = ["#0b5cad", "#c2410c"]
 
 
-def simulate(mspice, example):
+def simulate(lohuwika, example):
     netlist = os.path.join(ROOT, "examples", example, "circuit.cir")
     out = subprocess.run(
-        [mspice, "run", netlist], check=True, capture_output=True, text=True
+        [lohuwika, "run", netlist], check=True, capture_output=True, text=True
     ).stdout
     rows = list(csv.reader(io.StringIO(out)))
     head, data = rows[0], [[float(x) for x in r] for r in rows[1:]]
@@ -148,9 +148,9 @@ def social(repo, title, tagline):
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    mspice = sys.argv[1]
+    lohuwika = sys.argv[1]
     os.makedirs(IMG, exist_ok=True)
-    rc = simulate(mspice, "rc-lowpass")
+    rc = simulate(lohuwika, "rc-lowpass")
     svg_plot(
         os.path.join(IMG, "example-rc-lowpass.svg"),
         rc["time"],
@@ -160,7 +160,7 @@ def main():
         1e3,
         (0.0, 5.5),
     )
-    buck = simulate(mspice, "buck-12v-to-5v")
+    buck = simulate(lohuwika, "buck-12v-to-5v")
     svg_plot(
         os.path.join(IMG, "example-buck.svg"),
         buck["time"],
@@ -170,10 +170,10 @@ def main():
         1e3,
         (0.0, math.ceil(max(buck["v(out)"]) * 1.1)),
     )
-    social("MSpice", "MSpice", "Circuit simulation with checks and CI")
-    social("mspice-studio", "MSpice Studio", "Simulate, inspect waveforms, edit parts")
-    social("mspice-emu", "mspice-emu", "Firmware in the loop for MSpice")
-    social("mspice-eda", "mspice-eda", "Schematic and board editor for MSpice")
+    social("LoHuWiKa", "LoHuWiKa", "Circuit simulation with checks and CI")
+    social("lohuwika-studio", "LoHuWiKa Studio", "Simulate, inspect waveforms, edit parts")
+    social("lohuwika-emu", "lohuwika-emu", "Firmware in the loop for LoHuWiKa")
+    social("lohuwika-eda", "lohuwika-eda", "Schematic and board editor for LoHuWiKa")
 
 
 if __name__ == "__main__":

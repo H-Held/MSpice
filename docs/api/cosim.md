@@ -1,20 +1,20 @@
 # Co-simulation with firmware endpoints (`--cosim`)
 
-Circuit and real firmware run together. MSpice is time master and drives
-one or more endpoints (mspice-emu, later hardware adapters) by the protocol
-in [DRAFT.md](../protocol/DRAFT.md). Ticket: MSpice#057 (task SIL-01,
+Circuit and real firmware run together. LoHuWiKa is time master and drives
+one or more endpoints (lohuwika-emu, later hardware adapters) by the protocol
+in [DRAFT.md](../protocol/DRAFT.md). Ticket: LoHuWiKa#057 (task SIL-01,
 engine side). Engine hooks (pin drivers, `advance_past`):
 [transient.md](transient.md#pin-drivers-and-runs-without-piece-ends-rust-api).
 
 ```sh
-mspice-emu serve --target scripted --listen tcp:127.0.0.1:4000 &
-mspice run board.cir --cosim board.toml --events events.jsonl -o board.csv
+lohuwika-emu serve --target scripted --listen tcp:127.0.0.1:4000 &
+lohuwika run board.cir --cosim board.toml --events events.jsonl -o board.csv
 ```
 
 - `--cosim <file.toml>`: endpoints and pin map. The netlist needs `.tran`.
 - `--events <file>`: also write every pin event as a JSON line (only with
   `--cosim`; without the option no file is written).
-- MSpice does not start the endpoint process; it connects to a running one.
+- LoHuWiKa does not start the endpoint process; it connects to a running one.
 - Without `--cosim` the run is the same as before, bit for bit.
 
 ## Config file
@@ -114,7 +114,7 @@ seconds (`ps / 1e12`). One window:
 5. An input found again after that can lie before the time an endpoint has
    run to. With `checkpoint`: `restore` and the window runs again once.
    Without: the input goes out late at `t_acc` with the notice
-   `mspice: notice: cosim: <endpoint>.<pin>: input sent late at <t> s: ...`.
+   `lohuwika: notice: cosim: <endpoint>.<pin>: input sent late at <t> s: ...`.
 
 `advance` never repeats `t_acc`. Every endpoint message restarts the reply
 timer `timeout_ms`. At the end (or on any error) every endpoint gets `bye`
@@ -138,7 +138,7 @@ the idle level.
 
 ## Errors
 
-Messages go to standard error as `mspice: error <code>: <text>`, exit 1.
+Messages go to standard error as `lohuwika: error <code>: <text>`, exit 1.
 No CSV for E1020, E1021, E1024 to E1027 and E1029. For E1022, E1023 and
 E1028 the CSV holds the samples up to the last time every endpoint
 accepted, and its last line is `# stopped at <t> s`.
@@ -163,7 +163,7 @@ E1022.
 ## Limits
 
 - Hosts: loopback only (DRAFT section 3).
-- mspice-emu does not offer `checkpoint` yet: inputs found late go out at
+- lohuwika-emu does not offer `checkpoint` yet: inputs found late go out at
   `t_acc` with a notice.
 - `power` messages are checked and otherwise ignored (no supply current
   model yet).

@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/035-layout-crossings
 - Merge into: dev
-- Needs: MSpice#032: crate `mspice-layout` with board reader, config, baseline compare
-- Related: MSpice#042
+- Needs: LoHuWiKa#032: crate `lohuwika-layout` with board reader, config, baseline compare
+- Related: LoHuWiKa#042
 - Decision: none
 - Version impact: Y
 
@@ -52,7 +52,7 @@ versions. Works before routing.
 
 ## Affected areas
 
-- `crates/mspice-layout/` (module `crossings`), `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout/` (module `crossings`), `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

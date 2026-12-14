@@ -15,7 +15,7 @@
 
 ## Goal
 
-Two redaction gaps of `mspice-trace` (`redact.rs`), found in cleanup 084.
+Two redaction gaps of `lohuwika-trace` (`redact.rs`), found in cleanup 084.
 Traces may be shared, so secrets and user paths must not leak:
 
 1. `is_secret_text` lowercases only the first 12 characters, but
@@ -44,7 +44,7 @@ Traces may be shared, so secrets and user paths must not leak:
 
 ## Affected areas
 
-- `crates/mspice-trace/src/redact.rs`, its tests; `docs/api/trace.md` if the rule text needs a word.
+- `crates/lohuwika-trace/src/redact.rs`, its tests; `docs/api/trace.md` if the rule text needs a word.
 
 ## Out of scope
 

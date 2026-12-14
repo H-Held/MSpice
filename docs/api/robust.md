@@ -1,12 +1,12 @@
-# Robustness test (`mspice robust`)
+# Robustness test (`lohuwika robust`)
 
-Which single part failure breaks the circuit? `mspice robust` changes one part
+Which single part failure breaks the circuit? `lohuwika robust` changes one part
 at a time (open, short, value drift), runs the `.tran` and all `.meas` and
 `.check` lines of the netlist per variant, and reports which faults make which
-checks fail. Ticket: MSpice#100. Checks: [measurements.md](measurements.md).
+checks fail. Ticket: LoHuWiKa#100. Checks: [measurements.md](measurements.md).
 
 ```text
-mspice robust <netlist> [--faults open,short,drift] [--drift <percent>]
+lohuwika robust <netlist> [--faults open,short,drift] [--drift <percent>]
                         [--parts <list>] [--json <file>] [--threads <n>]
 ```
 
@@ -32,7 +32,7 @@ R2 out 0 10k
 ```
 
 ```text
-$ mspice robust divider.cir
+$ lohuwika robust divider.cir
 part | fault    | result
 -    | baseline | pass
 R1   | open     | breaks: vout
@@ -105,10 +105,10 @@ the import code otherwise, as in [report.md](report.md)); the run continues.
 |---|---|---|
 | E1310 | `<netlist>: error E1310: robust needs at least one .check in the netlist` | 1 |
 | E1311 | `<netlist>: error E1311: baseline run fails check '<name>'; fix it before the robustness test` | 1 |
-| E1312 | `mspice: error E1312: unknown part '<ref>'` | 2 |
-| E1313 | `mspice: error E1313: --drift must be > 0 and < 100` | 2 |
-| E1314 | `mspice: error E1314: --threads must be a whole number of at least 1` | 2 |
-| E1315 | `mspice: error E1315: unknown fault '<name>'; known: open, short, drift` | 2 |
+| E1312 | `lohuwika: error E1312: unknown part '<ref>'` | 2 |
+| E1313 | `lohuwika: error E1313: --drift must be > 0 and < 100` | 2 |
+| E1314 | `lohuwika: error E1314: --threads must be a whole number of at least 1` | 2 |
+| E1315 | `lohuwika: error E1315: unknown fault '<name>'; known: open, short, drift` | 2 |
 
 Baseline simulation failure: `<netlist>: error E1013: baseline run: simulation
 failed: <message>`, exit 1. E1316 to E1319 are free for later robustness
@@ -123,7 +123,7 @@ written in alphabetical order; the example shows them in reading order.
 ```json
 {
   "robust_version": "1.0",
-  "mspice": "0.1.0-dev",
+  "lohuwika": "0.1.0-dev",
   "netlist": "divider.cir",
   "faults": ["open", "short"],
   "drift_percent": 20.0,

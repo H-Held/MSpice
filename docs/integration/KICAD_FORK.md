@@ -1,10 +1,10 @@
-# MSpice in a KiCad-based editor: GUI, API, MCP and AI chat
+# LoHuWiKa in a KiCad-based editor: GUI, API, MCP and AI chat
 
 Planning document for the KiCad fork with native simulation and AI
-integration. The fork is called **mspice-eda**. Base: KiCad 10.0.8, C++. It
-lives in its own repository under GPLv3 (like KiCad); MSpice provides the engine, the part library and the interfaces
-described here. The fork is optional. It contains no MSpice source code, no
-submodule and no MSpice binaries, and it runs without MSpice. Overall plan:
+integration. The fork is called **lohuwika-eda**. Base: KiCad 10.0.8, C++. It
+lives in its own repository under GPLv3 (like KiCad); LoHuWiKa provides the engine, the part library and the interfaces
+described here. The fork is optional. It contains no LoHuWiKa source code, no
+submodule and no LoHuWiKa binaries, and it runs without LoHuWiKa. Overall plan:
 [PRODUCT_PLAN.md](../PRODUCT_PLAN.md). Related tasks: INT-01 to INT-08, SIL-00 in [TASKS.md](../TASKS.md).
 
 ## 1. Goals
@@ -28,8 +28,8 @@ Most features do not need to live inside KiCad's code:
   process read and edit schematics and boards while KiCad is running.
 - Therefore the plan is **external first**: the simulation front end, the MCP
   server, the AI chat backend and the API run as a separate process
-  (`mspice-kicad`, see section 3) that talks to KiCad through the IPC API and
-  to MSpice through its API.
+  (`lohuwika-eda`, see section 3) that talks to KiCad through the IPC API and
+  to LoHuWiKa through its API.
 - The fork only carries what cannot be done from outside: a dockable panel that
   hosts the chat and the oscilloscope inside KiCad's window, menu entries, and
   missing IPC API calls.
@@ -40,7 +40,7 @@ Most features do not need to live inside KiCad's code:
     accepted upstream, the fork drops its copy.
   - CI builds the fork against the latest release tag and against KiCad's
     nightly branch, so breaking upstream changes are seen early.
-  - No KiCad file format changes. Everything MSpice needs is stored either in
+  - No KiCad file format changes. Everything LoHuWiKa needs is stored either in
     standard symbol fields or in the sidecar file.
 - Result: a new KiCad version usually means moving a few patches; the
   external process keeps working as long as the IPC API is compatible.
@@ -59,12 +59,12 @@ Checked on 2026-11-27 against the API definitions in KiCad's repository
 
 Plan, so that a model can see both the schematic and the routing:
 
-1. **KiCad 10 path (works now):** `mspice-kicad` asks the PCB editor for a
+1. **KiCad 10 path (works now):** `lohuwika-eda` asks the PCB editor for a
    copy of the open board (`SaveCopyOfDocument` to a temporary folder), then
    calls `kicad-cli pcb export svg` (chosen layers, for routing) or
    `kicad-cli pcb render` (3D). For the schematic it uses the saved file with
    `kicad-cli sch export svg`, and reads its content read-only. SVG is turned
-   into PNG inside `mspice-kicad` (`resvg`, permissive licence). The user's
+   into PNG inside `lohuwika-eda` (`resvg`, permissive licence). The user's
    files are never written.
 2. **Fork on KiCad 10:** cherry-pick the upstream schematic commands and the
    export jobs from KiCad's development branch into `mspice-eda/10.0-dev`. Then the
@@ -82,11 +82,11 @@ zoom)`, each returning an image plus the KiCad version and path used.
 
 | Part | How it is kept up to date |
 |---|---|
-| Fork | Two branches per KiCad major version, both started at tag `10.0.8`: `mspice-eda/10.0` (like `main`) and `mspice-eda/10.0-dev` (like `dev`). Moving to another KiCad version needs a ticket ordered by Henry. For 11: create new branches `mspice-eda/11.0` and `mspice-eda/11.0-dev` and move the own commits from the old base tag to `11.0.0` there, fix conflicts, run CI. Never rewrite the 10.0 branches. |
-| Own code in the fork | Lives in its own directory (`mspice-eda/`) with its own CMake subdirectory; it only uses public KiCad classes. |
-| Hooks into KiCad code | Kept to a few touch points (panel registration, menu entries, missing IPC calls), each listed in `mspice-eda/PATCHES.md` with file, reason and upstream status. Only these can conflict. |
-| `mspice-kicad` | Talks to KiCad through the IPC API only. A thin adapter per KiCad major version (`kicad_ipc::v10`, `v11`) and a capability check at start-up; unknown versions get a clear message instead of wrong behaviour. |
-| Stored data | Unaffected: MSpice never writes KiCad files; symbol fields `Sim.*` and the sidecar file are independent of the KiCad file format version. |
+| Fork | Two branches per KiCad major version, both started at tag `10.0.8`: `mspice-eda/10.0` (like `main`) and `mspice-eda/10.0-dev` (like `dev`). Moving to another KiCad version needs a ticket ordered by Henry. For 11: create new branches `lohuwika-eda/11.0` and `lohuwika-eda/11.0-dev` and move the own commits from the old base tag to `11.0.0` there, fix conflicts, run CI. Never rewrite the 10.0 branches. |
+| Own code in the fork | Lives in its own directory (`lohuwika-eda/`) with its own CMake subdirectory; it only uses public KiCad classes. |
+| Hooks into KiCad code | Kept to a few touch points (panel registration, menu entries, missing IPC calls), each listed in `lohuwika-eda/PATCHES.md` with file, reason and upstream status. Only these can conflict. |
+| `lohuwika-eda` | Talks to KiCad through the IPC API only. A thin adapter per KiCad major version (`kicad_ipc::v10`, `v11`) and a capability check at start-up; unknown versions get a clear message instead of wrong behaviour. |
+| Stored data | Unaffected: LoHuWiKa never writes KiCad files; symbol fields `Sim.*` and the sidecar file are independent of the KiCad file format version. |
 | Early warning | CI builds the fork against KiCad's development branch every night, so changes for the next major version show up months before its release (KiCad publishes release candidates first). |
 | Support policy | The current KiCad major version and the one before it. |
 
@@ -99,43 +99,43 @@ short and missing IPC calls are contributed upstream.
 ```
 +------------------------------- KiCad fork (GPLv3) --------------------------+
 |  Schematic / PCB editor   |  dock panel: chat, oscilloscope, test results   |
-|  (unchanged core)         |  (thin UI, talks to mspice-kicad)               |
+|  (unchanged core)         |  (thin UI, talks to lohuwika-eda)               |
 +------------------+--------+----------------------+--------------------------+
                    | KiCad IPC API                 | local socket
 +------------------v-------------------------------v--------------------------+
-|  mspice-kicad (separate process)                                            |
+|  lohuwika-eda (separate process)                                            |
 |  - project model: reads schematic/board through IPC, reads sidecar file     |
-|  - netlist builder: symbols + off-board devices -> MSpice circuit           |
+|  - netlist builder: symbols + off-board devices -> LoHuWiKa circuit           |
 |  - API server (JSON-RPC over local socket / HTTP on localhost)              |
 |  - MCP server (stdio and HTTP) exposing the same functions as tools         |
 |  - AI chat backend with pluggable providers                                 |
 +------------------+------------------------------------+---------------------+
-                   | MSpice API (C ABI / JSON-RPC)      | co-sim protocol (SIL-00)
+                   | LoHuWiKa API (C ABI / JSON-RPC)      | co-sim protocol (SIL-00)
             +------v------+                      +------v---------------+
-            | MSpice      |                      | mspice-emu endpoints |
+            | LoHuWiKa      |                      | lohuwika-emu endpoints |
             | engine      |                      | (ESP32, AVR, STM32)  |
             +-------------+                      +----------------------+
 ```
 
-Licence boundary: `mspice-kicad` talks to KiCad only over the IPC API, so it
-can stay under the MSpice licence (proposal, D3); code compiled into KiCad is
-GPLv3. MSpice and Studio code (Commons Clause) must not be built into or linked
-with KiCad, not even as a DLL. The fork starts mspice-studio as a separate
+Licence boundary: `lohuwika-eda` talks to KiCad only over the IPC API, so it
+can stay under the LoHuWiKa licence (proposal, D3); code compiled into KiCad is
+GPLv3. LoHuWiKa and Studio code (Commons Clause) must not be built into or linked
+with KiCad, not even as a DLL. The fork starts lohuwika-studio as a separate
 program, or shows data in its own thin panel. This is our assessment, not legal
 advice.
 
-Language: KiCad core stays C++. Own logic goes to `mspice-kicad` (Rust, own
+Language: KiCad core stays C++. Own logic goes to `lohuwika-eda` (Rust, own
 process). The fork keeps only the panel, menu entries and missing IPC calls.
 
 ## 4. Where data is stored
 
 | Data | Stored in | Why |
 |---|---|---|
-| Which MSpice part a symbol uses, its parameters | standard symbol fields `Sim.Device`, `Sim.Type`, `Sim.Params` (KiCad's own simulation fields; `Sim.Device = MSPICE`) | KiCad writes these fields itself, so files stay valid and other tools ignore them |
-| Off-board devices (fan on J3, battery on J1), probes, stimulus profiles, test definitions, run settings | `<project>.mspice.toml` next to the project | never touches KiCad files; easy to diff and merge |
-| Results | `<project>-mspice/` output folder | can be deleted any time |
+| Which LoHuWiKa part a symbol uses, its parameters | standard symbol fields `Sim.Device`, `Sim.Type`, `Sim.Params` (KiCad's own simulation fields; `Sim.Device = LOHUWIKA`) | KiCad writes these fields itself, so files stay valid and other tools ignore them |
+| Off-board devices (fan on J3, battery on J1), probes, stimulus profiles, test definitions, run settings | `<project>.lohuwika.toml` next to the project | never touches KiCad files; easy to diff and merge |
+| Results | `<project>-lohuwika/` output folder | can be deleted any time |
 
-MSpice never writes `.kicad_sch` or `.kicad_pcb` directly; edits to the design
+LoHuWiKa never writes `.kicad_sch` or `.kicad_pcb` directly; edits to the design
 always go through KiCad's IPC API, so KiCad stays the only writer.
 
 ## 5. Load and source selection (user view)
@@ -176,7 +176,7 @@ field sources). See [library/docs/CATALOG_PLAN.md](../../library/docs/CATALOG_PL
 - Scope-like controls: time base, channels with scale and offset, trigger
   (edge, level, pulse width), cursors, measurements (frequency, duty, rise
   time, RMS, peak), math channels, FFT.
-- Progress while the simulation runs (MSpice `--progress=json`), live
+- Progress while the simulation runs (LoHuWiKa `--progress=json`), live
   waveform update, stop button.
 - Limit violations (ENG-15) shown on the schematic and in a list.
 - Fast rendering of long runs: min/max decimation per pixel column.
@@ -185,7 +185,7 @@ field sources). See [library/docs/CATALOG_PLAN.md](../../library/docs/CATALOG_PL
 
 - A project can name a firmware per microcontroller symbol (ELF file or a
   build command, for example an ESP-IDF project).
-- The run starts the matching mspice-emu endpoint (ESP32, AVR, STM32) and
+- The run starts the matching lohuwika-emu endpoint (ESP32, AVR, STM32) and
   couples it through the co-simulation protocol (SIL-00).
 - Shipped example: an ESP32 project that drives a 4-pin fan with PWM, reads the
   tach signal and an NTC through the ADC, and controls an addressable LED
@@ -194,7 +194,7 @@ field sources). See [library/docs/CATALOG_PLAN.md](../../library/docs/CATALOG_PL
 ## 8. Definable tests
 
 Tests are part of the project, stored in the sidecar file, runnable from the
-GUI, the CLI (`mspice test project.mspice.toml`) and CI:
+GUI, the CLI (`lohuwika test project.lohuwika.toml`) and CI:
 
 ```toml
 [[tests]]
@@ -213,7 +213,7 @@ waveform at the failing time.
 
 ## 9. AI chat with selectable providers
 
-- Chat panel docked in the editor; the backend lives in `mspice-kicad`.
+- Chat panel docked in the editor; the backend lives in `lohuwika-eda`.
 - Provider interface with adapters: Anthropic, OpenAI, Google, Mistral, and
   any OpenAI-compatible endpoint (local models through Ollama, LM Studio,
   vLLM). The user chooses provider and model in the settings.
@@ -244,7 +244,7 @@ editor, can follow, pause, stop and undo it.
 - **Before/after:** a render of the affected area before and after a group of
   steps (section 2, rendering), shown in the chat.
 - **Limits:** the AI works inside an area or a list of nets the user allows;
-  locked items and anything outside are refused by `mspice-kicad`.
+  locked items and anything outside are refused by `lohuwika-eda`.
 
 ## 9b. Activity stream and log (both directions)
 
@@ -269,7 +269,7 @@ Event format (JSON lines):
 {"t":"2026-11-27T14:04:02.010Z","editor":"pcb","kind":"route","net":"VBUS","length_mm":12.4,"by":"ai","step":18}
 ```
 
-- **Log:** `<project>-mspice/activity/<date>.jsonl`; replay, filter, summary
+- **Log:** `<project>-lohuwika/activity/<date>.jsonl`; replay, filter, summary
   ("what changed since the last commit"), source for commit messages.
 - **AI following the user** (optional): the AI receives the stream in batches
   only while the user enables it, never every mouse move.
@@ -287,7 +287,7 @@ Event format (JSON lines):
 | branch, switch, log | basic operations |
 
 - Implemented by calling the user's installed `git`, so SSH keys, credential
-  helpers and signing work as usual; no credentials stored by MSpice.
+  helpers and signing work as usual; no credentials stored by LoHuWiKa.
 - AI-initiated `commit`, `pull` and `push` always need a click from the user.
 - MCP tools: `git_status`, `git_diff`, `git_commit`, `git_pull`, `git_push`,
   `git_log`, `git_branch`.
@@ -321,7 +321,7 @@ The earlier task list used V-numbers. Those related to KiCad are now INT tasks:
 
 | Old | New | Content |
 |---|---|---|
-| V37 | INT-01, INT-02 | KiCad project to MSpice without manual work, multi-board stacks |
+| V37 | INT-01, INT-02 | KiCad project to LoHuWiKa without manual work, multi-board stacks |
 | V28a/b | INT-03, INT-04 | trace parasitics from the `.kicad_pcb`, PEEC |
 | V38 | INT-05 | cable model from geometry |
 | V39 | INT-06 | mated connectors |
@@ -330,13 +330,13 @@ The earlier task list used V-numbers. Those related to KiCad are now INT tasks:
 
 ## 12. Order of work
 
-1. MSpice Rust migration (RST-01 to RST-04) and the engine API (INT-14).
-2. `mspice-kicad` external process: project model through IPC API, netlist
+1. LoHuWiKa Rust migration (RST-01 to RST-04) and the engine API (INT-14).
+2. `lohuwika-eda` external process: project model through IPC API, netlist
    builder, JSON-RPC API, MCP server with token security (INT-10, INT-15):
    read functions, run simulation, render.
-3. Sidecar file with off-board devices and tests; CLI `mspice test` (INT-09).
+3. Sidecar file with off-board devices and tests; CLI `lohuwika test` (INT-09).
 4. Fork: event channel patch and activity log (INT-11); dock panel with
    oscilloscope view and chat; provider adapters.
 5. Write functions through IPC (schematic, PCB edits), DRC/render tools, watch
    mode (INT-13), git (INT-12).
-6. Firmware in the loop once SIL-00/SIL-01 and mspice-emu E1/E2 exist.
+6. Firmware in the loop once SIL-00/SIL-01 and lohuwika-emu E1/E2 exist.

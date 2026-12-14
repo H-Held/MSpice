@@ -58,4 +58,4 @@ refactor and clean up. Users see no difference.
 - 2026-12-03: cleanup every 5 merged tickets, ordered by Henry.
 - 2026-12-09: created after the merge of 051 (5 merged since cleanup 084).
   Focus: report writer (`report.rs`), action and package scripts (bash and
-  PowerShell), new tests in `mspice-cli/tests` (shared helpers in `support`).
+  PowerShell), new tests in `lohuwika-cli/tests` (shared helpers in `support`).

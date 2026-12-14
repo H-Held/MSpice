@@ -34,7 +34,7 @@ Transfer curves and I-V curves: sweep a source, solve DC per point.
 
 ## Affected areas
 
-- Directive parsing, `crates/mspice-core/` (DC loop), CLI, docs, `CHANGELOG.md`.
+- Directive parsing, `crates/lohuwika-core/` (DC loop), CLI, docs, `CHANGELOG.md`.
 
 ## Out of scope
 

@@ -2,18 +2,18 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`; binary `target/release/mspice`.
+`cargo build --release --locked -p lohuwika-cli`; binary `target/release/lohuwika`.
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | `mspice --version --json` | exit 0; one line of valid JSON with `name` `mspice`, `version` equal to `Cargo.toml`, `api`, `protocol`, `library_format` |
-| C2 | R1 | negative | `mspice --json` | exit 2; stderr `mspice: error: unknown command '--json'` and `Run 'mspice --help' for usage.` |
-| C3 | R2 | positive | `mspice --version` | exit 0; stdout exactly `MSpice <version>` plus newline |
-| C4 | R2 | negative | `mspice --version extra` | exit 2; usage error as for other unknown commands |
-| C5 | R3 | positive | unit test `check_compat("mspice-kicad", "0.1.0", "0.1")` with api `0.1` | `Ok` |
-| C6 | R3 | negative | unit test with api `1.0` against range `0.1` | `Err`, text `incompatible versions: mspice-kicad 0.1.0 needs MSpice api 0.1, found api 1.0 (MSpice <version>). Update MSpice or mspice-kicad.` |
+| C1 | R1 | positive | `lohuwika --version --json` | exit 0; one line of valid JSON with `name` `lohuwika`, `version` equal to `Cargo.toml`, `api`, `protocol`, `library_format` |
+| C2 | R1 | negative | `lohuwika --json` | exit 2; stderr `lohuwika: error: unknown command '--json'` and `Run 'lohuwika --help' for usage.` |
+| C3 | R2 | positive | `lohuwika --version` | exit 0; stdout exactly `LoHuWiKa <version>` plus newline |
+| C4 | R2 | negative | `lohuwika --version extra` | exit 2; usage error as for other unknown commands |
+| C5 | R3 | positive | unit test `check_compat("lohuwika-eda", "0.1.0", "0.1")` with api `0.1` | `Ok` |
+| C6 | R3 | negative | unit test with api `1.0` against range `0.1` | `Err`, text `incompatible versions: lohuwika-eda 0.1.0 needs LoHuWiKa api 0.1, found api 1.0 (LoHuWiKa <version>). Update LoHuWiKa or lohuwika-eda.` |
 | C7 | R3 | negative | unit test `check_compat("x", "abc", "0.1")` | `Err`, text `invalid version 'abc'` |
 | C7b | R3 | negative | unit tests with api `0.2`: expected `0.1` (MAJOR 0, MINOR differs); api `1.3`: expected `1.4` | both `Err` with the R3 text |
 | C7c | R3 | positive | unit test with api `1.3`, expected `1.2` | `Ok` |
@@ -24,7 +24,7 @@
 
 ## Required tests
 
-- `cargo test -p mspice-cli`, `cargo test -p mspice-core`, plus all fast tests.
+- `cargo test -p lohuwika-cli`, `cargo test -p lohuwika-core`, plus all fast tests.
 - Existing `usage_errors_and_help` test unchanged and passing.
 
 ## Done when

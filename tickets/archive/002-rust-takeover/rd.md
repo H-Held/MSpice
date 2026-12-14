@@ -8,8 +8,8 @@
 - Base: rust
 - Branch: ticket/002-rust-takeover
 - Merge into: main (through dev)
-- Needs: MSpice#001 (R4 accepted)
-- Related: MSpice#003
+- Needs: LoHuWiKa#001 (R4 accepted)
+- Related: LoHuWiKa#003
 - Decision: decisions/closed/2026-12-01-002-early-takeover.md
 - Version impact: X
 
@@ -40,7 +40,7 @@ Steps, in this order:
 
 ## Edge cases and errors
 
-- Check in R2 fails: no merge. Set MSpice#001 to open again or create a bug
+- Check in R2 fails: no merge. Set LoHuWiKa#001 to open again or create a bug
   ticket for `rust`.
 - `dev` changes after R2: start again at R1.
 - No release by Henry: stop after R3. Status `paused`. Silence is not consent.
@@ -56,7 +56,7 @@ Steps, in this order:
 ## Decisions and assumptions
 
 - 2026-12-02: Henry accepted the changes to protected files (R2), accepted the
-  red Linux golden test (see MSpice#001), ordered `rust` to be the new `main` and
+  red Linux golden test (see LoHuWiKa#001), ordered `rust` to be the new `main` and
   `dev` by a merge of `dev` into `rust` (exception from R6 for this one merge),
   and released the push of `dev`, `rust` and `main` (R4). No tag.
 - 2026-12-01: on GitHub all three branches already point to `49d1984`. R1 to R4

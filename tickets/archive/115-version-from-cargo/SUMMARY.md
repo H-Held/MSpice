@@ -3,14 +3,14 @@
 ## Result
 
 - `Cargo.toml` `[workspace.package] version = "0.1.0-dev"`; `version()` returns
-  `PACKAGE_VERSION` (`CARGO_PKG_VERSION`). Text `MSpice 0.1.0-dev` and JSON
+  `PACKAGE_VERSION` (`CARGO_PKG_VERSION`). Text `LoHuWiKa 0.1.0-dev` and JSON
   `"version":"0.1.0-dev"` from one source (R1-R3).
 - `docs/RELEASING.md`: release drops `-dev` in `Cargo.toml` only, `dev` then
   gets the next `-dev` (R4). `docs/api/VERSION.md`: examples show the release.
 
 ## Tests
 
-- `mspice-core`, `mspice-cli`: 349 passed. Existing `0.1.0-dev` expectations
+- `lohuwika-core`, `lohuwika-cli`: 349 passed. Existing `0.1.0-dev` expectations
   unchanged (now derived).
 
 ## Test changes

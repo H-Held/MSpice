@@ -1,4 +1,4 @@
-# 069 - CLI calculators `mspice calc`
+# 069 - CLI calculators `lohuwika calc`
 
 - Status: ready
 - Difficulty: easy (closed formulas, table output)
@@ -19,11 +19,11 @@ Quick answers during design without a netlist. Also usable by AI over MCP later.
 
 ## Requirements
 
-- R1: `mspice calc trace-width --current <A> [--delta-t <K>] [--copper-um <µm>] [--inner]` (IPC-2221).
-- R2: `mspice calc divider --vin <V> --vout <V> [--series E12|E24|E96]`: best resistor pair from the series with error in %.
-- R3: `mspice calc rc --r <Ω> --c <F>`: τ and −3 dB frequency; `--f` given: missing R or C.
-- R4: `mspice calc led --vs <V> --vf <V> --i <A> [--series ...]`: resistor value and power.
-- R5: `mspice calc via --drill <mm> [--plating-um <µm>] [--length-mm <mm>]`: resistance and current at ΔT 10 K.
+- R1: `lohuwika calc trace-width --current <A> [--delta-t <K>] [--copper-um <µm>] [--inner]` (IPC-2221).
+- R2: `lohuwika calc divider --vin <V> --vout <V> [--series E12|E24|E96]`: best resistor pair from the series with error in %.
+- R3: `lohuwika calc rc --r <Ω> --c <F>`: τ and −3 dB frequency; `--f` given: missing R or C.
+- R4: `lohuwika calc led --vs <V> --vf <V> --i <A> [--series ...]`: resistor value and power.
+- R5: `lohuwika calc via --drill <mm> [--plating-um <µm>] [--length-mm <mm>]`: resistance and current at ΔT 10 K.
 - R6: `--json` for all. Values with SI suffix accepted (`4k7`, `100n`).
 - R7: Docs `docs/api/calc.md` with formulas and sources.
 
@@ -37,7 +37,7 @@ Quick answers during design without a netlist. Also usable by AI over MCP later.
 
 ## Affected areas
 
-- `crates/mspice-cli/src/` (new `calc_cmd.rs`), shared formula module, `docs/api/calc.md`, `CHANGELOG.md`.
+- `crates/lohuwika-cli/src/` (new `calc_cmd.rs`), shared formula module, `docs/api/calc.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

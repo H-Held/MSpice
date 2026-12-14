@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked`. Test boards of 036 in `crates/mspice-layout/tests/data/`.
+`cargo build --release --locked`. Test boards of 036 in `crates/lohuwika-layout/tests/data/`.
 
 ## Checks
 

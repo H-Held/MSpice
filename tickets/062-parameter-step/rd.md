@@ -40,7 +40,7 @@ worst case (063).
 
 ## Affected areas
 
-- Directive parsing, run loop in `crates/mspice-cli/`, docs, `CHANGELOG.md`.
+- Directive parsing, run loop in `crates/lohuwika-cli/`, docs, `CHANGELOG.md`.
 
 ## Out of scope
 

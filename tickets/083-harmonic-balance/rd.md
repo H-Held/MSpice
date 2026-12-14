@@ -41,7 +41,7 @@ weakly nonlinear and high-Q circuits.
 
 ## Affected areas
 
-- `crates/mspice-core/` (HB solver), `crates/mspice-math/` (FFT, block Jacobian), CLI, docs, `CHANGELOG.md`.
+- `crates/lohuwika-core/` (HB solver), `crates/lohuwika-math/` (FFT, block Jacobian), CLI, docs, `CHANGELOG.md`.
 
 ## Out of scope
 

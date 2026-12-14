@@ -16,12 +16,12 @@
 ## Goal
 
 The trace record of a CLI call can disagree with the call itself
-(`crates/mspice-cli/src/trace_cmd.rs`), found in cleanup 084:
+(`crates/lohuwika-cli/src/trace_cmd.rs`), found in cleanup 084:
 
 1. `detail` is `summary` if any `--detail summary` appears; `layout` uses the
    last `--detail`. `... --detail summary --detail full` records `summary`
    for a full answer.
-2. `mspice --trace d --version x` fails with `unknown command '--version'`
+2. `lohuwika --trace d --version x` fails with `unknown command '--version'`
    (exit 2) but is recorded as tool `version`.
 3. With `store_results`, `result_bytes` is the length of the lossy UTF-8
    text, not of the bytes written.
@@ -42,7 +42,7 @@ The trace record of a CLI call can disagree with the call itself
 
 ## Affected areas
 
-- `crates/mspice-cli/src/trace_cmd.rs`, `crates/mspice-cli/tests/trace_cli.rs`, `docs/api/trace.md` if the tool name for usage errors needs a line.
+- `crates/lohuwika-cli/src/trace_cmd.rs`, `crates/lohuwika-cli/tests/trace_cli.rs`, `docs/api/trace.md` if the tool name for usage errors needs a line.
 
 ## Out of scope
 

@@ -9,10 +9,10 @@ This guide walks through writing a part file by hand. The full rules are in
 - Build the validator once (from the repository root):
 
   ```sh
-  cargo build --release -p mspice-libcheck
+  cargo build --release -p lohuwika-libcheck
   ```
 
-  The program is `target/release/mspice-libcheck` (`.exe` on Windows). A Rust
+  The program is `target/release/lohuwika-libcheck` (`.exe` on Windows). A Rust
   toolchain from [rustup](https://rustup.rs/) is all you need.
 - Pick the closest existing part in `library/parts/` as a starting point.
   `parts/loads/generic_load_custom.toml` is a template for consumers.
@@ -129,10 +129,10 @@ the engine executes them.
 ## Step 6: validate
 
 ```sh
-target/release/mspice-libcheck check library/
+target/release/lohuwika-libcheck check library/
 ```
 
-Fix every error. Each message names a code; `mspice-libcheck explain E0031`
+Fix every error. Each message names a code; `lohuwika-libcheck explain E0031`
 prints a wrong and a corrected example. Warnings are allowed locally but CI
 runs with `--deny-warnings`.
 

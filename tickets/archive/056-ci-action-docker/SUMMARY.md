@@ -10,11 +10,11 @@
 
 ## Decisions and assumptions
 
-- 2026-12-09: release URL `https://github.com/H-Held/MSpice/releases/download/v<version>/<asset>`
+- 2026-12-09: release URL `https://github.com/H-Held/lohuwika/releases/download/v<version>/<asset>`
   (tags `vX.Y.Z` per WORKFLOW); `latest` from the GitHub API `releases/latest`.
   The archive layout comes with 077; the script takes the first file named
-  `mspice` in the archive (assumed).
-- 2026-12-09: test seam `MSPICE_RELEASE_URL` (base of the downloads, e.g. a
+  `lohuwika` in the archive (assumed).
+- 2026-12-09: test seam `LOHUWIKA_RELEASE_URL` (base of the downloads, e.g. a
   `file://` copy with the same layout; `latest/VERSION` there gives the
   latest version). Used by `examples/ci/selftest.sh` for C3 and C4, so no
   web server and no real release are needed.
@@ -42,8 +42,8 @@ windows-latest, cargo deny: success.
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 868 passed, 4 ignored |
-| `examples/ci/selftest.sh target/release/mspice` (C1 to C5, also in `cargo test`) | selftest ok |
-| `docker build -t mspice .` (local: `--network=host`, DNS of this machine), `docker run ... run examples/ci/pass/rc.cir` | exit 0, CSV byte-identical to the local build (C6) |
+| `examples/ci/selftest.sh target/release/lohuwika` (C1 to C5, also in `cargo test`) | selftest ok |
+| `docker build -t lohuwika .` (local: `--network=host`, DNS of this machine), `docker run ... run examples/ci/pass/rc.cir` | exit 0, CSV byte-identical to the local build (C6) |
 | same with `examples/ci/fail/rc_slow.cir` | exit 3 (C7) |
 | image size | 135 MB |
 | `cargo fmt --all --check`; clippy (Rust 1.100) Linux and `--target x86_64-pc-windows-gnu` | pass |

@@ -1,4 +1,4 @@
-* MSpice CI example: same RC with 2.2 kOhm; the rise time check fails on purpose
+* LoHuWiKa CI example: same RC with 2.2 kOhm; the rise time check fails on purpose
 V1 in 0 pulse(0 5 1m 1n 1n 1 2)
 R1 in out 2.2k
 C1 out 0 1u

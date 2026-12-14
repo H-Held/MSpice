@@ -11,8 +11,8 @@
 
 ## Decisions and assumptions
 
-- 2026-12-09: evaluation in `mspice-spice` (module `measure`), not in
-  `mspice-core`: it needs the parsed directives and only reads `SimResult`.
+- 2026-12-09: evaluation in `lohuwika-spice` (module `measure`), not in
+  `lohuwika-core`: it needs the parsed directives and only reads `SimResult`.
 - 2026-12-09: curves are straight lines between samples (like a CSV plot):
   window ends, `find` and crossings interpolated; `rms` integrates the square
   of each straight segment exactly.
@@ -41,8 +41,8 @@ windows-latest, cargo deny: success.
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 839 passed, 4 ignored |
-| `cargo test -p mspice-cli --test measure` | 16 passed (C1 to C20) |
-| `cargo test -p mspice-spice --lib measure` | 6 passed |
+| `cargo test -p lohuwika-cli --test measure` | 16 passed (C1 to C20) |
+| `cargo test -p lohuwika-spice --lib measure` | 6 passed |
 | `cargo fmt --all --check`; clippy (Rust 1.100) Linux and `--target x86_64-pc-windows-gnu` | pass |
 | `cargo deny check` | ok |
 

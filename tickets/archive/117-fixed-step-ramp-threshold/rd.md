@@ -21,7 +21,7 @@ the run with `simulation failed: source-ramp interpolation tolerance not
 reached`, even for a 20 ns edge. The adaptive mode runs the same netlist.
 Users had to rewrite every stimulus as a B source of `time`.
 
-Cause (read on `dev` `8bc87d7`, `crates/mspice-core/src/sim/circuit/transient.rs`
+Cause (read on `dev` `8bc87d7`, `crates/lohuwika-core/src/sim/circuit/transient.rs`
 around line 1340 to 1390): on a source ramp, the step is accepted only if the
 half-step solution of every node is close to the linear interpolation of the
 two ends. A node behind a threshold jumps inside the step, so the error stays
@@ -34,7 +34,7 @@ Repro (in this folder): `repro/r1_ramp_threshold.cir` fails with
 
 ## Requirements
 
-- R1: `mspice run --fixed-step repro/r1_ramp_threshold.cir` exits 0 and
+- R1: `lohuwika run --fixed-step repro/r1_ramp_threshold.cir` exits 0 and
   gives `gmax = 1`; the edge of `g` lies within one `max_step` of the
   threshold crossing time of `a` (1.00909 us).
 - R2: The check of the ramp interpolation ignores nodes whose jump inside
@@ -51,7 +51,7 @@ Repro (in this folder): `repro/r1_ramp_threshold.cir` fails with
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/circuit/transient.rs` (fixed-step ramp loop),
+- `crates/lohuwika-core/src/sim/circuit/transient.rs` (fixed-step ramp loop),
   its tests; a new regression netlist under the existing test data.
 
 ## Out of scope

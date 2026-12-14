@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/028-mcp-sch-edit
 - Merge into: dev
-- Needs: MSpice#021: mspice-kicad core with MCP server, token and permission levels; eda#002: schematic IPC commands in the fork
-- Related: MSpice#022, MSpice#027, eda#003
+- Needs: LoHuWiKa#021: lohuwika-eda core with MCP server, token and permission levels; eda#002: schematic IPC commands in the fork
+- Related: LoHuWiKa#022, LoHuWiKa#027, eda#003
 - Decision: none
 - Version impact: Y
 
@@ -18,7 +18,7 @@
 An AI can create and change schematics over MCP. KiCad 10.0 has no schematic
 IPC commands (`schematic_commands.proto` has none, checked 2026-12-03), so this
 works only with the fork (eda#002). On plain KiCad the tools answer with a clear
-error. Same rules as the PCB tools (MSpice#022).
+error. Same rules as the PCB tools (LoHuWiKa#022).
 
 ## Requirements
 
@@ -27,14 +27,14 @@ error. Same rules as the PCB tools (MSpice#022).
   value)`, `sch_add_wire(points)`, `sch_add_label(text, x_mm, y_mm)`,
   `sch_delete_items(uuids)`. Read tools (level `read`): `sch_list_sheets`,
   `sch_get_netlist`.
-- R2: One tool call is one KiCad commit with message `mspice-kicad: <tool>`. One
+- R2: One tool call is one KiCad commit with message `lohuwika-eda: <tool>`. One
   Ctrl+Z undoes it.
 - R3: Answers have `commit_id`, UUIDs and before and after values, as in
-  MSpice#022 R3.
+  LoHuWiKa#022 R3.
 - R4: Confirmation, locked items, permission level and KiCad errors behave as
-  in MSpice#022 R4 to R7.
+  in LoHuWiKa#022 R4 to R7.
 - R5: On plain KiCad (no `schematic_edit` feature in `get_status`) every
-  `sch_*` tool answers `this KiCad has no schematic API; use mspice-eda`, and
+  `sch_*` tool answers `this KiCad has no schematic API; use lohuwika-eda`, and
   nothing is sent to KiCad.
 
 ## Edge cases and errors
@@ -46,7 +46,7 @@ error. Same rules as the PCB tools (MSpice#022).
 
 ## Affected areas
 
-- `crates/mspice-kicad/`, `docs/api/`.
+- `crates/lohuwika-eda/`, `docs/api/`.
 
 ## Out of scope
 

@@ -1,6 +1,6 @@
 # 046 - Summary
 
-- Result: done. Tool `mspice layout field`: current flow on the board from
+- Result: done. Tool `lohuwika layout field`: current flow on the board from
   the `dc` solution. Self-contained HTML viewer without network (potential
   as colour, current density arrows, click info, streamlines from pads and
   vias across layers), hotspots in the JSON (largest |J|, overloaded vias,
@@ -21,7 +21,7 @@
   the line moves to the neighbour cell with the largest flow. Through a via
   land the line goes on at the land on the layer that feeds the copper.
 - 2026-12-09: viewer checks in a headless browser in `cargo test`
-  (`MSPICE_TEST_BROWSER`, else Chromium, Chrome or Edge); no skip: without
+  (`LOHUWIKA_TEST_BROWSER`, else Chromium, Chrome or Edge); no skip: without
   a browser the tests fail with a message. CI runners have Chrome (Linux)
   and Chrome and Edge (Windows).
 - 2026-12-09: reference net: 0 mV at its lowest solved voltage; default the
@@ -48,7 +48,7 @@ success.
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 816 passed, 4 ignored |
-| `cargo test -p mspice-layout --test field` | 17 passed, about 2 s (Chromium) |
+| `cargo test -p lohuwika-layout --test field` | 17 passed, about 2 s (Chromium) |
 | `cargo fmt --all --check`; clippy (Rust 1.100) Linux and `--target x86_64-pc-windows-gnu` | pass |
 | `cargo deny check` | ok |
 

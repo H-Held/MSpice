@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixtures of 036 plus
+`cargo build --release --locked -p lohuwika-cli`. Fixtures of 036 plus
 `fin.kicad_pcb` (copper strip 100 mm × 10 mm, 70 µm, heat source 1 W at one end).
 
 ## Checks
@@ -21,7 +21,7 @@
 
 ## Required tests
 
-- all tests of `mspice-layout`. Long cases (> 2 s) in `speed_medium`.
+- all tests of `lohuwika-layout`. Long cases (> 2 s) in `speed_medium`.
 
 ## Done when
 

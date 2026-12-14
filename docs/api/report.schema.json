@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/H-Held/MSpice/docs/api/report.schema.json",
-  "title": "MSpice run report 1.0 (mspice run --report json)",
+  "$id": "https://github.com/H-Held/lohuwika/docs/api/report.schema.json",
+  "title": "LoHuWiKa run report 1.0 (lohuwika run --report json)",
   "type": "object",
-  "required": ["report_version", "mspice", "netlist", "status", "duration_ms", "measurements", "errors"],
+  "required": ["report_version", "lohuwika", "netlist", "status", "duration_ms", "measurements", "errors"],
   "additionalProperties": false,
   "properties": {
     "report_version": { "type": "string", "enum": ["1.0"] },
-    "mspice": { "type": "string" },
+    "lohuwika": { "type": "string" },
     "netlist": { "type": "string" },
     "status": { "type": "string", "enum": ["ok", "failed", "error"] },
     "duration_ms": { "type": "integer", "minimum": 0 },

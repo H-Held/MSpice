@@ -1,8 +1,8 @@
 # Inductor types
 
-How inductor constructions differ, and how MSpice models it (MSpice#109).
+How inductor constructions differ, and how LoHuWiKa models it (LoHuWiKa#109).
 Format: [SPEC.md section 13.4](../../library/SPEC.md#134-inductor-data-inductor).
-Engine: [`magnetics.rs`](../../crates/mspice-core/src/magnetics.rs),
+Engine: [`magnetics.rs`](../../crates/lohuwika-core/src/magnetics.rs),
 `Circuit::saturable_inductor`, `Circuit::coupled_inductors`.
 
 All parts below are generic (`generic_*`, `quality = "draft"`, source kind
@@ -42,7 +42,7 @@ with single inductors, about 1.25 A coupled.
 
 The source notes say "about 2 A to about 1 A" (ratio 0.5). At equal
 self-inductance and k = -0.6 the ideal ratio cannot go below 0.625. Henry
-set the C5 band to 0.625 +-10 % (2026-12-13, MSpice#136); see
+set the C5 band to 0.625 +-10 % (2026-12-13, LoHuWiKa#136); see
 `decisions/closed/2026-12-11-109-coupled-ripple-ratio.md`.
 
 ## Ferrite bead
@@ -59,14 +59,14 @@ Modified Wheeler formula (Mohan et al., IEEE JSSC 34 (10), 1999):
 2.33, 3.82; octagonal 2.25, 3.55. Generic part: 14 turns, 9.5 mm to 30 mm,
 4.69 uH.
 
-## Stray field (for MSpice#110)
+## Stray field (for LoHuWiKa#110)
 
 `stray_dipole` (A*m^2 per A), `stray_axis`, `gap_position`, `gap_width_mm`,
-`winding_return`, `ground_plane_distance`. No engine effect in MSpice#109.
+`winding_return`, `ground_plane_distance`. No engine effect in LoHuWiKa#109.
 
 ## Source
 
-Henry's notes on a video about inductor types (ticket MSpice#109, URL
+Henry's notes on a video about inductor types (ticket LoHuWiKa#109, URL
 `https://www.youtube.com/watch?v=RnZk9kaUJ9w` and part 1). Values used from
 the notes: ripple about 2 A to about 1 A with inverse coupling k = -0.6;
 bead 105 Ohm at 0 A, 15 Ohm at 1 A, 4 Ohm at rated current. Time stamps:

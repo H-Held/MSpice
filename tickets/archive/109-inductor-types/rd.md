@@ -16,7 +16,7 @@
 ## Goal
 
 Henry collected how inductor types differ (video notes, source
-`https://www.youtube.com/watch?v=RnZk9kaUJ9w` and part 1). MSpice shall model
+`https://www.youtube.com/watch?v=RnZk9kaUJ9w` and part 1). LoHuWiKa shall model
 these differences, so a design can compare types by ripple, saturation,
 losses and stray field.
 
@@ -55,7 +55,7 @@ losses and stray field.
 
 ## Affected areas
 
-- `crates/mspice-libformat`, engine inductor model, `library/` generic inductors, `docs/parts/inductors.md`, `CHANGELOG.md`.
+- `crates/lohuwika-libformat`, engine inductor model, `library/` generic inductors, `docs/parts/inductors.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

@@ -27,10 +27,10 @@
 
 | Command | Result |
 |---|---|
-| `cargo test --release -p mspice-cli --test version` | 11 passed, 0 failed |
-| `cargo test --release -p mspice-core --test core_version` | 3 passed, 0 failed |
+| `cargo test --release -p lohuwika-cli --test version` | 11 passed, 0 failed |
+| `cargo test --release -p lohuwika-core --test core_version` | 3 passed, 0 failed |
 | `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow` | 1250 passed, 0 failed, 4 ignored |
-| `cargo test --release --locked -p mspice-cli -p mspice-core -- speed_medium` | 5 passed, 0 failed |
+| `cargo test --release --locked -p lohuwika-cli -p lohuwika-core -- speed_medium` | 5 passed, 0 failed |
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker `rust:1.100`) | pass |
 

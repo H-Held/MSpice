@@ -1,18 +1,18 @@
-# Trace log (`mspice-trace`)
+# Trace log (`lohuwika-trace`)
 
 Measures what tools return and what it costs: one JSON line per tool call.
 Local files only, never sent anywhere. Off by default. No answer is ever
-limited by the trace. Ticket: MSpice#045.
+limited by the trace. Ticket: LoHuWiKa#045.
 
 ## Switch on
 
 | Way | Example |
 |---|---|
-| Option before the command | `mspice --trace traces/ run rc.cir` (also `--trace=traces/`) |
-| Environment | `MSPICE_TRACE=traces/ mspice run rc.cir` |
-| MCP server (later, MSpice#021) | `mspice-kicad serve --trace <dir>` |
+| Option before the command | `lohuwika --trace traces/ run rc.cir` (also `--trace=traces/`) |
+| Environment | `LOHUWIKA_TRACE=traces/ lohuwika run rc.cir` |
+| MCP server (later, LoHuWiKa#021) | `lohuwika-eda serve --trace <dir>` |
 
-- `--trace` wins over `MSPICE_TRACE`. Empty `MSPICE_TRACE` = off.
+- `--trace` wins over `LOHUWIKA_TRACE`. Empty `LOHUWIKA_TRACE` = off.
 - When on, standard error gets one line: `trace on: <file>`.
 - Directory created if missing. Not writable: warning
   `cannot write trace <path>: <reason>; trace off`, the command still runs and
@@ -95,12 +95,12 @@ simulation results), CLI and MCP:
    answer contains `"truncated": true` and says how to get the rest (e.g.
    `"rest": "call again with page=2"` or `"use detail=full"`).
 4. **No hard size limit.** Whole boards stay readable. The trace measures;
-   `mspice trace stats` and `mspice trace compare` show where answers are
+   `lohuwika trace stats` and `lohuwika trace compare` show where answers are
    too large.
 5. The tool reports `detail` and `paged` to the trace (`Guard::detail`,
    `Guard::paged`).
 
-## `mspice trace stats <file|dir> [--json]`
+## `lohuwika trace stats <file|dir> [--json]`
 
 Reads one trace file or every `*.jsonl` file of a directory.
 
@@ -114,7 +114,7 @@ Reads one trace file or every `*.jsonl` file of a directory.
 - Exit codes: 0 report, 1 trace not readable or directory without
   `*.jsonl`, 2 invalid command line.
 
-## `mspice trace compare <old> <new> [--json] [--fail-above <percent>]`
+## `lohuwika trace compare <old> <new> [--json] [--fail-above <percent>]`
 
 Per tool: total and median `result_bytes` in both traces and their change in
 percent. A tool in only one trace is listed as `new` or `gone`, no error.
@@ -124,12 +124,12 @@ percent. A tool in only one trace is listed as `new` or `gone`, no error.
 - With `--fail-above <percent>`: exit 1 when total or median `result_bytes`
   of a tool in both traces grew more than `<percent>`; growth from 0 counts
   as infinite. One line per finding, e.g.
-  `mspice: error: tool A grew +50 % in total result_bytes, more than --fail-above 20 %`.
+  `lohuwika: error: tool A grew +50 % in total result_bytes, more than --fail-above 20 %`.
 
 ## API (Rust)
 
 ```rust
-use mspice_trace::{Trace, TraceOptions, Detail};
+use lohuwika_trace::{Trace, TraceOptions, Detail};
 
 let trace = Trace::open(dir, TraceOptions::new("mcp"))?;   // or Trace::off()
 let mut call = trace.call("board_read", &args);           // args: &serde_json::Value
@@ -142,6 +142,6 @@ if let Some(w) = trace.take_warning() { eprintln!("{w}"); }
 
 - `Trace` is `Clone + Send + Sync`. Off: `call` does no work and no
   allocation (test with a counting allocator).
-- `mspice_trace::apply_config(dir, &mut opts)` reads `trace.toml`.
-- `mspice_trace::stats::{load, stats, compare}` are the library side of the
+- `lohuwika_trace::apply_config(dir, &mut opts)` reads `trace.toml`.
+- `lohuwika_trace::stats::{load, stats, compare}` are the library side of the
   two commands.

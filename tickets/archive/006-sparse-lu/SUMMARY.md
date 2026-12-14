@@ -1,6 +1,6 @@
 # 006 - Summary
 
-- Result: done. Own sparse LU `crates/mspice-core/src/sim/sparse_lu.rs` (no
+- Result: done. Own sparse LU `crates/lohuwika-core/src/sim/sparse_lu.rs` (no
   dependency): minimum degree order on `A + A^T`, left-looking LU
   (Gilbert-Peierls) with threshold partial pivoting (`PIVOT_TOL` 0.1),
   refactor with fixed pivot order (`REFACTOR_TOL` 0.01). `LinearBackend::Auto`
@@ -53,8 +53,8 @@ Before the merge (Base `296d788`): 1.008, 0.369, 0.620, 1.008, 0.508.
 
 | Command | Result (summary line) |
 |---|---|
-| `cargo test --workspace --release --locked --no-fail-fast` (Linux, `e73d60f`) | 636 passed, 1 failed, 4 ignored; the failure is the golden test with the 4 known Linux cases (decision 2026-12-01-001, MSpice#044), same values as Base |
-| `cargo test --release --locked -p mspice-core --test sparse_lu` | 7 passed |
+| `cargo test --workspace --release --locked --no-fail-fast` (Linux, `e73d60f`) | 636 passed, 1 failed, 4 ignored; the failure is the golden test with the 4 known Linux cases (decision 2026-12-01-001, LoHuWiKa#044), same values as Base |
+| `cargo test --release --locked -p lohuwika-core --test sparse_lu` | 7 passed |
 | `cargo fmt --all --check` | pass |
 | CI run 48066935837 on `e73d60f` | windows-latest success (fmt, clippy, all tests incl. golden 73/73 and R4b); ubuntu-latest fmt and clippy success, test fails only on the known golden cases; cargo deny success |
 

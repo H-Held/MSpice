@@ -2,7 +2,7 @@
 
 ## Result
 
-- `crates/mspice-spice/src/import/elements.rs`: diode `.model` accepts `rs`,
+- `crates/lohuwika-spice/src/import/elements.rs`: diode `.model` accepts `rs`,
   BJT `.model` accepts `rb`, `re`, `rc` (ohm, default 0) (R1, R2). A value
   above 0 adds a resistor from the terminal net to an internal node
   `<element>#internal` (diode, anode side as ngspice) or
@@ -17,12 +17,12 @@
 - `.op` and `--fixed-step` use the same circuit, so the same models (edge
   case); `.op` checked by a test.
 - `crates/README.md`: supported model parameters and internal node names.
-- No change in `mspice-core`: the importer builds the resistors with
+- No change in `lohuwika-core`: the importer builds the resistors with
   `Circuit::resistor`, `describe` shows them as `R` parts.
 
 ## Tests
 
-- New `crates/mspice-spice/tests/series_resistance.rs` with netlists and
+- New `crates/lohuwika-spice/tests/series_resistance.rs` with netlists and
   ngspice references in `tests/data/series/` (`gen_ngspice.sh`):
   - C1: diode `rs = 0.05`, 1 mA to 3 A forward and the same current through
     a second diode in breakdown (`bv`) and its `rs`: largest deviation 0.06 %.
@@ -31,7 +31,7 @@
   - Each resistance removed in turn: the comparison fails (sensitivity).
   - C2, internal node names, `.op`, C4 (all four parameters), C5 (`xyz`,
     `rbm` still rejected), reserved net name.
-- `mspice-cli` `tests/cli.rs`: new `series_resistance_of_models_through_the_cli`
+- `lohuwika-cli` `tests/cli.rs`: new `series_resistance_of_models_through_the_cli`
   (exit 1 with the exact text, CSV header with `v(d1#internal)`).
 - Full workspace tests, fmt, Docker clippy pass.
 
@@ -47,7 +47,7 @@
 - 2026-12-11: references are ngspice `.dc` sweeps with `reltol=1e-7
   vntol=1e-12 abstol=1e-15`. With the default `reltol=1e-3` ngspice stops up
   to 0.3 V off the breakdown curve (40.27 V at `ibv`, where 40 V is right)
-  and is no usable reference. MSpice runs with its defaults.
+  and is no usable reference. LoHuWiKa runs with its defaults.
 - 2026-12-11: the 0.5 % of R3 is relative to the reference value where that
   is at least 1 % of the column's largest value, else relative to the largest
   value: the collector current crosses zero near `vce = 0`, where a relative
@@ -58,6 +58,6 @@
 - 2026-12-11: internal nodes stay visible as CSV columns and in `.op`
   (ngspice hides them unless saved). They exist only when a resistance is
   set, which was an error before, so no existing output changes; hiding them
-  would need a node flag in `mspice-core` for little gain.
+  would need a node flag in `lohuwika-core` for little gain.
 - 2026-12-11: a net named like an internal node is an error instead of
   silently joining the two nets.

@@ -9,7 +9,7 @@ Reference boards in the crate's test data.
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1, R6 | positive | `mspice route small.kicad_pcb` | exit 0; `kicad-cli pcb drc` on the result: 0 errors, 0 unconnected |
+| C1 | R1, R6 | positive | `lohuwika route small.kicad_pcb` | exit 0; `kicad-cli pcb drc` on the result: 0 errors, 0 unconnected |
 | C2 | R6 | positive | dense 2-layer and 4-layer boards | same as C1 |
 | C3 | R2 | positive | board with a net class of 0.5 mm width | all tracks of that class 0.5 mm |
 | C4 | R2 | negative | board with keepout around one pad | exit 3, `route: 1 nets unrouted: <net>`, other nets routed |

@@ -1,25 +1,25 @@
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
+# Copyright 2026 The LoHuWiKa Authors
 [workspace]
 resolver = "2"
 members = [
-    "crates/mspice-core",
-    "crates/mspice-spice",
-    "crates/mspice-cli",
-    "crates/mspice-libformat",
-    "crates/mspice-libcheck",
-    "crates/mspice-math",
-    "crates/mspice-layout",
-    "crates/mspice-trace",
-    "crates/mspice-route",
-    "crates/mspice-cosim",
+    "crates/lohuwika-core",
+    "crates/lohuwika-spice",
+    "crates/lohuwika-cli",
+    "crates/lohuwika-libformat",
+    "crates/lohuwika-libcheck",
+    "crates/lohuwika-math",
+    "crates/lohuwika-layout",
+    "crates/lohuwika-trace",
+    "crates/lohuwika-route",
+    "crates/lohuwika-cosim",
 ]
 
 [workspace.package]
 version = "0.1.0-dev"
 edition = "2021"
 license = "LicenseRef-Apache-2.0-with-Commons-Clause"
-authors = ["The MSpice Authors"]
+authors = ["The LoHuWiKa Authors"]
 publish = false
 rust-version = "1.80"
 

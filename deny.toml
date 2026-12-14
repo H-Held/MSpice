@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
+# Copyright 2026 The LoHuWiKa Authors
 # cargo-deny configuration: licence allowlist from docs/RUST_MIGRATION.md (R0).
 
 [graph]

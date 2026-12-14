@@ -15,7 +15,7 @@
 
 ## Goal
 
-Two gaps of `crates/mspice-layout/src/field/mod.rs`, found in cleanup 084:
+Two gaps of `crates/lohuwika-layout/src/field/mod.rs`, found in cleanup 084:
 
 1. `viewer_data` looks up zone layers by single name; a zone with
    `(layers "F&B.Cu")` or `*.Cu` gets no outline in the viewer, while `dc`
@@ -37,7 +37,7 @@ Two gaps of `crates/mspice-layout/src/field/mod.rs`, found in cleanup 084:
 
 ## Affected areas
 
-- `crates/mspice-layout/src/field/mod.rs`, `crates/mspice-layout/tests/field.rs`, `docs/api/layout.md`.
+- `crates/lohuwika-layout/src/field/mod.rs`, `crates/lohuwika-layout/tests/field.rs`, `docs/api/layout.md`.
 
 ## Out of scope
 

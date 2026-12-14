@@ -12,15 +12,15 @@ repository root.
 | Licences | `cargo deny check` |
 | All tests | `cargo test --workspace --release --locked --no-fail-fast` |
 | Fast tests | `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow` |
-| Library data | `cargo run --release --locked -p mspice-libcheck -- check --deny-warnings library/` |
+| Library data | `cargo run --release --locked -p lohuwika-libcheck -- check --deny-warnings library/` |
 
 10 tests are `#[ignore]`. The tests that compare with C++ binaries are described
 in [RUST_MIGRATION.md](RUST_MIGRATION.md#using-the-c-reference-after-r4). The
 KiCad DRC tests need `kicad-cli`. The co-simulation test against a real
-endpoint needs env `MSPICE_EMU` (path of a `mspice-emu` binary); the ESP32-S3
-test (C16 of MSpice#057, `speed_slow`, Linux) also needs `MSPICE_EMU_ROOT`, a
-mspice-emu checkout with `downloads/` (QEMU and the built examples):
-`cargo test --release -p mspice-cli --test cosim -- --ignored`.
+endpoint needs env `LOHUWIKA_EMU` (path of a `lohuwika-emu` binary); the ESP32-S3
+test (C16 of LoHuWiKa#057, `speed_slow`, Linux) also needs `LOHUWIKA_EMU_ROOT`, a
+lohuwika-emu checkout with `downloads/` (QEMU and the built examples):
+`cargo test --release -p lohuwika-cli --test cosim -- --ignored`.
 
 ## Windows GNU: linker
 
@@ -44,8 +44,8 @@ that were linked with another linker: run `cargo clean` or use a new
   the 3 helper tests of TC-001-1. Current numbers: `SUMMARY.md` of the ticket.
 - Linux: 4 golden cases fail, see [engine-golden](../engine-golden/README.md#platform).
 
-Since MSpice#009 (2026-12-08) the golden data use the same maths on every system
-(`mspice-math`): all 73 golden cases pass on Linux, see
+Since LoHuWiKa#009 (2026-12-08) the golden data use the same maths on every system
+(`lohuwika-math`): all 73 golden cases pass on Linux, see
 [engine-golden](../engine-golden/README.md#platform).
 
 ## Set a time class

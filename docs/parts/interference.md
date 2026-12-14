@@ -2,7 +2,7 @@
 
 Test a circuit against real disturbances: the mains with odd loads on it,
 EMC test pulses (burst, surge, ESD), conducted RF and a Wi-Fi router near a
-trace. Ticket: MSpice#104.
+trace. Ticket: LoHuWiKa#104.
 
 Two ways to use them:
 
@@ -176,7 +176,7 @@ Notices (the run continues, exit code unchanged):
 ## Limits of the models
 
 - No field solver: radiated immunity and near fields are given as coupling
-  values (`cm`, `m`), not computed from geometry (MSpice#047, MSpice#049).
+  values (`cm`, `m`), not computed from geometry (LoHuWiKa#047, LoHuWiKa#049).
 - The Wi-Fi source is an envelope; rectification of the carrier in
   nonlinear parts is not modelled.
 - Generators are ideal linear networks: no arcing, no spark gap, no ESD air
@@ -185,7 +185,7 @@ Notices (the run continues, exit code unchanged):
   filament warm-up, no triac holding current).
 - Surge: one pulse per source; the polarity is the sign of `level`.
 - The parts are SPICE subcircuits. TOML part files follow when the engine
-  instantiates library parts (MSpice#010, MSpice#011).
+  instantiates library parts (LoHuWiKa#010, LoHuWiKa#011).
 
 See also: [measurements](../api/measurements.md),
 [changelog](../../CHANGELOG.md).

@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/026-event-listener-log
 - Merge into: dev
-- Needs: MSpice#021: mspice-kicad core with MCP server, token and permission levels; eda#004: event channel in the fork merged
-- Related: MSpice#027, eda#005
+- Needs: LoHuWiKa#021: lohuwika-eda core with MCP server, token and permission levels; eda#004: event channel in the fork merged
+- Related: LoHuWiKa#027, eda#005
 - Decision: none
 - Version impact: Y
 
@@ -17,30 +17,30 @@
 
 A human can watch what happens in KiCad live, for example "user selected R5,
 then moved it from (102.1, 55.0) to (104.2, 55.0)", and so can the AI.
-Listener, local stream and log live in `mspice-kicad`. The event source is the
+Listener, local stream and log live in `lohuwika-eda`. The event source is the
 fork's event channel (eda#004). Format of events: field list of eda#004 R4.
 Design: section 9b of [KICAD_FORK.md](../../docs/integration/KICAD_FORK.md).
 
 ## Requirements
 
-- R1: `mspice-kicad` subscribes to the fork's event endpoint with the session
+- R1: `lohuwika-eda` subscribes to the fork's event endpoint with the session
   token, checks the version (the `hello` message of eda#004) and re-publishes
   events. A `compatible: false` reply is shown to the user with its text and the
   stream stays off.
-- R2: `mspice-kicad watch` prints every event as one readable line, live, for
+- R2: `lohuwika-eda watch` prints every event as one readable line, live, for
   a human. Example: `14:03:11.204 pcb user move R5 (102.1, 55.0) -> (104.2,
   55.0)`. Option `--json` prints the JSON lines unchanged.
 - R3: Security: `watch` and the MCP stream need the owner token (human) or an
-  MCP client with level `read`. Without it the stream is refused (MSpice#021 R4).
+  MCP client with level `read`. Without it the stream is refused (LoHuWiKa#021 R4).
 - R4: MCP tools `activity_subscribe` and `activity_read(since, limit)` (level
   `read`). The AI gets events only after the user enabled it
   (`--share-activity`). Default off.
 - R5: Events with `client` equal to the own client name get `by: "ai"`. Others
   stay `user` or `api:<name>`.
 - R6: Activity log, JSON lines, one file per day:
-  `<project>-mspice/activity/<date>.jsonl`. Off by default. When on, a visible
+  `<project>-lohuwika/activity/<date>.jsonl`. Off by default. When on, a visible
   line at start says so. Local files only.
-- R7: Fallback on unmodified KiCad (no `GetMspiceEdaInfo`): polling of
+- R7: Fallback on unmodified KiCad (no `GetLoHuWiKaEdaInfo`): polling of
   `GetSelection` and `GetItems` for the PCB every 200 ms. Reported in
   `get_status` as `events: polling (PCB only)`. Latency at most 300 ms. No
   schematic events in this mode.
@@ -59,12 +59,12 @@ Design: section 9b of [KICAD_FORK.md](../../docs/integration/KICAD_FORK.md).
 
 ## Affected areas
 
-- `crates/mspice-kicad/`, `docs/api/` (event tools).
+- `crates/lohuwika-eda/`, `docs/api/` (event tools).
 
 ## Out of scope
 
 - The fork patch (eda#004). File watcher with semantic diff (separate later
-  ticket, rest of INT-11). Step log and undo (MSpice#027). Follow view,
+  ticket, rest of INT-11). Step log and undo (LoHuWiKa#027). Follow view,
   narration.
 
 ## Decisions and assumptions

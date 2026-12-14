@@ -4,11 +4,11 @@
 
 Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
 `CARGO_TARGET_DIR`. Test parts for edge cases live in
-`crates/mspice-cli/tests/data/loads/` (test-only parts, `generic_*` ids).
+`crates/lohuwika-cli/tests/data/loads/` (test-only parts, `generic_*` ids).
 
 ```sh
-cargo build --release --locked -p mspice-cli
-./target/release/mspice library-test library/
+cargo build --release --locked -p lohuwika-cli
+./target/release/lohuwika library-test library/
 ```
 
 ## Checks
@@ -32,15 +32,15 @@ cargo build --release --locked -p mspice-cli
 | C15 | R6 | negative | Curve file missing | `error[E0233]` |
 | C16 | R3 | negative | State machine with state never reached | `error[E0231]: state machine '...': state '...' is not reachable from '...'` |
 | C17 | R3 | negative | Test part with two states that switch each other at the same time point | `error[E0234]` after 1000 transitions, run stops, no hang (test timeout 10 s) |
-| C18 | R7 | positive | `mspice library-test library/` | all parts `PASS`, no `SKIP` line |
-| C19 | R7 | negative | Copy `library/`, change an expected value of `generic_fan_4pin` by +10 %, run on the copy | `error[E0206]` (from MSpice#010), exit 1 |
+| C18 | R7 | positive | `lohuwika library-test library/` | all parts `PASS`, no `SKIP` line |
+| C19 | R7 | negative | Copy `library/`, change an expected value of `generic_fan_4pin` by +10 %, run on the copy | `error[E0206]` (from LoHuWiKa#010), exit 1 |
 | C20 | R8 | positive | C5 run | column `s(X1.state)` is 0, then 1, then 0 at the times of C5 |
 | C21 | R8 | negative | Test part whose state `values` names a branch that does not exist | validator error E0103, exit 1, no CSV |
 
 ## Required tests
 
 - `library_reference_tests`, `library_reference_tests_detects_wrong_value` (from 010)
-- Tests `lib011_c01` ... `lib011_c21` in `crates/mspice-cli/tests/loads.rs`
+- Tests `lib011_c01` ... `lib011_c21` in `crates/lohuwika-cli/tests/loads.rs`
 - Golden test and CLI golden test unchanged and passing.
 
 ## Done when

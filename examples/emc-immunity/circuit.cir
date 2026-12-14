@@ -1,4 +1,4 @@
-* EMC immunity: 5 V regulator behind a TVS diode, surge 1 kV line-line (MSpice#104)
+* EMC immunity: 5 V regulator behind a TVS diode, surge 1 kV line-line (LoHuWiKa#104)
 .include ../../library/spice/interference.lib
 * 12 V supply through the decoupling inductor of the coupling network
 Vdc sup 0 12

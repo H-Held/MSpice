@@ -15,13 +15,13 @@
 
 ## Goal
 
-Henry wants to know which single part failure breaks the circuit. MSpice
+Henry wants to know which single part failure breaks the circuit. LoHuWiKa
 changes one part at a time (open, short, value drift), runs the project
 checks and reports which faults make which checks fail.
 
 ## Requirements
 
-- R1: `mspice robust <netlist> [--faults open,short,drift] [--drift <percent>] [--parts <list>] [--json <file>] [--threads <n>]`.
+- R1: `lohuwika robust <netlist> [--faults open,short,drift] [--drift <percent>] [--parts <list>] [--json <file>] [--threads <n>]`.
   Default faults `open,short`, drift ±20 %.
 - R2: Fault models: open = part replaced by 1 TΩ between its pins (each pin
   pair for multi-pin parts: one fault per pin opened); short = 1 mΩ between
@@ -46,7 +46,7 @@ checks and reports which faults make which checks fail.
 
 ## Affected areas
 
-- `crates/mspice-cli` subcommand `robust`; netlist variant helper in `mspice-core` or `mspice-spice`; `docs/api/robust.md`; `CHANGELOG.md`.
+- `crates/lohuwika-cli` subcommand `robust`; netlist variant helper in `lohuwika-core` or `lohuwika-spice`; `docs/api/robust.md`; `CHANGELOG.md`.
 
 ## Out of scope
 

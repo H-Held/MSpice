@@ -15,10 +15,10 @@
 
 ## Goal
 
-`crates/mspice-spice/src/import/interference.rs` `telegraph` builds the
+`crates/lohuwika-spice/src/import/interference.rs` `telegraph` builds the
 whole PWL trace before the run, without a limit. `ton=1n toff=1n` with
 `.tran ... 1` gives about 5e8 toggles, about 1e9 points (about 16 GB).
-Found by cleanup 116 (review of MSpice#104).
+Found by cleanup 116 (review of LoHuWiKa#104).
 
 ## Requirements
 
@@ -33,7 +33,7 @@ Found by cleanup 116 (review of MSpice#104).
 
 ## Affected areas
 
-- `crates/mspice-spice/src/import/interference.rs`, `docs/parts/interference.md`, tests in `crates/mspice-cli/tests/interference.rs`.
+- `crates/lohuwika-spice/src/import/interference.rs`, `docs/parts/interference.md`, tests in `crates/lohuwika-cli/tests/interference.rs`.
 
 ## Out of scope
 

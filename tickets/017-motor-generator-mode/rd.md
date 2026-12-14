@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/017-motor-generator-mode
 - Merge into: dev
-- Needs: MSpice#014: DC motor with energy signals on `dev`; MSpice#016: batteries and lab supply on `dev`
-- Related: MSpice#013 (fit hub motor to measured coast-down), MSpice#012 (profile `urban_scooter_drive`)
+- Needs: LoHuWiKa#014: DC motor with energy signals on `dev`; LoHuWiKa#016: batteries and lab supply on `dev`
+- Related: LoHuWiKa#013 (fit hub motor to measured coast-down), LoHuWiKa#012 (profile `urban_scooter_drive`)
 - Decision: none
 - Version impact: Y
 
@@ -32,7 +32,7 @@ into a battery.
   is forced to `shaft_speed`. New signals `torque_shaft` (N*m the outside has to
   provide, positive = machine is driven), `p_shaft` (W, = `torque_shaft * speed`),
   `mode` (0 motor, 1 generator, 2 standstill; generator when `p_el < 0` by more than
-  1 mW). Old reference tests and the MSpice#014 checks pass unchanged.
+  1 mW). Old reference tests and the LoHuWiKa#014 checks pass unchanged.
 - R2: New part `generic_motor_bldc_3ph`: pins `u`, `v`, `w` (floating star), same
   drives and `speed_input` feature. Parameters `k_e` (V*s/rad, peak phase EMF per
   mechanical rad/s), `r_phase`, `l_phase` (per phase), `pole_pairs`, `inertia`, `friction`,
@@ -64,7 +64,7 @@ into a battery.
   `Delta(E_kin) = E_bus_in - E_cu - E_conv - E_roll - E_drag - E_brake_mech - E_quiescent`
   within 2 % of the larger of `|Delta E_kin|` and `E_bus_in`.
 - R7: Generator operation with a passive load: DC machine and 3-phase BLDC driven at constant speed feed a
-  resistor and, for BLDC, a 6-diode bridge (`generic_diode`) plus load or a battery from MSpice#016.
+  resistor and, for BLDC, a 6-diode bridge (`generic_diode`) plus load or a battery from LoHuWiKa#016.
 - R8: Regeneration into a battery respects the battery's type limits: with `i_bus_charge_max` above the
   battery's `i_charge_max_c * C * cells_parallel`, the battery signal `charge_violation` becomes 1 (visible,
   not hidden by the hub part).
@@ -73,7 +73,7 @@ into a battery.
 
 ## Edge cases and errors
 
-No new codes; engine codes of MSpice#010-012 (E0202, E0203, E0267, W0260).
+No new codes; engine codes of LoHuWiKa#010-012 (E0202, E0203, E0267, W0260).
 
 - `throttle` and `brake` both > 0: `brake` wins, `throttle` is ignored; signal `regen_active` shows it.
 - `v_bus` below 1 V (battery empty or unconnected): controller off, `i_bus` = 0, coasting.

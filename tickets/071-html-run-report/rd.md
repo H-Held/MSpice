@@ -20,10 +20,10 @@ curves, checks, warnings. Opens offline in any browser.
 
 ## Requirements
 
-- R1: `mspice run --report html <file>`: one HTML file, no external links,
+- R1: `lohuwika run --report html <file>`: one HTML file, no external links,
   no JavaScript from the network. Size ≤ 5 MB for 20 signals × 100 000 points
   (curves reduced to max/min per pixel column, 2000 columns).
-- R2: Content: netlist name, MSpice version, date (UTC), run time, analysis
+- R2: Content: netlist name, LoHuWiKa version, date (UTC), run time, analysis
   settings, check table with PASS/FAIL colours, rating violations (070 if
   merged), one SVG plot per signal group (`--report-signals v(out),i(R1)`, default: all node voltages up to 20).
 - R3: Plot has axes with units, grid, legend.
@@ -37,7 +37,7 @@ curves, checks, warnings. Opens offline in any browser.
 
 ## Affected areas
 
-- `crates/mspice-cli/src/report.rs` (HTML writer), template file, docs `docs/api/report.md`, `CHANGELOG.md`.
+- `crates/lohuwika-cli/src/report.rs` (HTML writer), template file, docs `docs/api/report.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

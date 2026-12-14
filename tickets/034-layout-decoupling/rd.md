@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/034-layout-decoupling
 - Merge into: dev
-- Needs: MSpice#033: loop area and routed path in `mspice-layout`
-- Related: MSpice#042
+- Needs: LoHuWiKa#033: loop area and routed path in `lohuwika-layout`
+- Related: LoHuWiKa#042
 - Decision: none
 - Version impact: Y
 
@@ -27,7 +27,7 @@ placement. Far away or large loop = cap barely works at high frequency.
 - R2: CLI shortcut `--assign C5:U3,C6:U3` adds entries for one run without
   config (AI use). `--save-config` writes them into the config file.
 - R3: Per entry: `distance_mm` (centre of cap power pad to IC power pin),
-  loop via MSpice#033 (`placement` and `routed`, area, length, vias, L
+  loop via LoHuWiKa#033 (`placement` and `routed`, area, length, vias, L
   estimate), `rating` `good`, `ok`, `bad`.
 - R4: Rating defaults: `good` distance ≤ 2.0 mm and routed loop ≤ 10 mm²;
   `ok` distance ≤ 5.0 mm and loop ≤ 30 mm²; else `bad` (assumed values,
@@ -46,7 +46,7 @@ placement. Far away or large loop = cap barely works at high frequency.
 
 ## Affected areas
 
-- `crates/mspice-layout/` (module `decoupling`), `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout/` (module `decoupling`), `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

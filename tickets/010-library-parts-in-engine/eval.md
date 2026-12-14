@@ -3,18 +3,18 @@
 ## Setup
 
 Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
-`CARGO_TARGET_DIR`. Test circuits live in `crates/mspice-cli/tests/data/library_parts/`.
+`CARGO_TARGET_DIR`. Test circuits live in `crates/lohuwika-cli/tests/data/library_parts/`.
 
 ```sh
-cargo build --release --locked -p mspice-cli
-./target/release/mspice library-test library/
+cargo build --release --locked -p lohuwika-cli
+./target/release/lohuwika library-test library/
 ```
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | Netlist: 5 V source, `X1 in out generic_resistor r=1k`, `X2 out 0 generic_resistor r=1k`, `.op`; `mspice run --library library/` | `v(out)` = 2.5 V, relative error <= 1e-9 |
+| C1 | R1 | positive | Netlist: 5 V source, `X1 in out generic_resistor r=1k`, `X2 out 0 generic_resistor r=1k`, `.op`; `lohuwika run --library library/` | `v(out)` = 2.5 V, relative error <= 1e-9 |
 | C2 | R1 | negative | Same netlist, part id `generic_nothing` | exit 2 or 1, stderr has `error[E0200]: unknown part 'generic_nothing'` |
 | C3 | R1 | negative | `X1 in generic_resistor` (1 node) | `error[E0204]: part 'generic_resistor' has 2 pins, instance gives 1 nodes` |
 | C4 | R2 | positive | `generic_capacitor` with `capacitance=10u` (use the part's real parameter name), 1 kOhm series resistor, 5 V step, tran 50 ms | `v(out)` at t = 10 ms (tau = R*C) = 5*(1-exp(-1)) = 3.161 V within 0.5 % |
@@ -28,20 +28,20 @@ cargo build --release --locked -p mspice-cli
 | C12 | R4 | negative | Temp part whose model uses element type `Q9` | `error[E0205]: unknown model element type 'Q9'` |
 | C13 | R5 | positive | Part with signal `tau = 1 ms` driven by a 0 to 1 step (temp part) | `s(X1.sig)` at 1 ms = `1-exp(-1)` = 0.6321 within 1 % |
 | C14 | R5 | negative | Signal expression refers to unknown name | existing validator error, exit 1, no CSV written |
-| C15 | R6 | positive | `mspice library-test library/ --part generic_resistor` | stdout `PASS generic_resistor <test>` for each test of that part, exit 0 |
+| C15 | R6 | positive | `lohuwika library-test library/ --part generic_resistor` | stdout `PASS generic_resistor <test>` for each test of that part, exit 0 |
 | C16 | R6 | negative | Copy `library/` to a temp dir, change one `value` in `generic_resistor.toml` by +10 %, run `library-test` on the copy | exit 1, line `error[E0206]: part generic_resistor test <name> probe ...: got ..., expected ... (deviation ...)` |
 | C17 | R6 | negative | `library-test <dir-without-library.toml>` | `error[E0207]` and exit 1 |
-| C18 | R7 | positive | `cargo test -p mspice-cli --release --locked library_reference_tests` | passes |
+| C18 | R7 | positive | `cargo test -p lohuwika-cli --release --locked library_reference_tests` | passes |
 | C19 | R7 | negative | Test `library_reference_tests_detects_wrong_value` runs R6 on the broken copy of C16 | the test asserts the E0206 text and passes |
-| C20 | R8 | positive | `mspice library-test library/` | every part of kind primitive/subcircuit/behavioral is `PASS`; no tolerance in `library/` changed (`git diff` of `library/` shows no `abs_tol`/`rel_tol` edit) |
-| C21 | R9 | negative | `X1 a b generic_fan_4pin ...` | `error[E0208]: part 'generic_fan_4pin': model kind 'load' not supported yet (MSpice#011)` |
-| C22 | R9 | positive | `mspice library-test library/` | load and noise parts appear as `SKIP <part> model kind '<kind>' needs MSpice#011`, none missing from output |
+| C20 | R8 | positive | `lohuwika library-test library/` | every part of kind primitive/subcircuit/behavioral is `PASS`; no tolerance in `library/` changed (`git diff` of `library/` shows no `abs_tol`/`rel_tol` edit) |
+| C21 | R9 | negative | `X1 a b generic_fan_4pin ...` | `error[E0208]: part 'generic_fan_4pin': model kind 'load' not supported yet (LoHuWiKa#011)` |
+| C22 | R9 | positive | `lohuwika library-test library/` | load and noise parts appear as `SKIP <part> model kind '<kind>' needs LoHuWiKa#011`, none missing from output |
 | C23 | R8 | negative | Library copy where one part's model names a node that does not exist; run `library-test` | that part reports `error[E0205]` (exit 1); all other parts still `PASS`, none silently dropped |
 
 ## Required tests
 
 - `library_reference_tests`, `library_reference_tests_detects_wrong_value`
-- One test per check above (names `lib010_c01` ... `lib010_c23`) in `crates/mspice-cli/tests/library_parts.rs`
+- One test per check above (names `lib010_c01` ... `lib010_c23`) in `crates/lohuwika-cli/tests/library_parts.rs`
 - Golden test and CLI golden test unchanged and passing.
 
 ## Done when

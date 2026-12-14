@@ -9,7 +9,7 @@ category = "passive/inductor"
 description = """
 Drum (bobbin) core without shield. The field closes through the air around
 the part: cheap and small, but the largest stray field of the wound types."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "inductor", "drum_unshielded"]
@@ -17,7 +17,7 @@ tags = ["passive", "inductor", "drum_unshielded"]
 [part.source]
 kind = "estimate"
 title = "Generic drum-core inductor; stray dipole = turns x winding area, estimate"
-notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+notes = "Generic values for comparing inductor constructions (LoHuWiKa#109); not data of a real product. See docs/parts/inductors.md."
 
 [[pins]]
 name = "p"

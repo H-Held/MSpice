@@ -2,7 +2,7 @@
 
 - Result: done. `Transient` (`new`, `start`, `advance_to`, `snapshot`,
   `restore`, `result`, `into_result`, `time`) and `Snapshot` (`Clone`,
-  `size_bytes`, `time`, `solver_time`) in `mspice_core::sim::circuit`
+  `size_bytes`, `time`, `solver_time`) in `lohuwika_core::sim::circuit`
   (`stepwise.rs`). Time loop of `transient.rs` moved into `Run`
   (`start`, `advance`, `finish`; `capture`/`apply` = `RunState`);
   `Circuit::run` = start + advance(stop). Results bit-identical.
@@ -37,13 +37,13 @@ coverage test `step029_every_code_has_an_explain_text` (positive + negative).
 | Command | Result (summary line) |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` (`e6175cb`) | 1277 passed, 0 failed, 8 ignored (Base 1256 + 21 new) |
-| `cargo test --release -p mspice-core --test stepwise` (`31aaf92`) | `test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out` |
-| `cargo test --release -p mspice-core --test golden` | `test result: ok. 3 passed; 0 failed; 0 ignored` |
+| `cargo test --release -p lohuwika-core --test stepwise` (`31aaf92`) | `test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out` |
+| `cargo test --release -p lohuwika-core --test golden` | `test result: ok. 3 passed; 0 failed; 0 ignored` |
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker) | pass |
 | `cargo deny check` | `advisories ok, bans ok, licenses ok, sources ok` |
 
-Only change after `e6175cb`: `f64::exp` -> `mspice_math::exp` in one test
+Only change after `e6175cb`: `f64::exp` -> `lohuwika_math::exp` in one test
 line (clippy); stepwise tests rerun.
 
 ## Timing (wall, release, machine shared with other agents, load 10 to 36)

@@ -10,7 +10,7 @@ part.
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1, R2 | positive | start `mspice live`, move C5 by 3 mm (file rewrite) | `layout` lines for each check within 1 s; decoupling distance of C5 changed by 3 mm ±0.05 |
+| C1 | R1, R2 | positive | start `lohuwika live`, move C5 by 3 mm (file rewrite) | `layout` lines for each check within 1 s; decoupling distance of C5 changed by 3 mm ±0.05 |
 | C2 | R1 | negative | rewrite the board with identical content | no new lines (no change detected) |
 | C3 | R2 | negative | `--checks foo` | exit 2, `error E1421: unknown live check 'foo'` |
 | C4 | R3 | positive | `--netlist` with `[[live.param]]` trace resistance, `--mc 100`; make the trace longer | new `mc_stats` with higher mean drop |

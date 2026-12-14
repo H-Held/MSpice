@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/047-hf-return-current-emc
 - Merge into: dev
-- Needs: MSpice#046: field viewer; MSpice#049: PEEC current per frequency
-- Related: MSpice#036, MSpice#033 (loops)
+- Needs: LoHuWiKa#046: field viewer; LoHuWiKa#049: PEEC current per frequency
+- Related: LoHuWiKa#036, LoHuWiKa#033 (loops)
 - Decision: none
 - Version impact: Y
 
@@ -18,14 +18,14 @@
 At DC, current takes the path of least resistance. At high frequency the
 return current runs under the signal trace (least inductance). Gaps, slots and
 layer changes without stitching vias then force big loops: the main EMC risk.
-Show this in the viewer of MSpice#046 per frequency, plus the magnetic near
+Show this in the viewer of LoHuWiKa#046 per frequency, plus the magnetic near
 field above the board, as with a near-field probe.
 
 ## Requirements
 
-- R1: `mspice layout field <board> --freq <list> --view <out.html>`: frequency
+- R1: `lohuwika layout field <board> --freq <list> --view <out.html>`: frequency
   selector in the viewer. Per frequency: |J| arrows and phase (colour) from
-  MSpice#049. Default list if not given: 1 kHz, 1 MHz, 10 MHz, 100 MHz
+  LoHuWiKa#049. Default list if not given: 1 kHz, 1 MHz, 10 MHz, 100 MHz
   (assumed).
 - R2: Side by side or toggle: DC (046) vs chosen frequency, so the change of
   the return path is visible.
@@ -46,7 +46,7 @@ field above the board, as with a near-field probe.
 
 ## Affected areas
 
-- `crates/mspice-layout/` (modules `field`, `nearfield`), `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout/` (modules `field`, `nearfield`), `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

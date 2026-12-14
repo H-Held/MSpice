@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/040-pcb-bending
 - Merge into: dev
-- Needs: MSpice#032: board reader
-- Related: MSpice#037 (thermal expansion later)
+- Needs: LoHuWiKa#032: board reader
+- Related: LoHuWiKa#037 (thermal expansion later)
 - Decision: none
 - Version impact: Y
 
@@ -35,7 +35,7 @@ part and warns. Henry: very late ticket.
 
 - Strain limits per part type and their sources.
 - Which loads first (screws only, or also connector).
-- Thermal expansion with MSpice#037: yes or later.
+- Thermal expansion with LoHuWiKa#037: yes or later.
 
 ## Edge cases and errors
 
@@ -43,7 +43,7 @@ part and warns. Henry: very late ticket.
 
 ## Affected areas
 
-- `crates/mspice-layout/` (module `mechanics`), `docs/api/layout.md`.
+- `crates/lohuwika-layout/` (module `mechanics`), `docs/api/layout.md`.
 
 ## Out of scope
 

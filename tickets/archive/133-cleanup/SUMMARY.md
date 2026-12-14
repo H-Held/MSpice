@@ -12,23 +12,23 @@
 
 | # | File | Kind | Result |
 |---|---|---|---|
-| A1 | `mspice-cli/tests/mech_cli.rs` | duplication | fixed: `support::validate_schema` |
-| A2 | `mspice-trace/tests/trace_log.rs`, `mech_cli.rs` | duplication | kept, TC-121 comments stay at each skip |
-| B1 | `mspice-cli/tests/protocol_uart.rs` | unclear structure | fixed |
+| A1 | `lohuwika-cli/tests/mech_cli.rs` | duplication | fixed: `support::validate_schema` |
+| A2 | `lohuwika-trace/tests/trace_log.rs`, `mech_cli.rs` | duplication | kept, TC-121 comments stay at each skip |
+| B1 | `lohuwika-cli/tests/protocol_uart.rs` | unclear structure | fixed |
 | B2 | `protocol_uart.rs` | other | kept, parser reads only DRAFT 11.5 |
-| C1 | `mspice-spice/src/import/elements.rs` | other (speed) | kept, only with series R, not hot |
+| C1 | `lohuwika-spice/src/import/elements.rs` | other (speed) | kept, only with series R, not hot |
 | C2 | `elements.rs` | duplication | kept, two sites, other node order |
-| C3 | `mspice-spice/tests/series_resistance.rs` | missing test | kept, NaN/inf; note for next import ticket |
-| E1 | `mspice-cli/tests/version.rs`, `mspice-core/tests/core_version.rs` | bug | new ticket 138 |
+| C3 | `lohuwika-spice/tests/series_resistance.rs` | missing test | kept, NaN/inf; note for next import ticket |
+| E1 | `lohuwika-cli/tests/version.rs`, `lohuwika-core/tests/core_version.rs` | bug | new ticket 138 |
 | E2 | `version.rs` | other | kept, second compare is the form check |
-| F1 | `mspice-route/src/router.rs` | other | fixed: doc wrapped |
+| F1 | `lohuwika-route/src/router.rs` | other | fixed: doc wrapped |
 | F2 | `router.rs` `PANIC_WORKER` | other | kept, public API |
-| F3 | `mspice-route/src/model.rs` | bug | new ticket 139 (seen) |
-| F4 | `mspice-route/src/lib.rs` | duplication | kept, file in parallel cleanup 134 |
-| F5 | `mspice-route/src/grid.rs` | unclear structure | kept, file in parallel cleanup 134 |
-| G1 | `mspice-cli/src/pdf_report/mod.rs` | duplication | kept, file in parallel cleanup 134 |
-| H1 | `mspice-libformat/src/part/inductor.rs` | naming | fixed: enum `XMin` |
-| H2 | `mspice-core/tests/inductor_types.rs` | duplicate test | kept, not the same check |
+| F3 | `lohuwika-route/src/model.rs` | bug | new ticket 139 (seen) |
+| F4 | `lohuwika-route/src/lib.rs` | duplication | kept, file in parallel cleanup 134 |
+| F5 | `lohuwika-route/src/grid.rs` | unclear structure | kept, file in parallel cleanup 134 |
+| G1 | `lohuwika-cli/src/pdf_report/mod.rs` | duplication | kept, file in parallel cleanup 134 |
+| H1 | `lohuwika-libformat/src/part/inductor.rs` | naming | fixed: enum `XMin` |
+| H2 | `lohuwika-core/tests/inductor_types.rs` | duplicate test | kept, not the same check |
 
 122 (docs): no finding.
 
@@ -53,8 +53,8 @@
 | branch: same command (all time classes, golden tests) | 1256 passed, 0 failed, 8 ignored |
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker, pinned) | pass |
-| same, local Rust 1.97 | 1 error `manual_range_contains` in `mspice-libformat/src/part/params.rs` (untouched, older lint set) |
-| `cargo run --release --locked -p mspice-libcheck -- check --deny-warnings library/` | 35 files, 0 errors, 0 warnings |
+| same, local Rust 1.97 | 1 error `manual_range_contains` in `lohuwika-libformat/src/part/params.rs` (untouched, older lint set) |
+| `cargo run --release --locked -p lohuwika-libcheck -- check --deny-warnings library/` | 35 files, 0 errors, 0 warnings |
 | `cargo deny check` | advisories ok, bans ok, licenses ok, sources ok |
 
 Local toolchain 1.97.0 differs from pinned 1.100.0 (CI). Not verified:
@@ -66,10 +66,10 @@ None.
 
 ## Skipped files
 
-Changed by tickets of parallel cleanup 134: `mspice-route/src/lib.rs` (F4),
-`mspice-route/src/grid.rs` (F5), `mspice-route/tests/route.rs`,
-`mspice-cli/src/pdf_report/mod.rs` (G1), `mspice-cli/src/route_cmd.rs`,
-`mspice-cli/src/lib.rs`. For the next cleanup.
+Changed by tickets of parallel cleanup 134: `lohuwika-route/src/lib.rs` (F4),
+`lohuwika-route/src/grid.rs` (F5), `lohuwika-route/tests/route.rs`,
+`lohuwika-cli/src/pdf_report/mod.rs` (G1), `lohuwika-cli/src/route_cmd.rs`,
+`lohuwika-cli/src/lib.rs`. For the next cleanup.
 
 ## Decisions
 

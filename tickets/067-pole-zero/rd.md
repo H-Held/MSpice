@@ -33,7 +33,7 @@ Stability of control loops and power supplies: poles, zeros, phase margin.
 
 ## Affected areas
 
-- `crates/mspice-math/` (eigen solver), `crates/mspice-core/`, CLI, docs, `CHANGELOG.md`.
+- `crates/lohuwika-math/` (eigen solver), `crates/lohuwika-core/`, CLI, docs, `CHANGELOG.md`.
 
 ## Out of scope
 

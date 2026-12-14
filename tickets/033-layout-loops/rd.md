@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/033-layout-loops
 - Merge into: dev
-- Needs: MSpice#032: crate `mspice-layout` with board reader, config, baseline compare
-- Related: MSpice#034, MSpice#042
+- Needs: LoHuWiKa#032: crate `lohuwika-layout` with board reader, config, baseline compare
+- Related: LoHuWiKa#034, LoHuWiKa#042
 - Decision: none
 - Version impact: Y
 
@@ -25,8 +25,8 @@ ringing and EMI.
 
 - R1: Config `[[loop]]`: `name`, `pads` (ordered list `REF.PAD`, loop closes
   from last to first), optional `max_area_mm2`, optional `current_signal`
-  (name of a current in a simulation result). Groups as in MSpice#032 R3.
-- R2: Command `mspice layout loops <board> [--config] [--group] [--sim <result.csv>]`.
+  (name of a current in a simulation result). Groups as in LoHuWiKa#032 R3.
+- R2: Command `lohuwika layout loops <board> [--config] [--group] [--sim <result.csv>]`.
   Per loop two values:
   - `placement`: polygon through the pad centres in the given order. Area
     (shoelace, mm²), perimeter (mm). Works before routing.
@@ -41,11 +41,11 @@ ringing and EMI.
   track width in the loop (placement: config `default_width_mm`, default
   0.25 mm). Unit nH, 2 decimals. Marked `estimate` in JSON.
 - R4: `max_area_mm2` set and exceeded: finding `loop '<name>' area <a> mm² exceeds <max> mm²`.
-- R5: `--sim`: CSV from `mspice` with time column and the named current.
+- R5: `--sim`: CSV from `lohuwika` with time column and the named current.
   Tool adds `max_di_dt` (A/ns) and `score = L · max_di_dt` (V, estimated
   induced voltage peak). Missing signal: error E0711.
-- R6: Compare (MSpice#032 R6): smaller area, length, L, score = `better`.
-- R7: AI use: `--json`; also command `mspice layout loops --suggest <board> --nets <n1,n2,...>`
+- R6: Compare (LoHuWiKa#032 R6): smaller area, length, L, score = `better`.
+- R7: AI use: `--json`; also command `lohuwika layout loops --suggest <board> --nets <n1,n2,...>`
   lists pads of the given nets per footprint, so an AI can build `pads`
   without reading the board itself.
 
@@ -58,7 +58,7 @@ ringing and EMI.
 
 ## Affected areas
 
-- `crates/mspice-layout/` (module `loops`), `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout/` (module `loops`), `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

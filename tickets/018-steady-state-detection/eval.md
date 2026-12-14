@@ -3,14 +3,14 @@
 ## Setup
 
 Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
-`CARGO_TARGET_DIR`. Circuits in `crates/mspice-cli/tests/data/steady/`:
+`CARGO_TARGET_DIR`. Circuits in `crates/lohuwika-cli/tests/data/steady/`:
 `buck.cir` (buck converter, 100 kHz, settles after about 1 ms), `astable.cir`
 (multivibrator, about 1 kHz), `pwm_rc.cir` (PWM through RC), `dc.cir` (resistor divider),
 `growing.cir` (unstable oscillation: negative resistor with L-C), `square1k.cir` (ideal 1 kHz pulse source).
 
 ```sh
-cargo build --release --locked -p mspice-cli
-./target/release/mspice run --steady "v(out)" tests/data/steady/buck.cir -o buck.csv
+cargo build --release --locked -p lohuwika-cli
+./target/release/lohuwika run --steady "v(out)" tests/data/steady/buck.cir -o buck.csv
 ```
 
 ## Checks
@@ -42,7 +42,7 @@ cargo build --release --locked -p mspice-cli
 
 ## Required tests
 
-- `steady018_c01` ... `steady018_c22` in `crates/mspice-cli/tests/steady.rs`
+- `steady018_c01` ... `steady018_c22` in `crates/lohuwika-cli/tests/steady.rs`
 - Golden test, CLI golden test, bench checksum of 5 bench circuits equal to Base.
 
 ## Done when

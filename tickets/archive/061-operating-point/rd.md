@@ -16,11 +16,11 @@
 ## Goal
 
 Node voltages and branch currents at DC. Standard first check of every
-circuit. Today `.op` gives "directive not supported by mspice run".
+circuit. Today `.op` gives "directive not supported by lohuwika run".
 
 ## Requirements
 
-- R1: Netlist with `.op` and without `.tran`: `mspice run` prints CSV
+- R1: Netlist with `.op` and without `.tran`: `lohuwika run` prints CSV
   `name,value,unit` with every node voltage `v(<net>)` and every voltage
   source current `i(<name>)`, sorted by name.
 - R2: Netlist with `.op` and `.tran`: transient as today, plus
@@ -36,7 +36,7 @@ circuit. Today `.op` gives "directive not supported by mspice run".
 
 ## Affected areas
 
-- Directive parsing, `crates/mspice-core/` (expose OP), CLI output, docs, `CHANGELOG.md`.
+- Directive parsing, `crates/lohuwika-core/` (expose OP), CLI output, docs, `CHANGELOG.md`.
 
 ## Out of scope
 

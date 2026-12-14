@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
+# Copyright 2026 The LoHuWiKa Authors
 #
-# Body of the GitHub Action (action.yml, MSpice#056). Inputs by environment:
-#   MSPICE_VERSION     release to download (default latest)
-#   MSPICE_NETLISTS    glob(s) of netlists, required
-#   MSPICE_REPORT_DIR  report directory (default mspice-reports)
-#   MSPICE_BINARY      mspice binary; set: no download
-#   MSPICE_RELEASE_URL base of the release downloads (default GitHub Releases of
-#                      H-Held/MSpice; tests use a file:// copy with the same layout)
+# Body of the GitHub Action (action.yml, LoHuWiKa#056). Inputs by environment:
+#   LOHUWIKA_VERSION     release to download (default latest)
+#   LOHUWIKA_NETLISTS    glob(s) of netlists, required
+#   LOHUWIKA_REPORT_DIR  report directory (default lohuwika-reports)
+#   LOHUWIKA_BINARY      lohuwika binary; set: no download
+#   LOHUWIKA_RELEASE_URL base of the release downloads (default GitHub Releases of
+#                      H-Held/lohuwika; tests use a file:// copy with the same layout)
 #   GH_TOKEN           optional, for the GitHub API (version latest)
 # Writes failed=<n> to $GITHUB_OUTPUT when set. Exit 1 when a netlist failed.
 set -euo pipefail
 
-say() { echo "mspice-action: $*" >&2; }
+say() { echo "lohuwika-action: $*" >&2; }
 fail() { say "$*"; exit 1; }
 # Report file name of a netlist: file name without extension.
 report_name() { basename "${1%.*}"; }
 
-repo_url="https://github.com/H-Held/MSpice"
-version="${MSPICE_VERSION:-latest}"
-report_dir="${MSPICE_REPORT_DIR:-mspice-reports}"
-binary="${MSPICE_BINARY:-}"
-globs="${MSPICE_NETLISTS:-}"
+repo_url="https://github.com/H-Held/lohuwika"
+version="${LOHUWIKA_VERSION:-latest}"
+report_dir="${LOHUWIKA_REPORT_DIR:-lohuwika-reports}"
+binary="${LOHUWIKA_BINARY:-}"
+globs="${LOHUWIKA_NETLISTS:-}"
 [ -n "$globs" ] || fail "input netlists is required"
 
 # Netlists first: a wrong glob fails before any download.
@@ -46,21 +46,21 @@ if [ -z "$binary" ]; then
   if [ "$(uname -s)" != "Linux" ] || [ "$(uname -m)" != "x86_64" ]; then
     fail "only Linux x86_64 runners are supported"
   fi
-  base="${MSPICE_RELEASE_URL:-$repo_url/releases/download}"
+  base="${LOHUWIKA_RELEASE_URL:-$repo_url/releases/download}"
   if [ "$version" = "latest" ]; then
-    if [ -n "${MSPICE_RELEASE_URL:-}" ]; then
+    if [ -n "${LOHUWIKA_RELEASE_URL:-}" ]; then
       version="$(curl -fsSL "$base/latest/VERSION" 2>/dev/null)" ||
         fail "release latest not found"
     else
       auth=()
       [ -n "${GH_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GH_TOKEN")
-      version="$(curl -fsSL "${auth[@]}" https://api.github.com/repos/H-Held/MSpice/releases/latest |
+      version="$(curl -fsSL "${auth[@]}" https://api.github.com/repos/H-Held/lohuwika/releases/latest |
         sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n 1)" || true
       [ -n "$version" ] || fail "release latest not found"
     fi
   fi
   version="${version#v}"
-  asset="mspice-$version-x86_64-unknown-linux-gnu.tar.gz"
+  asset="lohuwika-$version-x86_64-unknown-linux-gnu.tar.gz"
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
   curl -fsSL -o "$work/$asset" "$base/v$version/$asset" ||
@@ -74,8 +74,8 @@ if [ -z "$binary" ]; then
   fi
   mkdir "$work/x"
   tar -xzf "$work/$asset" -C "$work/x"
-  binary="$(find "$work/x" -type f -name mspice | head -n 1)"
-  [ -n "$binary" ] || fail "no mspice binary in $asset"
+  binary="$(find "$work/x" -type f -name lohuwika | head -n 1)"
+  [ -n "$binary" ] || fail "no lohuwika binary in $asset"
   chmod +x "$binary"
 fi
 [ -x "$binary" ] || fail "binary '$binary' is not an executable file"
@@ -97,5 +97,5 @@ done
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "failed=$failed" >>"$GITHUB_OUTPUT"
 fi
-echo "mspice-action: ${#netlists[@]} netlists, $failed failed" >&2
+echo "lohuwika-action: ${#netlists[@]} netlists, $failed failed" >&2
 [ "$failed" -eq 0 ] || exit 1

@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo test -p mspice-core --test inductor_types`
+`cargo test -p lohuwika-core --test inductor_types`
 
 ## Checks
 

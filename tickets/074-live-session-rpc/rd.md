@@ -16,11 +16,11 @@
 ## Goal
 
 Turn a potentiometer while the circuit runs and see the effect at once.
-Studio drives one MSpice process by JSON-RPC over stdin/stdout.
+Studio drives one LoHuWiKa process by JSON-RPC over stdin/stdout.
 
 ## Requirements
 
-- R1: `mspice session`: JSON-RPC 2.0, one message per line on stdin/stdout,
+- R1: `lohuwika session`: JSON-RPC 2.0, one message per line on stdin/stdout,
   `api` version from 020 in the `hello` reply.
 - R2: Methods: `load {netlist}`, `advance {until}`, `set_param {element, key, value}`,
   `get {signals, from, to}`, `snapshot`, `restore {id}`, `stop`.
@@ -40,7 +40,7 @@ Studio drives one MSpice process by JSON-RPC over stdin/stdout.
 
 ## Affected areas
 
-- `crates/mspice-cli/` (`session`), `crates/mspice-core/` (parameter change in running state), `docs/api/session.md`, `CHANGELOG.md`.
+- `crates/lohuwika-cli/` (`session`), `crates/lohuwika-core/` (parameter change in running state), `docs/api/session.md`, `CHANGELOG.md`.
 
 ## Out of scope
 
@@ -48,5 +48,5 @@ Studio drives one MSpice process by JSON-RPC over stdin/stdout.
 
 ## Decisions and assumptions
 
-- 2026-12-09: stdin/stdout transport, matches "Studio runs MSpice as own process" (Henry, 2026-12-03) (assumed).
+- 2026-12-09: stdin/stdout transport, matches "Studio runs LoHuWiKa as own process" (Henry, 2026-12-03) (assumed).
 - 2026-12-09: Error range E1110–E1119 (assumed).

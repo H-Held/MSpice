@@ -1,4 +1,4 @@
-# Build context of the Dockerfile (MSpice#056): sources only.
+# Build context of the Dockerfile (LoHuWiKa#056): sources only.
 target
 target-*
 **/target

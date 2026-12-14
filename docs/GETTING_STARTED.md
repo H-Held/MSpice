@@ -2,33 +2,33 @@
 
 From download to your first own simulation and your first CI run in about
 15 minutes. Every command comes for Linux (`sh`) and Windows (PowerShell).
-A test runs all of them on both systems (`crates/mspice-cli/tests/docs_commands.rs`).
+A test runs all of them on both systems (`crates/lohuwika-cli/tests/docs_commands.rs`).
 
 ## 1. Install
 
 ### From a release archive
 
-Download from the GitHub release page of MSpice:
+Download from the GitHub release page of LoHuWiKa:
 
-- Linux x86_64: `mspice-<version>-x86_64-unknown-linux-gnu.tar.gz`
-- Windows x86_64: `mspice-<version>-x86_64-pc-windows-msvc.zip`
+- Linux x86_64: `lohuwika-<version>-x86_64-unknown-linux-gnu.tar.gz`
+- Windows x86_64: `lohuwika-<version>-x86_64-pc-windows-msvc.zip`
 - `SHA256SUMS`: checksums of both archives
 
-Each archive holds one folder `mspice-<version>-<target>/` with the program
-`mspice` (`mspice.exe`), `examples/`, `library/` and the licence files. Unpack
+Each archive holds one folder `lohuwika-<version>-<target>/` with the program
+`lohuwika` (`lohuwika.exe`), `examples/`, `library/` and the licence files. Unpack
 it and work in that folder (here for version 0.1.0):
 
 ```sh install
 sha256sum -c SHA256SUMS --ignore-missing
-tar xzf mspice-0.1.0-x86_64-unknown-linux-gnu.tar.gz
-cd mspice-0.1.0-x86_64-unknown-linux-gnu
+tar xzf lohuwika-0.1.0-x86_64-unknown-linux-gnu.tar.gz
+cd lohuwika-0.1.0-x86_64-unknown-linux-gnu
 export PATH="$PWD:$PATH"
 ```
 
 ```powershell install
-(Get-FileHash mspice-0.1.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash
-Expand-Archive mspice-0.1.0-x86_64-pc-windows-msvc.zip -DestinationPath .
-cd mspice-0.1.0-x86_64-pc-windows-msvc
+(Get-FileHash lohuwika-0.1.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash
+Expand-Archive lohuwika-0.1.0-x86_64-pc-windows-msvc.zip -DestinationPath .
+cd lohuwika-0.1.0-x86_64-pc-windows-msvc
 $env:PATH = "$PWD;$env:PATH"
 ```
 
@@ -66,12 +66,12 @@ if ((Test-Path $vswhere) -and (& $vswhere -products * -requires Microsoft.Visual
 Then build in a clone of this repository:
 
 ```sh install
-cargo build --release --locked -p mspice-cli
+cargo build --release --locked -p lohuwika-cli
 export PATH="$PWD/target/release:$PATH"
 ```
 
 ```powershell install
-cargo build --release --locked -p mspice-cli
+cargo build --release --locked -p lohuwika-cli
 $env:PATH = "$PWD\target\release;$env:PATH"
 ```
 
@@ -79,16 +79,16 @@ The examples below run in the repository folder, which has the same
 `examples/` folder as the archive.
 
 Blocks marked `install` are not run by the test (they need the download or
-cargo); the test puts the `mspice` it just built on the `PATH` instead.
+cargo); the test puts the `lohuwika` it just built on the `PATH` instead.
 
 ### Check
 
 ```sh
-mspice --version
+lohuwika --version
 ```
 
 ```powershell
-mspice --version
+lohuwika --version
 ```
 
 ## 2. First run
@@ -97,14 +97,14 @@ mspice --version
 1 ms. Simulate it and write the waveforms to `rc.csv`:
 
 ```sh
-mspice run examples/rc-lowpass/circuit.cir -o rc.csv
+lohuwika run examples/rc-lowpass/circuit.cir -o rc.csv
 ```
 
 ```powershell
-mspice run examples/rc-lowpass/circuit.cir -o rc.csv
+lohuwika run examples/rc-lowpass/circuit.cir -o rc.csv
 ```
 
-On the terminal (standard error) MSpice prints the measurements of the
+On the terminal (standard error) LoHuWiKa prints the measurements of the
 netlist and their limits:
 
 ```text
@@ -148,12 +148,12 @@ it again:
 
 ```sh exit=3
 sed 's/^C1 out 0 1u/C1 out 0 2.2u/' examples/rc-lowpass/circuit.cir > my-rc.cir
-mspice run my-rc.cir -o my-rc.csv
+lohuwika run my-rc.cir -o my-rc.csv
 ```
 
 ```powershell exit=3
 (Get-Content examples/rc-lowpass/circuit.cir) -replace '^C1 out 0 1u', 'C1 out 0 2.2u' | Set-Content my-rc.cir
-mspice run my-rc.cir -o my-rc.csv
+lohuwika run my-rc.cir -o my-rc.csv
 ```
 
 The CSV is written as before, but the circuit is slower now and misses its
@@ -199,7 +199,7 @@ R2 out 0 4.7k
 .check vout min=3.7 max=3.9
 .end
 EOF
-mspice run divider.cir -o divider.csv
+lohuwika run divider.cir -o divider.csv
 ```
 
 ```powershell
@@ -213,7 +213,7 @@ R2 out 0 4.7k
 .check vout min=3.7 max=3.9
 .end
 '@ | Set-Content divider.cir
-mspice run divider.cir -o divider.csv
+lohuwika run divider.cir -o divider.csv
 ```
 
 ```text
@@ -231,12 +231,12 @@ For a quick look at the DC voltages, use `.op` instead of `.tran`:
 
 ```sh
 printf '* Divider, DC\nV1 in 0 12\nR1 in out 10k\nR2 out 0 4.7k\n.op\n.end\n' > divider-op.cir
-mspice run divider-op.cir
+lohuwika run divider-op.cir
 ```
 
 ```powershell
 "* Divider, DC", "V1 in 0 12", "R1 in out 10k", "R2 out 0 4.7k", ".op", ".end" | Set-Content divider-op.cir
-mspice run divider-op.cir
+lohuwika run divider-op.cir
 ```
 
 ```text
@@ -253,14 +253,14 @@ More: [api/operating-point.md](api/operating-point.md).
 Report files for CI systems: JUnit XML and JSON.
 
 ```sh
-mspice run divider.cir -o divider.csv --report junit divider.xml --report json divider.json
+lohuwika run divider.cir -o divider.csv --report junit divider.xml --report json divider.json
 ```
 
 ```powershell
-mspice run divider.cir -o divider.csv --report junit divider.xml --report json divider.json
+lohuwika run divider.cir -o divider.csv --report junit divider.xml --report json divider.json
 ```
 
-In GitHub Actions, the MSpice action downloads the release, runs every
+In GitHub Actions, the LoHuWiKa action downloads the release, runs every
 netlist and fails the job when a check fails. Put your netlists into
 `circuits/` and add `.github/workflows/circuits.yml` to your repository:
 
@@ -274,15 +274,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - id: mspice
-        uses: H-Held/MSpice@v0.1.0
+      - id: lohuwika
+        uses: H-Held/lohuwika@v0.1.0
         with:
           netlists: circuits/**/*.cir
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mspice-reports
-          path: mspice-reports
+          name: lohuwika-reports
+          path: lohuwika-reports
 ```
 
 Inputs, outputs, GitLab and exit codes: [ci.md](ci.md). Full workflow:
@@ -293,4 +293,4 @@ Inputs, outputs, GitLab and exit codes: [ci.md](ci.md). Full workflow:
 - More examples (buck converter, LED PWM, op-amp): [examples/](../examples/README.md)
 - Measurements and checks: [api/measurements.md](api/measurements.md)
 - Report files: [api/report.md](api/report.md)
-- All options: `mspice --help`
+- All options: `lohuwika --help`

@@ -25,7 +25,7 @@ A reset during a conversion is ignored. Timing and current values are the
 typical figures found in public datasheets of compatible devices; they have
 not been checked against one specific revision."""
 compatible = ["DS18B20"]
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["sensor", "temperature", "1-wire", "protocol", "state-machine"]

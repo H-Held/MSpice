@@ -3,13 +3,13 @@
 ## Setup
 
 `cargo build --release --locked --workspace`. Small netlists in
-`crates/mspice-core/tests/fixtures/fuse_*.cir`: current source through fuse to ground.
+`crates/lohuwika-core/tests/fixtures/fuse_*.cir`: current source through fuse to ground.
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1, R6 | positive | `mspice-libcheck` on `library/` | every family of R1 listed, 0 errors |
+| C1 | R1, R6 | positive | `lohuwika-libcheck` on `library/` | every family of R1 listed, 0 errors |
 | C2 | R1 | negative | part with `rating_a = 23` for blade regular | `error E0920: rating 23 A not available for 'generic_fuse_blade_regular'; allowed: ...` |
 | C3 | R2, R3 | positive | every part, every curve test point | blows inside the time window of each point |
 | C4 | R3 | negative | temporary copy: halve `C_th` of one part | libcheck reports `error E0921` for that part |

@@ -9,7 +9,7 @@ with `.check v(out) 4.5..5.5 V`, plus RC low pass example from `examples/`.
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1, R2 | positive | `mspice robust divider.cir` | 4 faults (R1 open, R1 short, R2 open, R2 short), all 4 break the check |
+| C1 | R1, R2 | positive | `lohuwika robust divider.cir` | 4 faults (R1 open, R1 short, R2 open, R2 short), all 4 break the check |
 | C2 | R2 | positive | `--faults drift --drift 5` | 4 drift variants, none breaks the check |
 | C3 | R1 | negative | `--drift 0` | exit 2, `error E1313: --drift must be > 0 and < 100` |
 | C4 | R1 | negative | `--parts R9` | exit 2, `error E1312: unknown part 'R9'` |

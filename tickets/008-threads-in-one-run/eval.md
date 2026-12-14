@@ -4,7 +4,7 @@
 
 Machine with at least 8 cores. Windows GNU: linker as in
 [TESTING.md](../../docs/TESTING.md). New `CARGO_TARGET_DIR`.
-`cargo build --release --locked -p mspice-cli -p mspice-core --example bench_circuits`.
+`cargo build --release --locked -p lohuwika-cli -p lohuwika-core --example bench_circuits`.
 Times: `bench_circuits -- <case> 7` gives the median in ms (third field) and the
 checksum (last field).
 Wall time reacts strongly to other programs (2026-12-02: factor 2 to 6 with
@@ -21,8 +21,8 @@ check.
 |---|---|---|---|---|
 | C1 | R1, R6 | positive | unit test: `Settings::default().threads`; run of `bench_mos_bank_512` with `threads = 0`, read stats | `0`; stats `threads` equals `available_parallelism()` |
 | C2 | R1, R6 | negative | `bench_rc_ladder_10` (`n < N_PAR`) with `threads = 0` and with `threads = 8`; `bench_mos_bank_512` with `threads = 1000` | stats `threads` `1` in both small runs; equal to the available cores in the large run |
-| C3 | R2 | positive | `mspice run --threads 2 -o out.csv <golden netlist>`; `mspice --help` | exit 0, `out.csv` equal to Base output; help lists `--threads` |
-| C4 | R2 | negative | `mspice run --threads 0 x.cir`, then `-1`, `abc` and no value | each exit 2, stderr exactly `mspice: error: option --threads needs a positive integer or 'auto'` and `Run 'mspice --help' for usage.`, no output file |
+| C3 | R2 | positive | `lohuwika run --threads 2 -o out.csv <golden netlist>`; `lohuwika --help` | exit 0, `out.csv` equal to Base output; help lists `--threads` |
+| C4 | R2 | negative | `lohuwika run --threads 0 x.cir`, then `-1`, `abc` and no value | each exit 2, stderr exactly `lohuwika: error: option --threads needs a positive integer or 'auto'` and `Run 'lohuwika --help' for usage.`, no output file |
 | C5 | R3 | positive | `bench_mos_bank_512` with `threads = 4` while watching CPU load | at least 3 cores busy during the run |
 | C6 | R3 | negative | temporary copy: give one block a wrong index range, run the golden test | exit not 0 |
 | C7 | R4 | positive | checksums of all 7 cases with `threads` 1, 2, 4, 0; golden and CLI golden test with `threads` 4 | all checksums of a case equal and equal to Base for the 5 old cases; tests pass as on Base |
@@ -34,12 +34,12 @@ check.
 | C13 | R1b | positive | case whose elimination tree is one chain and `n >= N_PAR` (e.g. new `bench_rc_chain_2000`, one long RC line), `threads = 0` | stats `threads` `1`, no warning on stderr, checksum equal to `threads = 1` |
 | C14 | R1b | negative | temporary copy: disable the dependency check, same case with `threads = 4` | stats `threads` > 1, so C13 detects a missing fallback |
 | C15 | R7 | positive | netlist with `n >= N_PAR` and independent blocks (test fixture added by this ticket, e.g. 512 MOS bank), sidecar `[simulation] threads = 2`; run without `--threads`, then with `--threads 1` | stats `threads` `2`, then `1`; both outputs equal to the `threads = 1` output without sidecar |
-| C16 | R7 | negative | sidecar `threads = 0`, then `-3`, then `"abc"` | each exit 2, stderr exactly `mspice: error: <file>:<line>: threads needs a positive integer or 'auto'` with real file and line, no output file |
+| C16 | R7 | negative | sidecar `threads = 0`, then `-3`, then `"abc"` | each exit 2, stderr exactly `lohuwika: error: <file>:<line>: threads needs a positive integer or 'auto'` with real file and line, no output file |
 
 ## Required tests
 
-- `cargo test --release --locked -p mspice-core --test golden`
-- `cargo test --release --locked -p mspice-cli`
+- `cargo test --release --locked -p lohuwika-core --test golden`
+- `cargo test --release --locked -p lohuwika-cli`
 - `cargo clippy --workspace --all-targets --locked -- -D warnings`
 
 ## Done when

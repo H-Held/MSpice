@@ -15,12 +15,12 @@
 
 ## Goal
 
-`crates/mspice-route/src/model.rs` keeps the copper layers of an item in a
+`crates/lohuwika-route/src/model.rs` keeps the copper layers of an item in a
 `u64` bit mask (`layer_mask`: `m |= 1 << k`; through via:
 `(1u64 << b.copper.len()) - 1`). The board `layers` table is not limited.
 
 - 65 copper layers (fixture `small.kicad_pcb` plus `In1.Cu` to `In63.Cu`):
-  release build, `mspice route l65.kicad_pcb --threads 1` ends with exit 3,
+  release build, `lohuwika route l65.kicad_pcb --threads 1` ends with exit 3,
   `route: 3 nets unrouted: N1, EN, GND`, no error (seen 2026-12-14). The same
   board with 63 or 64 copper layers routes completely (exit 0). The shift
   wraps in release and puts layer 64 onto layer 0.
@@ -50,8 +50,8 @@ hand-made: it must be an input error, not a wrong route.
 
 ## Affected areas
 
-- `crates/mspice-route/src/model.rs` (`build`, `layer_mask`).
-- `crates/mspice-route/tests/route.rs`, `docs/api/route.md`.
+- `crates/lohuwika-route/src/model.rs` (`build`, `layer_mask`).
+- `crates/lohuwika-route/tests/route.rs`, `docs/api/route.md`.
 
 ## Out of scope
 

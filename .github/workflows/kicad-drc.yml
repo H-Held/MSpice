@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
+# Copyright 2026 The LoHuWiKa Authors
 #
-# KiCad DRC acceptance tests of mspice-route (MSpice#107) with KiCad 10.
-# Henry, 2026-12-13: only on tags, manual start, or changes in crates/mspice-route/.
+# KiCad DRC acceptance tests of lohuwika-route (LoHuWiKa#107) with KiCad 10.
+# Henry, 2026-12-13: only on tags, manual start, or changes in crates/lohuwika-route/.
 # Path filters do not apply to tag pushes, so every v* tag runs the job.
 name: kicad-drc
 
@@ -10,9 +10,9 @@ on:
   push:
     branches: ["**"]
     tags: ["v*"]
-    paths: ["crates/mspice-route/**"]
+    paths: ["crates/lohuwika-route/**"]
   pull_request:
-    paths: ["crates/mspice-route/**"]
+    paths: ["crates/lohuwika-route/**"]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
     name: route acceptance with kicad-cli (KiCad 10)
     # ubuntu-24.04, not -latest: 26.04 runners read only amd64v3 package
     # lists, the KiCad PPA has amd64 only, so apt took Ubuntu's KiCad 9
-    # (MSpice#140).
+    # (LoHuWiKa#140).
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -46,4 +46,4 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
       - name: KiCad DRC of the routed reference boards
-        run: cargo test -p mspice-route --release --locked --test kicad_drc -- --ignored
+        run: cargo test -p lohuwika-route --release --locked --test kicad_drc -- --ignored

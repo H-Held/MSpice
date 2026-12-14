@@ -34,7 +34,7 @@ Output and input-referred noise of amplifiers and filters.
 
 ## Affected areas
 
-- `crates/mspice-core/` (noise stamps), CLI, docs, `CHANGELOG.md`.
+- `crates/lohuwika-core/` (noise stamps), CLI, docs, `CHANGELOG.md`.
 
 ## Out of scope
 

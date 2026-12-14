@@ -37,8 +37,8 @@ rejects non-finite candidates.
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/sparse_lu.rs` (`refactor`).
-- `crates/mspice-core/tests/sparse_lu.rs`.
+- `crates/lohuwika-core/src/sim/sparse_lu.rs` (`refactor`).
+- `crates/lohuwika-core/tests/sparse_lu.rs`.
 
 ## Out of scope
 

@@ -13,7 +13,7 @@
 |---|---|---|
 | 2026-12-01 | Takeover on `main` before the release accepted, option A | [decision](../../../decisions/closed/2026-12-01-002-early-takeover.md) |
 | 2026-12-02 | Changes to protected files accepted | Henry's review |
-| 2026-12-02 | Red Linux golden test accepted for the takeover | Henry's acceptance of MSpice#001 |
+| 2026-12-02 | Red Linux golden test accepted for the takeover | Henry's acceptance of LoHuWiKa#001 |
 | 2026-12-02 | Merge `dev` into `rust` once, so all three branches are equal | Henry's order ("4 b"), exception from R6 |
 | 2026-12-02 | Push of `dev`, `rust` and `main` released | Henry's order |
 
@@ -34,5 +34,5 @@ None.
 
 ## Not verified, open points
 
-- Linux CI: 4 golden cases still fail, see MSpice#001.
+- Linux CI: 4 golden cases still fail, see LoHuWiKa#001.
 - R1 to R4 did not happen in the planned order, see rd.md.

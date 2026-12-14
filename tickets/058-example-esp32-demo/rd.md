@@ -27,17 +27,17 @@ circuit, one firmware, one config. Same files run in CLI, CI and Studio.
   blink period 2.00 ms ±2 % (toggle every 1 ms). UART text checked by the example test in the `--events` file.
 - R3: README: how to get firmware (emu release asset `esp32s3-demo.elf` or
   build from emu `examples/esp32s3/demo`), how to start emu, the exact
-  `mspice run` command, expected check table.
+  `lohuwika run` command, expected check table.
 - R4: Reference result `examples/esp32-demo/expected.json` (report of 055
   format) for Studio's acceptance check (values match CLI run).
 
 ## Edge cases and errors
 
-- Firmware missing: README names the error of emu, not of MSpice; MSpice gives E1020 when emu is not running (from 057).
+- Firmware missing: README names the error of emu, not of LoHuWiKa; LoHuWiKa gives E1020 when emu is not running (from 057).
 
 ## Affected areas
 
-- `examples/esp32-demo/` (new), `examples/README.md`, `CHANGELOG.md`, test in `crates/mspice-cli/tests/` (`speed_slow`, Linux).
+- `examples/esp32-demo/` (new), `examples/README.md`, `CHANGELOG.md`, test in `crates/lohuwika-cli/tests/` (`speed_slow`, Linux).
 
 ## Out of scope
 
@@ -45,4 +45,4 @@ circuit, one firmware, one config. Same files run in CLI, CI and Studio.
 
 ## Decisions and assumptions
 
-- 2026-12-09: Example lives in MSpice, firmware lives in emu (licence split: firmware example GPL in emu) (assumed).
+- 2026-12-09: Example lives in LoHuWiKa, firmware lives in emu (licence split: firmware example GPL in emu) (assumed).

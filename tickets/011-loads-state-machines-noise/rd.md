@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/011-loads-state-machines-noise
 - Merge into: dev
-- Needs: MSpice#010: engine instantiates `primitive`/`subcircuit`/`behavioral` parts and `library-test` on `dev`
-- Related: MSpice#008 (same transient loop), MSpice#012
+- Needs: LoHuWiKa#010: engine instantiates `primitive`/`subcircuit`/`behavioral` parts and `library-test` on `dev`
+- Related: LoHuWiKa#008 (same transient loop), LoHuWiKa#012
 - Decision: none
 - Version impact: Y
 
@@ -39,8 +39,8 @@ batteries (014-017) need state machines and breakpoints.
   the same series bit for bit; different seed gives a different series.
 - R6: Curves from CSV ([SPEC.md](../../library/SPEC.md) section 13) with the
   declared interpolation.
-- R7: `mspice library-test` runs the reference tests of all `load` and
-  `noise_source` parts; the `SKIP` lines and E0208 of MSpice#010 are gone.
+- R7: `lohuwika library-test` runs the reference tests of all `load` and
+  `noise_source` parts; the `SKIP` lines and E0208 of LoHuWiKa#010 are gone.
   Every part in `library/parts` passes, tolerances unchanged.
 - R8: Part state is visible: state-machine state index, variables and branch
   values are columns `s(<instance>.<name>)` (state: `s(<instance>.state)`,
@@ -48,7 +48,7 @@ batteries (014-017) need state machines and breakpoints.
 
 ## Edge cases and errors
 
-Codes E0230-E0259 reserved for this ticket (assumed). Text format as in MSpice#010.
+Codes E0230-E0259 reserved for this ticket (assumed). Text format as in LoHuWiKa#010.
 
 - E0230 `curve '<name>': x not strictly increasing at row <n>` (CSV file read at instantiation).
 - E0231 `state machine '<m>': state '<s>' is not reachable from '<initial>'`.
@@ -59,14 +59,14 @@ Codes E0230-E0259 reserved for this ticket (assumed). Text format as in MSpice#0
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/circuit/transient.rs`: breakpoints and event hook (merge order with 008: whoever is second rebases).
-- `crates/mspice-core/src/` new modules: loads, state machine, noise, curves.
-- `crates/mspice-cli/`: no new option; `library-test` extended.
+- `crates/lohuwika-core/src/sim/circuit/transient.rs`: breakpoints and event hook (merge order with 008: whoever is second rebases).
+- `crates/lohuwika-core/src/` new modules: loads, state machine, noise, curves.
+- `crates/lohuwika-cli/`: no new option; `library-test` extended.
 - `docs/` explain texts E0230-E0234, `CHANGELOG.md`, `docs/TASKS.md` row LIB-02.
 
 ## Out of scope
 
-- Stimulus modes and measurement files (MSpice#012).
+- Stimulus modes and measurement files (LoHuWiKa#012).
 - Field sources (LIB-07), new parts (014-017).
 - Change of `SPEC.md` format.
 

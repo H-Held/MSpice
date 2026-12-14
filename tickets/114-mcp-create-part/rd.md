@@ -1,4 +1,4 @@
-# 114 - MCP tool: create a new part (MSpice library, KiCad symbol and footprint, manufacturer reference layout)
+# 114 - MCP tool: create a new part (LoHuWiKa library, KiCad symbol and footprint, manufacturer reference layout)
 
 - Status: blocked
 - Difficulty: hard (three outputs that must agree: library TOML, symbol, footprint; validation by libcheck and KiCad)
@@ -8,14 +8,14 @@
 - Base: dev
 - Branch: ticket/114-mcp-create-part
 - Merge into: dev
-- Needs: 021 (mspice-kicad MCP core on `dev`), 101 (`reference_layout` library field on `dev`)
+- Needs: 021 (lohuwika-eda MCP core on `dev`), 101 (`reference_layout` library field on `dev`)
 - Related: studio#018 (part editor), 102 (apply reference layout), 106 (`power_states`)
 - Decision: none
 - Version impact: Y
 
 ## Goal
 
-An AI (or Henry) shall create a new component in one step: MSpice part data
+An AI (or Henry) shall create a new component in one step: LoHuWiKa part data
 for simulation, KiCad symbol and footprint, and, if the manufacturer shows
 an example layout, that layout stored with the part so 101/102 can use it.
 
@@ -30,7 +30,7 @@ an example layout, that layout stored with the part so 101/102 can use it.
   KiCad symbol in a project `.kicad_sym`, footprint `.kicad_mod` (generated
   from the IPC name or the pad list). Existing files are never overwritten;
   same id: error.
-- R3: Validation before writing: `mspice-libcheck` on the TOML, pin numbers
+- R3: Validation before writing: `lohuwika-libcheck` on the TOML, pin numbers
   of symbol and footprint match the part pins; KiCad loads symbol and
   footprint (kicad-cli check). Any error: nothing written.
 - R4: Tool result lists the written files, the libcheck summary and, when
@@ -51,7 +51,7 @@ an example layout, that layout stored with the part so 101/102 can use it.
 
 ## Affected areas
 
-- mspice-kicad MCP server (021) new tools; footprint generator module; `docs/api/mcp.md`; `CHANGELOG.md`.
+- lohuwika-eda MCP server (021) new tools; footprint generator module; `docs/api/mcp.md`; `CHANGELOG.md`.
 
 ## Out of scope
 

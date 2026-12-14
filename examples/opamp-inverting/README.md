@@ -5,12 +5,12 @@ Op-amp in inverting configuration: Rin = 10 kΩ, Rf = 100 kΩ, gain
 amplitude, phase inverted.
 
 ```sh
-mspice run examples/opamp-inverting/circuit.cir -o opamp.csv
+lohuwika run examples/opamp-inverting/circuit.cir -o opamp.csv
 ```
 
 The op-amp is an ideal voltage-controlled voltage source `E1` with an
 open-loop gain A of 100 000 (no supply limits, no bandwidth limit). The
-op-amp part of `library/parts` comes into netlists with MSpice#010.
+op-amp part of `library/parts` comes into netlists with LoHuWiKa#010.
 Closed-loop gain with finite A: −10 / (1 + 11 / A) = −9.9989.
 
 | Measurement | Expected | Simulated | `.check` |

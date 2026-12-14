@@ -26,7 +26,7 @@ width).
 
 ## Required tests
 
-- `cargo test -p mspice-kicad`, plus all fast tests.
+- `cargo test -p lohuwika-eda`, plus all fast tests.
 
 ## Done when
 

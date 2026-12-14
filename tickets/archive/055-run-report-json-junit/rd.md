@@ -20,10 +20,10 @@ and Jenkins show JUnit XML as test results.
 
 ## Requirements
 
-- R1: `mspice run --report json <file>`: one JSON object
-  `{"report_version":"1.0","mspice":"<version>","netlist":"<path>","status":"ok|failed|error","duration_ms":<n>,"measurements":[{"name","value","unit","min","max","result"}],"errors":[{"code","message"}]}`.
+- R1: `lohuwika run --report json <file>`: one JSON object
+  `{"report_version":"1.0","lohuwika":"<version>","netlist":"<path>","status":"ok|failed|error","duration_ms":<n>,"measurements":[{"name","value","unit","min","max","result"}],"errors":[{"code","message"}]}`.
   `value` is `null` if undefined.
-- R2: `mspice run --report junit <file>`: one `<testsuite name="<netlist file name>">`,
+- R2: `lohuwika run --report junit <file>`: one `<testsuite name="<netlist file name>">`,
   one `<testcase name="<check name>">` per `.check`, `<failure message="value <v> <unit> outside [<min>, <max>]"/>` on FAIL.
   Netlist or simulation error: one testcase `simulation` with `<error message="<Exxxx: text>"/>`.
 - R3: Option may repeat: `--report json a.json --report junit a.xml`.
@@ -41,7 +41,7 @@ and Jenkins show JUnit XML as test results.
 
 ## Affected areas
 
-- `crates/mspice-cli/src/` (new `report.rs`), `docs/api/report.md`, `docs/api/report.schema.json`, `CHANGELOG.md`.
+- `crates/lohuwika-cli/src/` (new `report.rs`), `docs/api/report.md`, `docs/api/report.schema.json`, `CHANGELOG.md`.
 
 ## Out of scope
 

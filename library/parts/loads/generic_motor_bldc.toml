@@ -16,7 +16,7 @@ generator) output gives pole_pairs pulses per revolution.
 
 Not modelled: phase currents and commutation ripple, PWM inside the driver,
 start-up sequence, locked-rotor protection."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["motor", "bldc", "electromechanical", "simplified"]

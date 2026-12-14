@@ -15,13 +15,13 @@
 
 ## Goal
 
-While Henry places parts in KiCad, MSpice shall show at once what the move
+While Henry places parts in KiCad, LoHuWiKa shall show at once what the move
 does: decoupling distances, Mikado crossings, Kelvin taps, and the Monte
 Carlo yield of the circuit with layout-dependent values.
 
 ## Requirements
 
-- R1: `mspice live <board.kicad_pcb> [--netlist <file>] [--checks <list>] [--mc <n>] --live <target>`
+- R1: `lohuwika live <board.kicad_pcb> [--netlist <file>] [--checks <list>] [--mc <n>] --live <target>`
   watches the board. Event sources: eda#004 event channel when available,
   else file save (`.kicad_pcb` modification, debounce 300 ms).
 - R2: On each change: rerun the chosen layout checks (default: those
@@ -45,7 +45,7 @@ Carlo yield of the circuit with layout-dependent values.
 
 ## Affected areas
 
-- `crates/mspice-cli` subcommand `live`, `crates/mspice-layout` (incremental entry points), `docs/api/live.md`, `CHANGELOG.md`.
+- `crates/lohuwika-cli` subcommand `live`, `crates/lohuwika-layout` (incremental entry points), `docs/api/live.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

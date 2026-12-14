@@ -45,4 +45,4 @@
   The binary ends with Rust's panic exit 101 and the panic message; library
   callers get the panic. No state is saved after the panic.
 - `model::build` changed signature (crate-internal API, only callers
-  `lib.rs`, `check.rs`; no other repository uses `mspice-route`).
+  `lib.rs`, `check.rs`; no other repository uses `lohuwika-route`).

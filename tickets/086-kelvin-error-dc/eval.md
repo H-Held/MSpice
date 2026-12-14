@@ -2,8 +2,8 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixtures (KiCad 10, own
-drawing): `kelvin_good.kicad_pcb` and `kelvin_outer.kicad_pcb` from MSpice#085
+`cargo build --release --locked -p lohuwika-cli`. Fixtures (KiCad 10, own
+drawing): `kelvin_good.kicad_pcb` and `kelvin_outer.kicad_pcb` from LoHuWiKa#085
 plus `kelvin_track.kicad_pcb` (tap 2 mm outside pad 2 on the 3 mm current
 track), config with source 10 A on the input pad, sink 0 V on the output pad,
 `[[dc_element]]` R1 5 mΩ. `divider.kicad_pcb`: 10 A track 30 mm × 3 mm,
@@ -28,7 +28,7 @@ divider top tapped at the track middle, reference pad at the track end.
 
 ## Required tests
 
-- all tests of `mspice-layout`; `cargo clippy -p mspice-layout -- -D warnings`; `cargo fmt --check`.
+- all tests of `lohuwika-layout`; `cargo clippy -p lohuwika-layout -- -D warnings`; `cargo fmt --check`.
 
 ## Done when
 

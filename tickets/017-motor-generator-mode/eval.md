@@ -4,18 +4,18 @@
 
 Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
 `CARGO_TARGET_DIR`. Reference values by
-`crates/mspice-cli/tests/data/generator/reference.py` into `reference.json`
+`crates/lohuwika-cli/tests/data/generator/reference.py` into `reference.json`
 (force balance, coast-down, open-circuit voltages).
 
 ```sh
-cargo build --release --locked -p mspice-cli
-./target/release/mspice-libcheck check --deny-warnings library/
-./target/release/mspice library-test library/
+cargo build --release --locked -p lohuwika-cli
+./target/release/lohuwika-libcheck check --deny-warnings library/
+./target/release/lohuwika library-test library/
 ```
 
 Test motors: DC `r_winding` 1.2, `k_e`=`k_t` 0.03, `friction` 1e-5, `inertia` 1e-4.
 BLDC 3ph `k_e` 0.05, `r_phase` 0.2, `l_phase` 100 uH, `pole_pairs` 4.
-Hub: defaults of the rd, bus = `generic_battery_li_nmc` 10s1p 4 Ah (36 V nominal) from MSpice#016.
+Hub: defaults of the rd, bus = `generic_battery_li_nmc` 10s1p 4 Ah (36 V nominal) from LoHuWiKa#016.
 
 ## Checks
 
@@ -27,7 +27,7 @@ Hub: defaults of the rd, bus = `generic_battery_li_nmc` 10s1p 4 Ah (36 V nominal
 | C4 | R1 | negative | Without `speed_input`, `shaft_speed` set but `shaft_torque` 0 | `shaft_speed` has no effect: rotor stays at 0 within 1e-9 rad/s, `mode` = 2 |
 | C5 | R1 | positive | DC free-running, `shaft_torque` 0.05 N*m into a 4 Ohm load, 5 s | steady speed = reference.json within 1 %; `mode` = 1; closure R6 within 0.5 % |
 | C6 | R1 | negative | `.stim shaft_torque constant 500` | clamped to 100, `W0260 drive 'shaft_torque' of 'X1' clamped to [-100, 100] <n> times` |
-| C7 | R1 | positive | Existing DC checks of MSpice#014 and old reference tests | pass, tolerances unchanged |
+| C7 | R1 | positive | Existing DC checks of LoHuWiKa#014 and old reference tests | pass, tolerances unchanged |
 | C8 | R2 | positive | BLDC 3ph (`sine`), 400 rad/s, open terminals | phase EMF peak = `k_e*400` = 20 V within 0.5 %; `v_ll_uv` peak = sqrt(3)*20 within 0.5 % |
 | C9 | R2 | positive | BLDC 3ph (`trapezoid`) | `e_u` flat top width 120 +- 2 electrical degrees, plateau = `k_e*400` within 0.5 % |
 | C10 | R7 | positive | BLDC 3ph + 6-diode bridge + 10 Ohm load at 400 rad/s | mean DC voltage = reference.json within 3 %; `p_shaft = p_load + p_loss_cu + p_diode + p_loss_fric` within 1 % |
@@ -58,9 +58,9 @@ Hub: defaults of the rd, bus = `generic_battery_li_nmc` 10s1p 4 Ah (36 V nominal
 
 ## Required tests
 
-- `gen017_c01` ... `gen017_c34` in `crates/mspice-cli/tests/generator.rs` (C23 `speed_slow`, others `speed_medium` or fast)
+- `gen017_c01` ... `gen017_c34` in `crates/lohuwika-cli/tests/generator.rs` (C23 `speed_slow`, others `speed_medium` or fast)
 - `library_reference_tests`, `library_reference_tests_detects_wrong_value`
-- `mspice-libcheck check --deny-warnings library/`
+- `lohuwika-libcheck check --deny-warnings library/`
 
 ## Done when
 

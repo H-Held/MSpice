@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixtures (KiCad 10, own
+`cargo build --release --locked -p lohuwika-cli`. Fixtures (KiCad 10, own
 drawing, no user data), shunt 2512, 5 mΩ, pads 1.4 mm × 3.4 mm, gap 4.7 mm,
 INA in SOT-23-8 6 mm away:
 
@@ -36,12 +36,12 @@ INA in SOT-23-8 6 mm away:
 | C17 | E0740 | negative | `shunt` = 3-pad part | exit 1, `error E0740: kelvin 'k1': shunt Q1 has 3 pads; need 2 or 4` |
 | C18 | E0741 | negative | `sense` with 1 pad | exit 1, `error E0741: kelvin 'k1': sense needs exactly 2 pads` |
 | C19 | R4 | positive | `kelvin_good` rotated 37° (fixture copy) | same `offset_pct` as C1 within 0.5 % |
-| C20 | R2 | negative | `mspice layout nosuch x.kicad_pcb` | E0706 tool list contains `kelvin` |
+| C20 | R2 | negative | `lohuwika layout nosuch x.kicad_pcb` | E0706 tool list contains `kelvin` |
 | C21 | R10 | positive | doc test (`tests/doc.rs`) | `docs/layout/kelvin.md` exists, links valid, names E0740, E0741 |
 
 ## Required tests
 
-- all tests of `mspice-layout`; `cargo clippy -p mspice-layout -- -D warnings`; `cargo fmt --check`.
+- all tests of `lohuwika-layout`; `cargo clippy -p lohuwika-layout -- -D warnings`; `cargo fmt --check`.
 
 ## Done when
 

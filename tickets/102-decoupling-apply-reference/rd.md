@@ -15,12 +15,12 @@
 
 ## Goal
 
-Best case per Henry: MSpice places the decoupling capacitors as the
+Best case per Henry: LoHuWiKa places the decoupling capacitors as the
 manufacturer's reference layout shows, instead of only reporting it.
 
 ## Requirements
 
-- R1: `mspice layout decoupling <board> --reference --apply [--dry-run]`
+- R1: `lohuwika layout decoupling <board> --reference --apply [--dry-run]`
   moves each cap with a role to its reference position and rotation, through
   the MCP PCB edit tools of 022.
 - R2: Before any change: backup `<board>.bak-YYYYMMDD-HHMMSS` next to the
@@ -42,7 +42,7 @@ manufacturer's reference layout shows, instead of only reporting it.
 
 ## Affected areas
 
-- `crates/mspice-layout`, MCP client code of 022, `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout`, MCP client code of 022, `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

@@ -53,9 +53,9 @@ Failed limit: exit code not 0. Base of CI use (055, 056).
 
 ## Affected areas
 
-- `crates/mspice-spice/src/import/directives.rs`: parse `.meas`, `.check`.
-- New module for evaluation (e.g. `crates/mspice-core/src/measure.rs` or own crate, builder decides).
-- `crates/mspice-cli/src/lib.rs`: table, `EXIT_CHECK = 3`, usage text.
+- `crates/lohuwika-spice/src/import/directives.rs`: parse `.meas`, `.check`.
+- New module for evaluation (e.g. `crates/lohuwika-core/src/measure.rs` or own crate, builder decides).
+- `crates/lohuwika-cli/src/lib.rs`: table, `EXIT_CHECK = 3`, usage text.
 - `docs/api/measurements.md` (new), `CHANGELOG.md`.
 
 ## Out of scope
@@ -66,6 +66,6 @@ Failed limit: exit code not 0. Base of CI use (055, 056).
 
 ## Decisions and assumptions
 
-- 2026-12-09: LTspice-like `.meas` syntax subset, so existing netlists work. `.check` is own MSpice directive (assumed).
+- 2026-12-09: LTspice-like `.meas` syntax subset, so existing netlists work. `.check` is own LoHuWiKa directive (assumed).
 - 2026-12-09: Error range E1000–E1009 for this ticket (assumed, E10xx free).
 - 2026-12-09: Exit code 3 for failed checks, separate from input error 1 (assumed).

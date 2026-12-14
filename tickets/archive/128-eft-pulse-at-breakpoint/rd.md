@@ -15,13 +15,13 @@
 
 ## Goal
 
-`Interference::eft_pulse_start` (`crates/mspice-core/src/sim/circuit/interference.rs`)
+`Interference::eft_pulse_start` (`crates/lohuwika-core/src/sim/circuit/interference.rs`)
 uses `floor((t - burst_start) * rep)` without tolerance. At `t` equal to a
 pulse start returned by `next_event` (`burst_start + j / rep`) the floor
 gives `j - 1` for many pulses (reviewer estimate about 37 % at rep 5 kHz,
 not run). `step_limit` then measures from the previous pulse and returns no
 limit at the start of the new 5/50 ns pulse; only the restart step bounds
-it. Found by cleanup 116 (review of MSpice#104). Effect on results not
+it. Found by cleanup 116 (review of LoHuWiKa#104). Effect on results not
 measured.
 
 ## Requirements
@@ -40,7 +40,7 @@ measured.
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/circuit/interference.rs` and its tests (not `transient.rs`).
+- `crates/lohuwika-core/src/sim/circuit/interference.rs` and its tests (not `transient.rs`).
 
 ## Out of scope
 

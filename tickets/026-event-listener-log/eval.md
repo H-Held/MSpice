@@ -2,7 +2,7 @@
 
 ## Setup
 
-Fork build with eda#004 and `mspice-kicad` from this branch. Fake event server
+Fork build with eda#004 and `lohuwika-eda` from this branch. Fake event server
 (script) for tests without GUI. One manual run with real KiCad and mouse
 actions. Copy of `demos/`.
 
@@ -10,7 +10,7 @@ actions. Copy of `demos/`.
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | start `mspice-kicad` with fake server, compatible `hello` | stream on; `get_status` `events: fork` |
+| C1 | R1 | positive | start `lohuwika-eda` with fake server, compatible `hello` | stream on; `get_status` `events: fork` |
 | C2 | R1 | negative | fake server `hello` with `compatible: false` and a text | text shown; `get_status` `events: off`; no events forwarded |
 | C3 | R2 | positive | real KiCad: select R5, drag it | `watch` prints a `select` line, then a `move` line with both positions, within 1 s |
 | C4 | R2 | negative | pan and zoom for 5 s | no line printed |
@@ -21,7 +21,7 @@ actions. Copy of `demos/`.
 | C8 | R4 | negative | start without `--share-activity` | `activity_read` answers `activity sharing is off; start with --share-activity`; no events |
 | C9 | R5 | positive | edit over the own MCP client | event has `by: "ai"` |
 | C10 | R5 | negative | edit from a second API client named `other` | `by` is `api:other`, not `ai` |
-| C11 | R6 | positive | start with `--log-activity` and make 3 edits | file `<project>-mspice/activity/<date>.jsonl` has 3 lines; start message says recording is on |
+| C11 | R6 | positive | start with `--log-activity` and make 3 edits | file `<project>-lohuwika/activity/<date>.jsonl` has 3 lines; start message says recording is on |
 | C12 | R6 | negative | start without `--log-activity`, make edits | no file or folder created |
 | C13 | R7 | positive | plain KiCad 10.0.8, move a footprint | event within 300 ms (median of 20 runs); `get_status` `events: polling (PCB only)` |
 | C14 | R7 | negative | plain KiCad, select a symbol in the schematic | no event; `get_status` states the limit |
@@ -33,7 +33,7 @@ actions. Copy of `demos/`.
 
 ## Required tests
 
-- `cargo test -p mspice-kicad`, plus all fast tests.
+- `cargo test -p lohuwika-eda`, plus all fast tests.
 
 ## Done when
 

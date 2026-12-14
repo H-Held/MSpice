@@ -8,8 +8,8 @@
 - Transient loop: limit from `step_limit()`, same loop for adaptive and
   `--fixed-step`. Error `maximum step count <n> exceeded at t = <time> s; raise
   it with --max-steps`, time as `{:.6e}` (R2).
-- `mspice run --max-steps <n>`: `n` whole number >= 1; `0`, `x`, `-3`, `1.5`,
-  empty: `mspice: error: --max-steps must be a whole number > 0, got '<v>'`,
+- `lohuwika run --max-steps <n>`: `n` whole number >= 1; `0`, `x`, `-3`, `1.5`,
+  empty: `lohuwika: error: --max-steps must be a whole number > 0, got '<v>'`,
   exit 2 (text as `route`); missing value: `option --max-steps needs a value`
   (R3). `--help` lists it. Doc: `docs/api/transient.md`.
 
@@ -30,8 +30,8 @@
 
 ## Tests
 
-- New: `mspice-core/tests/step_limit.rs` (5, one in `speed_medium`: 3.1e6
-  fixed steps, 3.0 s release), `mspice-cli/tests/max_steps.rs` (7).
+- New: `lohuwika-core/tests/step_limit.rs` (5, one in `speed_medium`: 3.1e6
+  fixed steps, 3.0 s release), `lohuwika-cli/tests/max_steps.rs` (7).
 - No existing test changed.
 
 ## Full run

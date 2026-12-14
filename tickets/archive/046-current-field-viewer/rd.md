@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/046-current-field-viewer
 - Merge into: dev
-- Needs: MSpice#036: DC current solver with per-cell potential and current density
-- Related: MSpice#037 (temperature overlay in this viewer), MSpice#047 (HF mode), MSpice#042, INT-08
+- Needs: LoHuWiKa#036: DC current solver with per-cell potential and current density
+- Related: LoHuWiKa#037 (temperature overlay in this viewer), LoHuWiKa#047 (HF mode), LoHuWiKa#042, INT-08
 - Decision: none
 - Version impact: Y
 
@@ -27,8 +27,8 @@ density J = σ·E = −σ·∇V is the vector field (arrows).
 
 ## Requirements
 
-- R1: Command `mspice layout field <board> --config <file> --view <out.html>`.
-  Uses the solution of MSpice#036. One self-contained HTML file: no network,
+- R1: Command `lohuwika layout field <board> --config <file> --view <out.html>`.
+  Uses the solution of LoHuWiKa#036. One self-contained HTML file: no network,
   no external script or font, opens offline in any current browser.
 - R2: Per copper layer (switchable): colour map of the potential V (mV,
   relative to a chosen reference net, default the sink), arrows of J
@@ -59,16 +59,16 @@ density J = σ·E = −σ·∇V is the vector field (arrows).
 
 ## Affected areas
 
-- `crates/mspice-layout/` (module `field`, viewer template as a Rust string or file in the crate), `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout/` (module `field`, viewer template as a Rust string or file in the crate), `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 
-- High-frequency return currents (MSpice#047). Editing the board. KiCad overlay (later, eda fork).
+- High-frequency return currents (LoHuWiKa#047). Editing the board. KiCad overlay (later, eda fork).
 
 ## Decisions and assumptions
 
 - 2026-12-08: Henry: vector field of the flow on the board, click on ground plane or ground pads, early together with thermal and EMC work.
-- 2026-12-08: DC field first (from 036). Reason: cheap once 036 exists; shows resistive current paths. HF return paths differ (least inductance, under the trace) and need PEEC: MSpice#047.
+- 2026-12-08: DC field first (from 036). Reason: cheap once 036 exists; shows resistive current paths. HF return paths differ (least inductance, under the trace) and need PEEC: LoHuWiKa#047.
 - (assumed) Viewer as self-contained HTML; JavaScript written in the repo, no third-party libraries (licence, offline).
 - Error range E0940 to E0949.
 - 2026-12-09: Henry confirmed: E0941 (reference net without path to a sink),

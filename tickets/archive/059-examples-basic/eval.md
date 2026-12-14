@@ -8,7 +8,7 @@
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1, R2, R4 | positive | `mspice run examples/<x>/circuit.cir` for all four | exit 0 each, each < 10 s |
+| C1 | R1, R2, R4 | positive | `lohuwika run examples/<x>/circuit.cir` for all four | exit 0 each, each < 10 s |
 | C2 | R1 | positive | compare README values with run | within the tolerance the README states |
 | C3 | R3 | positive | `cargo test --release --locked examples_run` | passes |
 | C4 | R3 | negative | temp copy with a broken netlist folder | `examples_run` fails and names the folder |

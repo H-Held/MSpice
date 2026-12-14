@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked`. Test `.asc` files drawn for this ticket (own files, not from LTspice examples) in `crates/mspice-cli/tests/data/asc/`.
+`cargo build --release --locked`. Test `.asc` files drawn for this ticket (own files, not from LTspice examples) in `crates/lohuwika-cli/tests/data/asc/`.
 
 ## Checks
 
@@ -14,7 +14,7 @@
 | C4 | R3 | positive | custom symbol with `.asy` next to file | pins read, netlist correct |
 | C5 | R3 | negative | same without `.asy` | exit 1, `error E1100: symbol '...' at (...): no pin data; ...`, no output file |
 | C6 | R4 | positive | `.tran` and `.meas` in TEXT | copied as directives |
-| C7 | R4 | negative | `.four` in TEXT | kept as `* not supported by mspice: .four ...` |
+| C7 | R4 | negative | `.four` in TEXT | kept as `* not supported by lohuwika: .four ...` |
 | C8 | - | negative | pin off-grid without wire | warning `pin R1.2 at (...) unconnected` |
 | C9 | - | positive | file saved as UTF-16LE | imported like UTF-8 |
 | C10 | R1 | negative | random text file | exit 1, `E1102` |

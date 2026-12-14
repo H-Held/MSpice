@@ -1,4 +1,4 @@
-* RC ladder, 300 sections, 1 V pulse at the input (benchmark for the mspice CLI)
+* RC ladder, 300 sections, 1 V pulse at the input (benchmark for the lohuwika CLI)
 V1 n0 0 PULSE(0 1 0 1u 1u 0.5m 1m)
 R1 n0 n1 1k
 C1 n1 0 1u

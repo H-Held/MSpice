@@ -1,4 +1,4 @@
-# 025 - MCP tools: run MSpice simulation and simulation tests
+# 025 - MCP tools: run LoHuWiKa simulation and simulation tests
 
 - Status: blocked
 - Difficulty: hard (depends on project import and test CLI, long runs, result size)
@@ -8,30 +8,30 @@
 - Base: dev
 - Branch: ticket/025-mcp-simulation
 - Merge into: dev
-- Needs: MSpice#021: mspice-kicad core with MCP server and permission levels; INT-01 on `dev`: read-only KiCad project import (no ticket yet); INT-09 on `dev`: `mspice test` with JSON output (no ticket yet)
-- Related: MSpice#020, studio#007
+- Needs: LoHuWiKa#021: lohuwika-eda core with MCP server and permission levels; INT-01 on `dev`: read-only KiCad project import (no ticket yet); INT-09 on `dev`: `lohuwika test` with JSON output (no ticket yet)
+- Related: LoHuWiKa#020, studio#007
 - Decision: none
 - Version impact: Y
 
 ## Goal
 
-The AI runs the MSpice simulation of the open KiCad project and the project's
-simulation tests, and reads results, without a GUI. MSpice runs as its own
-process (`mspice`), never linked into the fork.
+The AI runs the LoHuWiKa simulation of the open KiCad project and the project's
+simulation tests, and reads results, without a GUI. LoHuWiKa runs as its own
+process (`lohuwika`), never linked into the fork.
 
 ## Requirements
 
 - R1: Tool `sim_run(analysis)` (level `simulate`): builds the netlist of the
-  open project with INT-01, runs `mspice run`, returns run id, status and
+  open project with INT-01, runs `lohuwika run`, returns run id, status and
   summary.
 - R2: Tool `sim_read_waveform(run_id, signal, max_points)`: decimated values
   (time, value), at most `max_points` (default 2000, limit 20000).
-- R3: Tool `sim_run_tests(filter)`: runs `mspice test` with JSON output, returns
+- R3: Tool `sim_run_tests(filter)`: runs `lohuwika test` with JSON output, returns
   per test: name, measured value, expectation, pass or fail.
 - R4: Tool `sim_stop(run_id)` stops a running simulation.
 - R5: A run longer than 60 s returns the run id at once with status `running`;
-  the AI polls `sim_status(run_id)`. Progress in percent when MSpice reports it.
-- R6: MSpice version and API are checked before the first run (MSpice#021 R7).
+  the AI polls `sim_status(run_id)`. Progress in percent when LoHuWiKa reports it.
+- R6: LoHuWiKa version and API are checked before the first run (LoHuWiKa#021 R7).
   Incompatible: `component incompatible: <text>`, no process started.
 
 ## Edge cases and errors
@@ -39,7 +39,7 @@ process (`mspice`), never linked into the fork.
 - Unknown run id: `unknown run id '<id>'`.
 - Unknown signal: `signal '<signal>' not found; signals: <first 20>`.
 - `max_points` above 20000: `max_points must be at most 20000`.
-- Simulation error of MSpice: its error text unchanged, with the MSpice exit
+- Simulation error of LoHuWiKa: its error text unchanged, with the LoHuWiKa exit
   code. Floating node and similar errors are normal tool results with
   `status: failed`.
 - No open project: `no open document`.
@@ -47,7 +47,7 @@ process (`mspice`), never linked into the fork.
 
 ## Affected areas
 
-- `crates/mspice-kicad/`, `docs/api/`.
+- `crates/lohuwika-eda/`, `docs/api/`.
 
 ## Out of scope
 
@@ -57,4 +57,4 @@ process (`mspice`), never linked into the fork.
 ## Decisions and assumptions
 
 - 2026-12-03: INT-01 and INT-09 have no ticket yet. Create them first. Names of
-  the CLI options of `mspice test` come from INT-09 and are not known yet.
+  the CLI options of `lohuwika test` come from INT-09 and are not known yet.

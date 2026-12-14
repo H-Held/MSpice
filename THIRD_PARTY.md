@@ -1,23 +1,23 @@
 # Third-party components
 
-MSpice is written in Rust. The engine crates (`mspice-core`, `mspice-spice`)
+LoHuWiKa is written in Rust. The engine crates (`lohuwika-core`, `lohuwika-spice`)
 have no third-party dependencies. The command line tool, the trace log, the
 layout analysis and the library crates use the crates below; `cargo deny check` enforces the licence allowlist in
 [deny.toml](deny.toml).
 
-## Rust crates (mspice-cli, mspice-trace, mspice-layout, mspice-route, mspice-libformat, mspice-libcheck)
+## Rust crates (lohuwika-cli, lohuwika-trace, lohuwika-layout, lohuwika-route, lohuwika-libformat, lohuwika-libcheck)
 
 Direct dependencies:
 
 | Crate | Version | Licence | How it is used |
 |---|---|---|---|
-| toml_edit | 0.22.27 | MIT OR Apache-2.0 | Parses TOML for the library validator (`mspice-libformat`, default features off, `parse` only); through `mspice-libformat` also the layout config `mspice-layout.toml` (`mspice-layout`). |
-| serde_json | 1.0.157 | MIT OR Apache-2.0 | `mspice-trace` and `mspice-cli`: writes and reads the JSON lines of the trace log (MSpice#045). `mspice-layout`: reads baselines, escapes strings (MSpice#032). `mspice-libcheck`: dev-dependency of the tests only, reads the JSON output of the tool. |
-| roxmltree | 0.20.0 | MIT OR Apache-2.0 | `mspice-cli`: dev-dependency of the tests only; checks that the JUnit XML of `--report junit` is well-formed (MSpice#055). No dependencies of its own. |
-| ctrlc | 3.5.4 | MIT OR Apache-2.0 | `mspice-cli`: Ctrl+C ends `mspice report --watch` with exit 0 (MSpice#096) and stops `mspice route`, which saves its state (MSpice#107). Small, widely used; no own `unsafe` signal code in MSpice. |
+| toml_edit | 0.22.27 | MIT OR Apache-2.0 | Parses TOML for the library validator (`lohuwika-libformat`, default features off, `parse` only); through `lohuwika-libformat` also the layout config `lohuwika-layout.toml` (`lohuwika-layout`). |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | `lohuwika-trace` and `lohuwika-cli`: writes and reads the JSON lines of the trace log (LoHuWiKa#045). `lohuwika-layout`: reads baselines, escapes strings (LoHuWiKa#032). `lohuwika-libcheck`: dev-dependency of the tests only, reads the JSON output of the tool. |
+| roxmltree | 0.20.0 | MIT OR Apache-2.0 | `lohuwika-cli`: dev-dependency of the tests only; checks that the JUnit XML of `--report junit` is well-formed (LoHuWiKa#055). No dependencies of its own. |
+| ctrlc | 3.5.4 | MIT OR Apache-2.0 | `lohuwika-cli`: Ctrl+C ends `lohuwika report --watch` with exit 0 (LoHuWiKa#096) and stops `lohuwika route`, which saves its state (LoHuWiKa#107). Small, widely used; no own `unsafe` signal code in LoHuWiKa. |
 
-The PDF of `mspice report` (MSpice#096) is written by own code
-(`crates/mspice-cli/src/pdf_report/`), with an own stroke font embedded as
+The PDF of `lohuwika report` (LoHuWiKa#096) is written by own code
+(`crates/lohuwika-cli/src/pdf_report/`), with an own stroke font embedded as
 Type 3 font: no PDF crate, no font file.
 
 Transitive dependencies of the direct dependencies (roxmltree has none):
@@ -45,16 +45,16 @@ Transitive dependencies of the direct dependencies (roxmltree has none):
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 (ctrlc, Windows only) |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 (windows-sys) |
 
-## Ported source code (mspice-math)
+## Ported source code (lohuwika-math)
 
-`crates/mspice-math` has no dependencies. It contains source code ported from
+`crates/lohuwika-math` has no dependencies. It contains source code ported from
 two projects. Each module file keeps the full licence text and the original
 copyright notices.
 
-| Source | Version | Licence | Files in MSpice | Functions |
+| Source | Version | Licence | Files in LoHuWiKa | Functions |
 |---|---|---|---|---|
-| ARM Optimized Routines | v24.01 | MIT (upstream: MIT OR Apache-2.0 WITH LLVM-exception) | `crates/mspice-math/src/aor/` (`mod.rs`, `exp.rs`, `log.rs`, `pow.rs`, `data.rs`) | `exp`, `ln`, `powf` |
-| rust-lang/libm (from musl libc and FreeBSD msun) | 0.2.11 | MIT | `crates/mspice-math/src/fdlibm/` (all files) | `ln_1p`, `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`, `cbrt` |
+| ARM Optimized Routines | v24.01 | MIT (upstream: MIT OR Apache-2.0 WITH LLVM-exception) | `crates/lohuwika-math/src/aor/` (`mod.rs`, `exp.rs`, `log.rs`, `pow.rs`, `data.rs`) | `exp`, `ln`, `powf` |
+| rust-lang/libm (from musl libc and FreeBSD msun) | 0.2.11 | MIT | `crates/lohuwika-math/src/fdlibm/` (all files) | `ln_1p`, `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`, `cbrt` |
 
 Changes against upstream: no FMA paths, no unsafe code, no exception flags; for
 speed `sinh` and `tanh` use `exp` instead of `expm1` for larger arguments,

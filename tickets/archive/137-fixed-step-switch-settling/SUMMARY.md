@@ -35,10 +35,10 @@
 
 | Command | Result (summary line) |
 |---|---|
-| `cargo test --release -p mspice-cli --test fixed_step_small_currents` | `test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s` |
+| `cargo test --release -p lohuwika-cli --test fixed_step_small_currents` | `test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s` |
 | same, engine of `4fc724a`, switch tests | `test result: FAILED. 0 passed; 2 failed` (`switch fixed: 0.00731324, reference 0.004922`) |
-| `cargo test --release -p mspice-cli --test fixed_step_ramp` | `test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s` |
-| `cargo test --release -p mspice-core --test golden` | `test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s` |
+| `cargo test --release -p lohuwika-cli --test fixed_step_ramp` | `test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s` |
+| `cargo test --release -p lohuwika-core --test golden` | `test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s` |
 | `cargo test --workspace --release` | 1256 passed, 0 failed, 8 ignored (107 `test result: ok` lines) |
 | `cargo fmt --check` | ok |
 | `cargo clippy --workspace --all-targets -- -D warnings` (Rust 1.100, Docker) | ok |

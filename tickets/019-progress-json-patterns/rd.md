@@ -8,23 +8,23 @@
 - Base: dev
 - Branch: ticket/019-progress-json-patterns
 - Merge into: dev
-- Needs: MSpice#018: pattern detection (`PatternReport`) on `dev`
-- Related: MSpice#008 (threads, same loop), MSpice#031 period cache (fills the `cache` fields later), mspice-studio (reads the lines)
+- Needs: LoHuWiKa#018: pattern detection (`PatternReport`) on `dev`
+- Related: LoHuWiKa#008 (threads, same loop), LoHuWiKa#031 period cache (fills the `cache` fields later), lohuwika-studio (reads the lines)
 - Decision: none
 - Version impact: Y
 
 ## Goal
 
-`mspice-studio` shows run progress. `--progress=json` does not exist in
-`mspice-cli` yet (checked: no `--progress` in `crates/mspice-cli/src`). This
+`lohuwika-studio` shows run progress. `--progress=json` does not exist in
+`lohuwika-cli` yet (checked: no `--progress` in `crates/lohuwika-cli/src`). This
 ticket adds it with progress fields from ENG-18 and the detected pattern
-information from MSpice#018. It also fixes the schema for cache hits of the
+information from LoHuWiKa#018. It also fixes the schema for cache hits of the
 future period cache (ENG-14): fields exist now, values stay zero and
 `enabled` false until ENG-14.
 
 ## Requirements
 
-- R1: `mspice run --progress=json` writes one JSON object per line to
+- R1: `lohuwika run --progress=json` writes one JSON object per line to
   stderr (CSV on stdout/file unchanged). `--progress=none` (default) writes nothing. Other
   values: usage error. `--progress-interval <seconds>` (wall time, default 0.5, > 0).
 - R2: Line `progress`: `{"schema":1,"event":"progress","wall_s":..,"t":..,"t_stop":..,
@@ -39,7 +39,7 @@ future period cache (ENG-14): fields exist now, values stay zero and
 - R5: `patterns` object: `{"enabled":bool,"probe":str|null,"status":"off"|"searching"|"settled"|"not_settled"|"no_pattern",
   "period_s":num|null,"settled_at_s":num|null,"edges_seen":int,"cycles_compared":int,
   "cache":{"enabled":false,"hits":0,"misses":0,"recomputed":0,"dropped":0}}`. `enabled` is true when `--steady`
-  (MSpice#018) is given; then the detector state is reported live (`searching` until it has enough edges). Without
+  (LoHuWiKa#018) is given; then the detector state is reported live (`searching` until it has enough edges). Without
   `--steady`, `patterns.enabled` is false, `status` is `off` and the other fields are `null` or 0.
 - R6: Progress output never changes the result: CSV bit-identical with and without `--progress=json`; cost below
   1 % of run time on `bench_rc_ladder_100` (median of 5, release).
@@ -59,7 +59,7 @@ Codes E0340-E0349 reserved (assumed).
 
 ## Affected areas
 
-- `crates/mspice-cli/src/lib.rs`: options, writer; `crates/mspice-core/`: counters (steps, rejected, Newton iterations) exposed read-only.
+- `crates/lohuwika-cli/src/lib.rs`: options, writer; `crates/lohuwika-core/`: counters (steps, rejected, Newton iterations) exposed read-only.
 - `docs/integration/PROGRESS_JSON.md` (new), `docs/TASKS.md` row ENG-18 (note "progress done"), `CHANGELOG.md`, explain texts E0340, E0341.
 
 ## Out of scope
@@ -72,6 +72,6 @@ Codes E0340-E0349 reserved (assumed).
 ## Decisions and assumptions
 
 - 2026-12-03: stderr as channel, JSON lines (assumed; stdout is the CSV).
-- 2026-12-03: `schema` 1; field names above are the contract for mspice-studio (assumed, to be confirmed by Henry when studio reads it).
+- 2026-12-03: `schema` 1; field names above are the contract for lohuwika-studio (assumed, to be confirmed by Henry when studio reads it).
 - 2026-12-03: ETA by linear extrapolation of wall time over simulated time (assumed).
-- 2026-12-03: the `cache` fields get real values with MSpice#031 (`enabled` true, hits, misses, recomputed, dropped, plus `skipped_periods`); until then they stay 0.
+- 2026-12-03: the `cache` fields get real values with LoHuWiKa#031 (`enabled` true, hits, misses, recomputed, dropped, plus `skipped_periods`); until then they stay 0.

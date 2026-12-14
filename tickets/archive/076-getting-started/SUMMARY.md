@@ -2,7 +2,7 @@
 
 - Result: done. `docs/GETTING_STARTED.md` (install, first run, CSV, change a
   value, own `.meas`/`.check`, `.op`, CI) with `sh` and `powershell` blocks
-  (R1); `crates/mspice-cli/tests/docs_commands.rs` runs them on Linux and
+  (R1); `crates/lohuwika-cli/tests/docs_commands.rs` runs them on Linux and
   Windows (R2); no Studio section (R3); README link at the top (R4).
 - Merged into: `dev`
 - Version impact: Z
@@ -17,7 +17,7 @@
 - 2026-12-11: install commands (archive download, `cargo build`) are in
   blocks marked `sh install` / `powershell install` and not run: a release
   does not exist yet, and cargo cannot run inside `cargo test`. The test puts
-  the `mspice` of this build on the `PATH` and copies `examples/` into the
+  the `lohuwika` of this build on the `PATH` and copies `examples/` into the
   temp folder, as the archive has it. R2 asks to run every command;
   deviation reported to Henry.
 - 2026-12-11: `exit=<n>` after the language marks the expected exit code
@@ -26,14 +26,14 @@
   `-File`), in order, in one folder. PowerShell: only errors other than
   `NativeCommandError` count (Windows PowerShell 5.1 wraps standard error of
   native programs when it is redirected), exit code = last native command;
-  so every PowerShell block ends with its `mspice` call.
-- 2026-12-11: `MSPICE_TEST_POWERSHELL=<program>` runs the PowerShell blocks
+  so every PowerShell block ends with its `lohuwika` call.
+- 2026-12-11: `LOHUWIKA_TEST_POWERSHELL=<program>` runs the PowerShell blocks
   on Linux too (e.g. `pwsh`); not used by CI.
 - 2026-12-11: Studio sections (studio#008, studio#015) left out: not on
-  `mspice-studio` `dev` (R3). `.op` section added (061 is on `dev`).
+  `lohuwika-studio` `dev` (R3). `.op` section added (061 is on `dev`).
 - 2026-12-11: removed `*.tab` files from the repository root that 059
   committed by mistake (hand-made measurement tables, no code writes them).
-- 2026-12-11: `mspice --help`: the `.op` note moved below the `run` options
+- 2026-12-11: `lohuwika --help`: the `.op` note moved below the `run` options
   (061 put it between `--op-out` and `--report`).
 
 ## Rejected approaches
@@ -41,7 +41,7 @@
 - A shell script for the docs commands: CI would need a new step in the
   protected `.github/`; a cargo test runs on both systems already.
 - Running the PowerShell blocks with `$ErrorActionPreference = 'Stop'`:
-  Windows PowerShell 5.1 would stop on the measurement table that `mspice`
+  Windows PowerShell 5.1 would stop on the measurement table that `lohuwika`
   writes to standard error.
 
 ## Tests

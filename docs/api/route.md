@@ -1,15 +1,15 @@
-# Autorouter (`mspice route`)
+# Autorouter (`lohuwika route`)
 
 Routes the nets of a saved KiCad 10 board (`.kicad_pcb`) and writes a new board
 with tracks and vias. PathFinder (negotiated congestion) on a grid, all cores.
-Ticket MSpice#107; based on Henry's prototype. No KiCad needed at run time, no
+Ticket LoHuWiKa#107; based on Henry's prototype. No KiCad needed at run time, no
 KiCad code linked. Extensions (pairs, length matching, priorities, stitching,
-fan-out): MSpice#108.
+fan-out): LoHuWiKa#108.
 
 ## Command line
 
 ```text
-mspice route <board.kicad_pcb> [--out <file>] [--threads <n>] [--grid <mm>]
+lohuwika route <board.kicad_pcb> [--out <file>] [--threads <n>] [--grid <mm>]
              [--nets <a,b,...>] [--max-passes <n>] [--json <file>]
              [--progress text|json] [--resume] [--config <file>]
 ```
@@ -24,7 +24,7 @@ mspice route <board.kicad_pcb> [--out <file>] [--threads <n>] [--grid <mm>]
 | `--json <file>` | write the result (below) |
 | `--progress text\|json` | progress lines on standard error. Default `text` |
 | `--resume` | continue from `<out>.route-state` |
-| `--config <file>` | config with `[route.layers]`. Default `mspice-layout.toml` next to the board |
+| `--config <file>` | config with `[route.layers]`. Default `lohuwika-layout.toml` next to the board |
 
 The original board is never changed. Existing tracks, vias and copper stay as
 they are; the router only adds `segment` and `via` items before the last `)`
@@ -56,7 +56,7 @@ Errors go to standard error, one line, exact text:
 | E1368 | `error E1368: cannot use route state '<file>': <reason>`; reasons: `made with other options (grid, nets, layers or rules differ)`, `not a route state file`, `file is cut off`, `file is damaged`, a read error |
 | E1369 | `error E1369: grid has <n> cells; raise --grid` (over 200 million cells on all routing layers; `<n>` is `more than 340282366920938463463374607431768211455` when the count does not fit 128 bits), `error E1369: board has <n> nets; at most 65533 are supported` |
 
-E1365 is kept for MSpice#108 (`--stitch`).
+E1365 is kept for LoHuWiKa#108 (`--stitch`).
 
 Unrouted nets, on standard error before the exit with code 3:
 
@@ -88,12 +88,12 @@ current batch of nets (exit 130,
 without stop. The state names the board by its SHA-256 (E1362) and the
 options grid, nets, layers and rules (E1368).
 
-State format: line `MSPICE-ROUTE-STATE 1`, one JSON line (board hash, options
+State format: line `LOHUWIKA-ROUTE-STATE 1`, one JSON line (board hash, options
 hash, pass, present factor as `f32` bits, nets to route, current and best
 routes as grid states), then the history as little-endian `f32` per routing
 layer and cell.
 
-## Config file `mspice-layout.toml`
+## Config file `lohuwika-layout.toml`
 
 ```toml
 [route.layers]
@@ -104,7 +104,7 @@ layer and cell.
 Per copper layer `route` (default) or `blocked`. A blocked layer carries no
 tracks; vias pass through it. Copper zones of a net on a blocked layer
 (planes) are reached with a via. Other sections of the file belong to
-`mspice layout` and are skipped.
+`lohuwika layout` and are skipped.
 
 ## What is read
 
@@ -171,5 +171,5 @@ tracks; vias pass through it. Copper zones of a net on a blocked layer
 
 `check::check_board` checks a whole board without KiCad: clearances to copper
 of other nets, keepouts, board edge, holes; connectivity per net. The tests
-run it on every result; `crates/mspice-route/tests/kicad_drc.rs` also runs
+run it on every result; `crates/lohuwika-route/tests/kicad_drc.rs` also runs
 `kicad-cli pcb drc` (ignored without KiCad).

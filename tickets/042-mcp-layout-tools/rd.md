@@ -1,15 +1,15 @@
 # 042 - MCP tools: layout analysis for AI (loops, decoupling, crossings, copper DC)
 
 - Status: blocked
-- Difficulty: medium (thin wrapper over `mspice-layout`; live board copy)
+- Difficulty: medium (thin wrapper over `lohuwika-layout`; live board copy)
 - Task: none
 - Requested by: Henry
 - Locked by: none
 - Base: dev
 - Branch: ticket/042-mcp-layout-tools
 - Merge into: dev
-- Needs: MSpice#021: mspice-kicad core with MCP server, token and permission levels; MSpice#032: crate `mspice-layout`
-- Related: MSpice#033, MSpice#034, MSpice#035, MSpice#036
+- Needs: LoHuWiKa#021: lohuwika-eda core with MCP server, token and permission levels; LoHuWiKa#032: crate `lohuwika-layout`
+- Related: LoHuWiKa#033, LoHuWiKa#034, LoHuWiKa#035, LoHuWiKa#036
 - Decision: none
 - Version impact: Y
 
@@ -23,26 +23,26 @@ CLI. Human uses CLI, AI uses MCP; both read and write the same config file.
 - R1: Tools (level `read`): `layout_loops`, `layout_decoupling`,
   `layout_crossings`, `layout_dc` (each only if its ticket is on `dev`;
   missing ones not listed). Arguments as the CLI. Board = copy of the live
-  board by IPC `SaveCopyOfDocument` (as MSpice#024).
+  board by IPC `SaveCopyOfDocument` (as LoHuWiKa#024).
 - R2: Answer = same JSON as CLI `--json` for the same board (byte-identical
   `results`).
 - R3: Tool `layout_config_set` (level `edit`): add or change entries
-  (loop, decoupling, crossing rules) in `mspice-layout.toml`. Never edits the
+  (loop, decoupling, crossing rules) in `lohuwika-layout.toml`. Never edits the
   board.
 - R4: Baseline save and compare as arguments `save_baseline`, `compare`.
 
 - R5: Argument `detail`: default `summary` for MCP (saves context), `full` on
-  request, no size limit. Every call recorded by the trace of MSpice#045 when on.
+  request, no size limit. Every call recorded by the trace of LoHuWiKa#045 when on.
 
 ## Edge cases and errors
 
 - No board open: `no open document`.
 - Tool of a ticket not on `dev`: not listed; call gives `unknown tool '<name>'`.
-- Errors of `mspice-layout` pass through with code and text.
+- Errors of `lohuwika-layout` pass through with code and text.
 
 ## Affected areas
 
-- `crates/mspice-kicad/`, `docs/api/`, `CHANGELOG.md`.
+- `crates/lohuwika-eda/`, `docs/api/`, `CHANGELOG.md`.
 
 ## Out of scope
 
@@ -50,4 +50,4 @@ CLI. Human uses CLI, AI uses MCP; both read and write the same config file.
 
 ## Decisions and assumptions
 
-- 2026-12-08: Henry: CLI first, MCP after MSpice#021.
+- 2026-12-08: Henry: CLI first, MCP after LoHuWiKa#021.

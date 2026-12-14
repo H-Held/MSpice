@@ -21,9 +21,9 @@ when the netlist, config or results change, so it is never stale.
 
 ## Requirements
 
-- R1: `mspice report <project-or-netlist> --pdf <file>` writes one PDF
+- R1: `lohuwika report <project-or-netlist> --pdf <file>` writes one PDF
   (PDF 1.7, fonts embedded, A4 portrait). Content: title page (project name,
-  MSpice version, date UTC, git commit if the folder is a Git checkout),
+  LoHuWiKa version, date UTC, git commit if the folder is a Git checkout),
   summary table (check name, kind, value, limit, PASS/FAIL), one section per
   chosen check with its plot (axes with units, grid, legend) and the netlist
   excerpt the check refers to.
@@ -31,12 +31,12 @@ when the netlist, config or results change, so it is never stale.
   (names or glob patterns such as `layout.kelvin.*`), `exclude = [...]`.
   CLI `--checks <list>` and `--exclude <list>` override the config for one run.
   Default without config: all checks.
-- R3: Sources: `.meas`/`.check` results of runs (MSpice#054, #055), layout
-  checks (`mspice layout ...` JSON), robustness and tolerance results when
+- R3: Sources: `.meas`/`.check` results of runs (LoHuWiKa#054, #055), layout
+  checks (`lohuwika layout ...` JSON), robustness and tolerance results when
   present. Each source is listed on the title page with file name and time.
 - R4: `--list-checks` prints every selectable check name, one per line,
   sorted, with its source. Exit 0.
-- R5: `--watch`: after the first report, MSpice watches the netlist, the
+- R5: `--watch`: after the first report, LoHuWiKa watches the netlist, the
   project file, the config and the result files. A change regenerates the
   PDF within 2 s after the last change (debounce 500 ms). Every regeneration
   prints one line `report: regenerated <file> (<n> checks, <m> FAIL)`.
@@ -55,7 +55,7 @@ when the netlist, config or results change, so it is never stale.
 
 ## Affected areas
 
-- `crates/mspice-cli`: subcommand `report`.
+- `crates/lohuwika-cli`: subcommand `report`.
 - New module or crate for PDF writing (only licences allowed in `deny.toml`, entry in THIRD_PARTY.md).
 - `docs/api/report.md`, `CHANGELOG.md`, `docs/TASKS.md`.
 

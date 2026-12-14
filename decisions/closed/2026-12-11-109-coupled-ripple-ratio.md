@@ -12,4 +12,4 @@ Recommendation: A, then C. Background: docs/parts/inductors.md, "Coupled inducto
 the limit change is approved.
 
 - A is on `dev` since the 109 merge (formula value 0.625 +-2 %).
-- C: MSpice#136.
+- C: LoHuWiKa#136.

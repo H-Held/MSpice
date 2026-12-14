@@ -23,21 +23,21 @@ dev build as `0.1.0`. One source: `Cargo.toml`. A release changes only
 ## Requirements
 
 - R1: `[workspace.package] version = "0.1.0-dev"` in `Cargo.toml`.
-- R2: `mspice --version` prints `MSpice <CARGO_PKG_VERSION>`; `version()`
+- R2: `lohuwika --version` prints `LoHuWiKa <CARGO_PKG_VERSION>`; `version()`
   returns `CARGO_PKG_VERSION`. No other hard-coded version text in code.
-- R3: `mspice --version --json` field `version` and the run report field
-  `mspice` equal the same value (`0.1.0-dev` on `dev`).
+- R3: `lohuwika --version --json` field `version` and the run report field
+  `lohuwika` equal the same value (`0.1.0-dev` on `dev`).
 - R4: `docs/api/VERSION.md`, `docs/RELEASING.md`: release step drops `-dev`
   in `Cargo.toml` only; after the release `dev` gets the next `-dev`.
 
 ## Edge cases and errors
 
-- Release build (`version = "0.1.0"`): text `MSpice 0.1.0`, JSON `0.1.0`.
+- Release build (`version = "0.1.0"`): text `LoHuWiKa 0.1.0`, JSON `0.1.0`.
 - `scripts/package.sh` tag check uses the same value (unchanged code).
 
 ## Affected areas
 
-- `Cargo.toml`, `Cargo.lock`, `crates/mspice-core/src/version.rs`, docs.
+- `Cargo.toml`, `Cargo.lock`, `crates/lohuwika-core/src/version.rs`, docs.
 
 ## Out of scope
 

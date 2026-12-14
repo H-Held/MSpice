@@ -31,7 +31,7 @@ self-inductance. The test no longer passes only at its edge.
 
 ## Affected areas
 
-- `crates/mspice-core/tests/inductor_types.rs`: C5 band.
+- `crates/lohuwika-core/tests/inductor_types.rs`: C5 band.
 - `docs/parts/inductors.md`: "Coupled inductor".
 
 ## Out of scope

@@ -13,14 +13,14 @@
 
 ## Tests
 
-- `mspice-spice` unit tests: `drift_label_shows_the_percentage_as_given`,
+- `lohuwika-spice` unit tests: `drift_label_shows_the_percentage_as_given`,
   `drift_of_mains_scales_only_rms`, `drift_keeps_harmonic_orders` (negative
   of the old token-wise scaling), `drift_of_interference_functions_scales_their_levels`.
-- `mspice-cli` `tests/robust.rs`: `drift_label_shows_the_percentage_as_given`
+- `lohuwika-cli` `tests/robust.rs`: `drift_label_shows_the_percentage_as_given`
   (table and JSON), `drift_of_mains_with_harmonics_scales_the_rms` (both
   variants run, rms ratio 1.2 and 0.8 within 1e-6).
-- `cargo test --release -p mspice-spice --lib fault`: 14 passed;
-  `-p mspice-cli --test robust`: 22 passed.
+- `cargo test --release -p lohuwika-spice --lib fault`: 14 passed;
+  `-p lohuwika-cli --test robust`: 22 passed.
 - Full run after merging `dev` (a16e7fe):
   `cargo test --workspace --release --locked --no-fail-fast`: 1187 passed,
   0 failed, 8 ignored.

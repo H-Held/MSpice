@@ -10,7 +10,7 @@ description = """
 Ferrite core with an air gap in the center leg. The gap stores the energy:
 the inductance falls slowly with current (less than 10 % up to the rated
 current). The fringing field at the gap heats nearby copper."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "inductor", "gapped_ferrite"]
@@ -18,7 +18,7 @@ tags = ["passive", "inductor", "gapped_ferrite"]
 [part.source]
 kind = "estimate"
 title = "Generic gapped ferrite inductor; saturation shape estimate"
-notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+notes = "Generic values for comparing inductor constructions (LoHuWiKa#109); not data of a real product. See docs/parts/inductors.md."
 
 [[pins]]
 name = "p"

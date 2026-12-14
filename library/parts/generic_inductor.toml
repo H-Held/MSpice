@@ -9,7 +9,7 @@ category = "passive/inductor"
 description = """
 Linear inductor with optional winding resistance (feature `dcr`, on by
 default). Core saturation and core losses are not modelled."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "inductor"]

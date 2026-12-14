@@ -1,0 +1,1401 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The LoHuWiKa Authors
+//! Port of `sim/circuit.hpp` and `src/sim/circuit.cpp`: netlist construction of a transient
+//! circuit and its MNA solver.
+//!
+//! Layout: [`settings`] (solver settings and model parameters), [`waveform`] (source
+//! waveforms), [`device`] (device records and device laws), [`describe`] (netlist export as
+//! JSON), [`transient`] (the time-stepping solver and Newton iteration), [`stepwise`] (the
+//! transient in pieces with snapshot and restore).
+//!
+//! The C++ `Circuit` threw `std::invalid_argument` for invalid parameters; here the builders
+//! return [`crate::Result`] with the same messages.
+//!
+//! ```
+//! use lohuwika_core::sim::circuit::{Circuit, Settings, Waveform};
+//! // RC low-pass driven by a 5 V step: v(out) = 5 (1 - exp(-t/RC)), RC = 1 ms.
+//! let mut c = Circuit::new();
+//! c.voltage("in", "0", Waveform { high: 5.0, ..Waveform::default() }, "").unwrap();
+//! c.resistor("in", "out", 1000.0).unwrap();
+//! c.capacitor("out", "0", 1e-6).unwrap();
+//! let settings = Settings { stop: 1e-3, max_step: 1e-5, ..Settings::default() };
+//! let r = c.run(&settings).unwrap();
+//! let v = r.samples.last().unwrap().volts[2];
+//! assert!((v - 5.0 * (1.0 - (-1.0_f64).exp())).abs() < 0.03);
+//! ```
+
+pub mod describe;
+pub mod device;
+pub mod drive;
+pub mod interference;
+pub mod settings;
+pub mod stepwise;
+pub mod transient;
+pub mod waveform;
+
+use crate::dual::{make_variables, Dual, Scalar};
+use crate::error::{invalid, Result};
+use crate::ext::LongDouble;
+use device::{is_ground, valid_charge, Device, Junction, Kind, Term};
+use std::collections::BTreeMap;
+use std::ops::{Deref, DerefMut};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+pub use device::{Behaviour, BehaviourGrad};
+pub use drive::{ps_to_s, DriveSegment, PinDrive};
+pub use interference::{Dip, Harmonic, Interference};
+pub use settings::{
+    BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings, MIN_DEFAULT_STEPS,
+};
+pub use stepwise::{Snapshot, Transient};
+pub use waveform::{WavePoint, Waveform};
+
+/// Largest control count that gets an exact dual-number gradient; larger expressions keep
+/// the finite differences (as the C++ `max_dual_controls`).
+pub const MAX_DUAL_CONTROLS: usize = 8;
+
+/// Name of the simulation time as a behavioural control (ngspice `time`).
+pub const TIME_CONTROL: &str = "#T";
+
+/// Port of a model instance: pin name and the net it connects to.
+pub type Port = (String, String);
+
+/// Time, node potentials and probed currents of one accepted time point.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Sample {
+    /// Time in seconds.
+    pub time: f64,
+    /// Node potentials, index 0 is ground (always 0).
+    pub volts: Vec<f64>,
+    /// One entry per [`SimResult::currents`] name, in amperes.
+    pub amps: Vec<f64>,
+}
+
+/// DC operating point of a circuit (LoHuWiKa#061), from [`Circuit::operating_point`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct OperatingPoint {
+    /// Node potentials `(node name, volts)` without ground, in node order.
+    pub voltages: Vec<(String, f64)>,
+    /// Currents `(probe name, amperes)` of the probed voltage sources, in device order;
+    /// positive from the source's first node through the source to its second node.
+    pub currents: Vec<(String, f64)>,
+    /// Convergence aid that was needed: `None` when a direct Newton solve converged,
+    /// otherwise `pseudo-transient continuation`.
+    pub aid: Option<&'static str>,
+}
+
+/// Result of [`Circuit::operating_point`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum OpOutcome {
+    /// Converged.
+    Converged(OperatingPoint),
+    /// Newton did not converge: largest scaled update of the last iteration and the
+    /// unknown it belongs to (node name, or the probe name of a branch current).
+    NotConverged {
+        /// Largest `|update| / (abs_tol + rel_tol * |value|)` of the last iteration.
+        residual: f64,
+        /// Node name or branch probe name.
+        at: String,
+    },
+}
+
+/// Result of [`Circuit::run`]: nodes, probes, samples and numerical statistics.
+///
+/// Named `SimResult` (not `Result`) so it does not shadow [`crate::Result`].
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SimResult {
+    /// Node names; index 0 is ground.
+    pub nodes: Vec<String>,
+    /// Names of probed device currents (`I(<name>)`).
+    pub currents: Vec<String>,
+    /// Samples in time order.
+    pub samples: Vec<Sample>,
+    /// Accepted state changes of switches and gate drivers.
+    pub switch_events: u32,
+    /// Accepted steps.
+    pub accepted: u32,
+    /// Rejected steps.
+    pub rejected: u32,
+    /// Newton iterations of all steps.
+    pub newton_iterations: u32,
+    /// Steps whose LU factors were reused (identical matrix).
+    pub matrix_reuses: u32,
+    /// Right-hand-limit steps skipped because Newton failed at the tiny step.
+    pub post_switch_skipped: u32,
+    /// Sparse LU analyses (new pattern or bad pivot).
+    pub sparse_symbolic_analyses: u32,
+    /// Matrices the sparse LU could not factor, factored by dense LU instead.
+    pub sparse_fallbacks: u32,
+    /// SparsePlan builds (including pivot rebuilds).
+    pub plan_builds: u32,
+    /// Matrices handed to dense LU instead of the plan.
+    pub plan_fallbacks: u32,
+    /// Backend that factored the last matrix: `dense-LU`, `sparse-LU` or `plan`.
+    pub backend: String,
+    /// Warning text (empty if none).
+    pub warning: String,
+    /// Notices of the run, at most one per device (LoHuWiKa#109: inductor current above the
+    /// last `l_vs_current` point).
+    pub notices: Vec<String>,
+    /// True when [`Settings::operating_point`] found a DC solution.
+    pub operating_point: bool,
+}
+
+/// Information about one behavioural source (see [`Circuit::behavioural_sources`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BehaviouralInfo {
+    /// Number of control values.
+    pub controls: usize,
+    /// Whether an exact gradient was registered.
+    pub has_gradient: bool,
+}
+
+/// Read access to one behavioural source: the plain function, the exact gradient and the
+/// `long double` reference (see [`Circuit::behavioural_eval`]). Every method returns `None`
+/// when the source does not provide that evaluation or the slices are too short.
+#[derive(Clone, Copy)]
+pub struct BehaviouralEval<'a> {
+    device: &'a Device,
+}
+
+impl BehaviouralEval<'_> {
+    /// Number of control values.
+    #[must_use]
+    pub fn controls(&self) -> usize {
+        self.device.terms.len()
+    }
+
+    /// `f(x)` on plain values.
+    #[must_use]
+    pub fn value(&self, x: &[f64]) -> Option<f64> {
+        if x.len() < self.controls() {
+            return None;
+        }
+        self.device.fn_.as_ref().map(|f| f(x))
+    }
+
+    /// Exact gradient: writes `df/dx_k` into `grad` and returns `f(x)`.
+    #[must_use]
+    pub fn gradient(&self, x: &[f64], grad: &mut [f64]) -> Option<f64> {
+        if x.len() < self.controls() || grad.len() < self.controls() {
+            return None;
+        }
+        self.device.fg.as_ref().map(|g| g(x, grad))
+    }
+
+    /// `f(x)` evaluated in emulated x87 `long double` ([`LongDouble`]).
+    #[must_use]
+    pub fn reference(&self, x: &[LongDouble]) -> Option<LongDouble> {
+        if x.len() < self.controls() {
+            return None;
+        }
+        self.device.fr.as_ref().map(|r| r(x))
+    }
+}
+
+/// Behavioural expression written once, evaluated on `f64` and on dual numbers.
+///
+/// The solver evaluates `eval::<f64>` for the residual and `eval::<Dual<K>>` for the exact
+/// Jacobian. Math functions must be called through the [`Scalar`] methods.
+///
+/// ```
+/// use lohuwika_core::dual::Scalar;
+/// use lohuwika_core::sim::circuit::Expression;
+/// struct Square;
+/// impl Expression for Square {
+///     fn eval<S: Scalar>(&self, v: &[S]) -> S { v[0] * v[0] }
+/// }
+/// ```
+pub trait Expression: 'static {
+    /// Evaluate `f(v)` for the control values `v`.
+    fn eval<S: Scalar>(&self, v: &[S]) -> S;
+}
+
+/// Netlist instance recorded for the export.
+#[derive(Debug, Clone)]
+pub(crate) struct Instance {
+    pub name: String,
+    pub model: String,
+    pub ports: Vec<Port>,
+}
+
+/// Independently testable transient circuit (MNA with Newton iteration).
+///
+/// Build it with the element methods, then call [`Circuit::run`]. Elements are kept in
+/// insertion order; the order matters for the MNA unknowns and the export.
+pub struct Circuit {
+    pub(crate) names: Vec<String>,
+    pub(crate) mapping: BTreeMap<String, usize>,
+    pub(crate) devices: Vec<Device>,
+    pub(crate) junctions: Vec<Junction>,
+    pub(crate) breakpoints: Vec<f64>,
+    pub(crate) initial: BTreeMap<usize, f64>,
+    pub(crate) instances: Vec<Instance>,
+    pub(crate) current_instance: Option<usize>,
+    /// Magnetic couplings of linear inductors (LoHuWiKa#109).
+    pub(crate) couplings: Vec<Coupling>,
+    /// Pin drivers (LoHuWiKa#057), index = [`Device::drive`].
+    pub(crate) drivers: Vec<drive::Driver>,
+    /// Unique per circuit object of the process: a [`Snapshot`] restores only into a run
+    /// of the circuit it was taken from (LoHuWiKa#029).
+    pub(crate) id: u64,
+}
+
+/// Source of [`Circuit`] ids.
+static NEXT_CIRCUIT_ID: AtomicU64 = AtomicU64::new(1);
+
+/// Mutual inductance `m` between the inductors with device indices `l1` and `l2`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Coupling {
+    pub l1: usize,
+    pub l2: usize,
+    pub m: f64,
+}
+
+/// One winding of [`Circuit::coupled_inductors`]: terminals, inductance and current probe.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Winding<'a> {
+    /// Dotted terminal.
+    pub a: &'a str,
+    /// Other terminal.
+    pub b: &'a str,
+    /// Self-inductance in henries.
+    pub henries: f64,
+    /// Non-empty: report the winding current as `I(<probe>)`.
+    pub probe: &'a str,
+}
+
+/// `x` is a finite number above zero (device parameter checks, LoHuWiKa#050).
+fn positive(x: f64) -> bool {
+    x > 0.0 && x.is_finite()
+}
+
+/// MOSFET parameters: positive finite `k`, finite `vth`, finite `lambda >= 0`.
+fn mos_params_ok(k: f64, vth: f64, lambda: f64) -> bool {
+    positive(k) && vth.is_finite() && lambda >= 0.0 && lambda.is_finite()
+}
+
+impl Circuit {
+    /// Empty circuit with only the ground node.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            names: vec!["0".to_string()],
+            mapping: BTreeMap::new(),
+            devices: Vec::new(),
+            junctions: Vec::new(),
+            breakpoints: Vec::new(),
+            initial: BTreeMap::new(),
+            instances: Vec::new(),
+            current_instance: None,
+            couplings: Vec::new(),
+            drivers: Vec::new(),
+            id: NEXT_CIRCUIT_ID.fetch_add(1, Ordering::Relaxed),
+        }
+    }
+
+    /// Node index of a net, registering it if it is new. `0` and `GND` (any case) are ground.
+    pub fn node(&mut self, name: &str) -> usize {
+        if is_ground(name) {
+            return 0;
+        }
+        if let Some(&index) = self.mapping.get(name) {
+            return index;
+        }
+        let index = self.names.len();
+        self.names.push(name.to_string());
+        self.mapping.insert(name.to_string(), index);
+        index
+    }
+
+    fn add(&mut self, mut device: Device) {
+        device.instance = self.current_instance;
+        self.devices.push(device);
+    }
+
+    /// Resistor of `ohms` between `a` and `b`.
+    ///
+    /// # Errors
+    /// Non-positive or non-finite resistance.
+    pub fn resistor(&mut self, a: &str, b: &str, ohms: f64) -> Result<()> {
+        if ohms.is_nan() || ohms <= 0.0 || !ohms.is_finite() {
+            return invalid("resistor must be positive finite");
+        }
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::R, na, nb);
+        d.v = ohms;
+        self.add(d);
+        Ok(())
+    }
+
+    /// Capacitor of `farads` between `a` and `b`.
+    ///
+    /// # Errors
+    /// Non-positive or non-finite capacitance.
+    pub fn capacitor(&mut self, a: &str, b: &str, farads: f64) -> Result<()> {
+        if farads.is_nan() || farads <= 0.0 || !farads.is_finite() {
+            return invalid("capacitor must be positive finite");
+        }
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::C, na, nb);
+        d.v = farads;
+        self.add(d);
+        Ok(())
+    }
+
+    /// Inductor of `henries`; a non-empty `probe` reports its current as `I(<probe>)`
+    /// (positive from `a` through the inductor to `b`).
+    ///
+    /// # Errors
+    /// Non-positive or non-finite inductance.
+    pub fn inductor(&mut self, a: &str, b: &str, henries: f64, probe: &str) -> Result<()> {
+        if henries.is_nan() || henries <= 0.0 || !henries.is_finite() {
+            return invalid("inductor must be positive finite");
+        }
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::L, na, nb);
+        d.v = henries;
+        d.probe = probe.to_string();
+        self.add(d);
+        Ok(())
+    }
+
+    /// Saturating inductor with the incremental inductance `curve` (LoHuWiKa#109); a non-empty
+    /// `probe` reports its current as `I(<probe>)`. A current above the last table point uses
+    /// the last inductance and adds one entry to [`SimResult::notices`].
+    ///
+    /// ```
+    /// use lohuwika_core::magnetics::InductorCurve;
+    /// use lohuwika_core::sim::circuit::{Circuit, Settings, Waveform};
+    /// // 1 V across 10 uH falling to 5 uH at 2 A: the current rises faster after 1 A.
+    /// let curve = InductorCurve::new("L1", &[(0.0, 10e-6), (1.0, 10e-6), (2.0, 5e-6)]).unwrap();
+    /// let mut c = Circuit::new();
+    /// c.voltage("a", "0", Waveform { low: 1.0, high: 1.0, ..Waveform::default() }, "").unwrap();
+    /// c.saturable_inductor("a", "0", curve, "L1").unwrap();
+    /// let s = Settings { stop: 10e-6, max_step: 10e-9, adaptive: false, ..Settings::default() };
+    /// let r = c.run(&s).unwrap();
+    /// // Flux 1 V * 10 us = 10 uWb is reached at exactly 1 A.
+    /// let i = r.samples.last().unwrap().amps[0];
+    /// assert!((i - 1.0).abs() < 1e-3, "{i}");
+    /// ```
+    ///
+    /// # Errors
+    /// None today; the curve was checked by [`InductorCurve::new`](crate::magnetics::InductorCurve::new).
+    pub fn saturable_inductor(
+        &mut self,
+        a: &str,
+        b: &str,
+        curve: crate::magnetics::InductorCurve,
+        probe: &str,
+    ) -> Result<()> {
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::L, na, nb);
+        d.v = curve.inductance(0.0);
+        d.curve = Some(curve);
+        d.probe = probe.to_string();
+        self.add(d);
+        Ok(())
+    }
+
+    /// Two magnetically coupled linear windings (LoHuWiKa#109): `v1 = L1 di1/dt + M di2/dt`,
+    /// `v2 = M di1/dt + L2 di2/dt` with `M = k sqrt(L1 L2)`. Currents flow from `a` to `b`
+    /// of each winding; `a` is the dotted end, so negative `k` is inverse coupling.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::{Circuit, Settings, Waveform, Winding};
+    /// // 1 V on winding 1, winding 2 open through 1 MOhm: v2 = k sqrt(L2/L1) * 1 V.
+    /// let mut c = Circuit::new();
+    /// c.voltage("p", "0", Waveform { low: 1.0, high: 1.0, ..Waveform::default() }, "").unwrap();
+    /// let w1 = Winding { a: "p", b: "0", henries: 10e-6, probe: "" };
+    /// let w2 = Winding { a: "s", b: "0", henries: 40e-6, probe: "" };
+    /// c.coupled_inductors(w1, w2, 0.5).unwrap();
+    /// c.resistor("s", "0", 1e6).unwrap();
+    /// let s = Settings { stop: 1e-6, max_step: 1e-8, adaptive: false, ..Settings::default() };
+    /// let r = c.run(&s).unwrap();
+    /// let v2 = r.samples.last().unwrap().volts[2];
+    /// assert!((v2 - 1.0).abs() < 1e-3, "{v2}");
+    /// ```
+    ///
+    /// # Errors
+    /// Non-positive or non-finite inductance; `|k| >= 1`
+    /// (`error E1371: <probe1>: coupling k must satisfy |k| < 1`).
+    pub fn coupled_inductors(&mut self, w1: Winding<'_>, w2: Winding<'_>, k: f64) -> Result<()> {
+        if k.is_nan() || k.abs() >= 1.0 {
+            let name = if w1.probe.is_empty() {
+                "coupled"
+            } else {
+                w1.probe
+            };
+            return invalid(format!(
+                "error E1371: {name}: coupling k must satisfy |k| < 1"
+            ));
+        }
+        if !(positive(w1.henries) && positive(w2.henries)) {
+            return invalid("inductor must be positive finite");
+        }
+        let l1 = self.devices.len();
+        self.inductor(w1.a, w1.b, w1.henries, w1.probe)?;
+        let l2 = self.devices.len();
+        self.inductor(w2.a, w2.b, w2.henries, w2.probe)?;
+        let m = k * (w1.henries * w2.henries).sqrt();
+        self.couplings.push(Coupling { l1, l2, m });
+        Ok(())
+    }
+
+    /// Voltage source with waveform `wave`; a non-empty `probe` reports its branch current
+    /// as `I(<probe>)` (positive from `a` through the source to `b`).
+    ///
+    /// # Errors
+    /// Invalid waveform (see [`Waveform::validate`]).
+    pub fn voltage(&mut self, a: &str, b: &str, wave: Waveform, probe: &str) -> Result<()> {
+        wave.validate()?;
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::V, na, nb);
+        d.wave = wave;
+        d.probe = probe.to_string();
+        self.add(d);
+        Ok(())
+    }
+
+    /// Report the branch current of an existing voltage source, behavioural voltage source or
+    /// inductor (control name `#I<n>`, as returned by [`ammeter`](Self::ammeter)) as
+    /// `I(<probe>)`.
+    ///
+    /// # Errors
+    /// Empty probe, malformed control, or a device that is not a voltage-like branch.
+    pub fn probe_current(&mut self, control: &str, probe: &str) -> Result<()> {
+        if probe.is_empty() || !control.starts_with("#I") {
+            return invalid("probe_current needs a name and an \"#I<n>\" control");
+        }
+        let k = parse_index(&control[2..])?;
+        match self.devices.get(k) {
+            Some(d) if matches!(d.kind(), Kind::V | Kind::Bv | Kind::L) => {}
+            _ => {
+                return invalid(format!(
+                    "probe_current must name a voltage source: {control}"
+                ));
+            }
+        }
+        self.devices[k].probe = probe.to_string();
+        Ok(())
+    }
+
+    /// Initial potential of a net for a transient started with `uic` (SPICE `.ic`). Nets
+    /// without a value start at 0 V.
+    ///
+    /// # Errors
+    /// Ground or non-finite value.
+    pub fn initial_voltage(&mut self, net: &str, volts: f64) -> Result<()> {
+        if is_ground(net) || !volts.is_finite() {
+            return invalid("initial voltage needs a non-ground net and a finite value");
+        }
+        let n = self.node(net);
+        self.initial.insert(n, volts);
+        Ok(())
+    }
+
+    /// Finite-impedance event-trace driver on an analog net: a voltage source to a driver node
+    /// behind `output_ohms`.
+    ///
+    /// # Errors
+    /// Empty trace, invalid resistance, driver equal to the net, or a ground driver node.
+    pub fn trace_driver(
+        &mut self,
+        net: &str,
+        driver_node: &str,
+        trace: &[WavePoint],
+        output_ohms: f64,
+    ) -> Result<()> {
+        if trace.is_empty()
+            || output_ohms.is_nan()
+            || output_ohms <= 0.0
+            || !output_ohms.is_finite()
+            || driver_node == net
+            || is_ground(driver_node)
+        {
+            return invalid("invalid trace driver");
+        }
+        let source = Waveform {
+            trace: trace.to_vec(),
+            ..Waveform::default()
+        };
+        self.voltage(driver_node, "0", source, "")?;
+        self.resistor(driver_node, net, output_ohms)
+    }
+
+    /// Ideal constant current source of `amps` from `a` to `b`.
+    ///
+    /// # Errors
+    /// Non-finite current.
+    pub fn current(&mut self, a: &str, b: &str, amps: f64) -> Result<()> {
+        if !amps.is_finite() {
+            return invalid("current must be finite");
+        }
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::I, na, nb);
+        d.v = amps;
+        self.add(d);
+        Ok(())
+    }
+
+    /// Current source from `a` to `b` with a waveform (values in amperes).
+    ///
+    /// # Errors
+    /// Invalid waveform.
+    pub fn current_wave(&mut self, a: &str, b: &str, wave: Waveform) -> Result<()> {
+        wave.validate()?;
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::I, na, nb);
+        d.wave = wave;
+        d.shaped = true;
+        self.add(d);
+        Ok(())
+    }
+
+    /// Pin driver on `net` (LoHuWiKa#057): logic output with levels `drive.low` and
+    /// `drive.high` behind `drive.ohms`, at `high_at_start` from t = 0 on. Built as a
+    /// resistor `ohms` from `net` to ground and a current source `level / ohms` into `net`
+    /// (Norton form: same net voltage, no extra node). The level follows the schedule set
+    /// with [`Transient::drive`]; returns the driver index for it.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::{Circuit, PinDrive, Settings};
+    /// let mut c = Circuit::new();
+    /// let pin = c.pin_driver("led", PinDrive { low: 0.0, high: 3.3, ohms: 25.0, edge: 0.0 }, true).unwrap();
+    /// assert_eq!(pin, 0);
+    /// c.resistor("led", "0", 25.0).unwrap();
+    /// let r = c.run(&Settings { stop: 1e-6, max_step: 1e-7, ..Settings::default() }).unwrap();
+    /// assert!((r.samples.last().unwrap().volts[1] - 1.65).abs() < 1e-9);
+    /// ```
+    ///
+    /// # Errors
+    /// Levels not finite, or `ohms` not positive and finite.
+    pub fn pin_driver(&mut self, net: &str, drive: PinDrive, high_at_start: bool) -> Result<usize> {
+        if !(drive.low.is_finite() && drive.high.is_finite() && positive(drive.ohms)) {
+            return invalid("pin driver needs finite levels and a positive finite resistance");
+        }
+        if !(drive.edge.is_finite() && drive.edge >= 0.0) {
+            return invalid("pin driver needs a finite edge length of at least 0");
+        }
+        self.resistor(net, "0", drive.ohms)?;
+        let index = self.drivers.len();
+        let nb = self.node(net);
+        let mut d = Device::new(Kind::I, 0, nb);
+        d.shaped = true;
+        d.drive = Some(index);
+        self.add(d);
+        self.drivers.push(drive::Driver {
+            amps_low: drive.low / drive.ohms,
+            amps_high: drive.high / drive.ohms,
+            high_at_start,
+            edge: drive.edge,
+        });
+        Ok(index)
+    }
+
+    /// Number of pin drivers ([`pin_driver`](Self::pin_driver)).
+    #[must_use]
+    pub fn pin_drivers(&self) -> usize {
+        self.drivers.len()
+    }
+
+    /// Simple exponential diode `is*(exp(v/vt)-1)` from anode `a` to cathode `b`.
+    ///
+    /// # Errors
+    /// Non-positive or non-finite parameters.
+    pub fn diode(&mut self, a: &str, b: &str, is: f64, vt: f64) -> Result<()> {
+        if !(positive(is) && positive(vt)) {
+            return invalid("invalid diode parameters");
+        }
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::D, na, nb);
+        d.v = is;
+        d.p = vt;
+        self.add(d);
+        Ok(())
+    }
+
+    /// Diode with reverse breakdown and junction charges ([`DiodeParams`]).
+    ///
+    /// The breakdown knee is chosen like ngspice `dioTemp` so that the current at `-bv` equals
+    /// `ibv`. With `cjo > 0` or `tt > 0` the junction also stores a charge that is integrated
+    /// with the circuit's method.
+    ///
+    /// # Errors
+    /// Invalid diode, breakdown or charge parameters.
+    pub fn diode_model(&mut self, a: &str, b: &str, m: &DiodeParams) -> Result<()> {
+        if !(m.is > 0.0 && m.vt > 0.0 && m.is.is_finite() && m.vt.is_finite()) {
+            return invalid("invalid diode parameters");
+        }
+        if !(m.bv >= 0.0
+            && m.bv.is_finite()
+            && m.ibv > 0.0
+            && m.ibv.is_finite()
+            && m.nbv > 0.0
+            && m.nbv.is_finite())
+        {
+            return invalid("invalid diode breakdown parameters");
+        }
+        if !valid_charge(m.cjo, m.vj, m.m, m.fc, m.tt) {
+            return invalid("invalid diode charge parameters (cjo, vj, m, fc, tt)");
+        }
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::D, na, nb);
+        d.v = m.is;
+        d.p = m.vt;
+        if m.bv > 0.0 {
+            // ngspice dioTemp: knee voltage so that the breakdown current at -bv equals ibv.
+            const VTH: f64 = 0.02585;
+            const RELTOL: f64 = 1e-3;
+            let mut knee = m.bv;
+            if m.ibv.partial_cmp(&(m.is * m.bv / VTH)) != Some(std::cmp::Ordering::Less) {
+                let tol = RELTOL * m.ibv;
+                let mut xbv = m.bv - m.nbv * VTH * lohuwika_math::ln(1.0 + m.ibv / m.is);
+                for _ in 0..25 {
+                    xbv = m.bv - m.nbv * VTH * lohuwika_math::ln(m.ibv / m.is + 1.0 - xbv / VTH);
+                    let xcbv =
+                        m.is * (lohuwika_math::exp((m.bv - xbv) / (m.nbv * VTH)) - 1.0 + xbv / VTH);
+                    if (xcbv - m.ibv).abs() <= tol {
+                        break;
+                    }
+                }
+                knee = xbv;
+            }
+            if !(knee > 0.0 && knee.is_finite()) {
+                return invalid("diode breakdown knee voltage not positive");
+            }
+            d.r = knee; // effective breakdown voltage
+            d.s = m.nbv * VTH; // breakdown slope voltage
+            d.t = m.bv; // as given, for the export
+            d.u = m.ibv; // as given, for the export
+            d.q = m.nbv;
+        }
+        let owner = self.devices.len();
+        self.add(d);
+        if m.cjo > 0.0 || m.tt > 0.0 {
+            self.junctions.push(Junction {
+                a: na,
+                b: nb,
+                cj0: m.cjo,
+                vj: m.vj,
+                m: m.m,
+                fc: m.fc,
+                tt: m.tt,
+                is: m.is,
+                vt: m.vt,
+                knee: self.devices[owner].r,
+                slope: self.devices[owner].s,
+                part: owner,
+                role: "",
+            });
+        }
+        Ok(())
+    }
+
+    /// Approximate Shichman-Hodges enhancement N-channel MOSFET.
+    ///
+    /// # Errors
+    /// Non-positive `k`, negative `lambda` or a non-finite parameter.
+    #[allow(clippy::too_many_arguments)]
+    pub fn nmos(
+        &mut self,
+        drain: &str,
+        gate: &str,
+        source: &str,
+        k: f64,
+        vth: f64,
+        lambda: f64,
+    ) -> Result<()> {
+        if !mos_params_ok(k, vth, lambda) {
+            return invalid("invalid NMOS parameters");
+        }
+        self.mos(Kind::Nmos, drain, gate, source, k, vth, lambda)
+    }
+
+    /// Approximate Shichman-Hodges enhancement P-channel MOSFET (threshold of SPICE VTO sign).
+    ///
+    /// # Errors
+    /// Non-positive `k`, negative `lambda`, or non-finite parameters.
+    #[allow(clippy::too_many_arguments)]
+    pub fn pmos(
+        &mut self,
+        drain: &str,
+        gate: &str,
+        source: &str,
+        k: f64,
+        vth: f64,
+        lambda: f64,
+    ) -> Result<()> {
+        if !mos_params_ok(k, vth, lambda) {
+            return invalid("invalid PMOS parameters");
+        }
+        self.mos(Kind::Pmos, drain, gate, source, k, vth, lambda)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn mos(
+        &mut self,
+        kind: Kind,
+        drain: &str,
+        gate: &str,
+        source: &str,
+        k: f64,
+        vth: f64,
+        lambda: f64,
+    ) -> Result<()> {
+        let (nd, ns, ng) = (self.node(drain), self.node(source), self.node(gate));
+        let mut d = Device::new(kind, nd, ns);
+        d.c = ng;
+        d.v = k;
+        d.p = vth;
+        d.q = lambda;
+        self.add(d);
+        Ok(())
+    }
+
+    /// NPN transistor, Ebers-Moll transport model with all four regions.
+    ///
+    /// `icc = is*(exp(vbe/vt)-1)`, `iec = is*(exp(vbc/vt)-1)`, `ic = icc - iec*(1+1/beta_r)`,
+    /// `ib = icc/beta + iec/beta_r`.
+    ///
+    /// # Errors
+    /// Non-positive or non-finite parameters.
+    #[allow(clippy::too_many_arguments)]
+    pub fn npn(
+        &mut self,
+        collector: &str,
+        base: &str,
+        emitter: &str,
+        is: f64,
+        beta: f64,
+        beta_r: f64,
+        vt: f64,
+    ) -> Result<()> {
+        self.bjt(Kind::Npn, collector, base, emitter, is, beta, beta_r, vt)
+    }
+
+    /// PNP transistor, the voltage and current mirror of [`npn`](Self::npn).
+    ///
+    /// # Errors
+    /// As [`npn`](Self::npn).
+    #[allow(clippy::too_many_arguments)]
+    pub fn pnp(
+        &mut self,
+        collector: &str,
+        base: &str,
+        emitter: &str,
+        is: f64,
+        beta: f64,
+        beta_r: f64,
+        vt: f64,
+    ) -> Result<()> {
+        self.bjt(Kind::Pnp, collector, base, emitter, is, beta, beta_r, vt)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn bjt(
+        &mut self,
+        kind: Kind,
+        c: &str,
+        b: &str,
+        e: &str,
+        is: f64,
+        beta: f64,
+        beta_r: f64,
+        vt: f64,
+    ) -> Result<()> {
+        if !(is > 0.0
+            && beta > 0.0
+            && beta_r > 0.0
+            && is.is_finite()
+            && beta.is_finite()
+            && beta_r.is_finite()
+            && vt > 0.0
+            && vt.is_finite())
+        {
+            return invalid(if kind == Kind::Npn {
+                "invalid NPN parameters"
+            } else {
+                "invalid PNP parameters"
+            });
+        }
+        let (nc, ne, nb) = (self.node(c), self.node(e), self.node(b));
+        let mut d = Device::new(kind, nc, ne);
+        d.c = nb;
+        d.v = is;
+        d.p = beta;
+        d.q = beta_r;
+        d.s = vt;
+        self.add(d);
+        Ok(())
+    }
+
+    /// NPN transistor with junction and diffusion charges ([`BjtParams`]).
+    ///
+    /// # Errors
+    /// Invalid parameters, including charge parameters.
+    pub fn npn_model(&mut self, c: &str, b: &str, e: &str, m: &BjtParams) -> Result<()> {
+        self.bjt_model(Kind::Npn, c, b, e, m)
+    }
+
+    /// PNP transistor with junction and diffusion charges ([`BjtParams`]).
+    ///
+    /// # Errors
+    /// Invalid parameters, including charge parameters.
+    pub fn pnp_model(&mut self, c: &str, b: &str, e: &str, m: &BjtParams) -> Result<()> {
+        self.bjt_model(Kind::Pnp, c, b, e, m)
+    }
+
+    fn bjt_model(&mut self, kind: Kind, c: &str, b: &str, e: &str, m: &BjtParams) -> Result<()> {
+        let npn_type = kind == Kind::Npn;
+        if !valid_charge(m.cje, m.vje, m.mje, m.fc, m.tf)
+            || !valid_charge(m.cjc, m.vjc, m.mjc, m.fc, m.tr)
+        {
+            return invalid(if npn_type {
+                "invalid NPN charge parameters"
+            } else {
+                "invalid PNP charge parameters"
+            });
+        }
+        self.bjt(kind, c, b, e, m.is, m.bf, m.br, m.vt)?;
+        let owner = self.devices.len() - 1;
+        let nb = self.node(b);
+        let ne = self.node(e);
+        let nc = self.node(c);
+        // NPN: junctions b->e and b->c; PNP: e->b and c->b (ngspice multiplies by the type).
+        let add_junction = |circuit: &mut Circuit,
+                            other: usize,
+                            cj0: f64,
+                            vj: f64,
+                            mj: f64,
+                            tt: f64,
+                            role: &'static str| {
+            if !(cj0 > 0.0 || tt > 0.0) {
+                return;
+            }
+            let (a, bb) = if npn_type { (nb, other) } else { (other, nb) };
+            circuit.junctions.push(Junction {
+                a,
+                b: bb,
+                cj0,
+                vj,
+                m: mj,
+                fc: m.fc,
+                tt,
+                is: m.is,
+                vt: m.vt,
+                knee: 0.0,
+                slope: 0.0,
+                part: owner,
+                role,
+            });
+        };
+        add_junction(self, ne, m.cje, m.vje, m.mje, m.tf, "be");
+        add_junction(self, nc, m.cjc, m.vjc, m.mjc, m.tr, "bc");
+        Ok(())
+    }
+
+    /// Voltage-controlled switch between `a` and `b`: closed (`ron`) while
+    /// `v(ctrl_p) - v(ctrl_n)` is above `threshold + hysteresis`, open (`roff`) below
+    /// `threshold - hysteresis`, otherwise the previous state is kept.
+    ///
+    /// # Errors
+    /// Non-positive or non-finite resistances or negative hysteresis.
+    #[allow(clippy::too_many_arguments)]
+    pub fn voltage_switch(
+        &mut self,
+        a: &str,
+        b: &str,
+        ctrl_p: &str,
+        ctrl_n: &str,
+        ron: f64,
+        roff: f64,
+        threshold: f64,
+        hysteresis: f64,
+        initially_on: bool,
+    ) -> Result<()> {
+        if !(ron > 0.0
+            && roff > 0.0
+            && ron.is_finite()
+            && roff.is_finite()
+            && threshold.is_finite()
+            && hysteresis >= 0.0
+            && hysteresis.is_finite())
+        {
+            return invalid("invalid switch parameters");
+        }
+        let (na, nb, np, nn) = (
+            self.node(a),
+            self.node(b),
+            self.node(ctrl_p),
+            self.node(ctrl_n),
+        );
+        let mut d = Device::new(Kind::Sw, na, nb);
+        d.c = np;
+        d.d = nn;
+        d.v = ron;
+        d.p = roff;
+        d.q = threshold;
+        d.r = hysteresis;
+        d.initial = initially_on;
+        self.add(d);
+        Ok(())
+    }
+
+    /// Behavioural low-side gate-driver channel (input, output, VDD and GND pins).
+    ///
+    /// # Errors
+    /// Invalid parameters, or an output net equal to a supply or the input.
+    pub fn gate_driver(
+        &mut self,
+        input: &str,
+        output: &str,
+        vdd: &str,
+        gnd: &str,
+        m: &GateDriver,
+    ) -> Result<()> {
+        if !(m.r_high > 0.0
+            && m.r_low > 0.0
+            && m.r_high.is_finite()
+            && m.r_low.is_finite()
+            && m.threshold.is_finite()
+            && m.hysteresis >= 0.0
+            && m.hysteresis.is_finite()
+            && m.delay_on >= 0.0
+            && m.delay_off >= 0.0
+            && m.delay_on.is_finite()
+            && m.delay_off.is_finite())
+        {
+            return invalid("invalid gate driver parameters");
+        }
+        if output == vdd || output == gnd || input == output {
+            return invalid("gate driver output must be a separate net");
+        }
+        let (ni, ng, no, nd) = (
+            self.node(input),
+            self.node(gnd),
+            self.node(output),
+            self.node(vdd),
+        );
+        let mut d = Device::new(Kind::Drv, ni, ng);
+        d.c = no;
+        d.d = nd;
+        d.v = m.r_high;
+        d.p = m.r_low;
+        d.q = m.threshold;
+        d.r = m.hysteresis;
+        d.s = m.delay_on;
+        d.t = m.delay_off;
+        self.add(d);
+        Ok(())
+    }
+
+    /// Fitted LED strand from anode to cathode; `probe` reports its current as `I(<probe>)`.
+    ///
+    /// # Errors
+    /// Non-positive or non-finite curve parameters or non-finite temperature data.
+    pub fn led_strand(
+        &mut self,
+        anode: &str,
+        cathode: &str,
+        curve: &LedCurve,
+        probe: &str,
+    ) -> Result<()> {
+        if !(positive(curve.k)
+            && positive(curve.s)
+            && positive(curve.p)
+            && curve.u0.is_finite()
+            && curve.temp_c.is_finite()
+            && curve.tc_v_per_k.is_finite())
+        {
+            return invalid("invalid LED curve parameters");
+        }
+        let (na, nc) = (self.node(anode), self.node(cathode));
+        let mut d = Device::new(Kind::Led, na, nc);
+        d.led = curve.clone();
+        d.probe = probe.to_string();
+        self.add(d);
+        Ok(())
+    }
+
+    /// Insert a 0 V ammeter from `a` to `b` and return the control name of its current
+    /// (flowing `a` to `b`) for behavioural sources.
+    ///
+    /// # Errors
+    /// Never fails for valid nets; returns the voltage-source error otherwise.
+    pub fn ammeter(&mut self, a: &str, b: &str) -> Result<String> {
+        self.voltage(a, b, Waveform::default(), "")?;
+        Ok(format!("#I{}", self.devices.len() - 1))
+    }
+
+    fn control_term(&mut self, control: &str) -> Result<Term> {
+        if control == TIME_CONTROL {
+            return Ok(Term::Time);
+        }
+        if let Some(rest) = control.strip_prefix("#I") {
+            let k = parse_index(rest)?;
+            return match self.devices.get(k) {
+                Some(d) if matches!(d.kind(), Kind::V | Kind::Bv) => Ok(Term::Current(k)),
+                _ => invalid(format!(
+                    "current control must name a voltage source: {control}"
+                )),
+            };
+        }
+        Ok(Term::Node(self.node(control)))
+    }
+
+    /// Behavioural current source from `a` to `b` (ngspice `B a b I=f(...)`).
+    ///
+    /// The current `f(v)` flows from `a` through the source to `b`; `v` holds the control
+    /// values (net potentials, `#I<n>` currents, or [`TIME_CONTROL`]). The Jacobian is taken
+    /// numerically.
+    ///
+    /// # Errors
+    /// Empty control list or an invalid control name.
+    pub fn behavioural_current(
+        &mut self,
+        a: &str,
+        b: &str,
+        controls: &[&str],
+        f: Behaviour,
+        probe: &str,
+    ) -> Result<()> {
+        self.behavioural_current_grad(a, b, controls, f, None, probe)
+    }
+
+    /// Behavioural current source with an exact gradient (see
+    /// [`behavioural_current`](Self::behavioural_current)). `gradient` must return `f(v)` and
+    /// write `df/dv_k`.
+    ///
+    /// # Errors
+    /// As [`behavioural_current`](Self::behavioural_current).
+    pub fn behavioural_current_grad(
+        &mut self,
+        a: &str,
+        b: &str,
+        controls: &[&str],
+        f: Behaviour,
+        gradient: Option<BehaviourGrad>,
+        probe: &str,
+    ) -> Result<()> {
+        if controls.is_empty() {
+            return invalid("behavioural current needs a function and control nets");
+        }
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::Bi, na, nb);
+        for c in controls {
+            d.terms.push(self.control_term(c)?);
+        }
+        d.fn_ = Some(f);
+        d.fg = gradient;
+        d.probe = probe.to_string();
+        self.add(d);
+        Ok(())
+    }
+
+    /// Behavioural current source from a generic [`Expression`] with an exact Jacobian for up
+    /// to [`MAX_DUAL_CONTROLS`] controls (finite differences above that).
+    ///
+    /// # Errors
+    /// As [`behavioural_current`](Self::behavioural_current).
+    pub fn behavioural_current_expr<E: Expression + Clone>(
+        &mut self,
+        a: &str,
+        b: &str,
+        controls: &[&str],
+        expr: E,
+        probe: &str,
+    ) -> Result<()> {
+        let value = expr.clone();
+        let reference = expr.clone();
+        let f: Behaviour = Box::new(move |v: &[f64]| value.eval::<f64>(v));
+        let gradient = gradient_of(expr, controls.len());
+        self.behavioural_current_grad(a, b, controls, f, gradient, probe)?;
+        self.attach_reference(reference);
+        Ok(())
+    }
+
+    /// Behavioural voltage source (ngspice `B a b V=f(...)`): `v(a) - v(b) = f(v)`. Adds one
+    /// branch unknown like an independent voltage source.
+    ///
+    /// # Errors
+    /// Empty control list, equal nets, or invalid control names.
+    pub fn behavioural_voltage(
+        &mut self,
+        a: &str,
+        b: &str,
+        controls: &[&str],
+        f: Behaviour,
+        gradient: Option<BehaviourGrad>,
+    ) -> Result<()> {
+        if controls.is_empty() {
+            return invalid("behavioural voltage needs a function and control nets");
+        }
+        if a == b || (is_ground(a) && is_ground(b)) {
+            return invalid("behavioural voltage needs two different nets");
+        }
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::Bv, na, nb);
+        for c in controls {
+            d.terms.push(self.control_term(c)?);
+        }
+        d.fn_ = Some(f);
+        d.fg = gradient;
+        self.add(d);
+        Ok(())
+    }
+
+    /// Behavioural voltage source from a generic [`Expression`] (exact Jacobian for up to
+    /// [`MAX_DUAL_CONTROLS`] controls).
+    ///
+    /// # Errors
+    /// As [`behavioural_voltage`](Self::behavioural_voltage).
+    pub fn behavioural_voltage_expr<E: Expression + Clone>(
+        &mut self,
+        a: &str,
+        b: &str,
+        controls: &[&str],
+        expr: E,
+    ) -> Result<()> {
+        let value = expr.clone();
+        let reference = expr.clone();
+        let f: Behaviour = Box::new(move |v: &[f64]| value.eval::<f64>(v));
+        let gradient = gradient_of(expr, controls.len());
+        self.behavioural_voltage(a, b, controls, f, gradient)?;
+        self.attach_reference(reference);
+        Ok(())
+    }
+
+    /// Store the `long double` reference evaluation of `expr` on the device added last.
+    fn attach_reference<E: Expression + Clone>(&mut self, expr: E) {
+        if let Some(d) = self.devices.last_mut() {
+            d.fr = Some(Box::new(move |v: &[LongDouble]| expr.eval::<LongDouble>(v)));
+        }
+    }
+
+    /// Behavioural sources in insertion order (current and voltage kinds).
+    #[must_use]
+    pub fn behavioural_sources(&self) -> Vec<BehaviouralInfo> {
+        self.devices
+            .iter()
+            .filter(|d| matches!(d.kind(), Kind::Bi | Kind::Bv))
+            .map(|d| BehaviouralInfo {
+                controls: d.terms.len(),
+                has_gradient: d.fg.is_some(),
+            })
+            .collect()
+    }
+
+    /// Evaluator of behavioural source `index` (position in [`behavioural_sources`](Self::behavioural_sources)),
+    /// or `None` when there is no such source.
+    #[must_use]
+    pub fn behavioural_eval(&self, index: usize) -> Option<BehaviouralEval<'_>> {
+        self.devices
+            .iter()
+            .filter(|d| matches!(d.kind(), Kind::Bi | Kind::Bv))
+            .nth(index)
+            .map(|device| BehaviouralEval { device })
+    }
+
+    /// Register a time breakpoint: the transient lands exactly on `t` and restarts with a
+    /// short first-order step afterwards. Times `<= 0` are ignored.
+    ///
+    /// # Errors
+    /// Non-finite time.
+    pub fn breakpoint(&mut self, t: f64) -> Result<()> {
+        if !t.is_finite() {
+            return invalid("breakpoint time must be finite");
+        }
+        if t <= 0.0 {
+            return Ok(());
+        }
+        match self.breakpoints.binary_search_by(|x| x.total_cmp(&t)) {
+            Ok(_) => {}
+            Err(pos) => self.breakpoints.insert(pos, t),
+        }
+        Ok(())
+    }
+
+    /// Open an instance scope for the netlist export (no effect on the simulation). Devices
+    /// added through the returned guard are tagged with the instance; it derefs to the circuit.
+    pub fn instance(&mut self, name: &str, model: &str, ports: Vec<Port>) -> InstanceScope<'_> {
+        self.instances.push(Instance {
+            name: name.to_string(),
+            model: model.to_string(),
+            ports,
+        });
+        let index = self.instances.len() - 1;
+        let previous = self.current_instance.replace(index);
+        InstanceScope {
+            circuit: self,
+            previous,
+        }
+    }
+
+    /// Solve the transient described by `settings`. Same as one [`Transient`] driven to
+    /// `settings.stop` in one piece; [`Transient`] runs it in pieces.
+    ///
+    /// # Errors
+    /// Invalid settings, an empty circuit, singular matrices, Newton failure at the minimum
+    /// step, or a violated voltage-source constraint (ill-conditioned matrix).
+    pub fn run(&self, settings: &Settings) -> Result<SimResult> {
+        transient::run(self, settings)
+    }
+
+    /// DC operating point with the same code and values as the start of [`Circuit::run`]
+    /// with [`Settings::operating_point`] (LoHuWiKa#061). Only the tolerances of `settings`
+    /// matter; `stop` and `max_step` must be valid as for a run.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::{Circuit, OpOutcome, Settings, Waveform};
+    /// let mut c = Circuit::new();
+    /// let dc = Waveform { high: 10.0, ..Waveform::default() };
+    /// c.voltage("in", "0", dc, "i(v1)").unwrap();
+    /// c.resistor("in", "mid", 1e3).unwrap();
+    /// c.resistor("mid", "0", 1e3).unwrap();
+    /// let OpOutcome::Converged(op) = c.operating_point(&Settings::default()).unwrap() else {
+    ///     panic!("divider converges");
+    /// };
+    /// assert!((op.voltages[1].1 - 5.0).abs() < 1e-6);
+    /// assert!((op.currents[0].1 + 5e-3).abs() < 1e-9);
+    /// assert_eq!(op.aid, None);
+    /// ```
+    ///
+    /// # Errors
+    /// As [`Circuit::run`] (invalid settings, empty circuit, singular matrix); a Newton
+    /// solve that does not converge is [`OpOutcome::NotConverged`], not an error.
+    pub fn operating_point(&self, settings: &Settings) -> Result<OpOutcome> {
+        match transient::operating_point(self, settings)? {
+            transient::OpRun::Converged { result, direct } => {
+                let sample = &result.samples[0];
+                let voltages = self.names[1..]
+                    .iter()
+                    .cloned()
+                    .zip(sample.volts[1..].iter().copied())
+                    .collect();
+                let currents = self
+                    .devices
+                    .iter()
+                    .filter(|d| {
+                        matches!(
+                            d.kind(),
+                            Kind::Led | Kind::Bi | Kind::V | Kind::Bv | Kind::L
+                        ) && !d.probe.is_empty()
+                    })
+                    .zip(sample.amps.iter().copied())
+                    .filter(|(d, _)| d.kind() == Kind::V)
+                    .map(|(d, a)| (d.probe.clone(), a))
+                    .collect();
+                Ok(OpOutcome::Converged(OperatingPoint {
+                    voltages,
+                    currents,
+                    aid: (!direct).then_some("pseudo-transient continuation"),
+                }))
+            }
+            transient::OpRun::NotConverged { residual, unknown } => {
+                let nodes = self.names.len() - 1;
+                let at = if unknown < nodes {
+                    self.names[unknown + 1].clone()
+                } else {
+                    // Branch unknowns follow the nodes in device order (L, V, Bv).
+                    self.devices
+                        .iter()
+                        .filter(|d| matches!(d.kind(), Kind::L | Kind::V | Kind::Bv))
+                        .nth(unknown - nodes)
+                        .map(|d| d.probe.clone())
+                        .filter(|p| !p.is_empty())
+                        .unwrap_or_else(|| format!("branch {}", unknown - nodes))
+                };
+                Ok(OpOutcome::NotConverged { residual, at })
+            }
+        }
+    }
+
+    /// Node names (index 0 is ground), as [`SimResult::nodes`] of a run will hold them.
+    #[must_use]
+    pub fn node_names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// Probed current names, as [`SimResult::currents`] of a run will hold them.
+    #[must_use]
+    pub fn current_names(&self) -> Vec<String> {
+        self.devices
+            .iter()
+            .filter(|d| {
+                matches!(
+                    d.kind(),
+                    Kind::Led | Kind::Bi | Kind::V | Kind::Bv | Kind::L
+                ) && !d.probe.is_empty()
+            })
+            .map(|d| d.probe.clone())
+            .collect()
+    }
+
+    /// Netlist as JSON (see [`describe`]).
+    #[must_use]
+    pub fn describe_json(&self) -> String {
+        describe::describe_json(self)
+    }
+}
+
+/// Guard of [`Circuit::instance`]: devices added through it are tagged with the instance;
+/// dropping it restores the enclosing instance.
+pub struct InstanceScope<'a> {
+    circuit: &'a mut Circuit,
+    previous: Option<usize>,
+}
+
+impl Deref for InstanceScope<'_> {
+    type Target = Circuit;
+    fn deref(&self) -> &Circuit {
+        self.circuit
+    }
+}
+
+impl DerefMut for InstanceScope<'_> {
+    fn deref_mut(&mut self) -> &mut Circuit {
+        self.circuit
+    }
+}
+
+impl Drop for InstanceScope<'_> {
+    fn drop(&mut self) {
+        self.circuit.current_instance = self.previous;
+    }
+}
+
+/// Parse the index of an `#I<n>` control (C++ `std::stoi` failure becomes "stoi").
+fn parse_index(text: &str) -> Result<usize> {
+    text.parse::<usize>()
+        .map_err(|_| crate::Error::InvalidArgument("stoi".into()))
+}
+
+/// Exact gradient of an expression with `n` controls via dual numbers, `None` when `n` is 0
+/// or above [`MAX_DUAL_CONTROLS`].
+fn gradient_of<E: Expression + Clone>(expr: E, n: usize) -> Option<BehaviourGrad> {
+    fn grad<const K: usize, E: Expression>(e: &E, x: &[f64], g: &mut [f64]) -> f64 {
+        let vars: [Dual<K>; K] = make_variables::<K>(x);
+        let r = e.eval::<Dual<K>>(&vars);
+        g[..K].copy_from_slice(&r.d);
+        r.v
+    }
+    macro_rules! dispatch {
+        ($($k:literal)*) => {
+            match n {
+                $($k => {
+                    let e = expr;
+                    Some(Box::new(move |x: &[f64], g: &mut [f64]| grad::<$k, E>(&e, x, g)) as BehaviourGrad)
+                })*
+                _ => None,
+            }
+        };
+    }
+    dispatch!(1 2 3 4 5 6 7 8)
+}
+
+impl Default for Circuit {
+    fn default() -> Self {
+        Self::new()
+    }
+}

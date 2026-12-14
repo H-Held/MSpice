@@ -22,9 +22,9 @@ its checks with real tolerances.
 
 - R1: `.tol <element|type> <percent> [dist=uniform|gauss]`; type defaults if
   not set: R 1 %, C 10 %, L 20 % (uniform). Gauss: percent = 3σ.
-- R2: `mspice run --mc <n> [--seed <s>]`: n runs with random values. Same
+- R2: `lohuwika run --mc <n> [--seed <s>]`: n runs with random values. Same
   seed gives identical results. Default seed printed: `notice: seed <s>`.
-- R3: `mspice run --wc`: all corner combinations if ≤ 1024, else
+- R3: `lohuwika run --wc`: all corner combinations if ≤ 1024, else
   sensitivity-based worst case (one run per element plus final corners);
   method named in output.
 - R4: With 054: per measurement min, max, mean, σ over all runs; with
@@ -39,7 +39,7 @@ its checks with real tolerances.
 
 ## Affected areas
 
-- Directive parsing, run loop (reuses 062), statistics in `crates/mspice-math/`, docs, `CHANGELOG.md`.
+- Directive parsing, run loop (reuses 062), statistics in `crates/lohuwika-math/`, docs, `CHANGELOG.md`.
 
 ## Out of scope
 

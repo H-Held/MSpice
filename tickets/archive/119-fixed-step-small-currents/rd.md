@@ -16,10 +16,10 @@
 ## Goal
 
 In the DRV8874 output stage without load (`repro/endstufe/e02_offen_24v.cir`,
-`.tran 20n 6m 0 10n`, `--fixed-step`) MSpice and ngspice 45 agree on all
+`.tran 20n 6m 0 10n`, `--fixed-step`) LoHuWiKa and ngspice 45 agree on all
 large signals (<= 0.3 %), but the small current-sense value does not:
 
-| Value | MSpice trapezoid | MSpice Gear | ngspice |
+| Value | LoHuWiKa trapezoid | LoHuWiKa Gear | ngspice |
 |---|---|---|---|
 | `ipropi_adc_avg` | 10.2 mV | 0.002 mV | 0.84 mV |
 | `iout_rms` | 3.0 mA | - | 1.5 mA |
@@ -45,7 +45,7 @@ changes a design decision. Large signals of the same run are correct.
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/circuit/transient.rs` and the integration
+- `crates/lohuwika-core/src/sim/circuit/transient.rs` and the integration
   method code; a reduced regression netlist under test data.
 
 ## Out of scope
@@ -54,6 +54,6 @@ changes a design decision. Large signals of the same run are correct.
 
 ## Decisions and assumptions
 
-- 2026-12-11: values from `simulation_2026-12-11/ergebnisse/endstufe_mspice_vs_ngspice.md`
-  (MSpice `dev` `8bc87d7`, ngspice 45, Linux container). Netlist and model
+- 2026-12-11: values from `simulation_2026-12-11/ergebnisse/endstufe_lohuwika_vs_ngspice.md`
+  (LoHuWiKa `dev` `8bc87d7`, ngspice 45, Linux container). Netlist and model
   copied to `repro/`.

@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
+# Copyright 2026 The LoHuWiKa Authors
 #
-# MSpice circuit tests in a GitHub Actions workflow (MSpice#056, docs/ci.md).
-name: MSpice circuit tests
-description: Simulate SPICE netlists with MSpice and fail the step when a .check fails.
+# LoHuWiKa circuit tests in a GitHub Actions workflow (LoHuWiKa#056, docs/ci.md).
+name: LoHuWiKa circuit tests
+description: Simulate SPICE netlists with LoHuWiKa and fail the step when a .check fails.
 branding:
   icon: activity
   color: blue
 inputs:
   version:
-    description: MSpice release to download (e.g. 0.1.0), or latest.
+    description: LoHuWiKa release to download (e.g. 0.1.0), or latest.
     required: false
     default: latest
   netlists:
@@ -18,9 +18,9 @@ inputs:
   report-dir:
     description: Directory for the JUnit and JSON reports.
     required: false
-    default: mspice-reports
+    default: lohuwika-reports
   binary:
-    description: Path of an mspice binary to use instead of a download.
+    description: Path of an lohuwika binary to use instead of a download.
     required: false
     default: ""
 outputs:
@@ -33,9 +33,9 @@ runs:
     - id: run
       shell: bash
       env:
-        MSPICE_VERSION: ${{ inputs.version }}
-        MSPICE_NETLISTS: ${{ inputs.netlists }}
-        MSPICE_REPORT_DIR: ${{ inputs.report-dir }}
-        MSPICE_BINARY: ${{ inputs.binary }}
+        LOHUWIKA_VERSION: ${{ inputs.version }}
+        LOHUWIKA_NETLISTS: ${{ inputs.netlists }}
+        LOHUWIKA_REPORT_DIR: ${{ inputs.report-dir }}
+        LOHUWIKA_BINARY: ${{ inputs.binary }}
         GH_TOKEN: ${{ github.token }}
       run: bash "$GITHUB_ACTION_PATH/scripts/ci-action.sh"

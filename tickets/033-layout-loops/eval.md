@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixtures (KiCad 10, own
+`cargo build --release --locked -p lohuwika-cli`. Fixtures (KiCad 10, own
 drawing, no user data): `loop_square.kicad_pcb` (4 pads at corners of a
 10 mm × 10 mm square, tracks 0.5 mm wide along the edges), `buck_good.kicad_pcb`
 and `buck_bad.kicad_pcb` (same circuit, hot loop small or large).
@@ -26,7 +26,7 @@ and `buck_bad.kicad_pcb` (same circuit, hot loop small or large).
 
 ## Required tests
 
-- all tests of `mspice-layout`.
+- all tests of `lohuwika-layout`.
 
 ## Done when
 

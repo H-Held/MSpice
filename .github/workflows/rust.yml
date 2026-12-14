@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
+# Copyright 2026 The LoHuWiKa Authors
 #
 # Rust workspace: format, lint, test on Linux and Windows, licence check.
 name: rust
@@ -46,7 +46,7 @@ jobs:
         run: cargo test --workspace --release --locked
       - name: Validate the part library
         shell: bash
-        run: cargo run --release --locked -p mspice-libcheck -- check --deny-warnings library/
+        run: cargo run --release --locked -p lohuwika-libcheck -- check --deny-warnings library/
 
   deny:
     name: cargo deny

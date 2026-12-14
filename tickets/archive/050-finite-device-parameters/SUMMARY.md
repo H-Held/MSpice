@@ -24,7 +24,7 @@ windows-latest, cargo deny: success.
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 872 passed, 4 ignored (golden test included) |
-| `cargo test -p mspice-core --test finite_params` | 4 passed; with the old `mod.rs` 3 fail (C1, C3, C4) |
+| `cargo test -p lohuwika-core --test finite_params` | 4 passed; with the old `mod.rs` 3 fail (C1, C3, C4) |
 | `bench_circuits` 5 cases, old and new code | sample counts and checksums identical (C5) |
 
 | Case | Samples | Checksum |

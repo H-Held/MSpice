@@ -93,58 +93,58 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
-name = "mspice-cli"
+name = "lohuwika-cli"
 version = "0.1.0-dev"
 dependencies = [
  "ctrlc",
- "mspice-core",
- "mspice-cosim",
- "mspice-layout",
- "mspice-libformat",
- "mspice-math",
- "mspice-route",
- "mspice-spice",
- "mspice-trace",
+ "lohuwika-core",
+ "lohuwika-cosim",
+ "lohuwika-layout",
+ "lohuwika-libformat",
+ "lohuwika-math",
+ "lohuwika-route",
+ "lohuwika-spice",
+ "lohuwika-trace",
  "roxmltree",
  "serde_json",
 ]
 
 [[package]]
-name = "mspice-core"
+name = "lohuwika-core"
 version = "0.1.0-dev"
 dependencies = [
- "mspice-libformat",
- "mspice-math",
+ "lohuwika-libformat",
+ "lohuwika-math",
 ]
 
 [[package]]
-name = "mspice-cosim"
+name = "lohuwika-cosim"
 version = "0.1.0-dev"
 dependencies = [
- "mspice-core",
- "mspice-libformat",
+ "lohuwika-core",
+ "lohuwika-libformat",
  "serde_json",
 ]
 
 [[package]]
-name = "mspice-layout"
+name = "lohuwika-layout"
 version = "0.1.0-dev"
 dependencies = [
- "mspice-libformat",
- "mspice-math",
+ "lohuwika-libformat",
+ "lohuwika-math",
  "serde_json",
 ]
 
 [[package]]
-name = "mspice-libcheck"
+name = "lohuwika-libcheck"
 version = "0.1.0-dev"
 dependencies = [
- "mspice-libformat",
+ "lohuwika-libformat",
  "serde_json",
 ]
 
 [[package]]
-name = "mspice-libformat"
+name = "lohuwika-libformat"
 version = "0.1.0-dev"
 dependencies = [
  "serde_json",
@@ -152,29 +152,29 @@ dependencies = [
 ]
 
 [[package]]
-name = "mspice-math"
+name = "lohuwika-math"
 version = "0.1.0-dev"
 
 [[package]]
-name = "mspice-route"
+name = "lohuwika-route"
 version = "0.1.0-dev"
 dependencies = [
- "mspice-layout",
- "mspice-libformat",
- "mspice-math",
+ "lohuwika-layout",
+ "lohuwika-libformat",
+ "lohuwika-math",
  "serde_json",
 ]
 
 [[package]]
-name = "mspice-spice"
+name = "lohuwika-spice"
 version = "0.1.0-dev"
 dependencies = [
- "mspice-core",
- "mspice-math",
+ "lohuwika-core",
+ "lohuwika-math",
 ]
 
 [[package]]
-name = "mspice-trace"
+name = "lohuwika-trace"
 version = "0.1.0-dev"
 dependencies = [
  "serde_json",

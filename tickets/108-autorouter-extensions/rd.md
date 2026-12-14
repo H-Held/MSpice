@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/108-autorouter-extensions
 - Merge into: dev
-- Needs: 107 (`mspice route` core on `dev`)
+- Needs: 107 (`lohuwika route` core on `dev`)
 - Related: 049 (return paths), 047 (EMC)
 - Decision: none
 - Version impact: Y
@@ -16,7 +16,7 @@
 ## Goal
 
 The features Henry's prototype had as extra scripts, plus what real boards
-need (USB pairs, matched buses), as parts of `mspice route`.
+need (USB pairs, matched buses), as parts of `lohuwika route`.
 
 ## Requirements
 
@@ -40,7 +40,7 @@ need (USB pairs, matched buses), as parts of `mspice route`.
 
 ## Affected areas
 
-- `crates/mspice-route`, `docs/api/route.md`, `CHANGELOG.md`.
+- `crates/lohuwika-route`, `docs/api/route.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

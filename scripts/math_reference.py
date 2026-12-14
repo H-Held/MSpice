@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
-"""Reference values for crates/mspice-math (MSpice#005, R1).
+# Copyright 2026 The LoHuWiKa Authors
+"""Reference values for crates/lohuwika-math (LoHuWiKa#005, R1).
 
 Independent of every maths library: only +, -, *, / and comparisons on
 Python's `decimal.Decimal` with 120 or more digits, plus own series
 (Taylor, atanh, Machin). No `math`, no `decimal` exp/ln/sqrt/power, no
-MSpice code. Each value is rounded once to the nearest double
+LoHuWiKa code. Each value is rounded once to the nearest double
 (`float(Decimal)` rounds correctly).
 
-Output: crates/mspice-math/tests/data/reference.txt, one line per value:
+Output: crates/lohuwika-math/tests/data/reference.txt, one line per value:
 `<function> <x bits> <y bits or -> <expected bits>`, hex. The inputs come
 from a fixed pseudo random sequence (splitmix64), so every run writes the
 same file.
@@ -22,7 +22,7 @@ import sys
 from decimal import Decimal, localcontext, ROUND_HALF_EVEN
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "crates/mspice-math/tests/data/reference.txt"
+OUT = Path(__file__).resolve().parent.parent / "crates/lohuwika-math/tests/data/reference.txt"
 PREC = 120
 PER_FUNCTION = 400
 

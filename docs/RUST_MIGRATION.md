@@ -5,7 +5,7 @@ C++ engine and the C++ library validator by Rust without losing correctness or
 speed, then continue with [TASKS.md](TASKS.md) in Rust.
 
 Status: the work of phases R0 to R4 is on `dev` and `main`; R5 has started.
-Acceptance (MSpice#001) is open: the golden test fails on Linux, see the
+Acceptance (LoHuWiKa#001) is open: the golden test fails on Linux, see the
 [decision](../decisions/closed/2026-12-01-001-golden-linux.md). The last commit that contains
 the C++ code is `759ab38`.
 
@@ -24,11 +24,11 @@ worse.
 ```
 Cargo.toml                 workspace
 crates/
-  mspice-core/             circuit, MNA, solvers, devices, transient engine
-  mspice-spice/            SPICE netlist lexer, parser, expressions, import
-  mspice-cli/              binary `mspice`
-  mspice-libformat/        library data model, TOML loading, validation
-  mspice-libcheck/         binary `mspice-libcheck`
+  lohuwika-core/             circuit, MNA, solvers, devices, transient engine
+  lohuwika-spice/            SPICE netlist lexer, parser, expressions, import
+  lohuwika-cli/              binary `lohuwika`
+  lohuwika-libformat/        library data model, TOML loading, validation
+  lohuwika-libcheck/         binary `lohuwika-libcheck`
 library/                   data, docs, tests (unchanged location)
 engine-golden/             reference outputs of the C++ engine, benchmark comparison
 ```
@@ -38,11 +38,11 @@ engine-golden/             reference outputs of the C++ engine, benchmark compar
 | Phase | Content | Acceptance |
 |---|---|---|
 | R0 Setup | Cargo workspace, CI (fmt, clippy -D warnings, test on Windows/Linux), `cargo-deny` with a licence allowlist (MIT, Apache-2.0, BSD-2/3, ISC, Zlib, Unicode-3.0, MPL-2.0 for unmodified crates only) | CI green, `cargo deny check` green |
-| R1 libcheck | Port `mspice-libcheck` | All existing fixtures in `library/tests` give byte-identical text and JSON output to the C++ tool; `check --deny-warnings library/` clean; all 58 codes have a negative test |
+| R1 libcheck | Port `lohuwika-libcheck` | All existing fixtures in `library/tests` give byte-identical text and JSON output to the C++ tool; `check --deny-warnings library/` clean; all 58 codes have a negative test |
 | R2 Golden data | Before porting the engine, generate reference outputs with the C++ engine: every C++ test circuit plus a benchmark set, as CSV with step counts and Newton iteration counts | Golden files committed under `engine-golden/` with the generating command |
 | R3 Engine | Port core, SPICE import and CLI; sparse LU in Rust (own or `faer`); KLU not used | All C++ tests ported (positive and negative, same messages); waveforms match golden data within 1e-9 relative or the tolerance the original test used; benchmark median time no worse than C++ (same machine, release, `-C target-cpu` default) |
 | R4 Switch | Remove `engine/` and the C++ libcheck, update READMEs, CI and THIRD_PARTY.md | Only Rust builds in CI; docs describe the Rust build |
-| R5 Tasks | After the takeover (MSpice#002): continue with TASKS.md on `dev` in stage order | Per task as defined in TASKS.md |
+| R5 Tasks | After the takeover (LoHuWiKa#002): continue with TASKS.md on `dev` in stage order | Per task as defined in TASKS.md |
 
 If a phase cannot meet its acceptance, it stays open and is documented; the
 C++ code remains the reference until R4.
@@ -61,9 +61,9 @@ C++ code remains the reference until R4.
 ### Using the C++ reference after R4
 
 The tests marked `#[ignore]` compare with C++ binaries. Build them from commit
-`759ab38` (`git worktree add ../mspice-cpp 759ab38`, then the CMake commands of
+`759ab38` (`git worktree add ../lohuwika-cpp 759ab38`, then the CMake commands of
 `engine/README.md` and `library/README.md` in that checkout) and run:
 
 ```sh
-MSPICE_CPP=/path/to/mspice MSPICE_LIBCHECK_CPP=/path/to/mspice-libcheck   cargo test --workspace -- --include-ignored
+LOHUWIKA_CPP=/path/to/lohuwika LOHUWIKA_LIBCHECK_CPP=/path/to/lohuwika-libcheck   cargo test --workspace -- --include-ignored
 ```

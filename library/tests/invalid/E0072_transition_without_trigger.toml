@@ -7,7 +7,7 @@ name = "Test load"
 version = "0.1.0"
 category = "load/test"
 description = "Fixture for validator tests."
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 

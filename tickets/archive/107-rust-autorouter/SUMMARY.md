@@ -2,7 +2,7 @@
 
 ## Result
 
-- New crate `crates/mspice-route`, command `mspice route <board.kicad_pcb>`
+- New crate `crates/lohuwika-route`, command `lohuwika route <board.kicad_pcb>`
   with `--out --threads --grid --nets --max-passes --json --progress --resume
   --config` (R1). Format: `docs/api/route.md`.
 - Reads pads, existing tracks and vias (fixed), keepouts, plane zones, outline,
@@ -21,15 +21,15 @@
 
 - `cargo test --workspace --release --locked --no-fail-fast`: 999 passed,
   0 failed, 8 ignored (4 old, 4 KiCad DRC).
-- `cargo test -p mspice-route --release --test kicad_drc -- --ignored`
+- `cargo test -p lohuwika-route --release --test kicad_drc -- --ignored`
   (KiCad 10.0.8): 4 passed (C1, C2 dense, C2 four, C15).
 - fmt ok; clippy 1.100 (Docker) `-D warnings` 0; `cargo deny check` ok.
 - Time classes (release, median of 3, loaded machine): route, CLI, shuffle,
   memory tests < 2 s (max 1.47 s): fast. KiCad tests 2.34 / 2.50 / 13.22 /
   31.39 s: `speed_medium`.
 - C1 to C17 covered (`tests/route.rs`, `shuffle.rs`, `memory.rs`,
-  `kicad_drc.rs`, `doc.rs`, `mspice-cli/tests/route_cli.rs` incl. real SIGINT
-  on Unix). New `mspice-layout` test: `[route]` skipped, `[routes]` still E0702.
+  `kicad_drc.rs`, `doc.rs`, `lohuwika-cli/tests/route_cli.rs` incl. real SIGINT
+  on Unix). New `lohuwika-layout` test: `[route]` skipped, `[routes]` still E0702.
 
 ## Test changes
 
@@ -48,7 +48,7 @@ None.
   (proof in `grid.rs`); final exact check drops a failing net (never seen).
 - 2026-12-11: zones on routing layers ignored (refill in KiCad); zones on
   blocked layers are via targets; rule areas obstacles.
-- 2026-12-11: `[route.layers]` in shared `mspice-layout.toml`; `mspice layout`
+- 2026-12-11: `[route.layers]` in shared `lohuwika-layout.toml`; `lohuwika layout`
   skips `[route]`. Extra option `--config` (deviation from R1 list).
 - 2026-12-11: extra codes E1364 unknown net, E1366 cannot write, E1367
   config/rules, E1368 state unusable (other options, damaged), E1369 limits.
@@ -62,7 +62,7 @@ None.
   geometric check (`check::check_board`) runs on the same results in CI.
   Proposed CI job: `ci-kicad-drc.yml` in this folder (`.github/` protected).
   Active since 2026-12-13 as `.github/workflows/kicad-drc.yml` (Henry: tags,
-  manual start, changes in `crates/mspice-route/**` only).
+  manual start, changes in `crates/lohuwika-route/**` only).
 - 2026-12-11: C10 checks `grid_bytes` everywhere and `VmHWM` on Linux.
 - 2026-12-11: reference boards from own `make_boards.py` (KiCad Python API),
   no user data.
@@ -79,7 +79,7 @@ Y. Last complete PROGRESS.md: commit `92cb946`.
 ## Merge note
 
 - 2026-12-11 (merge into dev with 096, 097, 100, 103, 109): `tests/doc.rs`
-  scanned every `E13nn` in `mspice-cli/src`; on dev that also finds the codes
+  scanned every `E13nn` in `lohuwika-cli/src`; on dev that also finds the codes
   of `robust` (E1310-E1315) and `mech` (E1331). The scan now takes only the
   router range E1360-E1369. The test was new in this ticket, not on dev
   before; its check (every router code has a row in `route.md`) is unchanged.

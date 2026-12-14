@@ -2,12 +2,12 @@
 
 ## Result
 
-- `c14_read_only_folder_is_e1333` (`mspice-cli`, `tests/mech_cli.rs`) writes
+- `c14_read_only_folder_is_e1333` (`lohuwika-cli`, `tests/mech_cli.rs`) writes
   a probe file after making the folder read-only. Writable (root): prints
   `skipped: folder writable (root?)` and passes (R1). Normal user: E1333
   checked as before (R2).
 - Search for `set_readonly`, `from_mode(0o555)`, `0o444`: the two tests in
-  `mspice-trace/tests/trace_log.rs` already probed and skipped silently; they
+  `lohuwika-trace/tests/trace_log.rs` already probed and skipped silently; they
   now print the same skip line.
 
 ## Tests

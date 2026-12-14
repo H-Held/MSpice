@@ -25,36 +25,36 @@ import::Simulation (Circuit + Settings)
    |  Circuit::run()                 MNA assembly, Newton, time-step control
    v
 SimResult                            samples of node voltages and probed currents
-   |  mspice-cli                     CSV on standard output or in a file;
+   |  lohuwika-cli                     CSV on standard output or in a file;
    |                                 .meas table on standard error, exit 3 on a failed .check
 ```
 
-`netlist` and `import` are modules of `mspice-spice`; `Circuit`, `Settings` and `SimResult`
-are in `mspice_core::sim::circuit`. Programs can also build a `Circuit` directly through its
+`netlist` and `import` are modules of `lohuwika-spice`; `Circuit`, `Settings` and `SimResult`
+are in `lohuwika_core::sim::circuit`. Programs can also build a `Circuit` directly through its
 API and skip the netlist layer; most tests do this.
 
 ## Modules
 
 | Crate | Module | Responsibility |
 |---|---|---|
-| mspice-core | `version` | Version string. |
-| mspice-core | `sim::circuit` | Device stamps, transient solver, result, netlist export as JSON (`describe_json`). |
-| mspice-core | `sim::linear_solver` | Factor and solve the MNA matrix: dense LU, own sparse LU or `SparsePlan`. |
-| mspice-core | `sim::sparse_lu` | Own sparse LU: minimum-degree order, left-looking LU with threshold pivoting, refactor with fixed pivots. |
-| mspice-core | `sim::sparse_plan` | Fixed-structure sparse LU compiled to an operation list. |
-| mspice-core | `sim::batched_plan` | The same operation list applied to many matrices at once (structure-of-arrays, SIMD); used by the batch benchmark. |
-| mspice-core | `sim::plan_kernel` | Inner kernels of the two plans (unchecked indexing, SSE2 lanes). `unsafe` is limited to this module and its callers in `sparse_plan` and `batched_plan`; every block has a `// SAFETY:` comment. |
-| mspice-core | `sim::linear_exact` | Near-exact propagator for linear systems `C x' + G x = B u(t)` with piecewise-linear inputs. |
-| mspice-core | `dual` | Forward-mode dual numbers `Dual<N>` for exact Jacobians of behavioural sources. |
-| mspice-core | `ext` | Double-double and 64-bit-significand arithmetic for reference values in tests (the C++ `long double`). |
-| mspice-core | `firmware` | Digital pin events with jitter and Schmitt-trigger inputs; a building block for later co-simulation, not an emulator. |
-| mspice-spice | `lexer`, `netlist` | Netlist reading and flattening with ngspice naming. |
-| mspice-spice | `expr` | Expression parser, constant folding, compilation to a flat tape, evaluation on `f64`, double-double and `Dual<N>`. |
-| mspice-spice | `import` | Mapping of a flattened netlist onto `Circuit` and `Settings`; `.meas`/`.check` parsing. |
-| mspice-spice | `measure` | Evaluation of `.meas tran` on a `SimResult`, `.check` verdicts (MSpice#054). |
-| mspice-cli | | The `mspice` command line tool, callable in-process for tests; run report files (`report`, MSpice#055). |
-| mspice-layout | | Layout analysis of saved KiCad 10 boards: own s-expression reader, board model, config, stable JSON, baseline compare; tool `dc` (module `dc`: copper grid, conjugate gradients, PNG writer); tool `field` (module `field`: hotspots, PNG per layer, HTML viewer with inline JavaScript); see [api/layout.md](api/layout.md). Module `mech`: board eigenfrequencies (Mindlin plate, banded subspace iteration), see [api/mech.md](api/mech.md). |
-| mspice-trace | | Trace log of tool calls (JSON lines), `stats` and `compare`; see [api/trace.md](api/trace.md). |
+| lohuwika-core | `version` | Version string. |
+| lohuwika-core | `sim::circuit` | Device stamps, transient solver, result, netlist export as JSON (`describe_json`). |
+| lohuwika-core | `sim::linear_solver` | Factor and solve the MNA matrix: dense LU, own sparse LU or `SparsePlan`. |
+| lohuwika-core | `sim::sparse_lu` | Own sparse LU: minimum-degree order, left-looking LU with threshold pivoting, refactor with fixed pivots. |
+| lohuwika-core | `sim::sparse_plan` | Fixed-structure sparse LU compiled to an operation list. |
+| lohuwika-core | `sim::batched_plan` | The same operation list applied to many matrices at once (structure-of-arrays, SIMD); used by the batch benchmark. |
+| lohuwika-core | `sim::plan_kernel` | Inner kernels of the two plans (unchecked indexing, SSE2 lanes). `unsafe` is limited to this module and its callers in `sparse_plan` and `batched_plan`; every block has a `// SAFETY:` comment. |
+| lohuwika-core | `sim::linear_exact` | Near-exact propagator for linear systems `C x' + G x = B u(t)` with piecewise-linear inputs. |
+| lohuwika-core | `dual` | Forward-mode dual numbers `Dual<N>` for exact Jacobians of behavioural sources. |
+| lohuwika-core | `ext` | Double-double and 64-bit-significand arithmetic for reference values in tests (the C++ `long double`). |
+| lohuwika-core | `firmware` | Digital pin events with jitter and Schmitt-trigger inputs; a building block for later co-simulation, not an emulator. |
+| lohuwika-spice | `lexer`, `netlist` | Netlist reading and flattening with ngspice naming. |
+| lohuwika-spice | `expr` | Expression parser, constant folding, compilation to a flat tape, evaluation on `f64`, double-double and `Dual<N>`. |
+| lohuwika-spice | `import` | Mapping of a flattened netlist onto `Circuit` and `Settings`; `.meas`/`.check` parsing. |
+| lohuwika-spice | `measure` | Evaluation of `.meas tran` on a `SimResult`, `.check` verdicts (LoHuWiKa#054). |
+| lohuwika-cli | | The `lohuwika` command line tool, callable in-process for tests; run report files (`report`, LoHuWiKa#055). |
+| lohuwika-layout | | Layout analysis of saved KiCad 10 boards: own s-expression reader, board model, config, stable JSON, baseline compare; tool `dc` (module `dc`: copper grid, conjugate gradients, PNG writer); tool `field` (module `field`: hotspots, PNG per layer, HTML viewer with inline JavaScript); see [api/layout.md](api/layout.md). Module `mech`: board eigenfrequencies (Mindlin plate, banded subspace iteration), see [api/mech.md](api/mech.md). |
+| lohuwika-trace | | Trace log of tool calls (JSON lines), `stats` and `compare`; see [api/trace.md](api/trace.md). |
 
 ## Transient solver
 
@@ -78,7 +78,7 @@ voltage source, inductor and behavioural voltage source) and integrates it in ti
   bit for bit): iteration limit per attempt (`newton_max`, SPICE ITL4), step cut after a
   failed attempt (`newton_cut`), a Newton start extrapolated from the last two points
   (`predict_guess`), the charge tolerance `lte_chgtol` (SPICE CHGTOL) and a truncation
-  error factor `trtol`. `mspice run` enables the predictor estimate, `newton_max = 10`,
+  error factor `trtol`. `lohuwika run` enables the predictor estimate, `newton_max = 10`,
   `newton_cut = 8` and `predict_guess` for adaptive runs.
 - **DC operating point:** with `Settings::operating_point` a DC solution at t = 0 is solved
   first (capacitors open, inductors shorted).
@@ -101,7 +101,7 @@ selects it:
   (refactor, no graph search). A pivot below 0.01 times the largest candidate of its column is
   bad: new analysis on the current matrix; if that fails too, dense LU factors this matrix.
   Stats: `sparse_symbolic_analyses`, `sparse_fallbacks`, `backend` `sparse-LU`.
-- Thresholds, measured 2026-12-08 (Linux, MSpice#006): in the engine the sparse LU needed
+- Thresholds, measured 2026-12-08 (Linux, LoHuWiKa#006): in the engine the sparse LU needed
   0.35 to 0.61 of the instructions of dense LU for the golden circuits with `n >= 23` and
   0.72 to 0.80 for `n` 8 to 12. On random patterns (strong diagonal, refactor plus solve,
   wall time) sparse LU was 0.5 to 0.96 of dense up to density 0.2 and `n <= 32`, and 1.2 to
@@ -134,7 +134,7 @@ behavioural sources of `Circuit` without hand-written derivatives.
   (`unsupported`, `approximation`, `ignored`, `note`) with file and line.
 - `build_simulation()` turns every `unsupported` entry into an error and rejects elements,
   model parameters and directives it does not implement.
-- The engine returns `mspice_core::error::Error`: `Solver` for singular matrices or Newton
+- The engine returns `lohuwika_core::error::Error`: `Solver` for singular matrices or Newton
   failure, `InvalidArgument` for invalid device parameters. Parsers never panic on user
   input.
 

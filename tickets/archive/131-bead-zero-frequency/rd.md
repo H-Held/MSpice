@@ -15,10 +15,10 @@
 
 ## Goal
 
-`crates/mspice-libformat/src/part/inductor.rs` accepts a first point
-`["0 Hz", "5 Ohm"]` in `z_vs_frequency`; `mspice_core::magnetics::FerriteBead::new`
+`crates/lohuwika-libformat/src/part/inductor.rs` accepts a first point
+`["0 Hz", "5 Ohm"]` in `z_vs_frequency`; `lohuwika_core::magnetics::FerriteBead::new`
 rejects it (`bead tables need positive values`), and the log-log
-interpolation needs `f > 0`. Found by cleanup 116 (review of MSpice#109).
+interpolation needs `f > 0`. Found by cleanup 116 (review of LoHuWiKa#109).
 
 ## Requirements
 
@@ -34,7 +34,7 @@ interpolation needs `f > 0`. Found by cleanup 116 (review of MSpice#109).
 
 ## Affected areas
 
-- `crates/mspice-libformat/src/part/inductor.rs`, `library/tests/invalid/`, error docs.
+- `crates/lohuwika-libformat/src/part/inductor.rs`, `library/tests/invalid/`, error docs.
 
 ## Out of scope
 

@@ -1,14 +1,14 @@
 # EMC immunity: surge on a 12 V input
 
 A 5 V regulator on a 12 V supply line gets a surge of 1 kV line-line
-(1.2/50 us, combination wave generator, 18 uF coupling, MSpice#104) at
+(1.2/50 us, combination wave generator, 18 uF coupling, LoHuWiKa#104) at
 1 ms. A TVS diode (breakdown 16.7 V) clamps the line; a reverse-polarity
 diode and 100 uF hold the regulator input when the line rings below 0 V.
 The regulator model is destroyed for good when its input exceeds its
 absolute maximum of 40 V (output 0 V).
 
 ```sh
-mspice run examples/emc-immunity/circuit.cir -o emc.csv
+lohuwika run examples/emc-immunity/circuit.cir -o emc.csv
 ```
 
 Plot `time` against `v(in)`, `v(vr)` and `v(out)` from `emc.csv`.

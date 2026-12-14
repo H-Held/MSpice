@@ -45,8 +45,8 @@ sense rectifies it (`small_current_switch.cir`: 7.31 mA instead of analytic
 
 ## Affected areas
 
-- `crates/mspice-core/src/transient.rs` (fixed-step branch).
-- `crates/mspice-cli/tests/fixed_step_small_currents.rs`: switch case in
+- `crates/lohuwika-core/src/transient.rs` (fixed-step branch).
+- `crates/lohuwika-cli/tests/fixed_step_small_currents.rs`: switch case in
   fixed mode.
 - Golden data of the 4 cases.
 - `docs/api/transient.md`.

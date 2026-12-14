@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixtures of 036 (`strip`,
+`cargo build --release --locked -p lohuwika-cli`. Fixtures of 036 (`strip`,
 `fan_sym`, `fan_asym`) plus `plane_slot.kicad_pcb` (ground plane with a slot
 between source and sink).
 
@@ -23,7 +23,7 @@ between source and sink).
 
 ## Required tests
 
-- all tests of `mspice-layout`.
+- all tests of `lohuwika-layout`.
 
 ## Done when
 

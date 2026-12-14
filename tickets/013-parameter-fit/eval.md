@@ -3,7 +3,7 @@
 ## Setup
 
 Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
-`CARGO_TARGET_DIR`. Needs `generic_motor_dc` from `library/` (exists; MSpice#014
+`CARGO_TARGET_DIR`. Needs `generic_motor_dc` from `library/` (exists; LoHuWiKa#014
 extends it, check uses only `r_winding`, `k_e`, `k_t`, `inertia` which exist today).
 
 Test data (committed): `motor.cir` = 12 V step on `X1` with true values
@@ -13,7 +13,7 @@ Test data (committed): `motor.cir` = 12 V step on `X1` with true values
 1 % of each column RMS, seed 1 (script `gen_noise.py` committed, fixed seed).
 
 ```sh
-./target/release/mspice fit motor.cir --library library/ --measurement measurement_clean.csv \
+./target/release/lohuwika fit motor.cir --library library/ --measurement measurement_clean.csv \
   --param X1.r_winding --param X1.k_e --param X1.inertia \
   --target "i(X1.Lw)=current" --target "v(X1.omega)=speed" -o report.json
 ```
@@ -47,7 +47,7 @@ Test data (committed): `motor.cir` = 12 V step on `X1` with true values
 
 ## Required tests
 
-- `fit013_c01` ... `fit013_c22` in `crates/mspice-cli/tests/fit.rs` (C19 as timing check with 60 s limit, class `speed_medium`)
+- `fit013_c01` ... `fit013_c22` in `crates/lohuwika-cli/tests/fit.rs` (C19 as timing check with 60 s limit, class `speed_medium`)
 - Golden test and CLI golden test unchanged and passing.
 
 ## Done when

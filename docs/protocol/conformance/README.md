@@ -1,8 +1,8 @@
 # Conformance vectors
 
 Test cases for [DRAFT.md](../DRAFT.md), one JSON object per line. Any
-implementation of the protocol (engine, endpoint) may run them. MSpice checks
-them with a reference checker in `crates/mspice-cli/tests/protocol_draft.rs`.
+implementation of the protocol (engine, endpoint) may run them. LoHuWiKa checks
+them with a reference checker in `crates/lohuwika-cli/tests/protocol_draft.rs`.
 
 - [power.jsonl](power.jsonl): capability and message `power`
   ([DRAFT 9.14](../DRAFT.md#914-power)).

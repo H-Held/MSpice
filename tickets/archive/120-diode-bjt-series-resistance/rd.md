@@ -16,7 +16,7 @@
 ## Goal
 
 Manufacturer models of diodes and transistors (SS34, 1N4148, MJD122) almost
-always carry series resistances. `crates/mspice-spice/src/import/elements.rs`
+always carry series resistances. `crates/lohuwika-spice/src/import/elements.rs`
 accepts only `is n bv ibv nbv cjo m vj fc tt` (diode) and
 `is bf br nf cje vje mje cjc vjc mjc fc tf tr` (BJT); a model with `rs` or
 `rb` is rejected, so users must delete the values and lose accuracy at high
@@ -40,8 +40,8 @@ current.
 
 ## Affected areas
 
-- `crates/mspice-spice/src/import/elements.rs`, device models in
-  `crates/mspice-core`, `describe.rs`, docs of the supported parameters,
+- `crates/lohuwika-spice/src/import/elements.rs`, device models in
+  `crates/lohuwika-core`, `describe.rs`, docs of the supported parameters,
   golden data for the new cases.
 
 ## Out of scope

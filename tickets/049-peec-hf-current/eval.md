@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixtures: `bar.kicad_pcb`
+`cargo build --release --locked -p lohuwika-cli`. Fixtures: `bar.kicad_pcb`
 (straight bar 20 mm × 1 mm × 35 µm), `two_bars.kicad_pcb` (two parallel bars,
 2 mm apart), `return_paths.kicad_pcb` (signal trace over a plane, two return
 paths: under the trace and beside it). Hand values of the formulas in the test.
@@ -24,7 +24,7 @@ paths: under the trace and beside it). Hand values of the formulas in the test.
 
 ## Required tests
 
-- all tests of `mspice-layout`; large cases in `speed_medium`.
+- all tests of `lohuwika-layout`; large cases in `speed_medium`.
 
 ## Done when
 

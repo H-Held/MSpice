@@ -1,4 +1,4 @@
-# Negative checks C7 and C9 of MSpice#007
+# Negative checks C7 and C9 of LoHuWiKa#007
 
 - Ticket: 007
 - Asked: 2026-12-08, DennisPockrandt
@@ -39,7 +39,7 @@ rise).
 | Option | Consequences |
 |---|---|
 | A: C7 and C9 against the branch: C7 alloc ratio `> 1.30` in every case, C9 total ratio `> 1.10` in `rc_ladder_100` | Both pass today (1.35 to 8.45; 1.18). Shows that the counts catch the worse code. Limits of R3, R4 unchanged |
-| B: tighter R3 `<= 0.25`, R4 `<= 0.85` in `rc_ladder_100` | C7 (0.313) and C9 (0.881) pass against Base. Tighter limits, little margin for MSpice#006 on the same file |
+| B: tighter R3 `<= 0.25`, R4 `<= 0.85` in `rc_ladder_100` | C7 (0.313) and C9 (0.881) pass against Base. Tighter limits, little margin for LoHuWiKa#006 on the same file |
 | C: ticket done without C7 and C9 | No proof that R3 and R4 catch a regression |
 
 ## Recommendation
@@ -49,11 +49,11 @@ measurement catches the worse code.
 
 ## Blocked
 
-Merge of MSpice#007. Ticket `paused`, branch complete.
+Merge of LoHuWiKa#007. Ticket `paused`, branch complete.
 
 ## Can continue
 
-MSpice#006 from `dev` (rebase on 007 after the merge), all other tickets.
+LoHuWiKa#006 from `dev` (rebase on 007 after the merge), all other tickets.
 
 ## Answer
 

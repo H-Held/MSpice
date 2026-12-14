@@ -1,21 +1,21 @@
-# Board mechanics (`mspice mech`)
+# Board mechanics (`lohuwika mech`)
 
 Eigenfrequencies (modal analysis) of a board with part masses and supports.
 Reads the saved KiCad 10 board file (`.kicad_pcb`); no KiCad needed at run
-time. Ticket: MSpice#103. Static bending follows with MSpice#040 on the same
+time. Ticket: LoHuWiKa#103. Static bending follows with LoHuWiKa#040 on the same
 plate model.
 
 ## Command line
 
 ```text
-mspice mech modal <board.kicad_pcb> [--modes <n>] [--config <file>]
+lohuwika mech modal <board.kicad_pcb> [--modes <n>] [--config <file>]
                   [--json <file>] [--png-dir <dir>]
 ```
 
 | Option | Meaning |
 |---|---|
 | `--modes <n>` | number of modes, 1 to 100. Default 6 |
-| `--config <file>` | config file (below). Default: `mspice-mech.toml` next to the board, if it exists |
+| `--config <file>` | config file (below). Default: `lohuwika-mech.toml` next to the board, if it exists |
 | `--json <file>` | also write the result as JSON (below) |
 | `--png-dir <dir>` | one image per mode, `mode_01.png`, `mode_02.png`, ...; the folder is created |
 
@@ -67,7 +67,7 @@ line, also in the JSON field `notices`:
 - **Solver.** `K x = omega^2 M x`, banded Cholesky of `K + (2 pi 1 Hz)^2 M`,
   subspace iteration with Rayleigh-Ritz, stop at a relative eigenvalue change
   below 1e-9.
-- **Validation** (tests `crates/mspice-layout/tests/mech.rs`): simply
+- **Validation** (tests `crates/lohuwika-layout/tests/mech.rs`): simply
   supported 100 x 80 x 1.6 mm FR-4 plate, first 3 modes within 2 % of
   Navier; free-free plate 6 modes at most 1 Hz; halving the element size
   changes the first frequency by less than 1 %.

@@ -39,7 +39,7 @@ every part used above its rating, with time and value.
 
 ## Affected areas
 
-- `crates/mspice-spice/` (parameters), `crates/mspice-libformat/`, `library/SPEC.md`, `library/schema/`, `crates/mspice-core/` (check), CLI, `CHANGELOG.md`.
+- `crates/lohuwika-spice/` (parameters), `crates/lohuwika-libformat/`, `library/SPEC.md`, `library/schema/`, `crates/lohuwika-core/` (check), CLI, `CHANGELOG.md`.
 
 ## Out of scope
 

@@ -1,0 +1,646 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The LoHuWiKa Authors
+//! Config file `lohuwika-layout.toml` (R3) and name addressing (R4).
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use lohuwika_libformat::toml::{self, Data, Node, Table};
+
+use crate::board::Board;
+use crate::{sha256, LayoutError};
+
+/// Default file name, looked up next to the board.
+pub const DEFAULT_NAME: &str = "lohuwika-layout.toml";
+/// Default of `compare.same_percent`.
+pub const SAME_PERCENT: f64 = 1.0;
+
+/// A named entry of a tool section: the board items it covers.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    pub tool: String,
+    pub name: String,
+    pub nets: Vec<String>,
+    pub pads: Vec<String>,
+    pub refs: Vec<String>,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Group {
+    pub name: String,
+    pub members: Vec<String>,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Config {
+    pub path: PathBuf,
+    pub sha256: String,
+    pub same_percent: f64,
+    pub entries: Vec<Entry>,
+    pub groups: Vec<Group>,
+    /// `[dc]`, `[[dc_source]]`, `[[dc_sink]]`, `[[dc_element]]` (LoHuWiKa#036).
+    pub dc: DcConfig,
+    /// `[field]` (LoHuWiKa#046).
+    pub field: FieldConfig,
+}
+
+/// Default via current limit in A for a 0.3 mm drill (LoHuWiKa#046 R5, assumed).
+pub const FIELD_VIA_LIMIT_A: f64 = 1.0;
+/// Default neck factor: |J| above this times the median of the net (R5, assumed).
+pub const FIELD_NECK_FACTOR: f64 = 5.0;
+
+/// `[field]`: hotspot limits and reference net of the field viewer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FieldConfig {
+    /// A for a 0.3 mm drill; scaled with the drill (barrel circumference).
+    pub via_limit_a: f64,
+    pub neck_factor: f64,
+    /// Net whose lowest voltage is 0 mV in the view; `None`: the first sink.
+    pub ref_net: Option<String>,
+}
+
+impl Default for FieldConfig {
+    fn default() -> Self {
+        FieldConfig {
+            via_limit_a: FIELD_VIA_LIMIT_A,
+            neck_factor: FIELD_NECK_FACTOR,
+            ref_net: None,
+        }
+    }
+}
+
+/// Default cell size of the copper grid (LoHuWiKa#036 R1).
+pub const DC_GRID_MM: f64 = 0.25;
+/// Default via plating thickness.
+pub const DC_PLATING_UM: f64 = 25.0;
+/// Default copper temperature.
+pub const DC_TEMPERATURE_C: f64 = 20.0;
+/// Default limit of solver steps.
+pub const DC_MAX_ITERATIONS: usize = 100_000;
+
+/// Where a source or sink touches the copper.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DcPlace {
+    /// `pad = "REF.PAD"`: the whole pad (all its copper layers).
+    Pad(String),
+    /// `layer`, `from = [x, y]`, `to = [x, y]`: every copper cell of that layer in the box.
+    Area {
+        layer: String,
+        from: (f64, f64),
+        to: (f64, f64),
+    },
+}
+
+/// `[[dc_source]]` or `[[dc_sink]]`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DcPort {
+    pub name: String,
+    pub place: DcPlace,
+    /// Source: injected current in A.
+    pub current: Option<f64>,
+    /// Source: fixed voltage. Sink: voltage of the node it goes to (default 0 V).
+    pub voltage: Option<f64>,
+    /// Sink: resistance to its node in ohm; `None`: the pad is held at `voltage`.
+    pub resistance: Option<f64>,
+    pub line: usize,
+}
+
+/// `[[dc_element]]`: a part between two pads.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DcElement {
+    pub name: String,
+    pub pads: [String; 2],
+    pub resistance: f64,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DcConfig {
+    pub grid_mm: f64,
+    pub plating_um: f64,
+    pub temperature_c: f64,
+    /// Most solver steps before E0902.
+    pub max_iterations: usize,
+    pub sources: Vec<DcPort>,
+    pub sinks: Vec<DcPort>,
+    pub elements: Vec<DcElement>,
+}
+
+impl Default for DcConfig {
+    fn default() -> Self {
+        DcConfig {
+            grid_mm: DC_GRID_MM,
+            plating_um: DC_PLATING_UM,
+            temperature_c: DC_TEMPERATURE_C,
+            max_iterations: DC_MAX_ITERATIONS,
+            sources: Vec::new(),
+            sinks: Vec::new(),
+            elements: Vec::new(),
+        }
+    }
+}
+
+/// Tools with `[[<tool>.entry]]` lists and the keys of their entries (`[dc]` and `[field]`
+/// have their own sections, parsed separately).
+const ENTRY_TOOLS: [&str; 1] = ["info"];
+const ENTRY_KEYS: [&str; 4] = ["name", "nets", "pads", "refs"];
+
+impl Config {
+    /// Empty config (no file).
+    pub fn none() -> Self {
+        Config {
+            path: PathBuf::new(),
+            sha256: String::new(),
+            same_percent: SAME_PERCENT,
+            entries: Vec::new(),
+            groups: Vec::new(),
+            dc: DcConfig::default(),
+            field: FieldConfig::default(),
+        }
+    }
+
+    /// Entries of `tool`, limited to the members of `group` if given (E0703 for an unknown
+    /// group).
+    pub fn entries_for(&self, tool: &str, group: Option<&str>) -> Result<Vec<&Entry>, LayoutError> {
+        let members: Option<&Group> = match group {
+            Some(g) => Some(
+                self.groups
+                    .iter()
+                    .find(|x| x.name == g)
+                    .ok_or_else(|| LayoutError::input("E0703", format!("unknown group '{g}'")))?,
+            ),
+            None => None,
+        };
+        Ok(self
+            .entries
+            .iter()
+            .filter(|e| e.tool == tool)
+            .filter(|e| match members {
+                Some(g) => g.members.contains(&e.name),
+                None => true,
+            })
+            .collect())
+    }
+
+    /// Check every name against the board (R4, E0703).
+    pub fn check_names(&self, board: &Board) -> Result<(), LayoutError> {
+        let nets = board.nets();
+        for e in &self.entries {
+            for n in &e.nets {
+                if !nets.contains(n.as_str()) {
+                    return Err(unknown("net", n));
+                }
+            }
+            for p in &e.pads {
+                if board.pad(p).is_none() {
+                    return Err(unknown("pad", p));
+                }
+            }
+            for r in &e.refs {
+                if board.footprint(r).is_none() {
+                    return Err(unknown("ref", r));
+                }
+            }
+        }
+        let dc_ports = self.dc.sources.iter().chain(&self.dc.sinks);
+        for p in dc_ports {
+            match &p.place {
+                DcPlace::Pad(a) if board.pad(a).is_none() => return Err(unknown("pad", a)),
+                DcPlace::Area { layer, .. } if !board.copper_layers().any(|l| &l.name == layer) => {
+                    return Err(unknown("layer", layer))
+                }
+                _ => {}
+            }
+        }
+        for e in &self.dc.elements {
+            for a in &e.pads {
+                if board.pad(a).is_none() {
+                    return Err(unknown("pad", a));
+                }
+            }
+        }
+        let names: BTreeSet<&str> = self.entries.iter().map(|e| e.name.as_str()).collect();
+        for g in &self.groups {
+            for m in &g.members {
+                if !names.contains(m.as_str()) {
+                    return Err(unknown("entry", m));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn unknown(kind: &str, name: &str) -> LayoutError {
+    LayoutError::input("E0703", format!("unknown {kind} '{name}'"))
+}
+
+/// Load `explicit`, or `lohuwika-layout.toml` next to the board if it exists, or no config.
+pub fn load(explicit: Option<&Path>, board: &Path) -> Result<Config, LayoutError> {
+    let path = match explicit {
+        Some(p) => p.to_owned(),
+        None => {
+            let p = board.with_file_name(DEFAULT_NAME);
+            if !p.is_file() {
+                return Ok(Config::none());
+            }
+            p
+        }
+    };
+    let bytes = std::fs::read(&path).map_err(|e| {
+        LayoutError::input(
+            "E0705",
+            format!("cannot read config '{}': {e}", path.display()),
+        )
+    })?;
+    let text = String::from_utf8_lossy(&bytes);
+    let doc = toml::parse(&text).map_err(|e| invalid(&path, e.pos.line, &e.message))?;
+    let mut cfg = Config::none();
+    cfg.path = path.clone();
+    cfg.sha256 = sha256::hex(&bytes);
+    for top in &doc.entries {
+        match top.key.as_str() {
+            "compare" => {
+                let t = table(&path, &top.value, "compare")?;
+                for e in &t.entries {
+                    if e.key != "same_percent" {
+                        return Err(unknown_key(&path, &e.key, e.key_span.start.line));
+                    }
+                    cfg.same_percent = e
+                        .value
+                        .as_f64()
+                        .filter(|v| v.is_finite() && *v >= 0.0)
+                        .ok_or_else(|| {
+                            invalid(
+                                &path,
+                                e.key_span.start.line,
+                                "same_percent must be a number >= 0",
+                            )
+                        })?;
+                }
+            }
+            "group" => {
+                for g in tables(&path, &top.value, "group")? {
+                    for e in &g.entries {
+                        if e.key != "name" && e.key != "members" {
+                            return Err(unknown_key(&path, &e.key, e.key_span.start.line));
+                        }
+                    }
+                    let line = g.span.start.line;
+                    cfg.groups.push(Group {
+                        name: req_str(&path, g, "name", line)?,
+                        members: str_list(&path, g, "members")?,
+                        line,
+                    });
+                }
+            }
+            tool if ENTRY_TOOLS.contains(&tool) => {
+                let t = table(&path, &top.value, tool)?;
+                for e in &t.entries {
+                    if e.key != "entry" {
+                        return Err(unknown_key(&path, &e.key, e.key_span.start.line));
+                    }
+                    for en in tables(&path, &e.value, "entry")? {
+                        for k in &en.entries {
+                            if !ENTRY_KEYS.contains(&k.key.as_str()) {
+                                return Err(unknown_key(&path, &k.key, k.key_span.start.line));
+                            }
+                        }
+                        let line = en.span.start.line;
+                        cfg.entries.push(Entry {
+                            tool: tool.to_owned(),
+                            name: req_str(&path, en, "name", line)?,
+                            nets: str_list(&path, en, "nets")?,
+                            pads: str_list(&path, en, "pads")?,
+                            refs: str_list(&path, en, "refs")?,
+                            line,
+                        });
+                    }
+                }
+            }
+            "dc" => {
+                let t = table(&path, &top.value, "dc")?;
+                for e in &t.entries {
+                    let line = e.key_span.start.line;
+                    if e.key == "max_iterations" {
+                        cfg.dc.max_iterations = e
+                            .value
+                            .as_i64()
+                            .filter(|v| *v >= 1)
+                            .map(|v| v as usize)
+                            .ok_or_else(|| {
+                                invalid(&path, line, "max_iterations must be an integer >= 1")
+                            })?;
+                        continue;
+                    }
+                    let (slot, min, what) = match e.key.as_str() {
+                        "grid_mm" => (&mut cfg.dc.grid_mm, 0.0, "grid_mm must be a number > 0"),
+                        "plating_um" => (
+                            &mut cfg.dc.plating_um,
+                            0.0,
+                            "plating_um must be a number > 0",
+                        ),
+                        "temperature_c" => (
+                            &mut cfg.dc.temperature_c,
+                            -234.0,
+                            "temperature_c must be a number > -234",
+                        ),
+                        other => return Err(unknown_key(&path, other, line)),
+                    };
+                    *slot = e
+                        .value
+                        .as_f64()
+                        .filter(|v| v.is_finite() && *v > min)
+                        .ok_or_else(|| invalid(&path, line, what))?;
+                }
+            }
+            "field" => {
+                let t = table(&path, &top.value, "field")?;
+                for e in &t.entries {
+                    let line = e.key_span.start.line;
+                    match e.key.as_str() {
+                        "ref_net" => {
+                            cfg.field.ref_net = Some(
+                                e.value
+                                    .as_str()
+                                    .filter(|s| !s.is_empty())
+                                    .ok_or_else(|| {
+                                        invalid(&path, line, "ref_net must be a net name")
+                                    })?
+                                    .to_owned(),
+                            );
+                        }
+                        "via_limit_a" => {
+                            cfg.field.via_limit_a = e
+                                .value
+                                .as_f64()
+                                .filter(|v| v.is_finite() && *v > 0.0)
+                                .ok_or_else(|| {
+                                    invalid(&path, line, "via_limit_a must be a number > 0")
+                                })?;
+                        }
+                        "neck_factor" => {
+                            cfg.field.neck_factor = e
+                                .value
+                                .as_f64()
+                                .filter(|v| v.is_finite() && *v > 1.0)
+                                .ok_or_else(|| {
+                                    invalid(&path, line, "neck_factor must be a number > 1")
+                                })?;
+                        }
+                        other => return Err(unknown_key(&path, other, line)),
+                    }
+                }
+            }
+            "dc_source" | "dc_sink" => {
+                let source = top.key == "dc_source";
+                for t in tables(&path, &top.value, &top.key)? {
+                    let port = dc_port(&path, t, source)?;
+                    if source {
+                        cfg.dc.sources.push(port);
+                    } else {
+                        cfg.dc.sinks.push(port);
+                    }
+                }
+            }
+            "dc_element" => {
+                for t in tables(&path, &top.value, "dc_element")? {
+                    cfg.dc.elements.push(dc_element(&path, t)?);
+                }
+            }
+            // `[route]` belongs to `lohuwika route` (LoHuWiKa#107), which checks it.
+            "route" => {}
+            other => return Err(unknown_key(&path, other, top.key_span.start.line)),
+        }
+    }
+    let mut seen = BTreeSet::new();
+    let dc_names = cfg
+        .dc
+        .sources
+        .iter()
+        .chain(&cfg.dc.sinks)
+        .map(|p| (&p.name, p.line))
+        .chain(cfg.dc.elements.iter().map(|e| (&e.name, e.line)));
+    for (name, line) in cfg
+        .entries
+        .iter()
+        .map(|e| (&e.name, e.line))
+        .chain(cfg.groups.iter().map(|g| (&g.name, g.line)))
+        .chain(dc_names)
+    {
+        if !seen.insert(name.clone()) {
+            return Err(invalid(&path, line, &format!("name '{name}' used twice")));
+        }
+    }
+    Ok(cfg)
+}
+
+fn unknown_key(path: &Path, key: &str, line: usize) -> LayoutError {
+    LayoutError::input(
+        "E0702",
+        format!("unknown key '{key}' in {}:{line}", path.display()),
+    )
+}
+
+fn invalid(path: &Path, line: usize, what: &str) -> LayoutError {
+    LayoutError::input(
+        "E0705",
+        format!("invalid config {}:{line}: {what}", path.display()),
+    )
+}
+
+fn table<'a>(path: &Path, n: &'a Node, key: &str) -> Result<&'a Table, LayoutError> {
+    n.as_table()
+        .ok_or_else(|| invalid(path, n.span.start.line, &format!("'{key}' must be a table")))
+}
+
+fn tables<'a>(path: &Path, n: &'a Node, key: &str) -> Result<Vec<&'a Table>, LayoutError> {
+    let err = || {
+        invalid(
+            path,
+            n.span.start.line,
+            &format!("'{key}' must be an array of tables ([[{key}]])"),
+        )
+    };
+    let items = n.as_array().ok_or_else(err)?;
+    items.iter().map(|i| i.as_table().ok_or_else(err)).collect()
+}
+
+fn req_str(path: &Path, t: &Table, key: &str, line: usize) -> Result<String, LayoutError> {
+    match t.get(key) {
+        Some(n) => n
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| {
+                invalid(
+                    path,
+                    n.span.start.line,
+                    &format!("'{key}' must be a non-empty string"),
+                )
+            }),
+        None => Err(invalid(path, line, &format!("'{key}' missing"))),
+    }
+}
+
+fn str_list(path: &Path, t: &Table, key: &str) -> Result<Vec<String>, LayoutError> {
+    let Some(n) = t.get(key) else {
+        return Ok(Vec::new());
+    };
+    let err = || {
+        invalid(
+            path,
+            n.span.start.line,
+            &format!("'{key}' must be an array of strings"),
+        )
+    };
+    match &n.data {
+        Data::Array(items) => items
+            .iter()
+            .map(|i| i.as_str().map(str::to_owned).ok_or_else(err))
+            .collect(),
+        _ => Err(err()),
+    }
+}
+
+const PORT_KEYS: [&str; 8] = [
+    "name",
+    "pad",
+    "layer",
+    "from",
+    "to",
+    "current",
+    "voltage",
+    "resistance",
+];
+
+/// One `[[dc_source]]` (`source`) or `[[dc_sink]]`.
+fn dc_port(path: &Path, t: &Table, source: bool) -> Result<DcPort, LayoutError> {
+    for k in &t.entries {
+        if !PORT_KEYS.contains(&k.key.as_str()) {
+            return Err(unknown_key(path, &k.key, k.key_span.start.line));
+        }
+    }
+    let line = t.span.start.line;
+    let kind = if source { "dc_source" } else { "dc_sink" };
+    let name = req_str(path, t, "name", line)?;
+    let place = match (t.get("pad"), t.get("layer")) {
+        (Some(_), None) => DcPlace::Pad(req_str(path, t, "pad", line)?),
+        (None, Some(_)) => DcPlace::Area {
+            layer: req_str(path, t, "layer", line)?,
+            from: point(path, t, "from", line)?,
+            to: point(path, t, "to", line)?,
+        },
+        _ => {
+            return Err(invalid(
+                path,
+                line,
+                &format!("{kind} '{name}' needs 'pad' or 'layer' with 'from' and 'to'"),
+            ))
+        }
+    };
+    let current = number(path, t, "current")?;
+    let voltage = number(path, t, "voltage")?;
+    let resistance = number(path, t, "resistance")?;
+    if source {
+        if current.is_some() == voltage.is_some() {
+            return Err(invalid(
+                path,
+                line,
+                &format!("dc_source '{name}' needs either 'current' or 'voltage'"),
+            ));
+        }
+        if resistance.is_some() {
+            return Err(invalid(
+                path,
+                line,
+                &format!("dc_source '{name}' has no 'resistance'"),
+            ));
+        }
+    } else if current.is_some() {
+        return Err(invalid(
+            path,
+            line,
+            &format!("dc_sink '{name}' has no 'current'"),
+        ));
+    }
+    if resistance.is_some_and(|r| r <= 0.0) {
+        return Err(invalid(path, line, "resistance must be > 0"));
+    }
+    Ok(DcPort {
+        name,
+        place,
+        current,
+        voltage: if source {
+            voltage
+        } else {
+            voltage.or(Some(0.0))
+        },
+        resistance,
+        line,
+    })
+}
+
+fn dc_element(path: &Path, t: &Table) -> Result<DcElement, LayoutError> {
+    for k in &t.entries {
+        if !["name", "pads", "resistance"].contains(&k.key.as_str()) {
+            return Err(unknown_key(path, &k.key, k.key_span.start.line));
+        }
+    }
+    let line = t.span.start.line;
+    let name = req_str(path, t, "name", line)?;
+    let pads = str_list(path, t, "pads")?;
+    let [a, b] = <[String; 2]>::try_from(pads).map_err(|_| {
+        invalid(
+            path,
+            line,
+            &format!("dc_element '{name}' needs 'pads' with two pads"),
+        )
+    })?;
+    let resistance = number(path, t, "resistance")?
+        .filter(|r| *r > 0.0)
+        .ok_or_else(|| {
+            invalid(
+                path,
+                line,
+                &format!("dc_element '{name}' needs 'resistance' > 0"),
+            )
+        })?;
+    Ok(DcElement {
+        name,
+        pads: [a, b],
+        resistance,
+        line,
+    })
+}
+
+fn number(path: &Path, t: &Table, key: &str) -> Result<Option<f64>, LayoutError> {
+    match t.get(key) {
+        None => Ok(None),
+        Some(n) => n
+            .as_f64()
+            .filter(|v| v.is_finite())
+            .map(Some)
+            .ok_or_else(|| {
+                invalid(
+                    path,
+                    n.span.start.line,
+                    &format!("'{key}' must be a number"),
+                )
+            }),
+    }
+}
+
+fn point(path: &Path, t: &Table, key: &str, line: usize) -> Result<(f64, f64), LayoutError> {
+    let err = |l: usize| invalid(path, l, &format!("'{key}' must be [x, y] in mm"));
+    let n = t.get(key).ok_or_else(|| err(line))?;
+    match n.as_array() {
+        Some([x, y]) => match (x.as_f64(), y.as_f64()) {
+            (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Ok((x, y)),
+            _ => Err(err(n.span.start.line)),
+        },
+        _ => Err(err(n.span.start.line)),
+    }
+}

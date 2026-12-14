@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixture `decap.kicad_pcb`
+`cargo build --release --locked -p lohuwika-cli`. Fixture `decap.kicad_pcb`
 (KiCad 10, own drawing): IC `U1` with VCC pin 7 and GND pin 8; `C1` 1.5 mm from
 pin 7 with short tracks; `C2` 12 mm away.
 
@@ -22,7 +22,7 @@ pin 7 with short tracks; `C2` 12 mm away.
 
 ## Required tests
 
-- all tests of `mspice-layout`.
+- all tests of `lohuwika-layout`.
 
 ## Done when
 

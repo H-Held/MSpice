@@ -17,7 +17,7 @@
 
 1. An endpoint error that is not a protocol error (example emu `EMU012`: ADC
    channel without node) has no fitting code. `bye` allows only `P0001` to
-   `P0013`. emu#005 therefore closes without `bye`; MSpice sees only "connection
+   `P0013`. emu#005 therefore closes without `bye`; LoHuWiKa sees only "connection
    lost". New code fixes that.
 2. `advance` with `until` = `t_acc` gives `P0010` (DRAFT 9.3). Every protocol
    error ends the connection. The engine must never send it. Write this down

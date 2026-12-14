@@ -28,7 +28,7 @@ windows-latest, cargo deny: success.
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 871 passed, 4 ignored (golden test included) |
-| `cargo test -p mspice-core --test sparse_refactor_nan` | 3 passed; with the old `sparse_lu.rs` all 3 fail |
+| `cargo test -p lohuwika-core --test sparse_refactor_nan` | 3 passed; with the old `sparse_lu.rs` all 3 fail |
 | `bench_circuits` 5 cases | sample counts and checksums as base (C4) |
 
 ## Test changes

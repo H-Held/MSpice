@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked`. `cargo run -p mspice-libcheck --release --locked -- library/` for format.
+`cargo build --release --locked`. `cargo run -p lohuwika-libcheck --release --locked -- library/` for format.
 
 ## Checks
 

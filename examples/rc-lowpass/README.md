@@ -5,7 +5,7 @@ A 5 V step at t = 1 ms charges the capacitor along
 `v(out) = 5 V · (1 − e^(−(t − 1 ms)/τ))`.
 
 ```sh
-mspice run examples/rc-lowpass/circuit.cir -o rc.csv
+lohuwika run examples/rc-lowpass/circuit.cir -o rc.csv
 ```
 
 Plot `time` against `v(in)` and `v(out)` from `rc.csv`.

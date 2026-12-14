@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/037-pcb-thermal
 - Merge into: dev
-- Needs: MSpice#036: DC current solver with loss output and temperature hook
-- Related: MSpice#039, MSpice#046 (viewer), OPEN_QUESTIONS "Thermal coupling between parts"
+- Needs: LoHuWiKa#036: DC current solver with loss output and temperature hook
+- Related: LoHuWiKa#039, LoHuWiKa#046 (viewer), OPEN_QUESTIONS "Thermal coupling between parts"
 - Decision: none
 - Version impact: Y
 
@@ -33,7 +33,7 @@ how heat spreads.
 - R4: Coupled loop per time step: 036 with σ(T) → losses → temperature →
   repeat until max |ΔT| < 0.01 K (max 50 iterations). Time stepping implicit
   (backward Euler), `dt` config, default 0.1 s.
-- R5: Command `mspice layout thermal <board> --config <file> --t-end <s> [--steady]`.
+- R5: Command `lohuwika layout thermal <board> --config <file> --t-end <s> [--steady]`.
   Output: max temperature and position per saved time, temperature per pad
   and part over time (CSV), field snapshots (`--png-every <s>`), energy
   balance per step.
@@ -42,7 +42,7 @@ how heat spreads.
   10⁻⁶ of input per step.
 - R7: Deterministic: same input gives identical CSV.
 
-- R8: If MSpice#046 is on `dev`: temperature as extra overlay in the same
+- R8: If LoHuWiKa#046 is on `dev`: temperature as extra overlay in the same
   viewer (`--view`), time slider over saved steps, click shows T per point
   and part.
 
@@ -54,11 +54,11 @@ how heat spreads.
 
 ## Affected areas
 
-- `crates/mspice-layout/` (module `thermal`), `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout/` (module `thermal`), `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 
-- Air flow simulation (CFD). Board bending (MSpice#040). Part models (038).
+- Air flow simulation (CFD). Board bending (LoHuWiKa#040). Part models (038).
 
 ## Decisions and assumptions
 

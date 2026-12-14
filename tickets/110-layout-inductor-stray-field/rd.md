@@ -19,11 +19,11 @@ Henry's notes show that the inductor type and its placement decide how much
 noise couples into nearby traces (toroid about 80 times less than an
 unshielded drum core; gap at the outer leg 24 times louder than at the
 centre leg; a solid ground plane below a PCB spiral lowers coupling by 93 %).
-MSpice shall rate this on the board and name the bad spots.
+LoHuWiKa shall rate this on the board and name the bad spots.
 
 ## Requirements
 
-- R1: `mspice layout stray <board> [--config] [--victims <nets>] [--json]`.
+- R1: `lohuwika layout stray <board> [--config] [--victims <nets>] [--json]`.
   Victims default: nets marked sensitive in config (`[[sensitive]] net`) plus
   all Kelvin sense nets of 085.
 - R2: For each inductor with `construction` data (109): estimated induced
@@ -51,7 +51,7 @@ MSpice shall rate this on the board and name the bad spots.
 
 ## Affected areas
 
-- `crates/mspice-layout` new module `stray`; `docs/api/layout.md`; `CHANGELOG.md`.
+- `crates/lohuwika-layout` new module `stray`; `docs/api/layout.md`; `CHANGELOG.md`.
 
 ## Out of scope
 

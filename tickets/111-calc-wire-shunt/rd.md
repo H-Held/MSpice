@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/111-calc-wire-shunt
 - Merge into: dev
-- Needs: 069 (`mspice calc` framework and value parser on `dev`)
+- Needs: 069 (`lohuwika calc` framework and value parser on `dev`)
 - Related: 068 (IPC-2221 trace width), 098 (shunt with power monitor)
 - Decision: none
 - Version impact: Y
@@ -20,18 +20,18 @@ thickness, next to the trace width calculator of 069.
 
 ## Requirements
 
-- R1: `mspice calc wire --current <A> --length <m> [--max-drop <V|%>] [--voltage <V>] [--material cu|al] [--temp <°C>] [--round-trip]`:
+- R1: `lohuwika calc wire --current <A> --length <m> [--max-drop <V|%>] [--voltage <V>] [--material cu|al] [--temp <°C>] [--round-trip]`:
   smallest standard cross-section (IEC 60228 series 0.14 to 240 mm²) that
   meets the drop, and the matching AWG; prints drop, power loss and
   conductor temperature coefficient used. `--round-trip` doubles the length.
-- R2: `mspice calc awg --awg <n>` and `--mm2 <a>`: conversion both ways,
+- R2: `lohuwika calc awg --awg <n>` and `--mm2 <a>`: conversion both ways,
   diameter and resistance per metre at 20 °C.
-- R3: `mspice calc shunt --current <A> --range <V> [--power-margin <x>]`:
+- R3: `lohuwika calc shunt --current <A> --range <V> [--power-margin <x>]`:
   shunt resistance for the full-scale voltage, power at full current, next
   E-series value, and the needed power rating with margin (default 2).
-- R4: `mspice calc ripple --vin <V> --vout <V> --f <Hz> --l <H>` (buck):
+- R4: `lohuwika calc ripple --vin <V> --vout <V> --f <Hz> --l <H>` (buck):
   ripple current peak-to-peak; `--ripple <A>` instead of `--l` gives L.
-- R5: `mspice calc decap --i-step <A> --dv <V> --t <s>`: needed capacitance
+- R5: `lohuwika calc decap --i-step <A> --dv <V> --t <s>`: needed capacitance
   C = I·t/ΔV, and `--f-max <Hz> --esl <H>` gives the self-resonance check.
 - R6: `--json` for all; formulas and sources in `docs/api/calc.md`.
 
@@ -44,7 +44,7 @@ thickness, next to the trace width calculator of 069.
 
 ## Affected areas
 
-- `crates/mspice-cli` calc module; `docs/api/calc.md`; `CHANGELOG.md`.
+- `crates/lohuwika-cli` calc module; `docs/api/calc.md`; `CHANGELOG.md`.
 
 ## Out of scope
 

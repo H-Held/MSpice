@@ -1,6 +1,6 @@
-* MSpice#119 reduced: half bridge as B source of time (ideal edges), 40 kHz, open load
+* LoHuWiKa#119 reduced: half bridge as B source of time (ideal edges), 40 kHz, open load
 * SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-* Copyright 2026 The MSpice Authors
+* Copyright 2026 The LoHuWiKa Authors
 * Output 9.1R||9.1R, bolt 20 nH, stray 5 pF; 1 ohm sense resistor.
 * Current sense as a current mirror: only the sourcing current, 1 V per A at v(pos).
 * Analytic (series RLC, R = 4.555 ohm): i+ avg 84.89 uA + 1.2 uA through Rl = 86.09 uA,

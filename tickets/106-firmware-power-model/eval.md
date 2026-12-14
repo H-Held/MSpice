@@ -2,14 +2,14 @@
 
 ## Setup
 
-`cargo build --release --locked`; mspice-emu built with emu#028 for C8/C9;
+`cargo build --release --locked`; lohuwika-emu built with emu#028 for C8/C9;
 stimulus-only checks need no emu.
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | `mspice-libcheck library/` | MCU parts with `power_states` pass |
+| C1 | R1 | positive | `lohuwika-libcheck library/` | MCU parts with `power_states` pass |
 | C2 | R1 | negative | temp copy with `current_a = -1` | libcheck fails with the invalid-field code, names `current_a` |
 | C3 | R3 | positive | stimulus: cpu active → light_sleep at 10 ms | supply current changes at 10 ms to the part value ±1 % |
 | C4 | R2 | positive | stimulus: clock 80 → 240 MHz | current scales by `clock_scaling` ±1 % |

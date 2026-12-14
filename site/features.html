@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Features – MSpice</title>
-  <meta name="description" content="Features of MSpice: simulator, Studio, firmware in the loop, schematic and board editor.">
+  <title>Features – LoHuWiKa</title>
+  <meta name="description" content="Features of LoHuWiKa: simulator, Studio, firmware in the loop, schematic and board editor.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header>
     <div class="wrap">
-      <a class="brand" href="index.html">MSpice</a>
+      <a class="brand" href="index.html">LoHuWiKa</a>
       <nav aria-label="Main">
         <ul>
         <li><a href="index.html">Home</a></li>
@@ -26,17 +26,17 @@
   <main id="main">
     <div class="wrap">
       <h1>Features</h1>
-      <p class="lead">MSpice is a set of four parts. The simulator is the core; the others
+      <p class="lead">LoHuWiKa is a set of four parts. The simulator is the core; the others
       build on it.</p>
 
-      <h2>MSpice simulator (command line)</h2>
+      <h2>LoHuWiKa simulator (command line)</h2>
       <ul>
         <li>Transient analysis (<code>.tran</code>) with adaptive steps; results as CSV.</li>
         <li>DC operating point (<code>.op</code>).</li>
         <li>Measurements and limits: <code>.meas</code> (max, min, avg, rms, pp, integ, find,
         trig/targ, duty) and <code>.check</code>.</li>
         <li>Run reports as JUnit XML and JSON; GitHub Action for circuit tests in CI.</li>
-        <li>Open part library format, validated by <code>mspice-libcheck</code>.</li>
+        <li>Open part library format, validated by <code>lohuwika-libcheck</code>.</li>
         <li>KiCad board analysis: DC current density and current field of a saved board.</li>
       </ul>
 
@@ -46,28 +46,28 @@
         <figcaption>Example <code>buck-12v-to-5v</code>: output voltage of a buck converter.</figcaption>
       </figure>
 
-      <h2>MSpice Studio</h2>
+      <h2>LoHuWiKa Studio</h2>
       <p>Graphical front end: run simulations, inspect waveforms in an oscilloscope view,
       edit library parts. <span class="status">Status: early.</span></p>
       <figure>
-        <div class="placeholder" role="img" aria-label="Screenshot of MSpice Studio, not available yet">
-          Screenshot of MSpice Studio: not available yet.
+        <div class="placeholder" role="img" aria-label="Screenshot of LoHuWiKa Studio, not available yet">
+          Screenshot of LoHuWiKa Studio: not available yet.
         </div>
       </figure>
 
-      <h2>mspice-emu</h2>
+      <h2>lohuwika-emu</h2>
       <p>Firmware in the loop: microcontroller firmware (ESP32, AVR, STM32) runs in
       emulators coupled to the circuit simulation. <span class="status">Status: early.</span></p>
 
-      <h2>mspice-eda</h2>
-      <p>Schematic and board editor based on KiCad, with MSpice as simulator.
+      <h2>lohuwika-eda</h2>
+      <p>Schematic and board editor based on KiCad, with LoHuWiKa as simulator.
       <span class="status">Status: early.</span></p>
     </div>
   </main>
   <footer>
     <div class="wrap">
       <p>Simulator and Studio: free to use, not for resale (<a href="licence.html">licences</a>).
-      Source code on <a href="https://github.com/H-Held/MSpice">GitHub</a>.</p>
+      Source code on <a href="https://github.com/H-Held/lohuwika">GitHub</a>.</p>
     </div>
   </footer>
 </body>

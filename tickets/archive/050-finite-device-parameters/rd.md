@@ -41,8 +41,8 @@ instead of a clear error when the circuit is built. Same gap: `Circuit::diode`
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/circuit/mod.rs`: checks in `nmos`, `diode`, LED.
-- Tests: `crates/mspice-core/tests/` (new negative tests).
+- `crates/lohuwika-core/src/sim/circuit/mod.rs`: checks in `nmos`, `diode`, LED.
+- Tests: `crates/lohuwika-core/tests/` (new negative tests).
 
 ## Out of scope
 

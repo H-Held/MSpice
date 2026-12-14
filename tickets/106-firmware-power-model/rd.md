@@ -54,7 +54,7 @@ that the supply stays inside limits with the decoupling caps as placed.
 
 ## Affected areas
 
-- `crates/mspice-libformat`, engine co-sim code (057), `library/` MCU parts, `examples/esp32s3-power/`, `docs/api/cosim.md`, `CHANGELOG.md`.
+- `crates/lohuwika-libformat`, engine co-sim code (057), `library/` MCU parts, `examples/esp32s3-power/`, `docs/api/cosim.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

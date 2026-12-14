@@ -9,7 +9,7 @@
 - Branch: ticket/007-fewer-matrix-copies
 - Merge into: dev
 - Needs: none
-- Related: MSpice#006 (same file `linear_solver.rs`, merge early)
+- Related: LoHuWiKa#006 (same file `linear_solver.rs`, merge early)
 - Decision: [2026-12-08-007](../../../decisions/closed/2026-12-08-007-negative-checks-c7-c9.md)
 - Version impact: Z
 
@@ -35,7 +35,7 @@ results, less copying.
   50 % of Base in every case of `bench_circuits`.
 - R4: Total instructions at most 100 % of Base in every case of
   `bench_circuits`.
-- R5: Public API of `mspice-core` unchanged: no existing `pub` item removed or
+- R5: Public API of `lohuwika-core` unchanged: no existing `pub` item removed or
   changed in its signature. Existing test files unchanged.
 
 ## Edge cases and errors
@@ -50,22 +50,22 @@ results, less copying.
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/linear_solver.rs`: buffer reuse, no extra copies.
-- `crates/mspice-core/src/sim/circuit/transient.rs`: matrix and state copies
+- `crates/lohuwika-core/src/sim/linear_solver.rs`: buffer reuse, no extra copies.
+- `crates/lohuwika-core/src/sim/circuit/transient.rs`: matrix and state copies
   per step, allocations per step.
 
 ## Out of scope
 
-- New solver or new numerics (MSpice#006), threads (MSpice#008).
+- New solver or new numerics (LoHuWiKa#006), threads (LoHuWiKa#008).
 - Order of floating point operations: unchanged, else R1 fails.
 - Golden data, test files, C++ generator.
 
 ## Decisions and assumptions
 
-- 2026-12-02: ready at once, exception from `Needs: MSpice#002` like 005.
+- 2026-12-02: ready at once, exception from `Needs: LoHuWiKa#002` like 005.
   Henry's choice.
 - 2026-12-02: limits as absolute counts against Base, not as shares. A
-  faster solver (MSpice#006) makes the total smaller, so a share limit would
+  faster solver (LoHuWiKa#006) makes the total smaller, so a share limit would
   get harder without any change here (Henry's remark).
 - 2026-12-02: limits of R2 to R4 (assumed), from the profile above.
 - 2026-12-02: public API stays as it is, internal variants may be added

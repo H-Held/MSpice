@@ -19,6 +19,6 @@ compile_commands.json
 /handoff/
 /target/
 
-# Release archives (scripts/package.sh, MSpice#077)
+# Release archives (scripts/package.sh, LoHuWiKa#077)
 /dist/
 __pycache__/

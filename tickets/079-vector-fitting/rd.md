@@ -21,7 +21,7 @@ runs in transient.
 
 ## Requirements
 
-- R1: `mspice fit rational <data.csv> --order <n> [-o model.cir]`: CSV
+- R1: `lohuwika fit rational <data.csv> --order <n> [-o model.cir]`: CSV
   `freq_hz,re,im` or `freq_hz,mag_db,phase_deg` (detected from header).
 - R2: Vector fitting (Gustavsen/Semlyen) with relaxed pole relocation;
   stable poles enforced (flip to left half plane).
@@ -39,7 +39,7 @@ runs in transient.
 
 ## Affected areas
 
-- `crates/mspice-math/` (fit), `crates/mspice-cli/` (`fit rational`), docs, `CHANGELOG.md`.
+- `crates/lohuwika-math/` (fit), `crates/lohuwika-cli/` (`fit rational`), docs, `CHANGELOG.md`.
 
 ## Out of scope
 

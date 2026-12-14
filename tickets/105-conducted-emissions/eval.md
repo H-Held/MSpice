@@ -9,7 +9,7 @@
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
 | C1 | R1 | positive | LISN impedance by `.ac` (065) or a sine sweep | 50 Ω ±5 % above 1 MHz |
-| C2 | R2 | positive | `mspice emi` on a 1 MHz sine of 1 mV | peak detector 60 dBµV ±0.5 dB at 1 MHz |
+| C2 | R2 | positive | `lohuwika emi` on a 1 MHz sine of 1 mV | peak detector 60 dBµV ±0.5 dB at 1 MHz |
 | C3 | R3 | positive | pulse train 1 kHz repetition | QP below peak by the CISPR 16 pulse response value for Band B ±1.5 dB |
 | C4 | R3 | negative | unmodulated sine | peak, QP, average equal ±0.5 dB |
 | C5 | R4 | positive | `--limit cispr32-b` | plot and list use the class B values |

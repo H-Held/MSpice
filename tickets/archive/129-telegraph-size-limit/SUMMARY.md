@@ -13,11 +13,11 @@
 
 ## Tests
 
-- New (`mspice-cli`, `tests/interference.rs`):
+- New (`lohuwika-cli`, `tests/interference.rs`):
   `telegraph_with_1000_toggles_runs` (about 990 toggles, same seed same
   waveform), `telegraph_above_the_toggle_limit_is_e1341` (`ton=1n toff=1n`,
   `.tran 1n 1`: exact text, under 1 s).
-- `cargo test --release -p mspice-cli --test interference telegraph`: 2 passed.
+- `cargo test --release -p lohuwika-cli --test interference telegraph`: 2 passed.
 - Full run after merging `dev` (8a1721a):
   `cargo test --workspace --release --locked --no-fail-fast`: 1182 passed,
   1 failed, 8 ignored. The failure is `examples_run`

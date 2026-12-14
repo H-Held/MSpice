@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixtures of 049 plus
+`cargo build --release --locked -p lohuwika-cli`. Fixtures of 049 plus
 `slot_cross.kicad_pcb` (signal trace crossing a slot in the plane) and
 `line.kicad_pcb` (straight trace, known current).
 
@@ -22,7 +22,7 @@
 
 ## Required tests
 
-- all tests of `mspice-layout`.
+- all tests of `lohuwika-layout`.
 
 ## Done when
 

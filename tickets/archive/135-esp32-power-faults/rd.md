@@ -15,7 +15,7 @@
 
 ## Goal
 
-Show that MSpice finds the usual power faults of a 3.3 V ESP32 board before
+Show that LoHuWiKa finds the usual power faults of a 3.3 V ESP32 board before
 the board exists: hot plug ringing, back-powering, ADC overload, bad EN
 timing, WiFi TX droop. Each fault as a safe and a bad circuit; the bad one
 must be detected by measurement.
@@ -32,7 +32,7 @@ must be detected by measurement.
   Missing EN cap and too slow ramp detected.
 - R5: 500 mA WiFi TX burst over thin wires: rail droop below 3.0 V detected;
   local LDO keeps it.
-- R6: Every scenario simulated by `mspice run`, limits as `.check`, bad
+- R6: Every scenario simulated by `lohuwika run`, limits as `.check`, bad
   variants exit 3 with `error E1001: <n> of <m> checks failed`.
 - R7: `docs/esp32-power-faults.md`: circuits, assumptions, limits, measured
   numbers, what is detected and what not.
@@ -46,7 +46,7 @@ must be detected by measurement.
 
 ## Affected areas
 
-- `crates/mspice-cli/tests/esp32_power.rs` (new).
+- `crates/lohuwika-cli/tests/esp32_power.rs` (new).
 - `docs/esp32-power-faults.md` (new).
 
 ## Out of scope

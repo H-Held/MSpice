@@ -11,7 +11,7 @@
   rate: the current changes sign every step for microseconds. A current
   mirror (sourcing current only, as IPROPI) rectifies it.
 - Reduced netlists (own models, no vendor data) in `reduced/` and
-  `crates/mspice-cli/tests/data/cli/small_current_*.cir`; reference: analytic
+  `crates/lohuwika-cli/tests/data/cli/small_current_*.cir`; reference: analytic
   series-RLC response (`b_jump`, `switch`) and an RK4 run with 0.1 ps steps
   (`ramp`):
 
@@ -39,7 +39,7 @@
   full `max_step` meets the error tolerance again (`settling`); then fixed
   steps resume. While settling, a step with a B-source jump is halved until
   the jump is placed to `1e-9 * max_step` (the local error does not see a
-  jump of a node without charge; without this the edges of MSpice#117 came
+  jump of a node without charge; without this the edges of LoHuWiKa#117 came
   one `max_step` late). A kink (corner of a 20 ns ramp) counts as a jump too.
 - Large signals: `out_avg` 12 V in all cases (before 11.9976 V in `b_jump`,
   0.02 %).
@@ -55,10 +55,10 @@
 
 ## Tests
 
-- New `mspice-cli/tests/fixed_step_small_currents.rs` (3, `speed_medium`:
+- New `lohuwika-cli/tests/fixed_step_small_currents.rs` (3, `speed_medium`:
   5 s together under load): b_jump and ramp within 2 % of the reference in
   fixed and adaptive mode; switch: adaptive within 2 %, large signal in both.
-- MSpice#117 tests (`fixed_step_ramp.rs`) pass unchanged.
+- LoHuWiKa#117 tests (`fixed_step_ramp.rs`) pass unchanged.
 - Golden test 73/73 unchanged; no existing test changed.
 
 ## Full run

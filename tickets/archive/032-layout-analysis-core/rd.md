@@ -9,7 +9,7 @@
 - Branch: ticket/032-layout-analysis-core
 - Merge into: dev
 - Needs: none
-- Related: MSpice#033, MSpice#034, MSpice#035, MSpice#036, MSpice#042, MSpice#021
+- Related: LoHuWiKa#033, LoHuWiKa#034, LoHuWiKa#035, LoHuWiKa#036, LoHuWiKa#042, LoHuWiKa#021
 - Decision: none
 - Version impact: Y
 
@@ -17,21 +17,21 @@
 
 Base for all layout tools (loops, decoupling, crossings, copper current).
 Works on the saved board file, without KiCad running, so humans and AI can
-call it now. MCP wrapper later (MSpice#042). Every tool can save a baseline
+call it now. MCP wrapper later (LoHuWiKa#042). Every tool can save a baseline
 and say later: got better, worse or same.
 
 ## Requirements
 
-- R1: New crate `crates/mspice-layout/`. Reads `.kicad_pcb` of KiCad 10
+- R1: New crate `crates/lohuwika-layout/`. Reads `.kicad_pcb` of KiCad 10
   (s-expression): footprints (ref, position, rotation, side), pads (number,
   net, shape, size, absolute position), tracks and arcs (layer, width, net),
   vias (position, drill, layers, net), zones (layer, net, outline), board
   outline (`Edge.Cuts`), copper layer stack (names, thickness if given).
   Units mm. Unknown tokens are skipped, not an error.
-- R2: CLI `mspice layout <tool> <board.kicad_pcb> [--config <file>] [--group <name>] [--json] [--save-baseline] [--compare]`.
+- R2: CLI `lohuwika layout <tool> <board.kicad_pcb> [--config <file>] [--group <name>] [--json] [--save-baseline] [--compare]`.
   032 adds tool `info`: counts of footprints, pads, nets, tracks, vias, zones,
   layers, board size (mm). Other tools come with 033 to 036.
-- R3: Config file `mspice-layout.toml` (default: next to the board). Sections
+- R3: Config file `lohuwika-layout.toml` (default: next to the board). Sections
   per tool, named entries, named groups of entries (`[[group]] name, members`).
   `--group` runs only the members of that group. Unknown keys: error E0702.
 - R4: Pad addressing for all tools: `REF.PAD` (for example `U3.7`), net names
@@ -39,7 +39,7 @@ and say later: got better, worse or same.
 - R5: `--json` gives one JSON object: `tool`, `board`, `board_sha256`,
   `config_sha256`, `results`, `findings`, `warnings`. Same input gives
   byte-identical JSON (sorted keys, fixed float format: 4 decimals in mm).
-- R6: `--save-baseline` writes the JSON to `.mspice-layout/baseline-<tool>[-<group>].json`
+- R6: `--save-baseline` writes the JSON to `.lohuwika-layout/baseline-<tool>[-<group>].json`
   next to the board. `--compare` reads it and adds per result value:
   `baseline`, `now`, `delta`, `delta_percent`, `trend` (`better`, `worse`,
   `same`). Each tool defines which direction is better. `same`: change below
@@ -50,7 +50,7 @@ and say later: got better, worse or same.
 - R8: `--detail summary|full` for every layout tool. `full` (default on the
   CLI): all values. `summary`: totals, `trend`, findings, worst 10 entries;
   same JSON fields, lists shortened, `truncated: true` with a hint
-  `use --detail full`. Trace (MSpice#045) records the call when on.
+  `use --detail full`. Trace (LoHuWiKa#045) records the call when on.
 
 ## Edge cases and errors
 
@@ -64,17 +64,17 @@ and say later: got better, worse or same.
 
 ## Affected areas
 
-- `crates/mspice-layout/` (new), `crates/mspice-cli/` (subcommand), `docs/api/layout.md` (new), `CHANGELOG.md`.
-- Test fixtures: small boards made with KiCad 10, no user data, in `crates/mspice-layout/tests/fixtures/`.
+- `crates/lohuwika-layout/` (new), `crates/lohuwika-cli/` (subcommand), `docs/api/layout.md` (new), `CHANGELOG.md`.
+- Test fixtures: small boards made with KiCad 10, no user data, in `crates/lohuwika-layout/tests/fixtures/`.
 
 ## Out of scope
 
-- Changing the board. Reading the schematic. Live KiCad (MSpice#021).
+- Changing the board. Reading the schematic. Live KiCad (LoHuWiKa#021).
 - The analysis tools themselves (033 to 036).
 
 ## Decisions and assumptions
 
 - 2026-12-08: Henry: tools first as CLI on the board file, MCP later. Reason:
-  can start now, does not wait for MSpice#021.
+  can start now, does not wait for LoHuWiKa#021.
 - 2026-12-08: error range E0700 to E0799 for layout tools (free on `dev` on 2026-12-08).
 - (assumed) Own s-expression reader, no KiCad library linked (licence and build size).

@@ -15,7 +15,7 @@
 
 ## Goal
 
-Found by cleanup 116 (review of MSpice#107):
+Found by cleanup 116 (review of LoHuWiKa#107):
 
 - `--grid 1e-300` on `tests/fixtures/small.kicad_pcb` runs for more than 60 s
   without output (seen 2026-12-11); `--grid 1e-9` gives E1369 as expected.
@@ -45,11 +45,11 @@ Found by cleanup 116 (review of MSpice#107):
 
 ## Affected areas
 
-- `crates/mspice-route/src/grid.rs`, `lib.rs`, `model.rs`, `router.rs`, tests.
+- `crates/lohuwika-route/src/grid.rs`, `lib.rs`, `model.rs`, `router.rs`, tests.
 
 ## Out of scope
 
-- Other behaviour of `mspice route`.
+- Other behaviour of `lohuwika route`.
 
 ## Decisions and assumptions
 

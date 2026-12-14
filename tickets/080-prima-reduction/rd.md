@@ -20,11 +20,11 @@ to a small passive model it can run inside a transient circuit simulation.
 
 ## Requirements
 
-- R1: `mspice layout peec <board> --reduce <order> --ports <list> -o <model.cir>`:
+- R1: `lohuwika layout peec <board> --reduce <order> --ports <list> -o <model.cir>`:
   PRIMA (block Arnoldi, congruence transform) of the PEEC network to `order`
   states, ports = named pads/nets.
 - R2: Result is passive by construction; written as subcircuit (state-space
-  stamps or RLC network) usable in `mspice run`.
+  stamps or RLC network) usable in `lohuwika run`.
 - R3: Report: original and reduced size, max error of port impedance up to
   `--fmax` (default 1 GHz) in dB, run time.
 - R4: Reduced model in transient gives same port voltages as the full PEEC
@@ -38,7 +38,7 @@ to a small passive model it can run inside a transient circuit simulation.
 
 ## Affected areas
 
-- `crates/mspice-layout/` (PEEC export), `crates/mspice-math/` (Arnoldi), CLI, docs, `CHANGELOG.md`.
+- `crates/lohuwika-layout/` (PEEC export), `crates/lohuwika-math/` (Arnoldi), CLI, docs, `CHANGELOG.md`.
 
 ## Out of scope
 

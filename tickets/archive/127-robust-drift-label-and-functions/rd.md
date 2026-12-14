@@ -15,9 +15,9 @@
 
 ## Goal
 
-Found by cleanup 116 (review of MSpice#100 with MSpice#104), seen 2026-12-11:
+Found by cleanup 116 (review of LoHuWiKa#100 with LoHuWiKa#104), seen 2026-12-11:
 
-- `mspice robust div.cir --parts R1 --faults drift --drift 7` prints
+- `lohuwika robust div.cir --parts R1 --faults drift --drift 7` prints
   `drift +7.000000000000001%` (`fault.rs` `percent(d)` formats `d * 100`
   of `d = 7 / 100`). Same in the JSON.
 - `--parts V1 --faults drift` on `V1 in 0 mains(rms=230 harm=(3 5 0))`:
@@ -43,11 +43,11 @@ Found by cleanup 116 (review of MSpice#100 with MSpice#104), seen 2026-12-11:
 
 ## Affected areas
 
-- `crates/mspice-spice/src/fault.rs`, `crates/mspice-cli/src/robust_cmd.rs`, `docs/api/robust.md`, tests.
+- `crates/lohuwika-spice/src/fault.rs`, `crates/lohuwika-cli/src/robust_cmd.rs`, `docs/api/robust.md`, tests.
 
 ## Out of scope
 
-- Other behaviour of `mspice robust`.
+- Other behaviour of `lohuwika robust`.
 
 ## Decisions and assumptions
 

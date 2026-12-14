@@ -11,7 +11,7 @@ Two windings on one core with coupling k (sign by dot convention; pins
 `p1` and `p2` are the dotted ends). Inverse coupling (k < 0) in a two-phase
 buck cancels part of the phase ripple. The model lists the two windings; the
 engine adds the mutual inductance M = k sqrt(L1 L2) from `[inductor]`."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "inductor", "coupled"]
@@ -19,7 +19,7 @@ tags = ["passive", "inductor", "coupled"]
 [part.source]
 kind = "estimate"
 title = "Generic two-phase coupled inductor; k = -0.6 from the comparison in docs/parts/inductors.md"
-notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+notes = "Generic values for comparing inductor constructions (LoHuWiKa#109); not data of a real product. See docs/parts/inductors.md."
 
 [[pins]]
 name = "p1"

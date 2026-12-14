@@ -15,7 +15,7 @@
 
 ## Goal
 
-In `crates/mspice-layout/src/dc/mod.rs` the via lands are painted first and
+In `crates/lohuwika-layout/src/dc/mod.rs` the via lands are painted first and
 the pads after them. A pad overwrites every cell of a via land on its layer,
 so that land group has no cells and the barrel loop skips it: a via inside a
 pad (via in pad, thermal vias) joins no layers. Example from cleanup 084:
@@ -41,7 +41,7 @@ cells (`raster.rs` `set()`): a cell painted with three nets counts 2.
 
 ## Affected areas
 
-- `crates/mspice-layout/src/dc/mod.rs`, `crates/mspice-layout/src/dc/raster.rs`, new fixture via `make_fixtures.py`, `crates/mspice-layout/tests/dc*.rs`.
+- `crates/lohuwika-layout/src/dc/mod.rs`, `crates/lohuwika-layout/src/dc/raster.rs`, new fixture via `make_fixtures.py`, `crates/lohuwika-layout/tests/dc*.rs`.
 
 ## Out of scope
 

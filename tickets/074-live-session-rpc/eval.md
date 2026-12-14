@@ -2,14 +2,14 @@
 
 ## Setup
 
-`cargo build --release --locked`. Test driver script in `crates/mspice-cli/tests/session.rs`.
+`cargo build --release --locked`. Test driver script in `crates/lohuwika-cli/tests/session.rs`.
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | start `mspice session`, send `hello` | reply has `api` equal to `mspice --version --json` |
-| C2 | R2 | positive | `load` RC, `advance 5m`, `get v(out)` | values equal `mspice run` up to 5 ms within 1e-9 V |
+| C1 | R1 | positive | start `lohuwika session`, send `hello` | reply has `api` equal to `lohuwika --version --json` |
+| C2 | R2 | positive | `load` RC, `advance 5m`, `get v(out)` | values equal `lohuwika run` up to 5 ms within 1e-9 V |
 | C3 | R3 | positive | at 5 ms `set_param R1 r 2k`, `advance 10m` | `v(out)` continuous at 5 ms (jump < 1 mV), τ after 5 ms = 2 ms ±1 % |
 | C4 | R3 | negative | `set_param R1 r 0` | error `-32003`, `E1112: R1.r must be > 0`, next `get` unchanged |
 | C5 | R2 | positive | `snapshot`, `advance`, `restore`, `advance` | second result equals first within 1e-12 |

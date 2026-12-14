@@ -15,7 +15,7 @@
 
 ## Goal
 
-`crates/mspice-cli/tests/mech_cli.rs` test `c14_read_only_folder_is_e1333`
+`crates/lohuwika-cli/tests/mech_cli.rs` test `c14_read_only_folder_is_e1333`
 makes a folder read-only and expects `E1333`. Its own comment says it needs
 a user without root rights, but it does not check that: in a Docker
 container as root the write succeeds and the test fails
@@ -36,7 +36,7 @@ is the default in many CI and container setups.
 
 ## Affected areas
 
-- `crates/mspice-cli/tests/mech_cli.rs`, other tests found by the search.
+- `crates/lohuwika-cli/tests/mech_cli.rs`, other tests found by the search.
 
 ## Out of scope
 
@@ -44,5 +44,5 @@ is the default in many CI and container setups.
 
 ## Decisions and assumptions
 
-- 2026-12-11: seen in `simulation_2026-12-11/ergebnisse/mspice_tests.log`
+- 2026-12-11: seen in `simulation_2026-12-11/ergebnisse/lohuwika_tests.log`
   (Docker, root).

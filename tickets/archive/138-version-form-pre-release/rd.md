@@ -15,9 +15,9 @@
 
 ## Goal
 
-MSpice#132 added two local form checkers for the version `x.y.z[-pre]`:
-`version_line` in `crates/mspice-cli/tests/version.rs` and `version_form` in
-`crates/mspice-core/tests/core_version.rs`. They disagree on the pre-release
+LoHuWiKa#132 added two local form checkers for the version `x.y.z[-pre]`:
+`version_line` in `crates/lohuwika-cli/tests/version.rs` and `version_form` in
+`crates/lohuwika-core/tests/core_version.rs`. They disagree on the pre-release
 part:
 
 - CLI `version_line`: splits at the first `-` and allows only ASCII letters,
@@ -46,12 +46,12 @@ identifiers of `[0-9A-Za-z-]`).
 
 ## Affected areas
 
-- `crates/mspice-cli/tests/version.rs` (`version_line`, `c3_wrong_version_lines_fail`).
-- `crates/mspice-core/tests/core_version.rs` only if the rule there changes.
+- `crates/lohuwika-cli/tests/version.rs` (`version_line`, `c3_wrong_version_lines_fail`).
+- `crates/lohuwika-core/tests/core_version.rs` only if the rule there changes.
 
 ## Out of scope
 
-- Product code, `Cargo.toml` version, the `mspice --version` output.
+- Product code, `Cargo.toml` version, the `lohuwika --version` output.
 - A shared crate or a `semver` dependency (decision of 132 stays).
 
 ## Decisions and assumptions

@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/022-mcp-pcb-edit
 - Merge into: dev
-- Needs: MSpice#021: mspice-kicad core with MCP server, token and permission levels
-- Related: MSpice#027, MSpice#026, MSpice#028
+- Needs: LoHuWiKa#021: lohuwika-eda core with MCP server, token and permission levels
+- Related: LoHuWiKa#027, LoHuWiKa#026, LoHuWiKa#028
 - Decision: none
 - Version impact: Y
 
@@ -29,20 +29,20 @@ never written directly.
   diameter_mm, drill_mm)`, `pcb_delete_items(uuids)`, `pcb_set_field(uuid, name,
   value)`. (list is a start, may grow)
 - R2: One tool call is exactly one KiCad commit (`BeginCommit`, items,
-  `EndCommit`) with the message `mspice-kicad: <tool>`. One Ctrl+Z in the
+  `EndCommit`) with the message `lohuwika-eda: <tool>`. One Ctrl+Z in the
   editor undoes one tool call.
 - R3: Every successful call returns `commit_id`, the UUIDs of created, changed
   and deleted items and, for changed items, the values before and after.
-  (MSpice#027 uses this.)
+  (LoHuWiKa#027 uses this.)
 - R4: Confirmation: with `--confirm` (default on) an edit call waits until the
-  user confirms it with `mspice-kicad confirm <call id>` on the local control
+  user confirms it with `lohuwika-eda confirm <call id>` on the local control
   channel. This channel needs the owner token, which the AI client never gets.
   No confirmation within 60 s: error `edit not confirmed within 60 s`, nothing
   changed.
 - R5: KiCad rejects or fails: the commit is dropped and the KiCad error text is
   returned unchanged. No half edit remains.
 - R6: Locked items (KiCad item lock) are refused before any request.
-- R7: Without level `edit` every tool is refused as in MSpice#021 R6.
+- R7: Without level `edit` every tool is refused as in LoHuWiKa#021 R6.
 
 ## Edge cases and errors
 
@@ -55,13 +55,13 @@ never written directly.
 
 ## Affected areas
 
-- `crates/mspice-kicad/`, `docs/api/` (tool list with arguments and errors).
+- `crates/lohuwika-eda/`, `docs/api/` (tool list with arguments and errors).
 
 ## Out of scope
 
 - Allowed area and net list, follow view, narration (rest of INT-13). Step
-  log and undo by step (MSpice#027). Routing algorithms (the AI decides the
-  points). Schematic (MSpice#028).
+  log and undo by step (LoHuWiKa#027). Routing algorithms (the AI decides the
+  points). Schematic (LoHuWiKa#028).
 
 ## Decisions and assumptions
 

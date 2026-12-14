@@ -17,7 +17,7 @@
 
 Sender and receiver never run at exactly the same rate. Example: ATmega328P
 at 16 MHz with `UBRR` = 103 sends 16 MHz / (16 · 104) = 9615.4 baud, +0.16 %
-against 9600. Fine for UART, which tolerates about ±2 %. MSpice must know such
+against 9600. Fine for UART, which tolerates about ±2 %. LoHuWiKa must know such
 limits per protocol, check them in simulations and tests, and report every
 violation. The user may change a limit, but never silently.
 
@@ -38,7 +38,7 @@ violation. The user may change a limit, but never silently.
     and no check (stated in output).
   Values without verified source get `verified = false` and the output says
   so.
-- R2: Check API and command `mspice comm check --protocol uart --mode 8N1 --tx-baud 9615 --rx-baud 9600 [--config <file>]`.
+- R2: Check API and command `lohuwika comm check --protocol uart --mode 8N1 --tx-baud 9615 --rx-baud 9600 [--config <file>]`.
   Output: mismatch (%), limit (%), `ok` or `violation`, source of the limit.
   `--json` for AI.
 - R3: User override in project config `[[comm_tolerance]]`: `protocol`,
@@ -64,7 +64,7 @@ violation. The user may change a limit, but never silently.
 
 ## Affected areas
 
-- `library/comm/` (new), `crates/mspice-libformat/` (table format), `crates/mspice-core/` (check API, run summary), `crates/mspice-cli/` (`comm check`, `--strict`), `docs/api/comm-tolerance.md`, `CHANGELOG.md`.
+- `library/comm/` (new), `crates/lohuwika-libformat/` (table format), `crates/lohuwika-core/` (check API, run summary), `crates/lohuwika-cli/` (`comm check`, `--strict`), `docs/api/comm-tolerance.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

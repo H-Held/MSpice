@@ -9,7 +9,7 @@
 - Branch: ticket/001-rust-rewrite
 - Merge into: rust
 - Needs: none
-- Related: MSpice#002
+- Related: LoHuWiKa#002
 - Decision: decisions/closed/2026-12-01-001-golden-linux.md
 - Version impact: X
 
@@ -51,7 +51,7 @@ acceptance".
 ## Out of scope
 
 - New features. Licence files. Wider licence permissions in `deny.toml`.
-- RST-05: normal work on `dev` after MSpice#002.
+- RST-05: normal work on `dev` after LoHuWiKa#002.
 
 ## Decisions and assumptions
 
@@ -68,4 +68,4 @@ acceptance".
   decides the actual version number.
 - 2026-11-29: protected files may change here, see
   [WORKFLOW.md](../../../docs/WORKFLOW.md#protected-files). Henry's AI shows him
-  these changes before MSpice#002.
+  these changes before LoHuWiKa#002.

@@ -2,13 +2,13 @@
 
 ## Setup
 
-`cargo build --release --locked`. Test netlists in `crates/mspice-cli/tests/data/meas/` (new): RC step 1 kΩ, 1 µF, 5 V step at 1 ms, `.tran 10u 20m`.
+`cargo build --release --locked`. Test netlists in `crates/lohuwika-cli/tests/data/meas/` (new): RC step 1 kΩ, 1 µF, 5 V step at 1 ms, `.tran 10u 20m`.
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | `mspice run rc_max.cir` (`.meas tran vmax max v(out)`) | table row `vmax`, value 5.000 V ±0.5 % |
+| C1 | R1 | positive | `lohuwika run rc_max.cir` (`.meas tran vmax max v(out)`) | table row `vmax`, value 5.000 V ±0.5 % |
 | C2 | R1 | negative | same, signal `v(nope)` | exit 1, stderr `error E1000: .meas vmax: unknown signal 'v(nope)'` |
 | C3 | R2 | positive | `find v(out) at=2m` | value 5·(1−e^−1) = 3.161 V ±0.5 % |
 | C4 | R2 | negative | `at=50m` (after `.tran` end) | exit 1, `E1002`, reason `empty window` |
@@ -22,7 +22,7 @@
 | C12 | R5 | negative | `.check foo max=1` | exit 1, `error E1004: .check 'foo': no such .meas` |
 | C13 | R1 | negative | two `.meas vmax` | exit 1, `E1003` names both lines |
 | C14 | R8 | positive | run `rc.cir` with and without `.meas` lines, `-o` | both CSV files byte-identical |
-| C15 | R9 | positive | `mspice --help` | text names `.meas`, `.check`, `exit code 3` |
+| C15 | R9 | positive | `lohuwika --help` | text names `.meas`, `.check`, `exit code 3` |
 | C16 | - | positive | `cargo clippy --workspace --all-targets --locked -- -D warnings` | exit 0 |
 | C17 | R6 | negative | `.meas` without `.check`, trig never reached | result column `-`, not `FAIL`, exit 0 |
 | C18 | R8 | negative | failing `.check`, `-o out.csv` | `out.csv` byte-identical to the run without `.check` |

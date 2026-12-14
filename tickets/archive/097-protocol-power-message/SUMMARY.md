@@ -11,7 +11,7 @@
 - Conformance vectors `docs/protocol/conformance/power.jsonl` (23 cases) with
   format description `docs/protocol/conformance/README.md`, linked from
   `docs/protocol/README.md`.
-- Test `crates/mspice-cli/tests/protocol_draft.rs`: reference checker of the
+- Test `crates/lohuwika-cli/tests/protocol_draft.rs`: reference checker of the
   `power` rules runs every vector; draft examples match the vectors; error
   texts fit the section 10 templates; draft text and link/anchor checks;
   negative checks (changed expected code, removed capability row, broken
@@ -20,7 +20,7 @@
 
 ## Tests
 
-- `cargo test --release --locked -p mspice-cli --test protocol_draft`: 8 passed.
+- `cargo test --release --locked -p lohuwika-cli --test protocol_draft`: 8 passed.
 - `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow`
   (Linux, before merging dev): 960 passed, 0 failed, 4 ignored.
 - Clippy, Rust 1.100 in Docker, `-D warnings`: exit 0. `cargo fmt --all --check`: ok.
@@ -45,5 +45,5 @@ None.
 - 2026-12-11: unknown `domain`/`state` pair: one engine notice per pair and
   session, current of that domain unchanged.
 - 2026-12-11: no conformance vector test existed (eval assumed one): new JSON
-  lines file plus reference checker in a `mspice-cli` test (has `serde_json`
+  lines file plus reference checker in a `lohuwika-cli` test (has `serde_json`
   and the doc helpers), no new dependency.

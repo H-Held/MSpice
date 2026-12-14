@@ -11,7 +11,7 @@ NPN bipolar transistor with the Gummel-Poon parameters of the SPICE BJT
 model. The defaults are round example values for a general-purpose
 small-signal transistor (current gain 200, Early voltage 100 V), not fitted
 to a product. High-injection and leakage effects are off by default."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["bjt", "npn", "transistor"]

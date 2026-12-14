@@ -1,4 +1,4 @@
-* MSpice example: RC low-pass, R 1 kOhm, C 1 uF (tau = 1 ms), 5 V step at 1 ms
+* LoHuWiKa example: RC low-pass, R 1 kOhm, C 1 uF (tau = 1 ms), 5 V step at 1 ms
 V1 in 0 pulse(0 5 1m 1n 1n 1 2)
 R1 in out 1k
 C1 out 0 1u

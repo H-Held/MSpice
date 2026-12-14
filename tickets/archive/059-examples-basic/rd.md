@@ -23,7 +23,7 @@ need them too.
 - R1: `examples/rc-lowpass/`, `examples/buck-12v-to-5v/`,
   `examples/led-pwm/`, `examples/opamp-inverting/`: each `circuit.cir` and
   `README.md` (what it shows, command, expected values with numbers).
-- R2: Every example runs with `mspice run` in under 10 s (release build,
+- R2: Every example runs with `lohuwika run` in under 10 s (release build,
   CI runner) and exit code 0.
 - R3: Test `examples_run` runs every `examples/*/circuit.cir` and fails if
   one fails or a folder lacks `README.md`.
@@ -37,7 +37,7 @@ need them too.
 
 ## Affected areas
 
-- `examples/` (new folders), `examples/README.md`, test in `crates/mspice-cli/tests/`.
+- `examples/` (new folders), `examples/README.md`, test in `crates/lohuwika-cli/tests/`.
 
 ## Out of scope
 

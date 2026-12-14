@@ -21,7 +21,7 @@
 
 | Command | Result (summary line) |
 |---|---|
-| `cargo test -p mspice-core --test inductor_types` | 15 passed, 0 failed |
+| `cargo test -p lohuwika-core --test inductor_types` | 15 passed, 0 failed |
 
 ## Test changes
 

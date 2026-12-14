@@ -22,7 +22,7 @@ Example: grid 0.1 mm, track 0.15 mm next to a keepout, `h = 0.075 mm`:
 margin 0.027 mm, needed 0.0281 mm; a diagonal step comes about 1 um into the
 keepout. `check::violations` (tolerance 1e-6 mm) can then drop the net with
 `clearance check failed`. The unit test of `margin` covers only `h >= g`.
-Found by cleanup 116 (review of MSpice#107).
+Found by cleanup 116 (review of LoHuWiKa#107).
 
 ## Requirements
 
@@ -41,11 +41,11 @@ Found by cleanup 116 (review of MSpice#107).
 
 ## Affected areas
 
-- `crates/mspice-route/src/grid.rs`, its tests, a new fixture.
+- `crates/lohuwika-route/src/grid.rs`, its tests, a new fixture.
 
 ## Out of scope
 
-- Other behaviour of `mspice route` with fine clearances.
+- Other behaviour of `lohuwika route` with fine clearances.
 
 ## Decisions and assumptions
 

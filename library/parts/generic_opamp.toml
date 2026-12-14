@@ -15,7 +15,7 @@ does not draw its load current from the supply pins. The output is limited
 before the pole, so recovery from saturation has no wind-up. Not modelled:
 slew-rate limit, input offset, bias currents, common-mode range, output
 current limit, noise."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["opamp", "amplifier", "behavioral"]

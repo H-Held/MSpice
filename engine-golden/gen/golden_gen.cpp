@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-// Copyright 2026 The MSpice Authors
+// Copyright 2026 The LoHuWiKa Authors
 //
 // Golden data generator (R2). Builds every circuit that the C++ engine tests simulate (the
 // circuits are copied from engine/tests/*.cpp, same parameters and Settings) and writes for
@@ -9,12 +9,12 @@
 //                     so the doubles round-trip exactly.
 //   <name>.stats.csv  key,value lines: step and iteration counts and solver statistics of
 //                     Result. A failing run is recorded as error,<message> instead.
-// Before the cases (MSpice#009 R5) it writes <output-dir>/../maths_check.csv: 1000 inputs per
+// Before the cases (LoHuWiKa#009 R5) it writes <output-dir>/../maths_check.csv: 1000 inputs per
 // maths function and the result of the routed C function (`std::exp` ...), which must equal
-// mspice-math (`mspice_math_exp` ...) bit for bit. On a mismatch it prints
+// lohuwika-math (`lohuwika_math_exp` ...) bit for bit. On a mismatch it prints
 // `maths mismatch: <function> <input> <cpp bits> <rust bits>`, exits 1 and writes no case.
 // Usage: golden_gen <output-dir> [case-name-filter]
-#include <mspice/sim/circuit.hpp>
+#include <lohuwika/sim/circuit.hpp>
 
 #include <cmath>
 #include <cstdint>
@@ -28,22 +28,22 @@
 #include <string>
 #include <vector>
 
-using namespace mspice::sim;
+using namespace lohuwika::sim;
 
 extern "C" {
-double mspice_math_exp(double);
-double mspice_math_log(double);
-double mspice_math_log1p(double);
-double mspice_math_pow(double, double);
-double mspice_math_sin(double);
-double mspice_math_cos(double);
-double mspice_math_atan(double);
-double mspice_math_tanh(double);
-double mspice_math_sinh(double);
-double mspice_math_cosh(double);
-double mspice_math_cbrt(double);
-extern int mspice_math_route_probe;
-extern const double mspice_math_probe_value;
+double lohuwika_math_exp(double);
+double lohuwika_math_log(double);
+double lohuwika_math_log1p(double);
+double lohuwika_math_pow(double, double);
+double lohuwika_math_sin(double);
+double lohuwika_math_cos(double);
+double lohuwika_math_atan(double);
+double lohuwika_math_tanh(double);
+double lohuwika_math_sinh(double);
+double lohuwika_math_cosh(double);
+double lohuwika_math_cbrt(double);
+extern int lohuwika_math_route_probe;
+extern const double lohuwika_math_probe_value;
 }
 
 namespace {
@@ -83,7 +83,7 @@ std::uint64_t bits_of(double d) {
     return b;
 }
 
-/** @brief R5: routed C maths against mspice-math, 1000 inputs per function. */
+/** @brief R5: routed C maths against lohuwika-math, 1000 inputs per function. */
 bool write_maths_check(const std::string &path) {
     using F1 = double (*)(double);
     struct One {
@@ -93,28 +93,28 @@ bool write_maths_check(const std::string &path) {
     };
     // Lambdas call the routed functions through std:: as the engine does.
     const One ones[] = {
-        {"exp", [](double x) { return std::exp(x); }, mspice_math_exp, -750.0, 750.0},
-        {"log", [](double x) { return std::log(x); }, mspice_math_log, 0.0, 1e6},
-        {"log1p", [](double x) { return std::log1p(x); }, mspice_math_log1p, -1.0, 1e3},
-        {"sin", [](double x) { return std::sin(x); }, mspice_math_sin, -1e3, 1e3},
-        {"cos", [](double x) { return std::cos(x); }, mspice_math_cos, -1e3, 1e3},
-        {"atan", [](double x) { return std::atan(x); }, mspice_math_atan, -1e3, 1e3},
-        {"tanh", [](double x) { return std::tanh(x); }, mspice_math_tanh, -20.0, 20.0},
-        {"sinh", [](double x) { return std::sinh(x); }, mspice_math_sinh, -720.0, 720.0},
-        {"cosh", [](double x) { return std::cosh(x); }, mspice_math_cosh, -720.0, 720.0},
-        {"cbrt", [](double x) { return std::cbrt(x); }, mspice_math_cbrt, -1e6, 1e6},
+        {"exp", [](double x) { return std::exp(x); }, lohuwika_math_exp, -750.0, 750.0},
+        {"log", [](double x) { return std::log(x); }, lohuwika_math_log, 0.0, 1e6},
+        {"log1p", [](double x) { return std::log1p(x); }, lohuwika_math_log1p, -1.0, 1e3},
+        {"sin", [](double x) { return std::sin(x); }, lohuwika_math_sin, -1e3, 1e3},
+        {"cos", [](double x) { return std::cos(x); }, lohuwika_math_cos, -1e3, 1e3},
+        {"atan", [](double x) { return std::atan(x); }, lohuwika_math_atan, -1e3, 1e3},
+        {"tanh", [](double x) { return std::tanh(x); }, lohuwika_math_tanh, -20.0, 20.0},
+        {"sinh", [](double x) { return std::sinh(x); }, lohuwika_math_sinh, -720.0, 720.0},
+        {"cosh", [](double x) { return std::cosh(x); }, lohuwika_math_cosh, -720.0, 720.0},
+        {"cbrt", [](double x) { return std::cbrt(x); }, lohuwika_math_cbrt, -1e6, 1e6},
     };
     // Routing probe: a std:: function that is not routed returns its own result here.
     {
         volatile double a = 0.5;
-        mspice_math_route_probe = 1;
+        lohuwika_math_route_probe = 1;
         const double got[] = {std::exp(a), std::log(a),  std::log1p(a), std::sin(a),
                               std::cos(a), std::atan(a), std::tanh(a),  std::sinh(a),
                               std::cosh(a), std::cbrt(a), std::pow(a, a)};
-        mspice_math_route_probe = 0;
+        lohuwika_math_route_probe = 0;
         const char *names[] = {"exp",  "log",  "log1p", "sin",  "cos", "atan",
                                "tanh", "sinh", "cosh",  "cbrt", "pow"};
-        const std::uint64_t want = bits_of(mspice_math_probe_value);
+        const std::uint64_t want = bits_of(lohuwika_math_probe_value);
         for (int i = 0; i < 11; ++i) {
             if (bits_of(got[i]) != want) {
                 std::fprintf(stderr, "maths mismatch: %s 0.5 %016llx %016llx (not routed)\n",
@@ -147,7 +147,7 @@ bool write_maths_check(const std::string &path) {
     }
     for (int i = 0; i < 1000; ++i) {
         const double x = rng.input(0.0, 1e3), y = rng.input(-8.0, 8.0);
-        const std::uint64_t c = bits_of(std::pow(x, y)), r = bits_of(mspice_math_pow(x, y));
+        const std::uint64_t c = bits_of(std::pow(x, y)), r = bits_of(lohuwika_math_pow(x, y));
         if (c != r) {
             mismatch("pow", x, c, r);
             return false;

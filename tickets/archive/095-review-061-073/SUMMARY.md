@@ -1,7 +1,7 @@
 # 095 - Summary
 
 - Result: done. Henry's review of 061 b) and 073 d) (mail 2026-12-11):
-  E1040 says `largest update <r>`; licence page: mspice-eda
+  E1040 says `largest update <r>`; licence page: lohuwika-eda
   `GPL-3.0-or-later`, full Commons Clause sentence, "Simulator and Studio:
   free to use, not for resale" in heading, description and footers.
 - Merged into: `dev`
@@ -26,7 +26,7 @@
 | `cargo test --workspace --release --locked --no-fail-fast` | 952 passed, 0 failed |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` (1.100, Docker) | clean |
 | C2 `grep -rn "last residual" crates docs` | only the TC-095-1 test comment |
-| C5 `grep -rn "MSpice is free to use" site` | no hit |
+| C5 `grep -rn "LoHuWiKa is free to use" site` | no hit |
 | CI `ticket/095-review-061-073` | green (Linux, Windows, deny) |
 
 ## Test changes

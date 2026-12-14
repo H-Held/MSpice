@@ -5,7 +5,7 @@ an N-channel MOSFET (M1). The gate gets a 1 kHz PWM signal with 25 % duty
 cycle, so the LED is on for 250 µs of each 1 ms.
 
 ```sh
-mspice run examples/led-pwm/circuit.cir -o led.csv
+lohuwika run examples/led-pwm/circuit.cir -o led.csv
 ```
 
 | Measurement | Expected | Simulated | `.check` |
@@ -17,4 +17,4 @@ mspice run examples/led-pwm/circuit.cir -o led.csv
 The LED is a diode model (`is` = 1e-20 A, `n` = 1.8: about 1.93 V at 10 mA),
 the MOSFET a level 1 model (`vto` = 2 V, `kp` = 0.5 A/V²); both `.model`
 lines are in the netlist. The LED parts of `library/parts` come into
-netlists with MSpice#010. Run time: well under 1 s.
+netlists with LoHuWiKa#010. Run time: well under 1 s.

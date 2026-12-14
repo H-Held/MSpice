@@ -2,10 +2,10 @@
 
 ## Result
 
-- `mspice robust <netlist> [--faults open,short,drift] [--drift <percent>]
+- `lohuwika robust <netlist> [--faults open,short,drift] [--drift <percent>]
   [--parts <list>] [--json <file>] [--threads <n>]` (R1). Default faults
   `open,short`, drift 20 %.
-- Fault helper `mspice-spice::fault` (`faults`, `apply`, `default_parts`,
+- Fault helper `lohuwika-spice::fault` (`faults`, `apply`, `default_parts`,
   `find_part`): variants built on a copy of the flat netlist (R2).
 - Baseline first; E1311 when it fails a check; E1310 without `.check` (R3).
 - Table `part | fault | result`, criticality per part, summary
@@ -18,9 +18,9 @@
 
 ## Tests
 
-- `cargo test --release -p mspice-cli --test robust`: 20 passed (C1 to C14
+- `cargo test --release -p lohuwika-cli --test robust`: 20 passed (C1 to C14
   plus extra positive and negative cases).
-- `cargo test --release -p mspice-spice --lib fault`: 10 passed; doc test ok.
+- `cargo test --release -p lohuwika-spice --lib fault`: 10 passed; doc test ok.
 - `cargo test --workspace --release --locked` (all time classes, before the
   dev merge): 983 passed, 0 failed.
 - `cargo fmt --all --check` ok; clippy Rust 1.100 Docker `-D warnings`: 0.
@@ -53,4 +53,4 @@ None.
   (E1013). Same requirement R5, other circuit.
 - 2026-12-11: JSON without times; keys alphabetical (serde_json default).
 - 2026-12-11: E1312 to E1315 are usage errors with the existing prefix
-  `mspice: error Exxxx:` and help hint; E1310/E1311 use `<netlist>: error`.
+  `lohuwika: error Exxxx:` and help hint; E1310/E1311 use `<netlist>: error`.

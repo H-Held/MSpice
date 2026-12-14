@@ -15,8 +15,8 @@
 
 ## Goal
 
-Three gaps in the baseline compare and summary of `mspice layout`
-(`crates/mspice-layout/src/lib.rs`), found in cleanup 084:
+Three gaps in the baseline compare and summary of `lohuwika layout`
+(`crates/lohuwika-layout/src/lib.rs`), found in cleanup 084:
 
 1. The baseline holds numbers rounded to 4 decimals, `now` is compared at
    full precision. An unchanged board gives e.g.
@@ -52,7 +52,7 @@ Three gaps in the baseline compare and summary of `mspice layout`
 
 ## Affected areas
 
-- `crates/mspice-layout/src/lib.rs` (`compared`, `compare_at`, summary cut), tests in `crates/mspice-layout/tests/`, `docs/api/layout.md` (pairing rule).
+- `crates/lohuwika-layout/src/lib.rs` (`compared`, `compare_at`, summary cut), tests in `crates/lohuwika-layout/tests/`, `docs/api/layout.md` (pairing rule).
 
 ## Out of scope
 

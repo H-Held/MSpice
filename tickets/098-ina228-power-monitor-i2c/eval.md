@@ -2,13 +2,13 @@
 
 ## Setup
 
-`cargo build --release --locked`; `mspice-libcheck library/`.
+`cargo build --release --locked`; `lohuwika-libcheck library/`.
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | `mspice-libcheck library/` | part passes, reference tests run |
+| C1 | R1 | positive | `lohuwika-libcheck library/` | part passes, reference tests run |
 | C2 | R1 | negative | temp copy of the part data with ADCRANGE `7` | libcheck fails with the existing invalid-field code and names the field |
 | C3 | R2 | positive | 5.000 mV across IN+/IN−, ADCRANGE 0, read VSHUNT | raw value 16000 (5 mV / 312.5 nV) ±1 LSB |
 | C4 | R2 | negative | 200 mV across shunt, ADCRANGE 0 | VSHUNT at full scale, overflow flag set in DIAG_ALRT, run exit 0 |
@@ -23,7 +23,7 @@
 | C13 | R5 | negative | hold time violated | notice `notice: U1: I2C timing violation at ...`, register pointer unchanged |
 | C14 | R6 | positive | bus over-voltage limit 11 V, bus 12 V | ALERT active within one conversion |
 | C15 | R6 | negative | bus 10 V with the same limit | ALERT inactive |
-| C16 | R7 | positive | `mspice run examples/ina228-shunt/...` | `.check` PASS |
+| C16 | R7 | positive | `lohuwika run examples/ina228-shunt/...` | `.check` PASS |
 | C17 | R7 | negative | temp copy, check limit 9 A ± 0.5 % | `.check` FAIL with exit code of failed checks |
 
 ## Required tests

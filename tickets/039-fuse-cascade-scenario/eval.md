@@ -3,14 +3,14 @@
 ## Setup
 
 `cargo build --release --locked --workspace`. Generate board:
-`cargo run --release --locked -p mspice-layout --example make_fuse_board`.
+`cargo run --release --locked -p lohuwika-layout --example make_fuse_board`.
 Run on a machine without other load.
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R2 | positive | `mspice layout scenario examples/fuse-cascade/sym.toml` | exit 0; no fuse blew in 600 s; currents 20 A ± 1 % |
+| C1 | R2 | positive | `lohuwika layout scenario examples/fuse-cascade/sym.toml` | exit 0; no fuse blew in 600 s; currents 20 A ± 1 % |
 | C2 | R3 | positive | `edge.toml` | first blow = fuse 1; order as R3; all 10 blew before 600 s |
 | C3 | R3 | negative | `edge.toml` with fuse model ambient hook off (config `ambient_from_board = false`) and copper tempco 0 | report differs from C2 (blow times change); shows coupling is active |
 | C4 | R3 | negative | temporary copy: solver splits current equally over the fuses (copper resistance ignored) | C2 test fails (no blow in 600 s); shows the test needs the real current split |

@@ -1,6 +1,6 @@
-* MSpice#119 reduced: half bridge of two switches, PULSE control, no B source
+* LoHuWiKa#119 reduced: half bridge of two switches, PULSE control, no B source
 * SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-* Copyright 2026 The MSpice Authors
+* Copyright 2026 The LoHuWiKa Authors
 * Output 9.1R||9.1R, bolt 20 nH, stray 5 pF; 1 ohm sense resistor, ron 0.2 ohm.
 * Analytic (series RLC, R = 4.755 ohm): rms 4.922 mA.
 Vm vm 0 24

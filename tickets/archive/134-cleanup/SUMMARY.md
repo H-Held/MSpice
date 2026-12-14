@@ -14,12 +14,12 @@ Full table (file, kind, result for each of F1 to F22): review report.
 
 | # | File | Kind | Result |
 |---|---|---|---|
-| F1 | `mspice-core/src/sim/circuit/transient.rs` `run` | duplication | fixed: one device loop for `next_event` and `step_limit` (116 I8) |
+| F1 | `lohuwika-core/src/sim/circuit/transient.rs` `run` | duplication | fixed: one device loop for `next_event` and `step_limit` (116 I8) |
 | F2 | `transient.rs` | naming | fixed: `FIXED_MIN_STEP` (1e-9 of 117/119) |
 | F3 | `transient.rs` `behaviour_jump` | other | fixed: `JumpBuf` once per run, no 3 `Vec` per call |
-| F7 | `mspice-cli/src/lib.rs` | other | fixed: module doc lists `mech modal`, `route` (116 P5) |
-| F10 | `mspice-spice/src/fault.rs`, `import/interference.rs`, `import/mod.rs` | duplication | fixed: level defaults as shared constants |
-| F11 | `mspice-core/src/sim/circuit/interference.rs` | other | fixed: `eft_pulse_start` doc |
+| F7 | `lohuwika-cli/src/lib.rs` | other | fixed: module doc lists `mech modal`, `route` (116 P5) |
+| F10 | `lohuwika-spice/src/fault.rs`, `import/interference.rs`, `import/mod.rs` | duplication | fixed: level defaults as shared constants |
+| F11 | `lohuwika-core/src/sim/circuit/interference.rs` | other | fixed: `eft_pulse_start` doc |
 | F4 to F6, F8, F9, F12 to F22 | see report | dead code, unclear structure, naming, duplication, duplicate test, missing test, other | kept, reason in the report |
 
 New bug tickets: none. F6 (absolute B-jump threshold) checked by experiment:
@@ -30,7 +30,7 @@ not a bug (below it `abstol` decides in adaptive mode too).
 | # | Result |
 |---|---|
 | C1 | pass: 22 findings, each with file, kind, result |
-| C2 | pass: changed files `transient.rs`, `interference.rs` (core), `fault.rs`, `import/interference.rs`, `import/mod.rs`, `mspice-cli/src/lib.rs` all have findings; plus CHANGELOG, review report, ticket files |
+| C2 | pass: changed files `transient.rs`, `interference.rs` (core), `fault.rs`, `import/interference.rs`, `import/mod.rs`, `lohuwika-cli/src/lib.rs` all have findings; plus CHANGELOG, review report, ticket files |
 | C3 | pass: see Tests |
 | C4 | pass: negative tests of the 8 tickets unchanged and pass (`max_steps`, `step_limit`, `fixed_step_ramp` C4, `interference` E1341, `robust`, `interrupt`, route) |
 | C5 | pass: no behaviour change (outputs byte-identical, report "Benchmarks"); no bug finding |
@@ -48,7 +48,7 @@ not a bug (below it `abstol` decides in adaptive mode too).
 | `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker) | pass |
 
 Local toolchain is Rust 1.97 (pinned 1.100): local clippy fails on existing
-`mspice-libformat/src/part/params.rs:308` (`manual_range_contains`), not
+`lohuwika-libformat/src/part/params.rs:308` (`manual_range_contains`), not
 this change; clippy 1.100 passes. Not verified: Windows, macOS (CI).
 
 ## Test changes
@@ -58,9 +58,9 @@ None.
 ## Skipped files
 
 Files of parallel cleanup 133 (tickets 126, 130), for the next cleanup:
-`crates/mspice-cli/src/pdf_report/mod.rs` (F9),
-`crates/mspice-cli/tests/support/mod.rs` (F12),
-`crates/mspice-route/src/grid.rs` (F21, no change needed).
+`crates/lohuwika-cli/src/pdf_report/mod.rs` (F9),
+`crates/lohuwika-cli/tests/support/mod.rs` (F12),
+`crates/lohuwika-route/src/grid.rs` (F21, no change needed).
 
 ## Decisions
 

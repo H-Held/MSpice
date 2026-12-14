@@ -14,7 +14,7 @@ The mechanical side is an analog circuit on the internal node `omega`
 (1 V = 1 rad/s): a capacitor J, a resistor 1/b and a torque current source.
 Not modelled: brush drop, commutation ripple, cogging, static friction,
 saturation, temperature rise of the winding."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["motor", "dc", "electromechanical"]

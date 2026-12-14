@@ -2,13 +2,13 @@
 
 ## Setup
 
-Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). Circuits `buck.cir`, `dc.cir`, `growing.cir` from `crates/mspice-cli/tests/data/steady/` (MSpice#018).
+Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). Circuits `buck.cir`, `dc.cir`, `growing.cir` from `crates/lohuwika-cli/tests/data/steady/` (LoHuWiKa#018).
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1,R2 | positive | `mspice run --shoot 1e-5 buck.cir` | exit 0; residual <= 1 |
+| C1 | R1,R2 | positive | `lohuwika run --shoot 1e-5 buck.cir` | exit 0; residual <= 1 |
 | C2 | R1 | negative | `--shoot 0` | `error[E0362]: shooting: period must be > 0`, exit 1 |
 | C3 | R1 | negative | `--shoot auto` without `--steady` | `error[E0361]: --shoot auto needs --steady <probe>` |
 | C4 | R2 | negative | `--shoot-iter 1` on `buck.cir` | `error[E0360]: shooting: no convergence after 1 iterations, residual ...` |
@@ -22,7 +22,7 @@ Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). Circuits `buck.ci
 
 ## Required tests
 
-- `shoot030_c01` ... `shoot030_c11` in `crates/mspice-cli/tests/shooting.rs`; golden tests.
+- `shoot030_c01` ... `shoot030_c11` in `crates/lohuwika-cli/tests/shooting.rs`; golden tests.
 
 ## Done when
 

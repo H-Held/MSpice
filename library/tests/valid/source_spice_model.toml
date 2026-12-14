@@ -7,7 +7,7 @@ name = "Converted open SPICE model"
 version = "0.1.0"
 category = "test/valid"
 description = "Positive test fixture: Converted open SPICE model."
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
-"""R6 evaluation for crates/mspice-math (MSpice#005, checks C11 and C12).
+# Copyright 2026 The LoHuWiKa Authors
+"""R6 evaluation for crates/lohuwika-math (LoHuWiKa#005, checks C11 and C12).
 
 Input: saved outputs of `math_bench`, at least 5 program runs per system.
 

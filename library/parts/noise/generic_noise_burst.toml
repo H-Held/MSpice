@@ -13,7 +13,7 @@ average `duration` (exponentially distributed). Use it as a voltage source in
 series with a signal or supply to test how a circuit reacts to sporadic
 disturbances, for example contact problems or interference bursts. The same
 `seed` gives the same waveform in every run."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["noise", "burst", "interference", "random"]

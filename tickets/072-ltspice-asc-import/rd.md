@@ -15,12 +15,12 @@
 
 ## Goal
 
-Many users have LTspice circuits. Turn them into an MSpice netlist without
+Many users have LTspice circuits. Turn them into an LoHuWiKa netlist without
 redrawing.
 
 ## Requirements
 
-- R1: `mspice import asc <file.asc> [-o <file.cir>]`: reads `WIRE`, `FLAG`,
+- R1: `lohuwika import asc <file.asc> [-o <file.cir>]`: reads `WIRE`, `FLAG`,
   `SYMBOL`, `SYMATTR`, `TEXT` (directives `!`), builds nets from wire
   geometry and pin positions, writes a netlist.
 - R2: Built-in pin tables for the standard symbols `res`, `cap`, `ind`,
@@ -29,10 +29,10 @@ redrawing.
   rotations and mirror (`R0`…`R270`, `M0`…`M270`).
 - R3: Other symbols: if an `.asy` file lies next to the `.asc` or in
   `--symbols <dir>`, its pins are read from it.
-- R4: Directives from `TEXT ... !` copied; directives MSpice does not run are
-  kept as comments with note `* not supported by mspice: <line>`.
+- R4: Directives from `TEXT ... !` copied; directives LoHuWiKa does not run are
+  kept as comments with note `* not supported by lohuwika: <line>`.
 - R5: Net names from `FLAG`; ground `0`.
-- R6: The produced netlist runs with `mspice run` for the test circuits.
+- R6: The produced netlist runs with `lohuwika run` for the test circuits.
 
 ## Edge cases and errors
 
@@ -44,7 +44,7 @@ redrawing.
 
 ## Affected areas
 
-- `crates/mspice-spice/src/` (new `asc/` module) or new crate, `crates/mspice-cli/` (`import asc`), docs `docs/api/import-asc.md`, `CHANGELOG.md`.
+- `crates/lohuwika-spice/src/` (new `asc/` module) or new crate, `crates/lohuwika-cli/` (`import asc`), docs `docs/api/import-asc.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

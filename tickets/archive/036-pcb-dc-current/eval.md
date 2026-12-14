@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixtures (KiCad 10, own
+`cargo build --release --locked -p lohuwika-cli`. Fixtures (KiCad 10, own
 drawing): `strip.kicad_pcb` (copper strip 50 mm × 5 mm, 35 µm, pads at both
 ends), `fan_sym.kicad_pcb` (input pad in centre, 4 equal branches),
 `fan_asym.kicad_pcb` (input pad near branch 1).
@@ -23,7 +23,7 @@ ends), `fan_sym.kicad_pcb` (input pad in centre, 4 equal branches),
 
 ## Required tests
 
-- all tests of `mspice-layout`.
+- all tests of `lohuwika-layout`.
 
 ## Done when
 

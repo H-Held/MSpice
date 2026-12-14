@@ -21,7 +21,7 @@ KiCad.
 
 ## Requirements
 
-- R1: `mspice run --mc <n> --live <target>`; target `stdout` (JSON lines),
+- R1: `lohuwika run --mc <n> --live <target>`; target `stdout` (JSON lines),
   `file:<path>` (JSON lines, appended), or `tcp:127.0.0.1:<port>` (local
   only). Without `--live` nothing changes.
 - R2: After each finished run one line `{"kind":"mc_run","run":<k>,"seed":<s>,"values":{<element>:<value>},"meas":{<name>:<value>},"checks":{<name>:"pass|fail"}}`.
@@ -44,7 +44,7 @@ KiCad.
 
 ## Affected areas
 
-- `crates/mspice-cli` (run options), MC runner of 063, `docs/api/live.md`, `CHANGELOG.md`.
+- `crates/lohuwika-cli` (run options), MC runner of 063, `docs/api/live.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

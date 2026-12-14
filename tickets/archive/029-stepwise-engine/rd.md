@@ -9,7 +9,7 @@
 - Branch: ticket/029-stepwise-engine
 - Merge into: dev
 - Needs: none
-- Related: ENG-10 (TASKS.md lists it as dependency only because both change `Circuit::run`; not a functional need, see Decisions), MSpice#007, #008, #011, #018 (same loop), MSpice#030, #031 (use this)
+- Related: ENG-10 (TASKS.md lists it as dependency only because both change `Circuit::run`; not a functional need, see Decisions), LoHuWiKa#007, #008, #011, #018 (same loop), LoHuWiKa#030, #031 (use this)
 - Decision: none
 - Version impact: Y
 
@@ -20,7 +20,7 @@ pieces, save its full state, go back to it.
 
 ## Requirements
 
-- R1: Public type `Transient` in `mspice-core` holding state, linear solver, step size and result: `start(&Circuit, &Settings)`, `advance_to(t)`, `snapshot()`, `restore(&Snapshot)`, `result()`. `Circuit::run` becomes a wrapper around it.
+- R1: Public type `Transient` in `lohuwika-core` holding state, linear solver, step size and result: `start(&Circuit, &Settings)`, `advance_to(t)`, `snapshot()`, `restore(&Snapshot)`, `result()`. `Circuit::run` becomes a wrapper around it.
 - R2: Results bit-identical to Base: checksum of all 5 cases of `bench_circuits` equal; golden test and CLI golden test pass.
 - R3: `advance_to` in 7 pieces of unequal length gives the same samples, bit for bit, as one run to the same end time. Piece ends are breakpoints, so the 7-piece run must equal a single run that has the same breakpoints (test builds that reference with `advance_to` calls on the same set of times through a one-piece call per segment is NOT the reference; reference = one `run` of a circuit with the same extra breakpoints, assumed).
 - R4: `restore(s)` followed by the same `advance_to` calls reproduces the original samples bit for bit (state includes: node voltages, branch currents, device charges/history, step size, predictor history, event queue, time, RNG state of noise sources).
@@ -39,7 +39,7 @@ Codes E0350-E0359 reserved (assumed).
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/circuit/transient.rs`, `mod.rs`: split of `run`.
+- `crates/lohuwika-core/src/sim/circuit/transient.rs`, `mod.rs`: split of `run`.
 - `docs/` explain texts E0350-E0353, rustdoc examples (doc tests), `CHANGELOG.md`, `docs/TASKS.md` row ENG-11.
 
 ## Out of scope

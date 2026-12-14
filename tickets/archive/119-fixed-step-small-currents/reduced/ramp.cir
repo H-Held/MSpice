@@ -1,6 +1,6 @@
-* MSpice#119 reduced: half bridge as B source of time with 20 ns linear edges
+* LoHuWiKa#119 reduced: half bridge as B source of time with 20 ns linear edges
 * SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-* Copyright 2026 The MSpice Authors
+* Copyright 2026 The LoHuWiKa Authors
 * Same load as b_jump.cir. Reference (RK4, 0.1 ps): i+ avg 6.03 uA + 1.2 uA = 7.23 uA,
 * rms 0.2625 mA. ngspice 47: 14.1 uA, 0.340 mA.
 Bo out 0 V=24*min(1,max(0,min((time-floor(time/25u)*25u)/20n,(12.52u-(time-floor(time/25u)*25u))/20n)))

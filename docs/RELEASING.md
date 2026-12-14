@@ -1,18 +1,18 @@
-# Releasing MSpice
+# Releasing LoHuWiKa
 
 How to build the download archives of a release and upload them to GitHub.
-Ticket: MSpice#077. The upload is a manual step by Henry (or his AI on
+Ticket: LoHuWiKa#077. The upload is a manual step by Henry (or his AI on
 order); CI wiring comes later.
 
 ## Archives
 
 | System | Command | Archive |
 |---|---|---|
-| Linux x86_64 | `scripts/package.sh` | `dist/mspice-<version>-x86_64-unknown-linux-gnu.tar.gz` |
-| Windows x86_64 | `powershell -ExecutionPolicy Bypass -File scripts\package.ps1` | `dist\mspice-<version>-x86_64-pc-windows-msvc.zip` |
+| Linux x86_64 | `scripts/package.sh` | `dist/lohuwika-<version>-x86_64-unknown-linux-gnu.tar.gz` |
+| Windows x86_64 | `powershell -ExecutionPolicy Bypass -File scripts\package.ps1` | `dist\lohuwika-<version>-x86_64-pc-windows-msvc.zip` |
 
-- Both scripts build `cargo build --release --locked -p mspice-cli` and pack
-  into one folder `mspice-<version>-<target>/`: `mspice` (`mspice.exe`),
+- Both scripts build `cargo build --release --locked -p lohuwika-cli` and pack
+  into one folder `lohuwika-<version>-<target>/`: `lohuwika` (`lohuwika.exe`),
   `LICENSE`, `NOTICE`, `THIRD_PARTY.md`, `README.md`, `CHANGELOG.md`,
   `examples/`, `library/` (only files under version control).
 - `<version>` comes from `[workspace.package]` in [Cargo.toml](../Cargo.toml).
@@ -36,8 +36,8 @@ from the release `v<version>` and checks the hash.
    version in `Cargo.toml` and the `CHANGELOG.md` section are final: the
    release changes only `[workspace.package] version` (drop `-dev`, for
    example `0.1.0-dev` -> `0.1.0`); text, JSON and archive names follow it
-   (MSpice#115). After the release `dev` gets the next version with `-dev`.
-2. Tag: `git tag -s v<version> -m "MSpice <version>"`, `git push origin v<version>`.
+   (LoHuWiKa#115). After the release `dev` gets the next version with `-dev`.
+2. Tag: `git tag -s v<version> -m "LoHuWiKa <version>"`, `git push origin v<version>`.
 3. Linux: `scripts/package.sh`. Windows (same commit): `scripts\package.ps1`;
    copy its `.zip` and the line of `dist\SHA256SUMS` to the Linux `dist/`
    (or the other way round).
@@ -45,18 +45,18 @@ from the release `v<version>` and checks the hash.
 5. Upload:
 
    ```sh
-   gh release create v<version> --title "MSpice <version>" --notes-file <notes> \
-     dist/mspice-<version>-x86_64-unknown-linux-gnu.tar.gz \
-     dist/mspice-<version>-x86_64-pc-windows-msvc.zip \
+   gh release create v<version> --title "LoHuWiKa <version>" --notes-file <notes> \
+     dist/lohuwika-<version>-x86_64-unknown-linux-gnu.tar.gz \
+     dist/lohuwika-<version>-x86_64-pc-windows-msvc.zip \
      dist/SHA256SUMS
    ```
 
    Notes: the version section of `CHANGELOG.md`.
-6. Test: unpack each archive in an empty folder, run `mspice --version` and
-   `mspice run examples/ci/pass/rc.cir`.
+6. Test: unpack each archive in an empty folder, run `lohuwika --version` and
+   `lohuwika run examples/ci/pass/rc.cir`.
 7. Website: add the release to `site/releases.json` (`version`, `tag`, per
    asset `file`, `size` in bytes, `sha256`), run
-   `MSPICE_SITE_WRITE=1 cargo test -p mspice-cli --test site` and commit
-   `site/releases.json` and `site/download.html` (MSpice#073).
+   `LOHUWIKA_SITE_WRITE=1 cargo test -p lohuwika-cli --test site` and commit
+   `site/releases.json` and `site/download.html` (LoHuWiKa#073).
 
-Not yet: installer (MSpice#053), code signing, macOS.
+Not yet: installer (LoHuWiKa#053), code signing, macOS.

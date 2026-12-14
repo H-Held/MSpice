@@ -12,7 +12,7 @@ impedance) when inp is above inn plus the offset, and pulls low otherwise, as
 for the common open-collector comparators. The response time is modelled as
 a first-order delay of the internal decision. Not modelled: hysteresis (add
 it with external resistors), input bias currents, common-mode range."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["comparator", "behavioral", "open-drain"]

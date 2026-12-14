@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
-# Copyright 2026 The MSpice Authors
+# Copyright 2026 The LoHuWiKa Authors
 #
-# Website (site/) on GitHub Pages, MSpice#073. Only from main. Henry switched on
+# Website (site/) on GitHub Pages, LoHuWiKa#073. Only from main. Henry switched on
 # Settings -> Pages -> Source "GitHub Actions" once.
 name: pages
 
@@ -35,7 +35,7 @@ jobs:
         run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
       # Links, images, navigation, download table: a dead internal link stops the deploy.
       - name: Check the site
-        run: cargo test --locked -p mspice-cli --test site
+        run: cargo test --locked -p lohuwika-cli --test site
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

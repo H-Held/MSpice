@@ -2,10 +2,10 @@
 
 - Result: done. R1 to R9 met; eval C1 to C22 pass (C16 against real
   ESP32-S3 `blink` in QEMU, see below).
-- New crate `mspice-cosim` (value model, own CBOR codec, JSON lines, framing,
-  session, config, pin logic, time loop); engine hooks in `mspice-core`
+- New crate `lohuwika-cosim` (value model, own CBOR codec, JSON lines, framing,
+  session, config, pin logic, time loop); engine hooks in `lohuwika-core`
   (`Circuit::pin_driver`, `Transient::drive`, `Transient::advance_past`,
-  E0355 to E0357); CLI `mspice run --cosim <toml> [--events <file>]`.
+  E0355 to E0357); CLI `lohuwika run --cosim <toml> [--events <file>]`.
   No new dependency (`serde_json` was already in the tree). Version impact: Y.
 - Commits: `d812311` plan, `a0cbecb` engine, `8460b56` cosim crate,
   `a4b7858` edge ramp, `a778e71` CLI, tests, docs, then C16 test and
@@ -13,7 +13,7 @@
 
 ## Requirements and eval checks
 
-| # | Req | Result (tests in `crates/mspice-cli/tests/cosim.rs` unless named) |
+| # | Req | Result (tests in `crates/lohuwika-cli/tests/cosim.rs` unless named) |
 |---|---|---|
 | C1 | R1, R2 | pass `c01_handshake_and_run`: hello, capabilities, pinmap, increasing `until`, run to tstop |
 | C2 | R1 | pass `c02_config_without_address`: `E1027: <file>:1:1: missing key 'address' in [[endpoint]]` |
@@ -39,26 +39,26 @@
 
 Also: `adc_sample_gets_the_node_voltage` (+ missing capability E1029),
 `endpoint_protocol_error_is_answered_with_bye` (E1028, P0010),
-`mspice-cosim/tests/conformance.rs` (all 23 lines of `power.jsonl` through the
+`lohuwika-cosim/tests/conformance.rs` (all 23 lines of `power.jsonl` through the
 client checks), unit tests (RFC 8949 vectors, config line:col, DRAFT texts,
-UART, detector), `real_mspice_emu_scripted` (`#[ignore]`, env `MSPICE_EMU`):
-passed against mspice-emu `dev` `7c061c1`, CBOR and JSON.
+UART, detector), `real_lohuwika_emu_scripted` (`#[ignore]`, env `LOHUWIKA_EMU`):
+passed against lohuwika-emu `dev` `7c061c1`, CBOR and JSON.
 
 ## C16 run (2026-12-14)
 
-mspice-emu `dev` `7c061c1` (scratch worktree, `downloads` linked to a shared
+lohuwika-emu `dev` `7c061c1` (scratch worktree, `downloads` linked to a shared
 download folder with QEMU and built examples), `cargo build --release -p
-mspice-emu`, then from the repo root:
+lohuwika-emu`, then from the repo root:
 
 ```sh
-MSPICE_EMU=<emu>/target/release/mspice-emu MSPICE_EMU_ROOT=<emu> \
-  cargo test --release -p mspice-cli --test cosim -- --ignored
+LOHUWIKA_EMU=<emu>/target/release/lohuwika-emu LOHUWIKA_EMU_ROOT=<emu> \
+  cargo test --release -p lohuwika-cli --test cosim -- --ignored
 ```
 
 `test result: ok. 2 passed; 0 failed; 0 ignored; ... 20 filtered out;
 finished in 5.88s`. The test starts `serve --target esp32s3 --firmware
 downloads/examples/esp32s3/blink.bin` (CBOR) in `<emu>`. After the run no
-`mspice-emu` or QEMU process was left. By hand (62 ms): 19 edges, first
+`lohuwika-emu` or QEMU process was left. By hand (62 ms): 19 edges, first
 `t 0.043003656`, exit 0, 3.6 s.
 
 ## Tests
@@ -66,9 +66,9 @@ downloads/examples/esp32s3/blink.bin` (CBOR) in `<emu>`. After the run no
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` (at `a778e71` minus clippy fixes) | 1336 passed, 0 failed, 9 ignored |
-| `cargo test --release -p mspice-cli --test cosim` (`a778e71`, 3 runs) | `test result: ok. 20 passed; 0 failed; 1 ignored` |
-| `cargo test --release -p mspice-cosim` (`a778e71`) | lib 12, conformance 2, doc 1 passed |
-| golden (`mspice-core --test golden`) | 3 passed |
+| `cargo test --release -p lohuwika-cli --test cosim` (`a778e71`, 3 runs) | `test result: ok. 20 passed; 0 failed; 1 ignored` |
+| `cargo test --release -p lohuwika-cosim` (`a778e71`) | lib 12, conformance 2, doc 1 passed |
+| golden (`lohuwika-core --test golden`) | 3 passed |
 | `bench_circuits` checksums Base `4ac897f` = branch | `efdb8e705b16caf4`, `f3bedd35684fe01e`, `128d0d6bb9d277f9`, `e2cbd93d2e12a28e`, `e2b07d02ed7f317b` |
 | `cargo fmt --all --check` | pass |
 | clippy `-D warnings`, Docker `rust:1.100` | pass |
@@ -95,13 +95,13 @@ downloads/examples/esp32s3/blink.bin` (CBOR) in `<emu>`. After the run no
 ## Open points
 
 1. C16 runs only by hand (env); not in CI.
-2. mspice-emu has no `checkpoint` (`bridge/src/protocol/endpoint.rs:188`):
+2. lohuwika-emu has no `checkpoint` (`bridge/src/protocol/endpoint.rs:188`):
    with emu, inputs found late go to `t_acc` with a notice.
-3. mspice-emu `decode_bye` accepts only P0001 to P0013
+3. lohuwika-emu `decode_bye` accepts only P0001 to P0013
    (`bridge/src/protocol/message.rs:1242`); P0014 waits for emu#010.
 4. Henry: E1027 to E1029 and the `t_edge` default 1 ns are assumptions.
    Options for `t_edge`: 1 ns (recommended, MCU-like), `.tran` tstep (as
    PULSE without rise), 0 (ideal, fails on diodes).
 5. `contract.md` of the Team section not written: the contract is the
-   `mspice-cosim` API (`session`, `run`).
+   `lohuwika-cosim` API (`session`, `run`).
 6. `docs/TASKS.md` SIL-01 set to `in progress`; ENG-09 dependency not needed.

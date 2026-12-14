@@ -8,7 +8,7 @@ Linux or Docker with Rust stable.
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | `cargo test -p mspice-cli --test mech_cli` as root in Docker | pass, `skipped: folder writable` in the output |
+| C1 | R1 | positive | `cargo test -p lohuwika-cli --test mech_cli` as root in Docker | pass, `skipped: folder writable` in the output |
 | C2 | R2 | negative | same as normal user, product code changed to ignore the write error (local experiment) | test fails |
 | C3 | R2 | positive | same as normal user, unchanged code | pass, E1333 checked |
 

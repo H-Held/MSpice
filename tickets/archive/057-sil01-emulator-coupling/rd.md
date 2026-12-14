@@ -1,4 +1,4 @@
-# 057 - SIL-01 engine side: co-simulation with mspice-emu endpoint
+# 057 - SIL-01 engine side: co-simulation with lohuwika-emu endpoint
 
 - Status: done
 - Difficulty: expert (time master over socket, event location, rollback, timeouts)
@@ -15,14 +15,14 @@
 
 ## Goal
 
-Circuit and real firmware run together. MSpice is time master and drives
-one or more mspice-emu endpoints by the protocol in
+Circuit and real firmware run together. LoHuWiKa is time master and drives
+one or more lohuwika-emu endpoints by the protocol in
 `docs/protocol/DRAFT.md`. Base of the product acceptance (ESP32 example in
 Studio).
 
 ## Requirements
 
-- R1: `mspice run <netlist> --cosim <file.toml>`. File: `[[endpoint]]` with
+- R1: `lohuwika run <netlist> --cosim <file.toml>`. File: `[[endpoint]]` with
   `name`, `address` (`tcp:<host>:<port>` or `unix:<path>`), `timeout_ms`,
   and `[[endpoint.pin]]` with `pin` (endpoint pin name), `net`, `mode`
   (`out` or `in`), `v_high`, `v_low`, `r_out` (out), `threshold_low`,
@@ -57,7 +57,7 @@ Studio).
 
 ## Affected areas
 
-- New crate `crates/mspice-cosim/` (protocol client, CBOR/JSON framing), engine hooks in `crates/mspice-core/`, `crates/mspice-cli/` (`--cosim`, `--events`), `docs/api/cosim.md`, `CHANGELOG.md`, `THIRD_PARTY.md` if a CBOR crate is added.
+- New crate `crates/lohuwika-cosim/` (protocol client, CBOR/JSON framing), engine hooks in `crates/lohuwika-core/`, `crates/lohuwika-cli/` (`--cosim`, `--events`), `docs/api/cosim.md`, `CHANGELOG.md`, `THIRD_PARTY.md` if a CBOR crate is added.
 
 ## Out of scope
 
@@ -72,6 +72,6 @@ Studio).
 
 ## Team
 
-- engine: time loop, rollback, pin sources and threshold detection in `mspice-core`, expert
-- protocol: `mspice-cosim` client, framing, timeouts, errors, conformance tests against emu fake endpoint, hard
+- engine: time loop, rollback, pin sources and threshold detection in `lohuwika-core`, expert
+- protocol: `lohuwika-cosim` client, framing, timeouts, errors, conformance tests against emu fake endpoint, hard
 - Shared contract first: `tickets/057-sil01-emulator-coupling/contract.md` (trait between engine loop and protocol client).

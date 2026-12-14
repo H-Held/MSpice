@@ -30,7 +30,7 @@
 
 Ratio branch / Base; no crate file changed after `de0bce4` (later commits:
 `tickets/`, merge of `dev` with `Cargo.lock` `serde_json`, not used by
-`mspice-core`).
+`lohuwika-core`).
 
 | Case | Total (R4 `<= 1.00`) | memcpy+memmove (R2) | alloc (R3 `<= 0.50`) | C7 copy/branch alloc (`> 1.30`) | C9 copy/branch total |
 |---|---|---|---|---|---|
@@ -48,10 +48,10 @@ instruction counts.
 
 | Command | Result (summary line) |
 |---|---|
-| `cargo test --workspace --release --locked --no-fail-fast` (Linux, after merge of `dev`, `27d1ab1`) | 627 passed, 1 failed, 4 ignored; the failure is the golden test with the 4 known Linux cases of decision 2026-12-01-001, values identical to Base (MSpice#044) |
-| `cargo test --release --locked -p mspice-cli` | 14 passed |
+| `cargo test --workspace --release --locked --no-fail-fast` (Linux, after merge of `dev`, `27d1ab1`) | 627 passed, 1 failed, 4 ignored; the failure is the golden test with the 4 known Linux cases of decision 2026-12-01-001, values identical to Base (LoHuWiKa#044) |
+| `cargo test --release --locked -p lohuwika-cli` | 14 passed |
 | `cargo fmt --all --check` | pass |
-| `cargo clippy --workspace --all-targets --locked -- -D warnings` | CI (Rust 1.100) pass on ubuntu-latest and windows-latest. Local clippy 1.97: only `manual_range_contains` in `mspice-libformat/src/part/params.rs:308`, untouched file, also on Base |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | CI (Rust 1.100) pass on ubuntu-latest and windows-latest. Local clippy 1.97: only `manual_range_contains` in `lohuwika-libformat/src/part/params.rs:308`, untouched file, also on Base |
 | C1 checksums Linux, Base = branch | `efdb8e705b16caf4`, `c274d44d218c6472`, `40ca10fe1d997f11`, `e2cbd93d2e12a28e`, `a3d27e7f3e76b3ee` |
 | C1 checksums Windows build (`x86_64-pc-windows-gnu`) under Wine 11.11, Base = branch | same 5 values. Not a desktop Windows |
 | CI run 48065045339 on `27d1ab1` | windows-latest success (fmt, clippy, all tests incl. golden 73/73); ubuntu-latest fmt and clippy success, test fails only on the known golden cases (same values as `dev`); cargo deny success |
@@ -66,4 +66,4 @@ None.
 ## Not verified, open points
 
 - C1 on a real Windows desktop: only Windows CI tests and Wine checksums.
-- Golden test on Linux stays red until MSpice#044 merges.
+- Golden test on Linux stays red until LoHuWiKa#044 merges.

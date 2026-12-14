@@ -8,121 +8,121 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 ### Changed
 
 - Protocol draft: new code `P0014` `endpoint error: <endpoint code>: <message>`;
-  the endpoint reports its own error (example mspice-emu `EMU012`) with `bye`
+  the endpoint reports its own error (example lohuwika-emu `EMU012`) with `bye`
   in every state, instead of closing without `bye`. Engine rule: never
   `advance` with `until` = `t_acc` (still `P0010`). Examples 11.6 and 11.7,
   checked by test `protocol_endpoint_error`. Draft version stays 0
-  (MSpice#043). (Z)
-- Cleanup after 117 to 119, 124, 125, 127 to 129: transient loop and drift defaults tidied, no behaviour change, outputs byte-identical (MSpice#134). (Z)
+  (LoHuWiKa#043). (Z)
+- Cleanup after 117 to 119, 124, 125, 127 to 129: transient loop and drift defaults tidied, no behaviour change, outputs byte-identical (LoHuWiKa#134). (Z)
 - README and Getting started name the build needs per system: Windows
   toolchain `stable-x86_64-pc-windows-msvc` with the Build Tools workload
   "Desktop development with C++", GNU toolchain not supported, ARM64 not
-  tested; check commands for PowerShell and `sh` (MSpice#122). (Z)
-- `mspice mech modal` about 35 % and `mspice route` about 20 % less CPU time:
+  tested; check commands for PowerShell and `sh` (LoHuWiKa#122). (Z)
+- `lohuwika mech modal` about 35 % and `lohuwika route` about 20 % less CPU time:
   eigen solver without bounds checks and per-iteration allocations, A*
-  estimate only for improving steps; output byte-identical (MSpice#116). (Z)
+  estimate only for improving steps; output byte-identical (LoHuWiKa#116). (Z)
 - Protocol draft: after an early stop, `uart` inputs are discarded per byte
   (start bit after `t_e`) and the engine resends the remaining bytes as a new
   `uart` message; example 11.5, checked by test `protocol_uart`. No wire
-  change, matches mspice-emu (MSpice#123). (Z)
-- One version source: `Cargo.toml` `0.1.0-dev` on `dev`; `mspice --version`, `--version --json` and the run report `mspice` field all show it (dev builds no longer report `0.1.0` in JSON). A release changes only `Cargo.toml`. (Z)
+  change, matches lohuwika-emu (LoHuWiKa#123). (Z)
+- One version source: `Cargo.toml` `0.1.0-dev` on `dev`; `lohuwika --version`, `--version --json` and the run report `lohuwika` field all show it (dev builds no longer report `0.1.0` in JSON). A release changes only `Cargo.toml`. (Z)
 - E1040 says `largest update <r>` instead of `last residual <r>`: the number
-  is the largest scaled Newton update, not the KCL residual (MSpice#095). (Z)
-- Website licence page: mspice-eda `GPL-3.0-or-later`; full Commons Clause
-  sentence; "not for resale" only for simulator and Studio (MSpice#095). (Z)
+  is the largest scaled Newton update, not the KCL residual (LoHuWiKa#095). (Z)
+- Website licence page: lohuwika-eda `GPL-3.0-or-later`; full Commons Clause
+  sentence; "not for resale" only for simulator and Studio (LoHuWiKa#095). (Z)
 - Engine, SPICE import, CLI and library validator rewritten in Rust. The C++
   engine and validator are removed. (X)
 - Engine: no `n x n` matrix copies and no allocations per time step in the
   linear solver and the transient loop; results bit-identical, 2 to 25 % fewer
-  instructions (MSpice#007). (Z)
+  instructions (LoHuWiKa#007). (Z)
 - Engine: own sparse LU as default linear solver for circuits with `n >= 8`
   and density `<= 0.2` (`LinearBackend::Auto`), dense LU otherwise and as
   fallback; `Klu` always uses it. 40 to 68 % fewer instructions for larger
-  circuits (MSpice#006). (Y)
+  circuits (LoHuWiKa#006). (Y)
 - Engine and SPICE expressions compute `exp`, `ln`, `ln_1p`, `powf`, `powi`,
-  `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`, `cbrt` with `mspice-math`:
+  `sin`, `cos`, `atan`, `tanh`, `sinh`, `cosh`, `cbrt` with `lohuwika-math`:
   same result bits on Windows and Linux. Results can differ from before in
   the last bits. New golden data from the C++ engine (`759ab38`) with the same
   maths; the golden test passes all 73 cases on Linux again and the Linux list
-  of MSpice#044 is removed. `clippy.toml` forbids the `std` functions
-  (MSpice#009, TC-009-1, TC-009-2). (Y)
-- Cleanup of 120 to 132, no behaviour change; bugs in tickets 138, 139 (MSpice#133). (Z)
+  of LoHuWiKa#044 is removed. `clippy.toml` forbids the `std` functions
+  (LoHuWiKa#009, TC-009-1, TC-009-2). (Y)
+- Cleanup of 120 to 132, no behaviour change; bugs in tickets 138, 139 (LoHuWiKa#133). (Z)
 
 ### Fixed
 
-- `mspice route` and `check_board`: a board with more than 63 copper layers
+- `lohuwika route` and `check_board`: a board with more than 63 copper layers
   is E1360 `<n> copper layers; at most 63 are supported`, exit 1, nothing
   written. Before, 65 layers ended with exit 3 and unrouted nets (layer 64
   wrapped onto layer 0), 64 layers gave through vias no layer, and a debug
-  build panicked. Boards up to 63 layers unchanged (MSpice#139). (Z)
-- `mspice route`: the grid margin covers the middle of a diagonal step also
+  build panicked. Boards up to 63 layers unchanged (LoHuWiKa#139). (Z)
+- `lohuwika route`: the grid margin covers the middle of a diagonal step also
   for required distances below 0.875 grid (for example a 0.15 mm track at a
   keepout on grid 0.1 mm). Before, such a step could come about 1 um too close
   and the net was dropped with `clearance check failed`. Routes with larger
-  distances unchanged (MSpice#125). (Z)
+  distances unchanged (LoHuWiKa#125). (Z)
 - `--fixed-step`: after a switch event (`S` element, gate driver) the run
   settles with adaptive steps as after a B-source jump. A half bridge of two
   switches into an unresolved LC gave 7.31 mA instead of 4.92 mA (analytic
   4.922 mA). 4 golden fixed-step switch cases get new sample counts, other
-  cases unchanged (MSpice#137, TC-137-1). (Z)
+  cases unchanged (LoHuWiKa#137, TC-137-1). (Z)
 - `--fixed-step`: after a jump of a B source (comparison, step in `time`) the
   run takes adaptive steps until the ringing has died out, then fixed steps
   again. Small currents next to fast switching (unresolved LC ringing
   rectified by a current sense) were up to 16 times too large; now within
-  0.1 % of the analytic value (MSpice#119). (Z)
+  0.1 % of the analytic value (LoHuWiKa#119). (Z)
 - `--fixed-step`: a PULSE/PWL ramp into a B source with a threshold no longer
   stops with `source-ramp interpolation tolerance not reached`; the jump is
   placed to `1e-9` of the maximum step. Runs that worked before are
-  bit-identical (MSpice#117). (Z)
-- `mspice route`: `--grid 1e-300` (and every grid with too many cells) is
+  bit-identical (LoHuWiKa#117). (Z)
+- `lohuwika route`: `--grid 1e-300` (and every grid with too many cells) is
   E1369 at once instead of hanging; above 2^128 cells the text says
   `grid has more than 340282366920938463463374607431768211455 cells`. A blind
   or buried via on no copper layer is E1360 `via at (<x>, <y>): layers ...
   are not copper layers` instead of a panic. A panic in a routing worker
-  reaches the caller instead of counting its nets as routed (MSpice#126). (Z)
+  reaches the caller instead of counting its nets as routed (LoHuWiKa#126). (Z)
 - `telegraph(...)` sources are limited to 1000000 toggles up to the `.tran`
   stop time (E1341), checked before the trace is built; was an unlimited
-  allocation (MSpice#129). (Z)
-- `mspice route` and `mspice report --watch` share one Ctrl+C handler; each
+  allocation (LoHuWiKa#129). (Z)
+- `lohuwika route` and `lohuwika report --watch` share one Ctrl+C handler; each
   command resets the stop flag at its start. In one process (callers of
-  `mspice_cli::run`) Ctrl+C now stops the running command, and a `route`
-  after an interrupted one routes normally. New `mspice_cli::request_stop`;
-  `mspice_route::STOP` removed (MSpice#124). (Z)
+  `lohuwika_cli::run`) Ctrl+C now stops the running command, and a `route`
+  after an interrupted one routes normally. New `lohuwika_cli::request_stop`;
+  `lohuwika_route::STOP` removed (LoHuWiKa#124). (Z)
 - `--fixed-step`: a PULSE/PWL ramp into a B source with a threshold no longer
   stops with `source-ramp interpolation tolerance not reached`; the jump is
   placed to `1e-9` of the maximum step. Runs that worked before are
-  bit-identical (MSpice#117). (Z)
+  bit-identical (LoHuWiKa#117). (Z)
 - Tests: read-only folder tests no longer fail as root (Docker, CI); they
-  probe first and print `skipped: folder writable (root?)` (MSpice#121). (Z)
+  probe first and print `skipped: folder writable (root?)` (LoHuWiKa#121). (Z)
 - Version tests compare with the Cargo version instead of `0.1.0-dev`, so a
-  release passes them (MSpice#132, TC-132-1). (none)
+  release passes them (LoHuWiKa#132, TC-132-1). (none)
 - Version tests: CLI and core form checks use one SemVer pre-release rule
   (dot-separated non-empty identifiers of letters, digits, `-`): `1.0.0-rc-1`
-  passes, `0.1.0-a..b` and `0.1.0-dev.` fail in both (MSpice#138, TC-138-1).
+  passes, `0.1.0-a..b` and `0.1.0-dev.` fail in both (LoHuWiKa#138, TC-138-1).
   (none)
-- `mspice report --checks ""` (or `","`) is a usage error (exit 2) instead of
+- `lohuwika report --checks ""` (or `","`) is a usage error (exit 2) instead of
   E1306 `all excluded`; `[report] checks = []` gives E1306
-  `(empty check list)` (MSpice#130). (Z)
+  `(empty check list)` (LoHuWiKa#130). (Z)
 - libcheck rejects a frequency `<= 0` in a ferrite bead `z_vs_frequency`
-  (E0033); every bead that passes builds in the engine (MSpice#131). (Z)
-- `mspice robust`: the drift label shows the percentage as given (`+7%`, not
+  (E0033); every bead that passes builds in the engine (LoHuWiKa#131). (Z)
+- `lohuwika robust`: the drift label shows the percentage as given (`+7%`, not
   `+7.000000000000001%`); drift of an interference source scales only its
   level (`rms`, `level`, `amp`, telegraph `low`/`high`), no longer harmonic
-  orders or times (was E1341) (MSpice#127). (Z)
+  orders or times (was E1341) (LoHuWiKa#127). (Z)
 - EFT sources: a time step that lands on a pulse start now belongs to that
   pulse, so its 5 ns front gets the fine step limit; before, about 1 in 10
   pulses of a burst peaked low (389 V instead of 500 V into 50 Ohm)
-  (MSpice#128). (Z)
+  (LoHuWiKa#128). (Z)
 - `Circuit::nmos`, `Circuit::diode` and LED strands reject NaN and infinite
   parameters (`invalid NMOS parameters`, `invalid diode parameters`,
-  `invalid LED curve parameters`) like `pmos` (MSpice#050). (Z)
+  `invalid LED curve parameters`) like `pmos` (LoHuWiKa#050). (Z)
 - A probed behavioural current source without function reports 0 A, so the
-  current columns of a transient result stay aligned (MSpice#051). (Z)
+  current columns of a transient result stay aligned (LoHuWiKa#051). (Z)
 - Sparse LU refactor treats a NaN below the pivot (from `inf - inf` in the
   update) as a bad pivot, so the solver re-analyses and falls back to dense
-  LU instead of failing with `non-finite MNA result` (MSpice#052). (Z)
+  LU instead of failing with `non-finite MNA result` (LoHuWiKa#052). (Z)
 - Golden test on Linux: strict list of the 4 known deviations with ceilings
-  instead of a red CI job (TC-044-1, until MSpice#009). (Z)
+  instead of a red CI job (TC-044-1, until LoHuWiKa#009). (Z)
 - CLI golden test expects the platform path separator (TC-001-1). (Z)
 - `DoubleDouble::pow` of a negative base with an integer exponent gives the
   signed power like `f64::powf`, not NaN. (Z)
@@ -137,30 +137,30 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
-- `mspice run --cosim <file.toml> [--events <file>]`: co-simulation with
-  firmware endpoints (mspice-emu) over the protocol draft, MSpice is time
+- `lohuwika run --cosim <file.toml> [--events <file>]`: co-simulation with
+  firmware endpoints (lohuwika-emu) over the protocol draft, LoHuWiKa is time
   master. Output pins as sources with `r_out` (`edge`, `pwm`, `pulses`,
   `uart`), input pins with hysteresis threshold detection and optional UART
   decoding, `adc` pins answer `sample`; early stop, rollback through
   snapshots, endpoint `checkpoint`/`restore`; CBOR and JSON lines; errors
-  E1020 to E1029. New crate `mspice-cosim` (own CBOR codec, no new
+  E1020 to E1029. New crate `lohuwika-cosim` (own CBOR codec, no new
   dependency); engine: `Circuit::pin_driver`, `Transient::drive`,
   `Transient::advance_past` (E0355 to E0357). Results without `--cosim`
-  unchanged. Docs: `docs/api/cosim.md` (MSpice#057). (Y)
+  unchanged. Docs: `docs/api/cosim.md` (LoHuWiKa#057). (Y)
 
 - Engine: stepwise transient `Transient` (`start`, `advance_to`, `snapshot`,
   `restore`, `result`) and `Snapshot` (cloneable, `size_bytes`) in
-  `mspice-core`; `Circuit::run` is one piece of it, results bit-identical.
-  Piece ends are breakpoints. Errors E0350 to E0354 (MSpice#029). (Y)
-- Tests: ESP32 / ESP32-S3 power-on and fault scenarios (MSpice#135): hot
+  `lohuwika-core`; `Circuit::run` is one piece of it, results bit-identical.
+  Piece ends are breakpoints. Errors E0350 to E0354 (LoHuWiKa#029). (Y)
+- Tests: ESP32 / ESP32-S3 power-on and fault scenarios (LoHuWiKa#135): hot
   plug with only ceramic capacitors, UART before power, 5 V on an ADC pin,
   VDD ramp against the EN RC, Wi-Fi TX peak on a weak supply; safe and bad
   variant each, limits as `.check`; `docs/esp32-power-faults.md`. (Z)
 - SPICE import: diode `rs` and BJT `rb`, `re`, `rc` (ohm, default 0). A value
   above 0 adds a series resistor and an internal node with the ngspice name
   (`d1#internal`, `q1#base` ...), also a CSV column; negative values are an
-  import error. Matches ngspice within 0.5 % (MSpice#120, TC-120-1). (Y)
-- `mspice run --max-steps <n>` (MSpice#118): step limit of a transient run.
+  import error. Matches ngspice within 0.5 % (LoHuWiKa#120, TC-120-1). (Y)
+- `lohuwika run --max-steps <n>` (LoHuWiKa#118): step limit of a transient run.
   Default: the larger of 3 000 000 and `100 * tstop / maximum step` instead
   of a fixed 3 000 000; long switching runs finish. Error text names the
   limit, the time reached and the option. `Settings::max_steps`,
@@ -168,8 +168,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 - SPICE import: diode `rs` and BJT `rb`, `re`, `rc` (ohm, default 0). A value
   above 0 adds a series resistor and an internal node with the ngspice name
   (`d1#internal`, `q1#base` ...), also a CSV column; negative values are an
-  import error. Matches ngspice within 0.5 % (MSpice#120, TC-120-1). (Y)
-- Interference sources (MSpice#104): source functions `mains` (harmonics,
+  import error. Matches ngspice within 0.5 % (LoHuWiKa#120, TC-120-1). (Y)
+- Interference sources (LoHuWiKa#104): source functions `mains` (harmonics,
   dips), `eft`, `surge`, `esd`, `rfam`, `wifi`, `telegraph` for V and I
   elements; subcircuit library `library/spice/interference.lib` with mains
   source, dimmer, switch-mode supply, motor inrush, compressor, random load,
@@ -178,116 +178,116 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   outside the standard and for a too large `.tran` maximum step, which the
   engine then reduces near the pulses; example `examples/emc-immunity`; docs
   `docs/parts/interference.md`. (Y)
-- `mspice report <project|netlist|folder> --pdf <file>`: PDF report (A4, PDF
+- `lohuwika report <project|netlist|folder> --pdf <file>`: PDF report (A4, PDF
   1.7, own embedded font) of the check results of runs (`--report json`) and
   layout results (`--json`): title page with version, date, Git commit and
   sources; summary table; one page per check with plot and netlist lines.
-  Check selection by `[report] checks`/`exclude` in `<name>.mspice.toml` or
+  Check selection by `[report] checks`/`exclude` in `<name>.lohuwika.toml` or
   `--checks`/`--exclude`; `--list-checks`; `--watch` writes it again within
   2 s after a change; `--date` for byte-identical output. Codes E1300 to
-  E1307 (MSpice#096). (Y)
+  E1307 (LoHuWiKa#096). (Y)
 - Protocol draft: capability and message `power` (DRAFT 9.14): the endpoint
   reports power state changes per domain (`domain`, `state`, optional
   `clock_hz`, `detail`); additive, draft version stays `0`. Conformance
   vectors `docs/protocol/conformance/power.jsonl`, checked by test
-  `protocol_draft` (MSpice#097). (Y)
-- `mspice robust <netlist>`: robustness test. Opens, shorts and drifts one
+  `protocol_draft` (LoHuWiKa#097). (Y)
+- `lohuwika robust <netlist>`: robustness test. Opens, shorts and drifts one
   part at a time (1 TΩ open, 1 mΩ short, value ± `--drift` %), runs the
   `.check` lines per variant and reports which fault breaks which check,
   criticality per part and `--json` (`docs/api/robust.md`). Variants run in
-  parallel (`--threads`), order fixed. Errors E1310 to E1315 (MSpice#100). (Y)
-- `mspice mech modal <board>`: eigenfrequencies of a board (Mindlin plate,
+  parallel (`--threads`), order fixed. Errors E1310 to E1315 (LoHuWiKa#100). (Y)
+- `lohuwika mech modal <board>`: eigenfrequencies of a board (Mindlin plate,
   MITC4, membrane part) with mounting holes (`fixed`, `pinned`, `free`), edge
   clamps and part masses (`[[mass]]` or footprint property `mass_g`); text,
   `--json` (`docs/api/mech.md`, `mech.schema.json`), one PNG per mode;
   errors E1330 to E1336. Validated against Navier (within 2 %) and free-free
-  rigid modes (MSpice#103). (Y)
-- `mspice route <board.kicad_pcb>`: multicore PathFinder autorouter for KiCad 10
-  boards, new crate `mspice-route`. Net classes and custom rules, keepouts,
+  rigid modes (LoHuWiKa#103). (Y)
+- `lohuwika route <board.kicad_pcb>`: multicore PathFinder autorouter for KiCad 10
+  boards, new crate `lohuwika-route`. Net classes and custom rules, keepouts,
   plane layers (`[route.layers]`), 45° smoothing, new board file
   `<board>-routed.kicad_pcb`, progress per pass, `--resume` and Ctrl+C,
   result independent of `--threads`. Codes E1360 to E1369. Based on Henry's
-  prototype (MSpice#107). (Y)
-- `mspice layout` skips the `[route]` section of `mspice-layout.toml`
-  (MSpice#107). (Z)
-- Inductor types (MSpice#109): library table `[inductor]` (SPEC 13.4) with
+  prototype (LoHuWiKa#107). (Y)
+- `lohuwika layout` skips the `[route]` section of `lohuwika-layout.toml`
+  (LoHuWiKa#107). (Z)
+- Inductor types (LoHuWiKa#109): library table `[inductor]` (SPEC 13.4) with
   `construction` (10 types), `l_vs_current`, `coupling`, bead
   `z_vs_frequency`/`z_vs_current`, PCB spiral geometry (modified Wheeler),
-  stray-field keys for MSpice#110; unit `m^2`; codes E1370 to E1372. Engine:
+  stray-field keys for LoHuWiKa#110; unit `m^2`; codes E1370 to E1372. Engine:
   `Circuit::saturable_inductor` (L(I) in transient, notice above the table,
   `SimResult::notices`), `Circuit::coupled_inductors` (mutual inductance),
   `magnetics::FerriteBead` (DC-bias derated impedance). 10 generic parts,
   `docs/parts/inductors.md`. Library parts get the engine data with
-  MSpice#010. (Y)
+  LoHuWiKa#010. (Y)
 
 - Website in `site/` (Home, Features, Download, Docs, Licence; plain HTML
   and CSS, no JavaScript) for GitHub Pages, deployed from `main` by
   `.github/workflows/pages.yml`; download table from `site/releases.json`;
   social preview images; test `site` checks links, images and the table
-  (MSpice#073). (Z)
+  (LoHuWiKa#073). (Z)
 - Getting started guide `docs/GETTING_STARTED.md` (install, first run, CSV,
   own `.meas`/`.check`, `.op`, CI) for Linux and Windows; a test runs all its
-  commands; README links it at the top (MSpice#076). (Z)
+  commands; README links it at the top (LoHuWiKa#076). (Z)
 - DC operating point: `.op` without `.tran` prints `name,value,unit` (node
   voltages, voltage source currents); with `.tran`, `--op-out <file>` writes
   it. Same values as the transient start (pseudo-transient continuation);
   `notice: op converged with pseudo-transient continuation` when a direct
   Newton solve fails; E1040 when it does not converge. Rust:
-  `Circuit::operating_point`. Doc `docs/api/operating-point.md` (MSpice#061). (Y)
+  `Circuit::operating_point`. Doc `docs/api/operating-point.md` (LoHuWiKa#061). (Y)
 - Examples `examples/rc-lowpass`, `buck-12v-to-5v`, `led-pwm`,
   `opamp-inverting`: netlist with `.meas`/`.check` and README with expected
-  values; test `examples_run` runs all of them (MSpice#059). (Z)
-- `mspice --version --json`: version, API version (`0.1`), co-simulation
+  values; test `examples_run` runs all of them (LoHuWiKa#059). (Z)
+- `lohuwika --version --json`: version, API version (`0.1`), co-simulation
   protocol (`0`) and library format (`0.1`) as one JSON line. Rust:
-  `mspice_core::version::VersionInfo`, `check_compat`, `API_VERSION`,
+  `lohuwika_core::version::VersionInfo`, `check_compat`, `API_VERSION`,
   `RPC_INCOMPATIBLE` (`-32010`). Spec of the JSON-RPC version fields in
-  `docs/api/VERSION.md`; compatibility table in the README (MSpice#020). (Y)
+  `docs/api/VERSION.md`; compatibility table in the README (LoHuWiKa#020). (Y)
 - Release archives: `scripts/package.sh` (Linux `.tar.gz`) and
   `scripts/package.ps1` (Windows `.zip`) with `dist/SHA256SUMS`,
   byte-identical for the same commit; guide `docs/RELEASING.md`
-  (MSpice#077). (Z)
+  (LoHuWiKa#077). (Z)
 - GitHub Action (`action.yml`, downloads the release archive and checks its
   SHA-256, runs every netlist of a glob with JUnit and JSON reports, output
   `failed`) and `Dockerfile` (Rust 1.100.0, `--locked`, Debian slim with only
-  `mspice`) for circuit tests in CI; examples in `examples/ci/`, guide
-  `docs/ci.md` (MSpice#056). (Y)
-- Run report files: `mspice run --report json <file>` (schema
+  `lohuwika`) for circuit tests in CI; examples in `examples/ci/`, guide
+  `docs/ci.md` (LoHuWiKa#056). (Y)
+- Run report files: `lohuwika run --report json <file>` (schema
   `docs/api/report.schema.json`) and `--report junit <file>` (one testcase per
   `.check`), also on failed checks and errors; codes E1010 to E1014,
-  `docs/api/report.md` (MSpice#055). (Y)
+  `docs/api/report.md` (LoHuWiKa#055). (Y)
 - Measurements and checks for CI: `.meas tran` (`max`, `min`, `avg`, `rms`,
   `pp`, `integ`, `find`, `trig`/`targ`, `duty`) and `.check <name> min= max=`
   in the netlist; table on standard error, exit code 3 and
   `error E1001` when a check fails; CSV unchanged. Codes E1000 to E1004,
-  `docs/api/measurements.md` (MSpice#054). (Y)
-- Layout tool `field`: current flow on the board (`mspice layout field
+  `docs/api/measurements.md` (LoHuWiKa#054). (Y)
+- Layout tool `field`: current flow on the board (`lohuwika layout field
   <board> --view <file>`): self-contained HTML viewer without network
   (potential as colour, current density arrows, click for V, |J|,
   direction and track width, streamlines from pads and vias across layers),
   hotspots in the JSON (largest |J|, overloaded vias, necks), `--png-dir <dir>`
-  per layer, `--ref-net`. Codes E0940 to E0942 (MSpice#046). (Y)
+  per layer, `--ref-net`. Codes E0940 to E0942 (LoHuWiKa#046). (Y)
 - Layout tool `dc`: DC current distribution and voltage drop in the copper
-  of the saved board (`mspice layout dc <board>`): grid per copper layer,
+  of the saved board (`lohuwika layout dc <board>`): grid per copper layer,
   pads as ideal conductors, via barrels, parts between pads, sources and
   sinks by pad or area (`[[dc_source]]`, `[[dc_sink]]`, `[[dc_element]]`),
   currents, pad voltages, largest current density, copper loss,
   `--loss-out` (loss per cell) and `--png`; temperature per cell through the
-  API. Codes E0900 to E0904 (MSpice#036). (Y)
-- Layout analysis on the saved KiCad 10 board, new crate `mspice-layout`:
-  `mspice layout info <board.kicad_pcb>` (counts, board size, layers, nets,
-  footprints, zones), config `mspice-layout.toml` with entries and groups,
+  API. Codes E0900 to E0904 (LoHuWiKa#036). (Y)
+- Layout analysis on the saved KiCad 10 board, new crate `lohuwika-layout`:
+  `lohuwika layout info <board.kicad_pcb>` (counts, board size, layers, nets,
+  footprints, zones), config `lohuwika-layout.toml` with entries and groups,
   `--json` with byte-identical output, `--detail summary|full`,
   `--save-baseline` and `--compare` with trend per value. Codes E0700 to
-  E0708 (MSpice#032). (Y)
-- Trace log of tool calls, new crate `mspice-trace`: `mspice --trace <dir>`
-  or env `MSPICE_TRACE` writes one JSON line per call (arguments redacted,
-  answer size, estimated tokens, time, error); `mspice trace stats` and
-  `mspice trace compare [--fail-above <percent>]`. Rule for `detail`, paging
-  and `truncated` in `docs/api/trace.md` (MSpice#045). (Y)
-- New crate `mspice-math`: `exp`, `ln`, `ln_1p`, `powf`, `sin`, `cos`,
+  E0708 (LoHuWiKa#032). (Y)
+- Trace log of tool calls, new crate `lohuwika-trace`: `lohuwika --trace <dir>`
+  or env `LOHUWIKA_TRACE` writes one JSON line per call (arguments redacted,
+  answer size, estimated tokens, time, error); `lohuwika trace stats` and
+  `lohuwika trace compare [--fail-above <percent>]`. Rule for `detail`, paging
+  and `truncated` in `docs/api/trace.md` (LoHuWiKa#045). (Y)
+- New crate `lohuwika-math`: `exp`, `ln`, `ln_1p`, `powf`, `sin`, `cos`,
   `atan`, `tanh`, `sinh`, `cosh`, `cbrt` with the same result bits on every
   system and CPU (no FMA, no runtime path). Used by the engine since
-  MSpice#009. (Y)
+  LoHuWiKa#009. (Y)
 - Co-simulation protocol draft (version 0) in `docs/protocol/DRAFT.md`:
   transport, framing, handshake, time model, 13 messages, error codes. Draft
   only, may still change. (Z)

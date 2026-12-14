@@ -20,7 +20,7 @@
 
 | # | Kind | Result |
 |---|---|---|
-| C1 | negative | pass: `more_than_63_copper_layers_is_a_board_error` (route + `check_board`, exact text, `RouteError` exit 1, folder holds only the input) and CLI `too_many_copper_layers_is_e1360` (exit 1, exact stderr, only the input). On `dev`: route returned `Ok` after 34 s (test fails at `expect_err`); `mspice route l65.kicad_pcb --threads 1`: exit 3, `route: 3 nets unrouted: N1, EN, GND` |
+| C1 | negative | pass: `more_than_63_copper_layers_is_a_board_error` (route + `check_board`, exact text, `RouteError` exit 1, folder holds only the input) and CLI `too_many_copper_layers_is_e1360` (exit 1, exact stderr, only the input). On `dev`: route returned `Ok` after 34 s (test fails at `expect_err`); `lohuwika route l65.kicad_pcb --threads 1`: exit 3, `route: 3 nets unrouted: N1, EN, GND` |
 | C2 | positive | pass: byte compare above; `up_to_63_copper_layers_read_and_route`: 32 and 63 layers with a through via read without violation, net `EN` routes (exit 0), routed board checks clean |
 | C3 | negative | pass: decision limit 63, so 64 layers is E1360; tested with and without a through via |
 | C4 | positive | pass: see Tests |
@@ -30,8 +30,8 @@
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked -- --skip speed_medium --skip speed_slow` | 1253 passed, 0 failed, 4 ignored |
-| `cargo test --release --locked -p mspice-route -p mspice-cli -- speed_medium` | 4 passed, 0 failed, 4 ignored (KiCad tests, run below) |
-| `cargo test -p mspice-route --release --locked --test kicad_drc -- --ignored` (kicad-cli 10) | 4 passed, 0 failed |
+| `cargo test --release --locked -p lohuwika-route -p lohuwika-cli -- speed_medium` | 4 passed, 0 failed, 4 ignored (KiCad tests, run below) |
+| `cargo test -p lohuwika-route --release --locked --test kicad_drc -- --ignored` (kicad-cli 10) | 4 passed, 0 failed |
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker `rust:1.100`) | pass |
 
@@ -55,12 +55,12 @@ None. Only new tests.
 - 2026-12-14: positive route test routes one net (`EN`) only: all nets take
   27 s (32 layers) and 63 s (63 layers) in release, too slow for the fast
   class. Full-board routes up to 63 layers were seen exit 0 by hand
-  (`mspice route l32/l63.kicad_pcb --threads 1`, 2026-12-14).
+  (`lohuwika route l32/l63.kicad_pcb --threads 1`, 2026-12-14).
 
 ## Deviations
 
 - Extra CLI test `too_many_copper_layers_is_e1360` in
-  `crates/mspice-cli/tests/route_cli.rs` (file not in Affected areas) for the
+  `crates/lohuwika-cli/tests/route_cli.rs` (file not in Affected areas) for the
   exact stderr and exit code.
 - `PROGRESS.md` not used; `docs/TASKS.md` unchanged (ticket has `Task: none`).
 - No `explain` text: route codes have none; the text is in `docs/api/route.md`.

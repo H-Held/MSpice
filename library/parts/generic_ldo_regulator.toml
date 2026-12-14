@@ -13,7 +13,7 @@ the load current plus a quiescent current, so efficiency and dissipation come
 out right. The regulation loop is approximated by a first-order response
 (time constant t_response). Not modelled: current limit, thermal shutdown,
 PSRR versus frequency, enable pin, stability with the output capacitor."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["regulator", "ldo", "power", "behavioral"]

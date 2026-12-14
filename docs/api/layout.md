@@ -1,14 +1,14 @@
-# Layout analysis (`mspice layout`)
+# Layout analysis (`lohuwika layout`)
 
 Analyses the saved KiCad 10 board file (`.kicad_pcb`). No KiCad needed at run
 time, no KiCad code linked. Base of all layout tools; MCP wrapper later
-(MSpice#042). Tickets: MSpice#032 (core, `info`), MSpice#036 (`dc`), MSpice#046
+(LoHuWiKa#042). Tickets: LoHuWiKa#032 (core, `info`), LoHuWiKa#036 (`dc`), LoHuWiKa#046
 (`field`).
 
 ## Command line
 
 ```text
-mspice layout <tool> <board.kicad_pcb> [--config <file>] [--group <name>]
+lohuwika layout <tool> <board.kicad_pcb> [--config <file>] [--group <name>]
               [--json] [--detail full|summary] [--save-baseline] [--compare]
               [--loss-out <file>] [--png <file>] [--png-dir <dir>] [--view <file>]
               [--ref-net <net>]
@@ -17,7 +17,7 @@ mspice layout <tool> <board.kicad_pcb> [--config <file>] [--group <name>]
 | Option | Meaning |
 |---|---|
 | `<tool>` | `info` (032), `dc` (036), `field` (046). Loops, decoupling, crossings follow with 033 to 035 |
-| `--config <file>` | config file. Default: `mspice-layout.toml` next to the board, if it exists |
+| `--config <file>` | config file. Default: `lohuwika-layout.toml` next to the board, if it exists |
 | `--group <name>` | only the entries of this config group |
 | `--json` | one JSON object (below) instead of text |
 | `--detail full\|summary` | `full` (default): all values. `summary`: totals, trend, findings and the worst 10 entries of every list |
@@ -29,7 +29,7 @@ mspice layout <tool> <board.kicad_pcb> [--config <file>] [--group <name>]
 | `--view <file>` | `field` only: interactive HTML viewer |
 | `--ref-net <net>` | `field` only: net whose lowest voltage is 0 mV (wins over `[field] ref_net`) |
 
-With `--trace <dir>` (MSpice#045) the call is recorded as tool `layout <tool>`
+With `--trace <dir>` (LoHuWiKa#045) the call is recorded as tool `layout <tool>`
 with `detail` `full` or `summary`.
 
 ## Exit codes and errors
@@ -94,7 +94,7 @@ The same for every tool:
 
 Unknown name: E0703.
 
-## Config file `mspice-layout.toml`
+## Config file `lohuwika-layout.toml`
 
 ```toml
 [compare]
@@ -114,7 +114,7 @@ members = ["power"]         # entry names
 Any other key: E0702 with file and line. Wrong type, missing or duplicate
 `name`: E0705. Names are unique over entries, groups and the `dc` items below.
 
-Tool `dc` (MSpice#036):
+Tool `dc` (LoHuWiKa#036):
 
 ```toml
 [dc]
@@ -149,7 +149,7 @@ resistance = 0.01
 A source has `current` or `voltage`, never both, and no `resistance`. A sink
 has no `current`. Unknown pad or layer: E0703.
 
-Tool `field` (MSpice#046) uses the `dc` items above and:
+Tool `field` (LoHuWiKa#046) uses the `dc` items above and:
 
 ```toml
 [field]
@@ -201,8 +201,8 @@ entries (lists are ordered worst first). `counts` keep the full totals. Then
 
 ## Baseline (`--save-baseline`, `--compare`)
 
-- File: `.mspice-layout/baseline-<tool>.json` next to the board, with group
-  `.mspice-layout/baseline-<tool>-<group>.json`. Content: the full JSON
+- File: `.lohuwika-layout/baseline-<tool>.json` next to the board, with group
+  `.lohuwika-layout/baseline-<tool>-<group>.json`. Content: the full JSON
   answer (`detail` `full`, no compare fields).
 - `--compare` replaces every number in `results` by
   `{baseline, now, delta, delta_percent, trend}`.
@@ -220,7 +220,7 @@ entries (lists are ordered worst first). `counts` keep the full totals. Then
 - `--save-baseline` together with `--compare`: compares with the old
   baseline, then saves the new one.
 
-## Tool `dc`: DC current in the copper (MSpice#036)
+## Tool `dc`: DC current in the copper (LoHuWiKa#036)
 
 Model:
 
@@ -241,14 +241,14 @@ Model:
 - Via barrels between neighbouring layers: `R = ρ·h / (π·(r_o² − r_i²))`,
   `r_o` = drill / 2, `r_i` = `r_o` − plating, `h` = board thickness /
   (copper layers − 1).
-- `ρ(T) = ρ20·(1 + 0.00393·(T − 20 °C))`. `mspice_layout::dc::solve` takes a
-  temperature per cell (MSpice#037).
+- `ρ(T) = ρ20·(1 + 0.00393·(T − 20 °C))`. `lohuwika_layout::dc::solve` takes a
+  temperature per cell (LoHuWiKa#037).
 - Copper not connected to a sink is not solved (no voltage, no current).
 - Solver: conjugate gradients with Jacobi preconditioner, relative residual
   10⁻¹³ (10⁻¹⁰ accepted when round-off stops it earlier). Fixed order: same
   input, same numbers.
 
-Results (units A, mV, mW, A/mm²). R3 of MSpice#036 asked for V and W; the
+Results (units A, mV, mW, A/mm²). R3 of LoHuWiKa#036 asked for V and W; the
 JSON writes 4 decimals, so 4.794 mV would be `0.0048` V. Henry agreed to mV
 and mW on 2026-12-09; the API (`dc::Solution`) holds V and W.
 
@@ -268,7 +268,7 @@ and mW on 2026-12-09; the API (`dc::Solution`) holds V and W.
 `loss_mw` and `conservation_error_ppb` lower is better; all others `changed`.
 
 `--loss-out <file>`: first line one JSON object (`format`
-`mspice-dc-loss`, `version` 1, `unit` `W`, `order` `layer,y,x`, `grid_mm`,
+`lohuwika-dc-loss`, `version` 1, `unit` `W`, `order` `layer,y,x`, `grid_mm`,
 `origin_mm` [x, y] of the grid corner, `nx`, `ny`, `layers`, `cells`), then
 `cells` little-endian f64 values: loss per cell in W. Each conductance gives
 half its loss to each of its two cells.
@@ -278,7 +278,7 @@ below the other with 4 grey rows between. Grey: no copper; black to red to
 yellow: current density 0 to the largest, square-root scale. Pads, vias and
 areas show black (ideal conductors).
 
-## Tool `field`: current flow on the board (MSpice#046)
+## Tool `field`: current flow on the board (LoHuWiKa#046)
 
 Solves as `dc` (same config, same errors, then no file written) and shows
 where the current flows: the potential as colour, the current density

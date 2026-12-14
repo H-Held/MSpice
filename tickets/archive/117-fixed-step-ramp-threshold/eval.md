@@ -8,7 +8,7 @@
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | `mspice run --fixed-step repro/r1_ramp_threshold.cir -o g.csv` | exit 0, `gmax` 1 V; first row with `v(g)=1` within 10 ns after 1.00909 us |
+| C1 | R1 | positive | `lohuwika run --fixed-step repro/r1_ramp_threshold.cir -o g.csv` | exit 0, `gmax` 1 V; first row with `v(g)=1` within 10 ns after 1.00909 us |
 | C2 | R1 | positive | same netlist, adaptive and fixed step | edge time of `g` differs by at most 10 ns |
 | C3 | R2 | negative | existing golden tests with ramps on smooth nodes | values unchanged (tolerance of the golden test) |
 | C4 | R3 | negative | ramp into a node that oscillates inside every step (unit test) | still `source-ramp interpolation tolerance not reached` |

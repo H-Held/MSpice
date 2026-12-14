@@ -3,13 +3,13 @@
 ## Setup
 
 `cargo build --release --locked`. Test project: an example from `examples/`
-with at least 3 `.check` lines, run once with `mspice run`.
+with at least 3 `.check` lines, run once with `lohuwika run`.
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | `mspice report <example> --pdf out.pdf --date 2026-01-01T00:00:00Z` | exit 0; PDF opens (`pdfinfo` or a Rust PDF parser in the test): page size A4, fonts embedded, summary table names every check with PASS/FAIL |
+| C1 | R1 | positive | `lohuwika report <example> --pdf out.pdf --date 2026-01-01T00:00:00Z` | exit 0; PDF opens (`pdfinfo` or a Rust PDF parser in the test): page size A4, fonts embedded, summary table names every check with PASS/FAIL |
 | C2 | R1 | negative | same with `--pdf` into a read-only folder | exit 1, `error E1301: cannot write report '...': ...`, no file created |
 | C3 | R2 | positive | config `checks = ["vout_*"]` | PDF holds only checks starting with `vout_` |
 | C4 | R2 | negative | config `checks = ["nope_*"]` | exit 1, `error E1300: report check pattern 'nope_*' matches no check` |

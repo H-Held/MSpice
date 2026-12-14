@@ -2,12 +2,12 @@
 
 ## Result
 
-- `mspice mech modal <board> [--modes n] [--config f] [--json f] [--png-dir d]`
+- `lohuwika mech modal <board> [--modes n] [--config f] [--json f] [--png-dir d]`
   (R1): eigenfrequencies, effective mass share out of plane, place of the
   largest deflection, one PNG per mode, JSON per `docs/api/mech.md` and
   `docs/api/mech.schema.json` (R5).
-- Module `crates/mspice-layout/src/mech/` (`outline`, `config`, `plate`,
-  `eigen`, `mod`); CLI `crates/mspice-cli/src/mech_cmd.rs`. No new dependency.
+- Module `crates/lohuwika-layout/src/mech/` (`outline`, `config`, `plate`,
+  `eigen`, `mod`); CLI `crates/lohuwika-cli/src/mech_cmd.rs`. No new dependency.
 - Plate (R2): Mindlin with MITC4 shear plus plane-stress membrane part on a
   grid over the `Edge.Cuts` outline; cutouts and drills removed. Supports (R3):
   mounting holes `fixed`, `pinned` (default), `free`, edge clamps. Masses (R4):
@@ -25,8 +25,8 @@
 | Command | Result (summary line) |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` (Linux) | all suites ok: 991 passed, 0 failed, 4 ignored |
-| `cargo test --release -p mspice-layout --test mech` | 17 passed, 0 failed |
-| `cargo test --release -p mspice-cli --test mech_cli` | 10 passed, 0 failed |
+| `cargo test --release -p lohuwika-layout --test mech` | 17 passed, 0 failed |
+| `cargo test --release -p lohuwika-cli --test mech_cli` | 10 passed, 0 failed |
 | `cargo fmt --all --check` | ok |
 | clippy 1.100 in Docker, `-D warnings` | `CLIPPY 0` |
 
@@ -54,9 +54,9 @@ None.
   to library part. The mass comes from the footprint property `mass_g` (a
   schematic field reaches the board as footprint property) or `[[mass]]`.
   Same result, other way (small deviation).
-- 2026-12-11: config file `mspice-mech.toml` next to the board by default,
-  own format: `mspice-layout.toml` rejects unknown keys, so `[mech]` there
-  would break `mspice layout`.
+- 2026-12-11: config file `lohuwika-mech.toml` next to the board by default,
+  own format: `lohuwika-layout.toml` rejects unknown keys, so `[mech]` there
+  would break `lohuwika layout`.
 - 2026-12-11: notices and `no mass for:` go to standard error and into the
   JSON `notices`; standard output holds the table.
 - 2026-12-11: new codes E1334 (config), E1335 (mesh), E1336 (solver) from the

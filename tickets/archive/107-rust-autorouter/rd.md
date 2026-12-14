@@ -17,7 +17,7 @@
 
 Henry routed a real two-layer logic board (68 signal nets, 36 passes, no
 conflict, DRC 0 errors) with his own PathFinder prototype. It shall become a
-general MSpice tool that reads any KiCad board and writes tracks and vias.
+general LoHuWiKa tool that reads any KiCad board and writes tracks and vias.
 
 ## Starting point
 
@@ -30,7 +30,7 @@ project-specific mask export; that part is not reused.
 
 ## Requirements
 
-- R1: New crate `mspice-route`, command `mspice route <board.kicad_pcb>
+- R1: New crate `lohuwika-route`, command `lohuwika route <board.kicad_pcb>
   [--out <file>] [--threads <n>] [--grid <mm>] [--nets <list>] [--max-passes <n>] [--json <file>]`.
 - R2: Input directly from `.kicad_pcb`: pads, existing tracks and vias
   (kept fixed), zones as obstacles or connections, keepouts, board outline,
@@ -62,7 +62,7 @@ project-specific mask export; that part is not reused.
 
 ## Affected areas
 
-- New `crates/mspice-route`; `crates/mspice-cli`; `docs/api/route.md`; THIRD_PARTY.md (rayon if new); `CHANGELOG.md`.
+- New `crates/lohuwika-route`; `crates/lohuwika-cli`; `docs/api/route.md`; THIRD_PARTY.md (rayon if new); `CHANGELOG.md`.
 
 ## Out of scope
 
@@ -71,6 +71,6 @@ project-specific mask export; that part is not reused.
 
 ## Decisions and assumptions
 
-- 2026-12-11: Henry wants to keep using his prototype; it goes into MSpice as crate `mspice-route` (assumed location; layout code already lives in MSpice).
+- 2026-12-11: Henry wants to keep using his prototype; it goes into LoHuWiKa as crate `lohuwika-route` (assumed location; layout code already lives in LoHuWiKa).
 - 2026-12-11: The original board is never overwritten; output is a new file (Henry's rule on original data).
 - 2026-12-11: E1360 to E1369 reserved (assumed).

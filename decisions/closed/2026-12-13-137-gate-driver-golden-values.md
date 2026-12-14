@@ -42,7 +42,7 @@ A. The change is a correction toward the reference, not a regression.
 
 ## Blocked
 
-Merge of MSpice#137.
+Merge of LoHuWiKa#137.
 
 ## Can continue
 

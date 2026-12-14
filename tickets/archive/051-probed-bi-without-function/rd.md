@@ -36,7 +36,7 @@ implicit.
 
 ## Affected areas
 
-- `crates/mspice-core/src/sim/circuit/transient.rs` (`record`), maybe
+- `crates/lohuwika-core/src/sim/circuit/transient.rs` (`record`), maybe
   `device.rs`.
 
 ## Out of scope

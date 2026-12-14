@@ -17,7 +17,7 @@
 
 `docs/protocol/DRAFT.md` section 7: after an early stop at `t_e` the
 endpoint discards pending inputs with `t > t_e`. For `uart`, `t` is the start
-bit of the first byte (9.10). mspice-emu splits a `uart` message into one
+bit of the first byte (9.10). lohuwika-emu splits a `uart` message into one
 input per byte and discards every byte that starts after `t_e`, even if the
 message started before `t_e`. An engine that follows the text keeps the
 message and loses the rest of the bytes; the co-simulation of 2026-12-11 had
@@ -44,9 +44,9 @@ to resend the remaining bytes one by one.
 
 ## Out of scope
 
-- Code in mspice-emu (already behaves like R1).
+- Code in lohuwika-emu (already behaves like R1).
 
 ## Decisions and assumptions
 
-- 2026-12-11: emu behaviour read in `mspice-emu/bridge/src/qemu.rs`
+- 2026-12-11: emu behaviour read in `lohuwika-emu/bridge/src/qemu.rs`
   (one `uart` line per byte, `discard <t>`) on emu `dev` `f84a221`.

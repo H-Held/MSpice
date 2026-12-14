@@ -41,7 +41,7 @@ the trapezoid rule. First measure if it pays off; build only then.
 
 ## Affected areas
 
-- `crates/mspice-core/` (partition, stepping), `crates/mspice-math/` (expm), `docs/design/081-exact-steps.md`, `CHANGELOG.md`.
+- `crates/lohuwika-core/` (partition, stepping), `crates/lohuwika-math/` (expm), `docs/design/081-exact-steps.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

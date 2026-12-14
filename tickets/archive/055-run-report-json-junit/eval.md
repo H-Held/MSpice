@@ -8,7 +8,7 @@
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1, R4, R5 | positive | `mspice run rc_check_pass.cir --report json r.json` | exit 0, `r.json` validates against `report.schema.json`, `status` `ok` |
+| C1 | R1, R4, R5 | positive | `lohuwika run rc_check_pass.cir --report json r.json` | exit 0, `r.json` validates against `report.schema.json`, `status` `ok` |
 | C2 | R1, R4 | negative | `rc_check_fail.cir --report json r.json` | exit 3, `status` `failed`, failing entry has `result` `FAIL` |
 | C3 | R2 | positive | `rc_check_pass.cir --report junit r.xml` | well-formed XML, `tests="1" failures="0"` |
 | C4 | R2, R4 | negative | `rc_check_fail.cir --report junit r.xml` | exit 3, one `<failure message="value ... outside [...]"/>` |

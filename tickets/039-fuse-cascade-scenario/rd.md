@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/039-fuse-cascade-scenario
 - Merge into: dev
-- Needs: MSpice#037: electro-thermal solver; MSpice#038: fuse parts with blow event
-- Related: MSpice#036
+- Needs: LoHuWiKa#037: electro-thermal solver; LoHuWiKa#038: fuse parts with blow event
+- Related: LoHuWiKa#036
 - Decision: none
 - Version impact: Z
 
@@ -36,10 +36,10 @@ Henry also runs it on his PC (Windows) and passes it on as a demo.
   the 2nd blow); all 10 blew before 600 s.
 - R4: Physics checks in both scenarios: after each blow, sum of fuse currents
   = 200 A within 0.1 %; current of a blown fuse < 10⁻⁶ A; copper temperature
-  rise shown per time; energy balance of MSpice#037 R6.
+  rise shown per time; energy balance of LoHuWiKa#037 R6.
 - R5: Scenario `n8`: 8 fuses, screw centred. Pass: all blow (25 A each > 24 A).
   Shows the threshold works both ways.
-- R6: Command `mspice layout scenario examples/fuse-cascade/<name>.toml`. Report
+- R6: Command `lohuwika layout scenario examples/fuse-cascade/<name>.toml`. Report
   `report.md` with blow times, order, max temperatures, plots
   (currents over time, temperature map at each blow).
 - R7: Runs on Windows and Linux. Runtime of `edge` ≤ 30 min on a 6-core
@@ -52,11 +52,11 @@ Henry also runs it on his PC (Windows) and passes it on as a demo.
 
 ## Affected areas
 
-- `examples/fuse-cascade/` (new), `crates/mspice-layout/` (scenario runner), tests in `speed_slow`, `docs/api/layout.md`, `CHANGELOG.md`.
+- `examples/fuse-cascade/` (new), `crates/lohuwika-layout/` (scenario runner), tests in `speed_slow`, `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 
-- Arc, molten metal, fire. Mechanical stress of the screw (MSpice#040).
+- Arc, molten metal, fire. Mechanical stress of the screw (LoHuWiKa#040).
 
 ## Decisions and assumptions
 

@@ -54,7 +54,7 @@
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 935 passed, 0 failed, 4 ignored (base 915; 20 new: 7 core, 12 CLI, 1 doc test); golden cases unchanged |
 | `cargo fmt --all --check` | pass |
-| `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker) | pass (after `mspice_math::atan` in the test) |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker) | pass (after `lohuwika_math::atan` in the test) |
 
 Checks: C1 `c1_divider`, C2 `c2_diode_matches_the_transient_start`, C3/C8
 `c3_c8_op_out_writes_the_file_and_keeps_the_transient`, C4
@@ -71,8 +71,8 @@ Checks: C1 `c1_divider`, C2 `c2_diode_matches_the_transient_start`, C3/C8
   (12 s locally); expectation and limit unchanged. Proof: with a 20 s limit
   the test fails. See `docs/TEST_CHANGES.md`.
 
-New files `mspice-core/tests/operating_point.rs`,
-`mspice-cli/tests/op.rs`.
+New files `lohuwika-core/tests/operating_point.rs`,
+`lohuwika-cli/tests/op.rs`.
 
 ## Follow-up after merge
 

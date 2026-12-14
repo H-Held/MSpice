@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/027-step-log-undo
 - Merge into: dev
-- Needs: MSpice#022: PCB edit tools with commit and before/after values; MSpice#026: event listener (detects user changes and user undo)
-- Related: MSpice#028, eda#004
+- Needs: LoHuWiKa#022: PCB edit tools with commit and before/after values; LoHuWiKa#026: event listener (detects user changes and user undo)
+- Related: LoHuWiKa#028, eda#004
 - Decision: none
 - Version impact: Y
 
@@ -20,15 +20,15 @@ the log, trace what the AI did, and undo or remove steps one by one. Part of
 INT-13 (watch mode, [KICAD_FORK.md](../../docs/integration/KICAD_FORK.md) section 9a).
 
 KiCad's undo is one linear stack (Ctrl+Z). Removing a step from the middle is
-not what that stack does. So this ticket does not use it: `mspice-kicad` undoes
+not what that stack does. So this ticket does not use it: `lohuwika-eda` undoes
 a step with a new commit that applies the inverse (assumed; verify that IPC
 has no undo call). Removal of an older step works only when no later change
 touches the same items. Otherwise it is refused with the conflict named.
 
 ## Requirements
 
-- R1: One MCP edit call (MSpice#022, MSpice#028) writes one record before it
-  reports success. File: `<project>-mspice/steps/steps.jsonl`, append only, one
+- R1: One MCP edit call (LoHuWiKa#022, LoHuWiKa#028) writes one record before it
+  reports success. File: `<project>-lohuwika/steps/steps.jsonl`, append only, one
   JSON object per line: `step` (integer, from 1, never reused), `t`, `tool`,
   `args`, `commit_id`, `by` (`ai`), `status` (`applied`), `items` (per item:
   `uuid`, `op`, `before`, `after`). Item data is stored so the step can be
@@ -49,7 +49,7 @@ touches the same items. Otherwise it is refused with the conflict named.
   steps were undone.
 - R7: If the user undoes a step in KiCad (Ctrl+Z, event `undo` with the
   `commit_id`), the status becomes `undone_by_user`.
-- R8: Edits and undo follow the same rules as MSpice#022 R4 to R7:
+- R8: Edits and undo follow the same rules as LoHuWiKa#022 R4 to R7:
   permission level, confirmation, locked items.
 - R9: Crash safety: a record is flushed to disk before the KiCad commit
   starts as `pending` and set to `applied` or `failed` after. At start,
@@ -68,7 +68,7 @@ touches the same items. Otherwise it is refused with the conflict named.
 
 ## Affected areas
 
-- `crates/mspice-kicad/`, `docs/api/` (log format, tools).
+- `crates/lohuwika-eda/`, `docs/api/` (log format, tools).
 
 ## Out of scope
 
@@ -77,6 +77,6 @@ touches the same items. Otherwise it is refused with the conflict named.
 
 ## Decisions and assumptions
 
-- 2026-12-03: log must be written even when the activity log (MSpice#026) is off.
+- 2026-12-03: log must be written even when the activity log (LoHuWiKa#026) is off.
   It is the safety record of AI edits. It contains design data only, stays
   local. (assumed)

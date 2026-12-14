@@ -8,7 +8,7 @@ Last complete PROGRESS.md: commit `72aea00`.
   `PartInfo::inductor`): `construction` (10 types, E0007), `l_vs_current`
   (E1370), `coupling` (E1371), bead `z_vs_frequency`, `z_vs_current`,
   `z_reference_frequency`, PCB spiral geometry (E1372, `modified_wheeler`),
-  stray-field keys for MSpice#110 (`stray_dipole`, `stray_axis`,
+  stray-field keys for LoHuWiKa#110 (`stray_dipole`, `stray_axis`,
   `gap_position`, `gap_width_mm` (negative: E0033), `winding_return`,
   `ground_plane_distance`). Keys of other constructions E0004, missing E0005
   (R1, R5, R6).
@@ -22,8 +22,8 @@ Last complete PROGRESS.md: commit `72aea00`.
 
 - `cargo test --workspace --release` (all time classes): 83 binaries ok,
   981 passed, 4 ignored, 0 failed (before the merge of `dev`).
-- Checks C1-C14: `crates/mspice-core/tests/inductor_types.rs`,
-  `crates/mspice-cli/tests/inductor_docs.rs`, `public_api.rs`, libcheck
+- Checks C1-C14: `crates/lohuwika-core/tests/inductor_types.rs`,
+  `crates/lohuwika-cli/tests/inductor_docs.rs`, `public_api.rs`, libcheck
   fixtures `library/tests/invalid/E0007_inductor_construction`,
   `E0033_inductor_gap_width`, `E1370_*`, `E1371_*`, `E1372_*`,
   `valid/inductor_stray_field`.
@@ -43,14 +43,14 @@ Last complete PROGRESS.md: commit `72aea00`.
   curves); engine integrates it to the flux. Secant reading lets the flux fall
   for steep tables (unstable).
 - 2026-12-11: engine API only; library parts reach the engine with
-  MSpice#010. SPICE `K` stays unsupported (out of scope).
+  LoHuWiKa#010. SPICE `K` stays unsupported (out of scope).
 - 2026-12-11: engine errors carry the ticket text
   (`error E1370: <name>: ...`, `error E1371: ...`).
 - 2026-12-11: bead `Z(f, I) = Z_f(f) * Z_I(I) / Z_I(0)`, Z_f log-log,
   Z_I linear.
 - 2026-12-11: "invalid-field code" = E0033 for `gap_width_mm = -1`, E0007
   for a wrong `construction`.
-- 2026-12-11: dev-dependency `mspice-core` -> `mspice-libformat` (workspace
+- 2026-12-11: dev-dependency `lohuwika-core` -> `lohuwika-libformat` (workspace
   crate, no new package) for tests with library parts.
 - 2026-12-11: C5 at equal self-L: ideal ratio 0.625 at D = 0.5 (minimum over
   D); simulated about 0.62, at the band edge. Test also checks 0.625 +-2 %.

@@ -8,7 +8,7 @@ Step-down converter at 100 kHz with a 1 A load (RL = 5 Ω):
 - L1 = 47 µH, C1 = 100 µF: output filter.
 
 ```sh
-mspice run examples/buck-12v-to-5v/circuit.cir -o buck.csv
+lohuwika run examples/buck-12v-to-5v/circuit.cir -o buck.csv
 ```
 
 The LC filter rings after start-up (resonance about 2.3 kHz, low damping)

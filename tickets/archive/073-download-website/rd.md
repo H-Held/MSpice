@@ -23,8 +23,8 @@ what it does, pictures, download with checksum, docs.
 - R1: Static site in `site/` (plain HTML and CSS, no build tool or a single
   static generator binary pinned in the workflow). Pages: Home, Features,
   Download, Docs (links into repositories), Licence.
-- R2: Download page lists the latest release of MSpice, mspice-studio,
-  mspice-emu, mspice-eda: every asset (0.1.0: per-repository archives of
+- R2: Download page lists the latest release of LoHuWiKa, lohuwika-studio,
+  lohuwika-emu, lohuwika-eda: every asset (0.1.0: per-repository archives of
   077, studio#016, emu#018; main installer of 053 from 0.2.0) with version,
   size, SHA-256 and link to the GitHub release asset. Data from `site/releases.json`, updated by
   the release steps (not fetched at page load).
@@ -34,7 +34,7 @@ what it does, pictures, download with checksum, docs.
   repository; Henry uploads them in repository settings.
 - R5: Images from examples (059) and Studio screenshots (studio#013) when they
   exist; placeholders with alt text otherwise.
-- R6: Licence page: MSpice Apache-2.0 + Commons Clause, emu GPL, eda GPLv3,
+- R6: Licence page: LoHuWiKa Apache-2.0 + Commons Clause, emu GPL, eda GPLv3,
   parts CC BY 4.0, links to `LICENSE` files. Text "free to use, not for resale".
 - R7: Lighthouse accessibility score ≥ 90, works without JavaScript.
 
@@ -49,10 +49,10 @@ what it does, pictures, download with checksum, docs.
 
 ## Out of scope
 
-- Own domain (Henry decides later). Browser version of MSpice (excluded by Henry, 2026-12-09). Mass vendor models (excluded).
+- Own domain (Henry decides later). Browser version of LoHuWiKa (excluded by Henry, 2026-12-09). Mass vendor models (excluded).
 - Comparison table naming other products.
 
 ## Decisions and assumptions
 
-- 2026-12-09: Site lives in MSpice repo, deploys from `main` (assumed).
+- 2026-12-09: Site lives in LoHuWiKa repo, deploys from `main` (assumed).
 - 2026-12-09: Pages must be switched on once by Henry: Settings → Pages → Source "GitHub Actions".

@@ -25,7 +25,7 @@ Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New `CARGO_TARGET
 
 ## Required tests
 
-- `step029_c01` ... `step029_c14` in `crates/mspice-core/tests/stepwise.rs`; golden and CLI golden tests.
+- `step029_c01` ... `step029_c14` in `crates/lohuwika-core/tests/stepwise.rs`; golden and CLI golden tests.
 
 ## Done when
 

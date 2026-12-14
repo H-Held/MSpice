@@ -1,12 +1,12 @@
-# MSpice part library format, version 0.1
+# LoHuWiKa part library format, version 0.1
 
 Status: draft for review. Format version string: `"0.1"`.
 
 This document is normative for the part library. Where it says "must", the
-validator `mspice-libcheck` reports an error when the rule is broken; where it
+validator `lohuwika-libcheck` reports an error when the rule is broken; where it
 says "should", it reports a warning. Each rule names its diagnostic code in
 brackets, for example [E0004]. The long explanation of a code is printed by
-`mspice-libcheck explain <code>` and stored in [docs/errors/](docs/errors/).
+`lohuwika-libcheck explain <code>` and stored in [docs/errors/](docs/errors/).
 
 A machine-readable form of the data model is in
 [schema/part.schema.json](schema/part.schema.json) and
@@ -65,11 +65,11 @@ A library is a directory with a file `library.toml`:
 format_version = "0.1"
 
 [library]
-name = "mspice-generic"          # required, ^[a-z][a-z0-9_-]*$
+name = "lohuwika-generic"          # required, ^[a-z][a-z0-9_-]*$
 version = "0.1.0"                # required, semantic version
 description = "Generic parts"    # required
 license = "CC-BY-4.0"            # required, default licence of the parts
-authors = ["The MSpice Authors"] # optional
+authors = ["The LoHuWiKa Authors"] # optional
 parts = ["parts/*.toml", "parts/loads/*.toml"]  # required, paths or globs
 exclude = ["parts/drafts/*.toml"]               # optional
 
@@ -101,7 +101,7 @@ Rules:
 - Dependency cycles are errors [E0126].
 - Part ids must be unique inside one library [E0011].
 
-When `mspice-libcheck check` is given a directory, a `library.toml` in it (or
+When `lohuwika-libcheck check` is given a directory, a `library.toml` in it (or
 in any subdirectory) makes that subtree a library: its files are checked only
 if the manifest lists them. Other `.toml` files are checked as loose part
 files that are used together.
@@ -109,7 +109,7 @@ files that are used together.
 ## 3. Merging libraries
 
 Several libraries can be used together, either through `[[dependencies]]` or
-with `mspice-libcheck merge a/library.toml b/library.toml -o out/`.
+with `lohuwika-libcheck merge a/library.toml b/library.toml -o out/`.
 
 Order: libraries are ordered by dependency, dependencies first (depth first,
 in the order they are listed). For `merge`, the command line order is used;
@@ -129,7 +129,7 @@ When two libraries define the same part id:
 An `[[overrides]]` entry whose `id` is not defined by the named library is an
 error [E0125]: it would hide a typo.
 
-`mspice-libcheck merge` writes a new library to the output directory:
+`lohuwika-libcheck merge` writes a new library to the output directory:
 `library.toml` (name `merged`, version `0.0.0`, its `parts` list naming every
 kept part file) and a copy of every kept part file and the data files it
 uses, below a directory per source library (`out/<library-name>/...`). Part
@@ -155,7 +155,7 @@ version = "0.1.0"
 category = "passive/resistor"
 description = "Ideal linear resistor with optional temperature coefficient."
 compatible = []
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive"]
@@ -730,7 +730,7 @@ duty,current,speed
 
 ### 13.4 Inductor data (`[inductor]`)
 
-Optional top-level table of inductor parts (MSpice#109). It describes how the
+Optional top-level table of inductor parts (LoHuWiKa#109). It describes how the
 construction differs: saturation, coupling, bead impedance, spiral geometry
 and the stray field. The `[model]` stays the electrical model; the engine
 reads these values when it builds the part. Tables are arrays of `[x, y]`
@@ -749,8 +749,8 @@ and strictly increasing [E0092], y positive [E0033].
 | `z_reference_frequency` | quantity `Hz` | `ferrite_bead` only, required with `z_vs_current` |
 | `turns`, `inner_diameter`, `outer_diameter`, `trace_width` | number, quantities `m` | `pcb_spiral` only, required there; outer diameter must be larger than inner [E1372]. Inductance from the modified Wheeler formula |
 | `spiral_shape` | string | `pcb_spiral` only: `square` (default), `hexagonal`, `octagonal` |
-| `ground_plane_distance` | quantity `m` | `pcb_spiral` only: distance to a ground plane below (lowers the coupling, MSpice#110) |
-| `stray_dipole` | quantity `m^2` | stray-field dipole moment per ampere (A*m^2 per A), not negative; for MSpice#110 |
+| `ground_plane_distance` | quantity `m` | `pcb_spiral` only: distance to a ground plane below (lowers the coupling, LoHuWiKa#110) |
+| `stray_dipole` | quantity `m^2` | stray-field dipole moment per ampere (A*m^2 per A), not negative; for LoHuWiKa#110 |
 | `stray_axis` | string | axis of the dipole in the part frame: `x`, `y`, `z` (z = normal to the board) |
 | `gap_position` | string | `center_leg`, `outer_leg`, `none` |
 | `gap_width_mm` | number | air gap in mm, not negative [E0033] |
@@ -919,7 +919,7 @@ the engine documentation will be the reference.
 ## 17. Using a part in a circuit
 
 Preview of the instance syntax used by netlists and sidecar files
-(`<project>.mspice.toml`). The final form is defined with the engine
+(`<project>.lohuwika.toml`). The final form is defined with the engine
 (stage 3 and 4).
 
 ```toml
@@ -943,4 +943,4 @@ features = { esr = true }
 
 - 0.1 (2026-11-27): first version.
 - 0.1 (2026-12-11): optional `[inductor]` table (section 13.4), unit `m^2`,
-  codes E1370 to E1372 (MSpice#109). Additive; old files stay valid.
+  codes E1370 to E1372 (LoHuWiKa#109). Additive; old files stay valid.

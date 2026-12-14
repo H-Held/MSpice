@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/014-motors-dc-ac-stepper
 - Merge into: dev
-- Needs: MSpice#011: loads, state machines, noise on `dev`; MSpice#012: drives and measurement files on `dev`
-- Related: MSpice#013 (fits these parts), MSpice#017 (generator mode of DC/BLDC/hub), MSpice#015 (servo uses a DC motor)
+- Needs: LoHuWiKa#011: loads, state machines, noise on `dev`; LoHuWiKa#012: drives and measurement files on `dev`
+- Related: LoHuWiKa#013 (fits these parts), LoHuWiKa#017 (generator mode of DC/BLDC/hub), LoHuWiKa#015 (servo uses a DC motor)
 - Decision: none
 - Version impact: Y
 
@@ -19,7 +19,7 @@ Henry wants motors that model real devices and can be compared with
 measurements. Parts: brushed DC motor, AC induction motor symmetric (3-phase)
 and asymmetric (single-phase with auxiliary winding and capacitor), stepper
 motor. Every parameter adjustable per instance, every state, current and power
-a probe, shaft load driven by a stimulus (MSpice#012).
+a probe, shaft load driven by a stimulus (LoHuWiKa#012).
 
 ## Requirements
 
@@ -28,7 +28,7 @@ Common to all parts:
 - R1: Part ids `generic_motor_dc` (exists, extended), `generic_motor_ac_3ph`,
   `generic_motor_ac_1ph`, `generic_motor_stepper` (exists, extended). No
   vendor model, no copied datasheet data; `quality = "draft"`,
-  `[part.source] kind = "textbook"`. `mspice-libcheck check --deny-warnings library/`
+  `[part.source] kind = "textbook"`. `lohuwika-libcheck check --deny-warnings library/`
   passes. The description lists what is not modelled.
 - R2: Every physical constant is a `[[parameters]]` entry with unit, `default`,
   `min`, and `tolerance` where meaningful. All are `adjustable`.
@@ -98,7 +98,7 @@ Part `generic_motor_stepper`:
 
 ## Edge cases and errors
 
-No new codes; existing validator and engine codes (E0033, E0050, E0060, E0202 from MSpice#010).
+No new codes; existing validator and engine codes (E0033, E0050, E0060, E0202 from LoHuWiKa#010).
 
 - Parameter below `min` or above `max` on an instance: E0202.
 - `+nothing` feature: E0203. `drive` unknown: E0267.
@@ -114,9 +114,9 @@ No new codes; existing validator and engine codes (E0033, E0050, E0060, E0202 fr
 
 ## Out of scope
 
-- Generator mode, regeneration, BLDC and hub motors (MSpice#017).
+- Generator mode, regeneration, BLDC and hub motors (LoHuWiKa#017).
 - Power electronics around the motor, saturation of AC machines, skin effect.
-- Servo (MSpice#015).
+- Servo (LoHuWiKa#015).
 
 ## Decisions and assumptions
 

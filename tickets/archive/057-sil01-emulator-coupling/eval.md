@@ -1,14 +1,14 @@
-# 057 - SIL-01 engine side: co-simulation with mspice-emu endpoint - Eval
+# 057 - SIL-01 engine side: co-simulation with lohuwika-emu endpoint - Eval
 
 ## Setup
 
-`cargo build --release --locked`. Scripted endpoint from mspice-emu (`mspice-emu` bridge base, scripted microcontroller) or a test fake in `crates/mspice-cosim/tests/`. Real ESP32 run: mspice-emu `dev` built with its fetch scripts (Linux).
+`cargo build --release --locked`. Scripted endpoint from lohuwika-emu (`lohuwika-emu` bridge base, scripted microcontroller) or a test fake in `crates/lohuwika-cosim/tests/`. Real ESP32 run: lohuwika-emu `dev` built with its fetch scripts (Linux).
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1, R2 | positive | fake endpoint, `mspice run led.cir --cosim led.toml` | handshake ok, exit 0 |
+| C1 | R1, R2 | positive | fake endpoint, `lohuwika run led.cir --cosim led.toml` | handshake ok, exit 0 |
 | C2 | R1 | negative | config without `address` | exit 1, error names file, line and missing key |
 | C3 | R3 | positive | fake sends `edge` high at 1.000 ms on pin to LED + 330 Ω | `v(pin)` crosses 50 % at 1.000 ms ± max step |
 | C4 | R3 | negative | `pwm` 1 kHz 25 %: compare with same edges sent singly | CSV identical within 1e-9 V |

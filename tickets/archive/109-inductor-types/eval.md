@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked`; `mspice-libcheck library/`.
+`cargo build --release --locked`; `lohuwika-libcheck library/`.
 
 ## Checks
 

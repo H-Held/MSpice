@@ -23,7 +23,7 @@ the usual limit lines, before the lab test.
 
 - R1: Library part `generic_lisn_50uh` (50 µH, 50 Ω, as CISPR 16-1-2) for AC
   and DC lines; one per line.
-- R2: `mspice emi <result> --probe <node> [--detector peak,qp,avg] [--limit cispr32-b|cispr32-a|cispr25-5|<file>] [--json <file>] [--png <file>]`.
+- R2: `lohuwika emi <result> --probe <node> [--detector peak,qp,avg] [--limit cispr32-b|cispr32-a|cispr25-5|<file>] [--json <file>] [--png <file>]`.
   Band 150 kHz to 30 MHz, RBW 9 kHz (Band B).
 - R3: Detectors: peak, quasi-peak (charge 1 ms, discharge 160 ms, meter
   160 ms, as CISPR 16-1-1 Band B) and average, computed from the time
@@ -45,7 +45,7 @@ the usual limit lines, before the lab test.
 
 ## Affected areas
 
-- `library/` LISN part; `crates/mspice-cli` subcommand `emi`; limit data files; `docs/api/emi.md`; `CHANGELOG.md`.
+- `library/` LISN part; `crates/lohuwika-cli` subcommand `emi`; limit data files; `docs/api/emi.md`; `CHANGELOG.md`.
 
 ## Out of scope
 

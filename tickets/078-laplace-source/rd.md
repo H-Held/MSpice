@@ -43,7 +43,7 @@ function H(s). Same syntax as LTspice so imported circuits run.
 
 ## Affected areas
 
-- `crates/mspice-spice/` (parse, polynomial algebra), `crates/mspice-core/` (stamps), docs, `CHANGELOG.md`.
+- `crates/lohuwika-spice/` (parse, polynomial algebra), `crates/lohuwika-core/` (stamps), docs, `CHANGELOG.md`.
 
 ## Out of scope
 

@@ -3,11 +3,11 @@
 ## Setup
 
 Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
-`CARGO_TARGET_DIR`. Circuits from MSpice#018 (`tests/data/steady/`); this ticket adds `singular.cir` there (two voltage sources in parallel).
+`CARGO_TARGET_DIR`. Circuits from LoHuWiKa#018 (`tests/data/steady/`); this ticket adds `singular.cir` there (two voltage sources in parallel).
 
 ```sh
-cargo build --release --locked -p mspice-cli
-./target/release/mspice run --progress=json --progress-interval 0.01 --steady "v(out)" tests/data/steady/buck.cir -o buck.csv 2> progress.jsonl
+cargo build --release --locked -p lohuwika-cli
+./target/release/lohuwika run --progress=json --progress-interval 0.01 --steady "v(out)" tests/data/steady/buck.cir -o buck.csv 2> progress.jsonl
 ```
 
 ## Checks
@@ -24,7 +24,7 @@ cargo build --release --locked -p mspice-cli
 | C8 | R2 | negative | Run shorter than 1 s wall | `eta_s` is `null` in every line |
 | C9 | R4 | positive | C1 | first line `start` with `t_stop`, `nodes`, `elements`, `version`; last line `done` with `status` `ok` and totals equal to the last counters |
 | C10 | R4 | negative | Circuit that fails (singular matrix, `tests/data/steady/singular.cir`) | last line `done` with `"status":"error"`, `code` and `message` equal to stderr error; exit code equals run without `--progress` |
-| C11 | R5 | positive | C1 | `patterns.enabled` true; early lines `searching`; later `settled` with `period_s` within 1e-3 of 10 us and `settled_at_s` equal to the `steady:` line of MSpice#018 |
+| C11 | R5 | positive | C1 | `patterns.enabled` true; early lines `searching`; later `settled` with `period_s` within 1e-3 of 10 us and `settled_at_s` equal to the `steady:` line of LoHuWiKa#018 |
 | C12 | R5 | negative | No `--steady` | every line has `patterns.enabled` false, `"status":"off"`, `period_s` null, `edges_seen` 0 |
 | C13 | R5 | positive | Any run | `patterns.cache` is `{"enabled":false,"hits":0,"misses":0,"recomputed":0,"dropped":0}` in every line |
 | C14 | R5 | negative | `dc.cir` with `--steady auto` | last `patterns.status` = `no_pattern`; run succeeds, exit 0 |
@@ -37,8 +37,8 @@ cargo build --release --locked -p mspice-cli
 
 ## Required tests
 
-- `prog019_c01` ... `prog019_c20` in `crates/mspice-cli/tests/progress.rs`
-- Golden test, CLI golden test unchanged and passing; tests of MSpice#018 still pass.
+- `prog019_c01` ... `prog019_c20` in `crates/lohuwika-cli/tests/progress.rs`
+- Golden test, CLI golden test unchanged and passing; tests of LoHuWiKa#018 still pass.
 
 ## Done when
 

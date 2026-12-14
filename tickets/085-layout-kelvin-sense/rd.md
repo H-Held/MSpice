@@ -9,7 +9,7 @@
 - Branch: ticket/085-layout-kelvin-sense
 - Merge into: dev
 - Needs: none (032 done)
-- Related: MSpice#086 (error in percent from `layout dc`), MSpice#033 (same pad and track graph), MSpice#042 (MCP gets the tool through the tool list), autorouter note `NOTIZ_2026-12-09_ticket-rust-autorouter.md` in the MSpice root folder (no ticket yet; router must keep this rule)
+- Related: LoHuWiKa#086 (error in percent from `layout dc`), LoHuWiKa#033 (same pad and track graph), LoHuWiKa#042 (MCP gets the tool through the tool list), autorouter note `NOTIZ_2026-12-09_ticket-rust-autorouter.md` in the LoHuWiKa root folder (no ticket yet; router must keep this rule)
 - Decision: none
 - Version impact: Y
 
@@ -31,14 +31,14 @@ against this rule. Found during layout of Lichtsteuerung v1.3 (4 shunts).
   example `["U14.1", "U14.2"]`), optional limits `center_tol` (fraction of
   edge length, default 0.15), `max_gap_mm` (default 1.0),
   `max_length_diff_mm` (default 2.0), `max_pair_area_mm2` (default 10.0).
-  Groups as in MSpice#032 R3.
-- R2: Command `mspice layout kelvin <board> [--config] [--group] [--json] [--suggest]`.
-  Listed in `mspice layout` help and in E0706 tool list.
+  Groups as in LoHuWiKa#032 R3.
+- R2: Command `lohuwika layout kelvin <board> [--config] [--group] [--json] [--suggest]`.
+  Listed in `lohuwika layout` help and in E0706 tool list.
 - R3: Tap point per shunt pad. Net tie footprint (KiCad `net_tie_pad_groups`)
   overlapping the shunt pad: tap = centre of the overlap area. Track of
   another net cannot touch the pad, so without net tie: tap = end point
   inside the pad of the track that leads to the `sense` pad on copper of the
-  shunt net (shortest path, as MSpice#033 R2). 4-pad shunt footprint: taps =
+  shunt net (shortest path, as LoHuWiKa#033 R2). 4-pad shunt footprint: taps =
   the 2 pads not carrying the current (the 2 pads whose net reaches `meas`);
   R4 is skipped, R5 and R6 apply.
 - R4: Position. Inner edge = pad edge facing the other shunt pad. `offset` =
@@ -65,7 +65,7 @@ against this rule. Found during layout of Lichtsteuerung v1.3 (4 shunts).
   touching them, as TOML `[[kelvin]]` blocks ready to paste.
 - R9: JSON (`--json`) per `docs/api/layout.md`: `results` list per shunt
   `{name, shunt, taps: [{pad, x_mm, y_mm, offset_pct, depth_mm}], pair: {len1_mm, len2_mm, diff_mm, gap_mm, area_mm2} | null, ok}`,
-  worst first. Compare with baseline (MSpice#032 R6): smaller offset, gap,
+  worst first. Compare with baseline (LoHuWiKa#032 R6): smaller offset, gap,
   diff, area = `better`.
 - R10: Doc `docs/layout/kelvin.md`: the rule with a sketch (ASCII is enough),
   the source, why the error grows (current crowding in the pad and track),
@@ -83,19 +83,19 @@ against this rule. Found during layout of Lichtsteuerung v1.3 (4 shunts).
 
 ## Affected areas
 
-- `crates/mspice-layout/src/kelvin.rs` (new), `config.rs` (`[[kelvin]]`), `lib.rs`, `json.rs`.
-- `crates/mspice-cli/src/lib.rs`: tool `kelvin`, help, E0706 list.
-- `crates/mspice-layout/tests/kelvin.rs`, fixtures in `crates/mspice-layout/tests/fixtures/`.
+- `crates/lohuwika-layout/src/kelvin.rs` (new), `config.rs` (`[[kelvin]]`), `lib.rs`, `json.rs`.
+- `crates/lohuwika-cli/src/lib.rs`: tool `kelvin`, help, E0706 list.
+- `crates/lohuwika-layout/tests/kelvin.rs`, fixtures in `crates/lohuwika-layout/tests/fixtures/`.
 - `docs/api/layout.md` (codes E0740, E0741, JSON), `docs/layout/kelvin.md` (new), `CHANGELOG.md`.
 
 ## Out of scope
 
-- Error in percent (MSpice#086). Current flow, field solver.
+- Error in percent (LoHuWiKa#086). Current flow, field solver.
 - Changing the board. Autorouter. KiCad plugin of KICAD_Erweiterung (board there is paused).
-- Voltage divider taps and converter feedback taps: geometry rule differs; MSpice#086 R5 covers them by voltage error.
+- Voltage divider taps and converter feedback taps: geometry rule differs; LoHuWiKa#086 R5 covers them by voltage error.
 
 ## Decisions and assumptions
 
-- 2026-12-09: Henry: Kelvin rule as ticket in MSpice, "überall einbauen". Split: geometry check here, error in percent from `layout dc` in MSpice#086.
+- 2026-12-09: Henry: Kelvin rule as ticket in LoHuWiKa, "überall einbauen". Split: geometry check here, error in percent from `layout dc` in LoHuWiKa#086.
 - (assumed) `center_tol` 0.15 of edge length and `depth` 0.5 mm: inner-edge middle with normal net tie size. Reversible by config.
 - (assumed) Pair limits 1.0 mm gap, 2.0 mm length difference, 10 mm² area: typical INA layouts in TI app notes stay below. Reversible by config.

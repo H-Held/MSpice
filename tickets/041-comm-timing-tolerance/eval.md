@@ -8,9 +8,9 @@
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R2 | positive | `mspice comm check --protocol uart --mode 8N1 --tx-baud 9615 --rx-baud 9600` | mismatch 0.1563 %, limit 2.0 %, `ok`, source named |
+| C1 | R2 | positive | `lohuwika comm check --protocol uart --mode 8N1 --tx-baud 9615 --rx-baud 9600` | mismatch 0.1563 %, limit 2.0 %, `ok`, source named |
 | C2 | R2 | negative | same with `--tx-baud 9900` | mismatch 3.1250 %, `violation` |
-| C3 | R1 | positive | `mspice-libcheck library/comm/tolerances.toml` | every row has `source` or `status = "missing"`; 0 errors |
+| C3 | R1 | positive | `lohuwika-libcheck library/comm/tolerances.toml` | every row has `source` or `status = "missing"`; 0 errors |
 | C4 | R1 | negative | temporary copy: row without `source` and without `status` | libcheck error names the row |
 | C5 | R3 | positive | config override uart 8N1 to 3.0 % with reason, C2 input | `ok`; stderr has `notice: tolerance for uart 8N1 changed by user: 2.0 % -> 3.0 % (reason: ...)` |
 | C6 | R3 | negative | override without reason | exit 1, `error E0801: tolerance override for uart 8N1 needs a reason` |
@@ -22,7 +22,7 @@
 
 ## Required tests
 
-- all fast tests; tests of `mspice-core` run summary.
+- all fast tests; tests of `lohuwika-core` run summary.
 
 ## Done when
 

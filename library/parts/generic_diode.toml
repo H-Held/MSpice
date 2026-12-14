@@ -10,7 +10,7 @@ description = """
 Silicon junction diode with the SPICE diode equation, series resistance,
 junction capacitance, transit time and reverse breakdown. The defaults are
 round textbook numbers for a small-signal diode, not fitted to a product."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["diode", "silicon"]

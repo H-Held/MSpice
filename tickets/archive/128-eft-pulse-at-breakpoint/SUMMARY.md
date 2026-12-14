@@ -10,7 +10,7 @@
 
 ## Waveforms before and after (2026-12-11)
 
-`mspice run` of the EFT test netlists, `dev` (28a6b19 code) against this
+`lohuwika run` of the EFT test netlists, `dev` (28a6b19 code) against this
 branch, generator into 50 Ohm:
 
 | Netlist | Rows before / after | Result |

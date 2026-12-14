@@ -38,7 +38,7 @@ Pure post-processing of the transient result, no engine change.
 
 ## Affected areas
 
-- `crates/mspice-math/` (FFT, windows), directive parsing, CLI output, `docs/api/fft.md`, `CHANGELOG.md`.
+- `crates/lohuwika-math/` (FFT, windows), directive parsing, CLI output, `docs/api/fft.md`, `CHANGELOG.md`.
 
 ## Out of scope
 
@@ -46,4 +46,4 @@ Pure post-processing of the transient result, no engine change.
 
 ## Decisions and assumptions
 
-- 2026-12-09: Own radix-2 FFT in `mspice-math` or crate `rustfft` (MIT/Apache) — builder decides, `THIRD_PARTY.md` entry if crate (assumed).
+- 2026-12-09: Own radix-2 FFT in `lohuwika-math` or crate `rustfft` (MIT/Apache) — builder decides, `THIRD_PARTY.md` entry if crate (assumed).

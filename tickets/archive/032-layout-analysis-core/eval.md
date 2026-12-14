@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixtures: `two_layer_small.kicad_pcb`
+`cargo build --release --locked -p lohuwika-cli`. Fixtures: `two_layer_small.kicad_pcb`
 (4 footprints, 1 zone, 2 vias), made with KiCad 10, counts written down by
 hand once in `tests/fixtures/README.md`.
 
@@ -10,9 +10,9 @@ hand once in `tests/fixtures/README.md`.
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1, R2 | positive | `mspice layout info two_layer_small.kicad_pcb --json` | counts equal the hand counts in `README.md`; board size within 0.001 mm |
+| C1 | R1, R2 | positive | `lohuwika layout info two_layer_small.kicad_pcb --json` | counts equal the hand counts in `README.md`; board size within 0.001 mm |
 | C2 | R1 | negative | same with a KiCad 6 board fixture | exit 1, `error E0701: ... is not a KiCad 10 board (version <n>)` |
-| C3 | R1 | positive | board with unknown extra token (fixture copy with `(mspice_test 1)` added) | exit 0, same counts as C1 |
+| C3 | R1 | positive | board with unknown extra token (fixture copy with `(lohuwika_test 1)` added) | exit 0, same counts as C1 |
 | C4 | R3 | positive | config with 2 groups, `--group a` | only members of `a` in `results` |
 | C5 | R3 | negative | config with key `colour = 1` | exit 1, `error E0702: unknown key 'colour' in <file>:<line>` with correct line |
 | C6 | R4 | negative | config names pad `U9.1` (not on board) | exit 1, `error E0703: unknown pad 'U9.1'` |
@@ -26,7 +26,7 @@ hand once in `tests/fixtures/README.md`.
 
 ## Required tests
 
-- all tests of `mspice-layout`.
+- all tests of `lohuwika-layout`.
 
 ## Done when
 

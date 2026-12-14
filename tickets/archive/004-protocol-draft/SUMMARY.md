@@ -55,4 +55,4 @@ None.
 - Open protocol points for the final version: DRAFT section 12 (texts of
   `P0010`, high impedance, DAC, several `sample`, strict fields, endpoint
   rollback).
-- Unblocks emu#003 and emu#004 (`Needs: MSpice#004`).
+- Unblocks emu#003 and emu#004 (`Needs: LoHuWiKa#004`).

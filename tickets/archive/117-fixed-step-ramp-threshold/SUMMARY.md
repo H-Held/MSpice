@@ -22,7 +22,7 @@
 
 ## Tests
 
-- New `mspice-cli/tests/fixed_step_ramp.rs` (6): C1, C2, two thresholds in
+- New `lohuwika-cli/tests/fixed_step_ramp.rs` (6): C1, C2, two thresholds in
   one step (both edges at their crossings, in time order), threshold at a
   step end (one edge), C4, C5 (`r1b_time_source` workaround). Fixture
   `tests/data/cli/ramp_threshold.cir` (copy of the repro).
@@ -45,7 +45,7 @@
 - Stacked on 118, before merging the newest `origin/dev`: 1195 passed,
   0 failed, 8 ignored; `cargo fmt --check` ok; clippy (Rust 1.100, Docker)
   ok. After `git merge origin/dev` (only tests and docs of 121, 123 changed):
-  the changed tests (`mech_cli`, `protocol_uart`, `mspice-trace`) and the
+  the changed tests (`mech_cli`, `protocol_uart`, `lohuwika-trace`) and the
   tests of 117 and 118 pass.
 - 118 C4 (`--fixed-step --max-steps 100000000 r2_step_limit.cir`) needs this
   fix; run started on this branch, result in the 119 report (about 8e7 steps

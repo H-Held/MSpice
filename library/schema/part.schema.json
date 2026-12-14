@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/mspice/mspice/library/schema/part.schema.json",
-  "title": "MSpice part file, format 0.1",
-  "description": "Data model of a part file (TOML converted to JSON). The reference is library/SPEC.md and the validator mspice-libcheck; rules about units, references, expressions and CSV files are not expressible here.",
+  "$id": "https://github.com/lohuwika/lohuwika/library/schema/part.schema.json",
+  "title": "LoHuWiKa part file, format 0.1",
+  "description": "Data model of a part file (TOML converted to JSON). The reference is library/SPEC.md and the validator lohuwika-libcheck; rules about units, references, expressions and CSV files are not expressible here.",
   "type": "object",
   "required": ["format_version", "part", "pins", "model"],
   "additionalProperties": false,
@@ -146,7 +146,7 @@
       "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/fixed_value" } }
     },
     "inductor": {
-      "description": "SPEC 13.4 (MSpice#109). Keys per construction are checked by the validator.",
+      "description": "SPEC 13.4 (LoHuWiKa#109). Keys per construction are checked by the validator.",
       "type": "object",
       "required": ["construction"],
       "additionalProperties": false,

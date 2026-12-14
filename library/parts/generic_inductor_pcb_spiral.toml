@@ -10,7 +10,7 @@ description = """
 Square spiral etched on the board: 14 turns, 9.5 mm to 30 mm. Inductance
 from the geometry with the modified Wheeler formula (about 4.69 uH). A
 ground plane below lowers the inductance and the coupling to other loops."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "inductor", "pcb_spiral"]
@@ -18,7 +18,7 @@ tags = ["passive", "inductor", "pcb_spiral"]
 [part.source]
 kind = "estimate"
 title = "Modified Wheeler formula, Mohan et al., IEEE JSSC 34 (10), 1999, eq. 1"
-notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+notes = "Generic values for comparing inductor constructions (LoHuWiKa#109); not data of a real product. See docs/parts/inductors.md."
 
 [[pins]]
 name = "p"

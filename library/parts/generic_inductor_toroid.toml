@@ -10,7 +10,7 @@ description = """
 Toroid on a powder core (distributed gap): soft saturation. The core
 keeps the field inside; the winding advancing once around the ring acts as
 one turn of the ring area, which is the stray field left."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "inductor", "toroid"]
@@ -18,7 +18,7 @@ tags = ["passive", "inductor", "toroid"]
 [part.source]
 kind = "estimate"
 title = "Generic powder-core toroid; single-turn stray dipole = ring area, estimate"
-notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+notes = "Generic values for comparing inductor constructions (LoHuWiKa#109); not data of a real product. See docs/parts/inductors.md."
 
 [[pins]]
 name = "p"

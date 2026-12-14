@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/038-fuse-parts
 - Merge into: dev
-- Needs: MSpice#011: state machines in the engine (fuse states intact / blown)
-- Related: MSpice#037, MSpice#039, MSpice#010
+- Needs: LoHuWiKa#011: state machines in the engine (fuse states intact / blown)
+- Related: LoHuWiKa#037, LoHuWiKa#039, LoHuWiKa#010
 - Decision: none
 - Version impact: Y
 
@@ -37,13 +37,13 @@ time-current curve (I²t), and heat around it makes it blow earlier.
   family (ISO 8820-3 for blade, IEC 60127-2 for 5×20 mm cartridge; others
   assumed, marked). Own fitted values, no copied datasheet figures or text
   (AGENTS.md).
-- R4: Ambient: element sees the local board temperature (from MSpice#037 at
+- R4: Ambient: element sees the local board temperature (from LoHuWiKa#037 at
   the fuse pads, or a fixed `t_ambient` in circuit mode). Hotter = blows
   earlier.
 - R5: Blown state: open (resistance 1 GΩ, assumed), event in log
   `fuse <ref> blew at t = <s> s, I = <A> A, T_element = <°C> °C`. No reset
   during a run.
-- R6: Selectable: listed by `mspice-libcheck` and in the library index, so
+- R6: Selectable: listed by `lohuwika-libcheck` and in the library index, so
   studio and the MCP tools can offer them.
 - R7: Option `--datasheet-points <csv>` for a user part: fit `R_th`, `C_th`
   to the user's own measured or datasheet points (user supplies them, not in
@@ -57,7 +57,7 @@ time-current curve (I²t), and heat around it makes it blow earlier.
 
 ## Affected areas
 
-- `library/` (new part files), `crates/mspice-libformat/`, `crates/mspice-core/` (fuse device), `crates/mspice-libcheck/`, `THIRD_PARTY.md` if data sources are listed, `CHANGELOG.md`.
+- `library/` (new part files), `crates/lohuwika-libformat/`, `crates/lohuwika-core/` (fuse device), `crates/lohuwika-libcheck/`, `THIRD_PARTY.md` if data sources are listed, `CHANGELOG.md`.
 
 ## Out of scope
 

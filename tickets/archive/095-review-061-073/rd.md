@@ -26,10 +26,10 @@ resale" for all parts.
 - R1: E1040 text: `operating point did not converge (largest update <r> at
   node <n>)`. Same number and node as before; CLI, docs and test use the new
   text.
-- R2: Licence page, mspice-eda row: `GPL-3.0-or-later` (as KiCad's
+- R2: Licence page, lohuwika-eda row: `GPL-3.0-or-later` (as KiCad's
   `LICENSE.README`).
 - R3: Licence page, Commons Clause sentence: "The Commons Clause forbids
-  selling MSpice and MSpice Studio, or a product or service, for a fee or
+  selling LoHuWiKa and LoHuWiKa Studio, or a product or service, for a fee or
   other consideration (including hosting, consulting or support), whose
   value derives entirely or substantially from them."
 - R4: Heading text: "Simulator and Studio: free to use, not for resale". The
@@ -43,9 +43,9 @@ resale" for all parts.
 
 ## Affected areas
 
-- `crates/mspice-cli/src/op_cmd.rs`, `crates/mspice-cli/tests/op.rs`,
+- `crates/lohuwika-cli/src/op_cmd.rs`, `crates/lohuwika-cli/tests/op.rs`,
   `docs/api/operating-point.md`.
-- `site/*.html`, `crates/mspice-cli/tests/site.rs`.
+- `site/*.html`, `crates/lohuwika-cli/tests/site.rs`.
 - `CHANGELOG.md`.
 
 ## Out of scope

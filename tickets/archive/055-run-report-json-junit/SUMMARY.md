@@ -1,6 +1,6 @@
 # 055 - Summary
 
-- Result: done. `mspice run --report json|junit <file>` (repeatable), also
+- Result: done. `lohuwika run --report json|junit <file>` (repeatable), also
   on failed checks and errors; schema `docs/api/report.schema.json`, docs
   `docs/api/report.md`; codes E1010 to E1014.
 - Merged into: `dev`
@@ -24,7 +24,7 @@
 - 2026-12-09: JUnit: `classname` = suite name; error text of several
   diagnostics joined with `; `; no `.check`: `tests="0"`.
 - 2026-12-09: E1011 does not stop the other report files; exit 1.
-- 2026-12-09: E1010 and E1014 written as `mspice: error E10nn: ...` plus the
+- 2026-12-09: E1010 and E1014 written as `lohuwika: error E10nn: ...` plus the
   usage hint (like other usage errors).
 - 2026-12-09: JSON Schema validated in the test by a small validator of the
   keywords the schema uses (no new crate); C12 shows it rejects a report
@@ -39,7 +39,7 @@ windows-latest, cargo deny: success.
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | 864 passed, 4 ignored |
-| `cargo test -p mspice-cli --test report` | 12 passed (C1 to C12) |
+| `cargo test -p lohuwika-cli --test report` | 12 passed (C1 to C12) |
 | `cargo fmt --all --check`; clippy (Rust 1.100) Linux and `--target x86_64-pc-windows-gnu` | pass |
 | `cargo deny check` | ok |
 

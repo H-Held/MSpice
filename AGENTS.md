@@ -6,13 +6,13 @@ Binding for every AI tool. Read before changing anything:
 2. [docs/PRODUCT_PLAN.md](docs/PRODUCT_PLAN.md): parts, order, boundaries
 3. [tickets/README.md](tickets/README.md), and [tickets/BOARD.md](tickets/BOARD.md) **on `dev`**
 4. [docs/TESTING.md](docs/TESTING.md)
-5. Background: [README.md](README.md), [design](docs/design/2026-11-27-mspice-design.md),
+5. Background: [README.md](README.md), [design](docs/design/2026-11-27-lohuwika-design.md),
    [docs/ROADMAP.md](docs/ROADMAP.md), [docs/TASKS.md](docs/TASKS.md)
 
 ## Henry's orders of 2026-12-11
 
-Same text in all four repositories (MSpice, mspice-studio, mspice-emu,
-mspice-eda) on their `dev` and `main` branches. Where this section differs
+Same text in all four repositories (LoHuWiKa, lohuwika-studio, lohuwika-emu,
+lohuwika-eda) on their `dev` and `main` branches. Where this section differs
 from WORKFLOW.md, this section wins.
 
 ### For everyone
@@ -56,7 +56,7 @@ other people and their AIs follow the normal rules.
 - **Small deviations from a ticket** (texts, names, order, another way to the
   same result): no question. Record them in `SUMMARY.md`.
 - **Releases on `main`.** Dennis and his AI may merge `dev` into `main` and set
-  the release tag for a release, following `docs/RELEASING.md` in MSpice, only
+  the release tag for a release, following `docs/RELEASING.md` in LoHuWiKa, only
   after all tests pass. Version 1.0.0 stays Henry's decision. Never force-push,
   never delete a permanent branch.
 
@@ -121,11 +121,11 @@ Workspace layout:
 
 | Crate | Content |
 |---|---|
-| `mspice-core` | circuit, MNA, solvers, devices, transient engine |
-| `mspice-spice` | SPICE lexer, parser, expressions, import |
-| `mspice-cli` | binary `mspice` |
-| `mspice-libformat` | library data model, TOML loading, validation |
-| `mspice-libcheck` | binary `mspice-libcheck` |
+| `lohuwika-core` | circuit, MNA, solvers, devices, transient engine |
+| `lohuwika-spice` | SPICE lexer, parser, expressions, import |
+| `lohuwika-cli` | binary `lohuwika` |
+| `lohuwika-libformat` | library data model, TOML loading, validation |
+| `lohuwika-libcheck` | binary `lohuwika-libcheck` |
 
 Rules:
 

@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked -p mspice-cli`. Fixtures (KiCad 10, own drawing):
+`cargo build --release --locked -p lohuwika-cli`. Fixtures (KiCad 10, own drawing):
 `cross_x.kicad_pcb` (net A pads at (0,0),(10,10); net B pads at (0,10),(10,0)),
 `cross_none.kicad_pcb` (same 4 pads, net A (0,0),(10,0), net B (0,10),(10,10):
 parallel, no crossing; same refs as `cross_x` for compare),
@@ -27,7 +27,7 @@ parallel sticks 0.3 mm apart).
 
 ## Required tests
 
-- all tests of `mspice-layout`.
+- all tests of `lohuwika-layout`.
 
 ## Done when
 

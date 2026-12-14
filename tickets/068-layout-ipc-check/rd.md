@@ -20,7 +20,7 @@ the IPC-2221 minimum width as quick plausibility check, PASS/FAIL for CI.
 
 ## Requirements
 
-- R1: `mspice layout dc ... --ipc-check [--delta-t <K>]` (default ΔT 10 K):
+- R1: `lohuwika layout dc ... --ipc-check [--delta-t <K>]` (default ΔT 10 K):
   per track segment current = flux of the cell current across the segment
   centre line; required width from IPC-2221: I = k · ΔT^0.44 · A^0.725
   (A in mil², k = 0.048 outer layer, 0.024 inner layer), copper thickness
@@ -41,7 +41,7 @@ the IPC-2221 minimum width as quick plausibility check, PASS/FAIL for CI.
 
 ## Affected areas
 
-- `crates/mspice-layout/` (current per segment, check), `crates/mspice-cli/src/layout_cmd.rs`, `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout/` (current per segment, check), `crates/lohuwika-cli/src/layout_cmd.rs`, `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

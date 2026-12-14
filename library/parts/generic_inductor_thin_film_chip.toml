@@ -9,7 +9,7 @@ category = "passive/inductor"
 description = """
 Thin-film chip inductor (metal composite): small, high current for its size,
 higher DCR than a wound part of the same inductance."""
-author = "The MSpice Authors"
+author = "The LoHuWiKa Authors"
 license = "CC-BY-4.0"
 quality = "draft"
 tags = ["passive", "inductor", "thin_film_chip"]
@@ -17,7 +17,7 @@ tags = ["passive", "inductor", "thin_film_chip"]
 [part.source]
 kind = "estimate"
 title = "Generic thin-film chip inductor; estimate"
-notes = "Generic values for comparing inductor constructions (MSpice#109); not data of a real product. See docs/parts/inductors.md."
+notes = "Generic values for comparing inductor constructions (LoHuWiKa#109); not data of a real product. See docs/parts/inductors.md."
 
 [[pins]]
 name = "p"

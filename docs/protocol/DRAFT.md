@@ -1,11 +1,11 @@
-# MSpice co-simulation protocol: draft
+# LoHuWiKa co-simulation protocol: draft
 
 > **Status: DRAFT.** Protocol version `0`. Fields, codes and rules may still
 > change without a new version number. Henry decides before it becomes final
-> (protocol version `1`). Ticket: MSpice#004, task SIL-00 in
+> (protocol version `1`). Ticket: LoHuWiKa#004, task SIL-00 in
 > [TASKS.md](../TASKS.md).
 
-Protocol between the MSpice engine and one firmware endpoint (emulator,
+Protocol between the LoHuWiKa engine and one firmware endpoint (emulator,
 hardware adapter). Licence and purpose: [README.md](README.md).
 
 Contents: [Terms](#1-terms) · [Transport](#2-transport) ·
@@ -20,8 +20,8 @@ Contents: [Terms](#1-terms) · [Transport](#2-transport) ·
 
 | Term | Meaning |
 |---|---|
-| engine | MSpice. Time master. Connects to the endpoint |
-| endpoint | Firmware side: emulator (mspice-emu or other) or hardware adapter. Listens |
+| engine | LoHuWiKa. Time master. Connects to the endpoint |
+| endpoint | Firmware side: emulator (lohuwika-emu or other) or hardware adapter. Listens |
 | target | One microcontroller model an endpoint can run, for example `scripted`, `atmega328p` |
 | accepted time `t_acc` | Time up to which the endpoint has run and the engine has accepted. Starts at `0` |
 | horizon | Interval `[t_acc, until]` granted by one `advance` |
@@ -43,7 +43,7 @@ The endpoint listens. The engine connects. One byte stream, full duplex.
 
 - Default: TCP. Who starts whom and which address is used is set outside the
   protocol (command line of the endpoint, for example
-  `mspice-emu serve --listen <address>`).
+  `lohuwika-emu serve --listen <address>`).
 - One client at a time. A second connection gets `bye` with `P0013` and is
   closed. The first connection is not affected.
 - No TLS, no authentication. Loopback and local sockets only. Hardware adapters
@@ -52,7 +52,7 @@ The endpoint listens. The engine connects. One byte stream, full duplex.
 ## 3. Framing
 
 The encoding is set outside the protocol, the same on both sides (for example
-`mspice-emu serve --encoding cbor|json`). Default: CBOR. No switching during a
+`lohuwika-emu serve --encoding cbor|json`). Default: CBOR. No switching during a
 connection.
 
 ### 3.1 Length-prefixed CBOR (default)
@@ -294,7 +294,7 @@ Example (engine):
   "type": "hello",
   "role": "engine",
   "protocol": {"min": 0, "max": 0},
-  "software": {"name": "mspice", "version": "0.4.0"},
+  "software": {"name": "lohuwika", "version": "0.4.0"},
   "capabilities": ["pwm", "pulses", "sample", "uart", "checkpoint"],
   "timeout_ms": 10000
 }
@@ -308,7 +308,7 @@ Example (endpoint):
   "role": "endpoint",
   "protocol": {"min": 0, "max": 0},
   "selected": 0,
-  "software": {"name": "mspice-emu", "version": "0.2.0"},
+  "software": {"name": "lohuwika-emu", "version": "0.2.0"},
   "capabilities": ["pwm", "sample", "uart"],
   "targets": [
     {
@@ -605,7 +605,7 @@ Example:
 `reason` `"error"`, `code` `"P0014"` and `text`
 `endpoint error: <endpoint code>: <message>`. Its own error = an error of the
 emulator, adapter or hardware that ends the session and is no protocol error
-(example: mspice-emu `EMU012`, ADC channel without mapped node). Rules:
+(example: lohuwika-emu `EMU012`, ADC channel without mapped node). Rules:
 
 - Allowed in every state except `closed`, also before the handshake is
   finished ([section 8](#8-states)).
@@ -789,7 +789,7 @@ Each example violates exactly the rule of its code. `>` = engine to endpoint,
 `P0001`. Engine 0..0, endpoint 1..2:
 
 ```text
-> {"type":"hello","role":"engine","protocol":{"min":0,"max":0},"software":{"name":"mspice","version":"0.4.0"},"capabilities":[],"timeout_ms":10000}
+> {"type":"hello","role":"engine","protocol":{"min":0,"max":0},"software":{"name":"lohuwika","version":"0.4.0"},"capabilities":[],"timeout_ms":10000}
 < {"type":"bye","reason":"error","code":"P0001","text":"no common protocol version: engine supports 0..0, endpoint supports 1..2"}
 ```
 
@@ -998,7 +998,7 @@ For the final version (SIL-00). Not blocking this draft.
 - Several open `sample` requests (DMA ADC scans): one at a time for now.
 - Unknown fields are an error (strict). Alternative: ignore, for minor
   extensions without a new version.
-- Endpoint running ahead with its own rollback (mspice-emu stage E5) needs
+- Endpoint running ahead with its own rollback (lohuwika-emu stage E5) needs
   `checkpoint`/`restore` in both directions or a new message.
 - Conformance suite and scripted fake endpoint: SIL-00, later tickets. First
   vectors: [conformance/power.jsonl](conformance/power.jsonl).
@@ -1009,6 +1009,6 @@ Protocol version stays `0` for every change below.
 
 | Date | Ticket | Change |
 |---|---|---|
-| 2026-12-14 | MSpice#043 | New code `P0014` `endpoint error: <endpoint code>: <message>`: the endpoint reports its own error (example mspice-emu `EMU012`) with `bye`, in every state ([9.13](#913-bye), [section 10](#10-errors)); examples [11.7](#117-endpoint-error). Engine rule in [9.3](#93-advance): never `advance` with `until` = `t_acc` (`P0010`, unchanged); example [11.6](#116-advance-to-now). Additive. A receiver that does not know `P0014` yet rejects it as unknown code (mspice-emu until emu#010) |
-| 2026-12-11 | MSpice#123 | Early stop and `uart` inputs: the discard rule of [section 7](#7-time-model) holds per byte (start bit after `t_e`), the engine resends the discarded bytes as a new `uart` message; example [11.5](#115-uart-input-cut-by-an-early-stop). Clarification, no wire change; matches mspice-emu |
-| 2026-12-11 | MSpice#097 | New capability `power` and message `power` ([9.14](#914-power)), endpoint to engine, output event. Additive: a side without `power` never sends it and agrees no `power` |
+| 2026-12-14 | LoHuWiKa#043 | New code `P0014` `endpoint error: <endpoint code>: <message>`: the endpoint reports its own error (example lohuwika-emu `EMU012`) with `bye`, in every state ([9.13](#913-bye), [section 10](#10-errors)); examples [11.7](#117-endpoint-error). Engine rule in [9.3](#93-advance): never `advance` with `until` = `t_acc` (`P0010`, unchanged); example [11.6](#116-advance-to-now). Additive. A receiver that does not know `P0014` yet rejects it as unknown code (lohuwika-emu until emu#010) |
+| 2026-12-11 | LoHuWiKa#123 | Early stop and `uart` inputs: the discard rule of [section 7](#7-time-model) holds per byte (start bit after `t_e`), the engine resends the discarded bytes as a new `uart` message; example [11.5](#115-uart-input-cut-by-an-early-stop). Clarification, no wire change; matches lohuwika-emu |
+| 2026-12-11 | LoHuWiKa#097 | New capability `power` and message `power` ([9.14](#914-power)), endpoint to engine, output event. Additive: a side without `power` never sends it and agrees no `power` |

@@ -1,5 +1,5 @@
 # Example workflow for your own repository: copy to .github/workflows/circuits.yml.
-# MSpice#056, docs/ci.md. Runs every netlist under circuits/ and shows the checks as
+# LoHuWiKa#056, docs/ci.md. Runs every netlist under circuits/ and shows the checks as
 # test results.
 name: circuits
 on: [push, pull_request]
@@ -10,13 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - id: mspice
-        uses: H-Held/MSpice@v0.1.0
+      - id: lohuwika
+        uses: H-Held/lohuwika@v0.1.0
         with:
           netlists: circuits/**/*.cir
-          report-dir: mspice-reports
+          report-dir: lohuwika-reports
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mspice-reports
-          path: mspice-reports
+          name: lohuwika-reports
+          path: lohuwika-reports

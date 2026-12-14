@@ -8,8 +8,8 @@
 - Base: dev
 - Branch: ticket/024-mcp-checks
 - Merge into: dev
-- Needs: MSpice#021: mspice-kicad core with MCP server, token and permission levels
-- Related: MSpice#023, eda#002
+- Needs: LoHuWiKa#021: lohuwika-eda core with MCP server, token and permission levels
+- Related: LoHuWiKa#023, eda#002
 - Decision: none
 - Version impact: Y
 
@@ -46,12 +46,12 @@ gets a structured list with positions, to fix findings.
 
 ## Affected areas
 
-- `crates/mspice-kicad/`, `docs/api/`.
+- `crates/lohuwika-eda/`, `docs/api/`.
 
 ## Out of scope
 
-- Fixing findings. Violation exclusions. The MSpice limit check (V30b).
-- Simulation tests (MSpice#025).
+- Fixing findings. Violation exclusions. The LoHuWiKa limit check (V30b).
+- Simulation tests (LoHuWiKa#025).
 
 ## Decisions and assumptions
 

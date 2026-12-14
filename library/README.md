@@ -1,6 +1,6 @@
-# MSpice part library
+# LoHuWiKa part library
 
-Open part library for the MSpice circuit simulator: the file format, a
+Open part library for the LoHuWiKa circuit simulator: the file format, a
 validator, generic parts, load models and guides.
 
 | Path | Content |
@@ -11,8 +11,8 @@ validator, generic parts, load models and guides.
 | [parts/](parts/) | Generic standard parts (`generic_*`) |
 | [parts/loads/](parts/loads/) | Consumers: addressable LED, 1-Wire sensor, fan, motors, LED strip, template |
 | [parts/noise/](parts/noise/) | Interference sources |
-| [spice/interference.lib](spice/interference.lib) | Mains, odd mains loads, burst, surge, ESD, RF and Wi-Fi coupling as SPICE subcircuits ([docs](../docs/parts/interference.md), MSpice#104) |
-| [../crates/mspice-libcheck/](../crates/mspice-libcheck/) | Validator `mspice-libcheck` (Rust; format and validation in [../crates/mspice-libformat/](../crates/mspice-libformat/)) |
+| [spice/interference.lib](spice/interference.lib) | Mains, odd mains loads, burst, surge, ESD, RF and Wi-Fi coupling as SPICE subcircuits ([docs](../docs/parts/interference.md), LoHuWiKa#104) |
+| [../crates/lohuwika-libcheck/](../crates/lohuwika-libcheck/) | Validator `lohuwika-libcheck` (Rust; format and validation in [../crates/lohuwika-libformat/](../crates/lohuwika-libformat/)) |
 | [tests/](tests/) | Positive (`valid/`), negative (`invalid/`) and merge tests of the validator |
 | [docs/GUIDE_CREATE_PART.md](docs/GUIDE_CREATE_PART.md) | Writing a part by hand |
 | [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md) | Step-by-step guide for AI agents |
@@ -24,16 +24,16 @@ validator, generic parts, load models and guides.
 From the repository root (a stable Rust toolchain, see [crates/README.md](../crates/README.md)):
 
 ```sh
-cargo build --release -p mspice-libcheck
-cargo test -p mspice-libformat -p mspice-libcheck
+cargo build --release -p lohuwika-libcheck
+cargo test -p lohuwika-libformat -p lohuwika-libcheck
 
-target/release/mspice-libcheck check library/
-target/release/mspice-libcheck explain E0004
-target/release/mspice-libcheck check --format=json library/parts/generic_resistor.toml
-target/release/mspice-libcheck merge -o out/ library other-library
+target/release/lohuwika-libcheck check library/
+target/release/lohuwika-libcheck explain E0004
+target/release/lohuwika-libcheck check --format=json library/parts/generic_resistor.toml
+target/release/lohuwika-libcheck merge -o out/ library other-library
 ```
 
-`cargo run --release -p mspice-libcheck -- check library/` builds and runs it in one step.
+`cargo run --release -p lohuwika-libcheck -- check library/` builds and runs it in one step.
 
 | Command | Purpose |
 |---|---|
@@ -76,7 +76,7 @@ yet (roadmap stage 2); reference tests are checked for structure only.
 
 - Part data (`parts/`, `tests/` fixtures, `library.toml`): CC BY 4.0, see
   [LICENSE](LICENSE), unless a file states otherwise.
-- Validator code (`crates/mspice-libformat`, `crates/mspice-libcheck`):
+- Validator code (`crates/lohuwika-libformat`, `crates/lohuwika-libcheck`):
   Apache-2.0 with Commons Clause, see the repository [LICENSE](../LICENSE).
 - Third-party code: see [THIRD_PARTY.md](THIRD_PARTY.md).
 

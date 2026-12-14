@@ -4,21 +4,21 @@
 
 Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
 `CARGO_TARGET_DIR`. Reference values are computed by a committed script
-`crates/mspice-cli/tests/data/motors/reference.py` (numpy allowed in the script
+`crates/lohuwika-cli/tests/data/motors/reference.py` (numpy allowed in the script
 only, not in the build) and stored in `reference.json`; tests compare
 against that file.
 
 ```sh
-cargo build --release --locked -p mspice-cli
-./target/release/mspice-libcheck check --deny-warnings library/
-./target/release/mspice library-test library/ --part generic_motor_dc
+cargo build --release --locked -p lohuwika-cli
+./target/release/lohuwika-libcheck check --deny-warnings library/
+./target/release/lohuwika library-test library/ --part generic_motor_dc
 ```
 
 ## Checks
 
 | # | Req | Kind | Step | Pass when |
 |---|---|---|---|---|
-| C1 | R1 | positive | `mspice-libcheck check --deny-warnings library/` | exit 0, 4 motor ids present, license/source fields set |
+| C1 | R1 | positive | `lohuwika-libcheck check --deny-warnings library/` | exit 0, 4 motor ids present, license/source fields set |
 | C2 | R1 | negative | Part file with `id = "motor_dc_vendor"` (temp copy of library) | libcheck fails on the id rule (`generic_` prefix) with its existing code |
 | C3 | R2 | positive | Each adjustable parameter of the four parts set to its `min` and `max` in turn (generated test), 1 ms tran | no engine error, all outputs finite |
 | C4 | R2 | negative | `inertia=0` on DC motor | `error[E0202]: parameter 'inertia' = 0 outside [1e-12, ...]` |
@@ -57,9 +57,9 @@ cargo build --release --locked -p mspice-cli
 
 ## Required tests
 
-- `mot014_c01` ... `mot014_c36` in `crates/mspice-cli/tests/motors.rs` (long ones with class `speed_medium`)
+- `mot014_c01` ... `mot014_c36` in `crates/lohuwika-cli/tests/motors.rs` (long ones with class `speed_medium`)
 - `library_reference_tests`, `library_reference_tests_detects_wrong_value`
-- `mspice-libcheck check --deny-warnings library/`
+- `lohuwika-libcheck check --deny-warnings library/`
 
 ## Done when
 

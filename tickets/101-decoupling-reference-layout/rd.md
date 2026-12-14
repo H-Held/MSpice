@@ -17,7 +17,7 @@
 
 Henry wants to define decoupling capacitors per pin (STM32 VDD pins, any IC,
 DC-DC converters) and get distance and current loop measured. If the
-manufacturer publishes a reference layout, MSpice must at least say so, and
+manufacturer publishes a reference layout, LoHuWiKa must at least say so, and
 compare the board with it.
 
 ## Requirements
@@ -52,7 +52,7 @@ compare the board with it.
 
 ## Affected areas
 
-- `crates/mspice-layout` (decoupling module), `crates/mspice-libformat` (new field), `docs/api/layout.md`, `CHANGELOG.md`.
+- `crates/lohuwika-layout` (decoupling module), `crates/lohuwika-libformat` (new field), `docs/api/layout.md`, `CHANGELOG.md`.
 
 ## Out of scope
 

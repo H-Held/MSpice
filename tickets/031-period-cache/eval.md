@@ -2,7 +2,7 @@
 
 ## Setup
 
-Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). Circuits `pwm_rc.cir` (1 s run) and `astable.cir` (30 s) in `crates/mspice-cli/tests/data/steady/`. Reference = same run without `--period-cache`.
+Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). Circuits `pwm_rc.cir` (1 s run) and `astable.cir` (30 s) in `crates/lohuwika-cli/tests/data/steady/`. Reference = same run without `--period-cache`.
 
 ## Checks
 
@@ -27,7 +27,7 @@ Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). Circuits `pwm_rc.
 
 ## Required tests
 
-- `cache031_c01` ... `cache031_c16` in `crates/mspice-cli/tests/period_cache.rs`; tests of #018, #019, #029, #030 still pass; golden tests.
+- `cache031_c01` ... `cache031_c16` in `crates/lohuwika-cli/tests/period_cache.rs`; tests of #018, #019, #029, #030 still pass; golden tests.
 
 ## Done when
 

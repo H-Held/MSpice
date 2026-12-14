@@ -36,7 +36,7 @@ transform of simple linear circuits gives closed-form curves.
 
 ## Affected areas
 
-- `crates/mspice-core/tests/analytic.rs` (or CLI tests), test netlists, `docs/TESTING.md`.
+- `crates/lohuwika-core/tests/analytic.rs` (or CLI tests), test netlists, `docs/TESTING.md`.
 
 ## Out of scope
 

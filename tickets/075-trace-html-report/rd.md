@@ -1,4 +1,4 @@
-# 075 - Trace log as HTML page (`mspice trace ... --html`)
+# 075 - Trace log as HTML page (`lohuwika trace ... --html`)
 
 - Status: ready
 - Difficulty: easy (renders existing `trace stats` / `trace compare` data)
@@ -15,14 +15,14 @@
 
 ## Goal
 
-`mspice trace` shows what tool calls cost. A page with tables and bars is
+`lohuwika trace` shows what tool calls cost. A page with tables and bars is
 easier to read and to share than text.
 
 ## Requirements
 
-- R1: `mspice trace stats <file|dir> --html <out.html>`: same numbers as
+- R1: `lohuwika trace stats <file|dir> --html <out.html>`: same numbers as
   `--json`, as tables plus bar chart (SVG) of answer size and time per tool.
-- R2: `mspice trace compare <old> <new> --html <out.html>`: change per tool,
+- R2: `lohuwika trace compare <old> <new> --html <out.html>`: change per tool,
   rows above `--fail-above` marked red. Exit code as without `--html`.
 - R3: One self-contained file, no network links, all text HTML-escaped.
 
@@ -34,7 +34,7 @@ easier to read and to share than text.
 
 ## Affected areas
 
-- `crates/mspice-cli/src/trace_cmd.rs`, `crates/mspice-trace/`, `docs/api/trace.md`, `CHANGELOG.md`.
+- `crates/lohuwika-cli/src/trace_cmd.rs`, `crates/lohuwika-trace/`, `docs/api/trace.md`, `CHANGELOG.md`.
 
 ## Out of scope
 
@@ -42,4 +42,4 @@ easier to read and to share than text.
 
 ## Decisions and assumptions
 
-- 2026-12-09: Henry asked for mspice-trace in the list; this is its useful HTML form (assumed).
+- 2026-12-09: Henry asked for lohuwika-trace in the list; this is its useful HTML form (assumed).

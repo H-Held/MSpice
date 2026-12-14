@@ -15,16 +15,16 @@
 
 ## Goal
 
-Both `mspice report --watch` (MSpice#096, `pdf_report/mod.rs` `watch`) and
-`mspice route` (MSpice#107, `route_cmd.rs` `install_ctrl_c`) call
+Both `lohuwika report --watch` (LoHuWiKa#096, `pdf_report/mod.rs` `watch`) and
+`lohuwika route` (LoHuWiKa#107, `route_cmd.rs` `install_ctrl_c`) call
 `ctrlc::set_handler`. `ctrlc` accepts one handler per process: a second call
 returns `MultipleHandlers` and the first handler stays. The binary runs one
-command per process, so it is fine. A caller of `mspice_cli::run` that runs
+command per process, so it is fine. A caller of `lohuwika_cli::run` that runs
 two commands in one process is not:
 
 - `report --watch` twice: Ctrl+C sets the flag of the first watch; the second
   never stops.
-- `route`, then `report --watch`: Ctrl+C sets `mspice_route::STOP`; the watch
+- `route`, then `report --watch`: Ctrl+C sets `lohuwika_route::STOP`; the watch
   never stops.
 - `report --watch`, then `route`: Ctrl+C neither stops nor saves the route.
 - `STOP` is never reset: after one interrupted `route`, the next `route` in
@@ -50,11 +50,11 @@ Found by cleanup 116 (comment in `watch` said the opposite; corrected there).
 
 ## Affected areas
 
-- `crates/mspice-cli/src/pdf_report/mod.rs` (`watch`), `crates/mspice-cli/src/route_cmd.rs`, a new small module in `mspice-cli`.
+- `crates/lohuwika-cli/src/pdf_report/mod.rs` (`watch`), `crates/lohuwika-cli/src/route_cmd.rs`, a new small module in `lohuwika-cli`.
 
 ## Out of scope
 
-- Other behaviour of `mspice-cli` in process (library callers, tests).
+- Other behaviour of `lohuwika-cli` in process (library callers, tests).
 
 ## Decisions and assumptions
 

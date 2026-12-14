@@ -2,7 +2,7 @@
 
 ## Setup
 
-`cargo build --release --locked`; `mspice-libcheck library/`.
+`cargo build --release --locked`; `lohuwika-libcheck library/`.
 
 ## Checks
 
@@ -21,7 +21,7 @@
 | C11 | R4 | negative | router source duty 0 % | coupled voltage 0 |
 | C12 | R5 | positive | all reference tests | pass |
 | C13 | R5 | negative | temp copy: surge front 2 µs | reference test fails, names the parameter |
-| C14 | R6 | positive | `mspice run examples/emc-immunity/...` | `.check` PASS |
+| C14 | R6 | positive | `lohuwika run examples/emc-immunity/...` | `.check` PASS |
 | C15 | R6 | negative | example without TVS diode | `.check` FAIL |
 | C16 | - | negative | EFT with `.tran` max step 1 µs | notice `... max step ... too large for rise time ...; reduced`, waveform still meets C6 |
 | C17 | R7 | positive | link check of the docs page | all links valid |

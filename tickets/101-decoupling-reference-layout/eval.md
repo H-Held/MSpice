@@ -14,7 +14,7 @@ with a cap moved 4 mm away.
 | C2 | R1 | negative | `power_pins = ["U1.99"]` | exit 1, `error E1320: pad 'U1.99' not found on the board` |
 | C3 | R2 | positive | `[[hot_loop]]` on the buck board | input loop area equals hand value ±5 %, rating given |
 | C4 | R2 | negative | `switch_pin` on a wrong net | finding `hot_loop_net_mismatch`, exit 0 |
-| C5 | R3 | positive | `mspice-libcheck` with a part that has `reference_layout` | passes |
+| C5 | R3 | positive | `lohuwika-libcheck` with a part that has `reference_layout` | passes |
 | C6 | R3 | negative | temp copy with `offset_mm = [1]` | libcheck fails with the invalid-field code, names `offset_mm` |
 | C7 | R4 | positive | IC part with `reference_layout`, run without `--reference` | finding `hint_reference_layout` with source text |
 | C8 | R4 | negative | IC part without `reference_layout` | no hint |

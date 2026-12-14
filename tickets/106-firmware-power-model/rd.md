@@ -1,6 +1,6 @@
 # 106 - Supply current follows the firmware: MCU power states, current peaks, tests
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (engine side of a new protocol message, current profiles with ns-scale peaks, interaction with decoupling and PDN)
 - Task: none
 - Requested by: Henry

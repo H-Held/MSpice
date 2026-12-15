@@ -53,6 +53,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `lohuwika run --cosim --events`: a failed write or flush of the events file is
+  E1027 `cannot write events file <file>: <reason>`, exit 1, no CSV. Before,
+  the events were lost with exit 0. `dead_ps` of a `pwm` event is in the file
+  exactly when it is not 0, as documented; before, it depended on `pin_n`.
+  Everything else byte-identical (LoHuWiKa#146). (Z)
 - `lohuwika run --cosim` ends at the stop time for every `.tran`. Before, it
   hung for some values (`.tran 1u 200u`, `10n 3u`, `10u 10m`), for steps of
   10 fs or less, and when a UART frame on an input pin was open at the stop

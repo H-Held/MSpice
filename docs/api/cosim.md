@@ -150,6 +150,12 @@ No CSV for E1020, E1021, E1024 to E1027 and E1029. For E1022, E1023 and
 E1028 the CSV holds the samples up to the last time every endpoint
 accepted, and its last line is `# stopped at <t> s`.
 
+A failed write to the events file (example: disk full) does not stop the run:
+every endpoint runs to the stop time and gets `bye`, nothing more is written
+to the file. At the end E1027 comes once, exit 1, no CSV. When the run itself
+also fails, its error comes first and decides about the CSV; E1027 is the
+second line.
+
 | Code | Text | When |
 |---|---|---|
 | E1020 | `endpoint <name>: cannot connect to <address>: <reason>` | no connection within 5 s |

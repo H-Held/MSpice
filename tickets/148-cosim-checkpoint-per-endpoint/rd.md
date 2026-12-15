@@ -1,10 +1,10 @@
 # 148 - Co-simulation: checkpoints per endpoint, also for `adc` pins
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (lockstep of several endpoints)
 - Task: SIL-01
 - Requested by: cleanup LoHuWiKa#143
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/148-cosim-checkpoint-per-endpoint
 - Merge into: dev

@@ -22,6 +22,10 @@ use std::io::Write;
 
 /// Newton iteration limit of the DC operating point (not configurable, as in C++).
 const OP_NEWTON_MAX: usize = 200;
+/// Shortened steps of one operating point, see [`Circuit::retry_operating_point`].
+const OP_RETRIES: u32 = 200;
+/// Smallest step in s that is shortened again.
+const OP_STEP_MIN: f64 = 1e-13;
 /// Simplified-Newton acceptance (`Settings::reuse_jacobian`): a reused-LU iteration is kept
 /// only well inside the tolerance.
 const REUSED_ACCEPT: f64 = 0.1;
@@ -490,7 +494,9 @@ impl<'a> Engine<'a> {
             // Operating point: a small conductance to ground keeps capacitor-only nodes solvable.
             if self.frozen.is_some() {
                 for k in 1..=self.nodes {
-                    mna.conduct(k, 0, 1e-12);
+                    if c.meter_nodes.is_empty() || !c.meter_nodes.contains(&k) {
+                        mna.conduct(k, 0, 1e-12);
+                    }
                 }
             }
             if self.mna_nonzero.len() != self.mna_touched.len() {
@@ -1112,6 +1118,11 @@ fn continuation(
 ) -> Result<Option<Error>> {
     engine.frozen = Some(0.0);
     let mut stopped = None;
+    let mut retries = if engine.circuit.op_retry {
+        OP_RETRIES
+    } else {
+        0
+    };
     let mut hk = 1e-9_f64;
     while hk <= 1e6 * 1.0001 {
         op.restart = true;
@@ -1119,6 +1130,14 @@ fn continuation(
         engine.newton_failure = None;
         match engine.step(op, hk, &mut result.newton_iterations, next) {
             Ok(()) => std::mem::swap(op, next),
+            // A shorter step follows the change instead of jumping across it.
+            Err(Error::Solver(_))
+                if retries > 0 && engine.newton_failure.is_some() && hk > OP_STEP_MIN =>
+            {
+                retries -= 1;
+                hk /= 10.0;
+                continue;
+            }
             Err(e @ Error::Solver(_)) => {
                 stopped = Some(e);
                 break;

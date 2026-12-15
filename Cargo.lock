@@ -164,6 +164,7 @@ name = "lohuwika-spice"
 version = "0.1.0-dev"
 dependencies = [
  "lohuwika-core",
+ "lohuwika-libformat",
  "lohuwika-math",
 ]
 

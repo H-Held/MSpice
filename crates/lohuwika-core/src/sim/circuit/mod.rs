@@ -241,6 +241,10 @@ pub struct Circuit {
     pub(crate) id: u64,
     /// Nets that are another name of a node (LoHuWiKa#010), alias -> net.
     pub(crate) aliases: BTreeMap<String, String>,
+    /// Second nodes of [`Circuit::meter`]: no leakage conductance in the operating point.
+    pub(crate) meter_nodes: Vec<usize>,
+    /// See [`Circuit::retry_operating_point`].
+    pub(crate) op_retry: bool,
 }
 
 /// Source of [`Circuit`] ids.
@@ -294,6 +298,8 @@ impl Circuit {
             drivers: Vec::new(),
             id: NEXT_CIRCUIT_ID.fetch_add(1, Ordering::Relaxed),
             aliases: BTreeMap::new(),
+            meter_nodes: Vec::new(),
+            op_retry: false,
         }
     }
 
@@ -344,6 +350,18 @@ impl Circuit {
         let end = end.to_string();
         self.aliases.insert(net.to_string(), end);
         Ok(())
+    }
+
+    /// Net whose node `net` is: the target of an alias ([`alias_net`](Self::alias_net)), else
+    /// `net` itself.
+    #[must_use]
+    pub fn canonical<'a>(&'a self, net: &'a str) -> &'a str {
+        self.aliases.get(net).map_or(net, String::as_str)
+    }
+
+    /// Names of the alias nets, sorted.
+    pub fn alias_nets(&self) -> impl Iterator<Item = &str> {
+        self.aliases.keys().map(String::as_str)
     }
 
     /// Let the voltage-controlled switch added last take its state from its control voltage
@@ -532,6 +550,15 @@ impl Circuit {
         }
         self.devices[k].probe = probe.to_string();
         Ok(())
+    }
+
+    /// [`probe_current`](Self::probe_current) for the device added last (LoHuWiKa#010).
+    ///
+    /// # Errors
+    /// Empty probe, or the last device is not a voltage-like branch.
+    pub fn probe_last_current(&mut self, probe: &str) -> Result<()> {
+        let k = self.devices.len().saturating_sub(1);
+        self.probe_current(&format!("#I{k}"), probe)
     }
 
     /// Initial potential of a net for a transient started with `uic` (SPICE `.ic`). Nets
@@ -1091,6 +1118,29 @@ impl Circuit {
         Ok(format!("#I{}", self.devices.len() - 1))
     }
 
+    /// [`ammeter`](Self::ammeter) from `a` to the new net `inner` (LoHuWiKa#010) that reads
+    /// exactly the current of the devices on `inner`: the leakage conductance every other
+    /// node gets in the operating point (1 pS) is left out there.
+    ///
+    /// # Errors
+    /// `inner` is ground or already used.
+    pub fn meter(&mut self, a: &str, inner: &str) -> Result<String> {
+        if is_ground(inner) || self.mapping.contains_key(self.canonical(inner)) {
+            return invalid(format!("meter needs a new net, got {inner}"));
+        }
+        let control = self.ammeter(a, inner)?;
+        let node = self.node(inner);
+        self.meter_nodes.push(node);
+        Ok(control)
+    }
+
+    /// Let the operating point retry a failed step of its continuation with a smaller step
+    /// (LoHuWiKa#010). Needed for sources with high gain and a limit, for example the model
+    /// of an amplifier with feedback. Off by default.
+    pub fn retry_operating_point(&mut self) {
+        self.op_retry = true;
+    }
+
     fn control_term(&mut self, control: &str) -> Result<Term> {
         if control == TIME_CONTROL {
             return Ok(Term::Time);
@@ -1098,7 +1148,7 @@ impl Circuit {
         if let Some(rest) = control.strip_prefix("#I") {
             let k = parse_index(rest)?;
             return match self.devices.get(k) {
-                Some(d) if matches!(d.kind(), Kind::V | Kind::Bv | Kind::L) => Ok(Term::Current(k)),
+                Some(d) if matches!(d.kind(), Kind::V | Kind::Bv) => Ok(Term::Current(k)),
                 _ => invalid(format!(
                     "current control must name a voltage source: {control}"
                 )),

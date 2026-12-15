@@ -1,0 +1,483 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The LoHuWiKa Authors
+//! Items of a [`Plan`] as devices of a [`Circuit`].
+
+use std::collections::BTreeMap;
+
+use lohuwika_core::sim::circuit::{BjtParams, Circuit, DiodeParams, Waveform};
+
+use super::expand::{Item, ItemKind, Plan};
+use super::library::{PartError, Place};
+use crate::expr::{compile, node, number, CompileOptions, ControlKind, ExprKind, ExprPtr};
+use crate::import::{behaviour, is_ground, NetGraph, THERMAL_VOLTAGE};
+use crate::netlist::SourceLoc;
+
+/// Control voltage above which an output switch is closed (the control net is 0 or 1).
+const SWITCH_LEVEL: f64 = 0.5;
+
+type Built<T> = Result<T, PartError>;
+
+/// Constant source value.
+fn dc(value: f64) -> Waveform {
+    Waveform {
+        low: value,
+        high: value,
+        ..Waveform::default()
+    }
+}
+
+/// Ground first, then outer nets before inner ones, helper nets last.
+fn rank(net: &str) -> (u8, usize) {
+    let class = if is_ground(net) {
+        0
+    } else {
+        1 + u8::from(super::expand::is_hidden(net))
+    };
+    (class, net.matches('.').count())
+}
+
+/// Join the shorted nets of `plan`. Must run before any device is added.
+pub(crate) fn join(plan: &Plan, circuit: &mut Circuit, nets: &mut NetGraph) -> Built<()> {
+    let mut groups: Vec<Vec<&str>> = Vec::new();
+    for (a, b) in &plan.shorts {
+        let mut group = vec![a.as_str()];
+        if a != b {
+            group.push(b);
+        }
+        let (hit, rest): (Vec<_>, Vec<_>) = groups
+            .into_iter()
+            .partition(|g| g.iter().any(|n| group.contains(n)));
+        groups = rest;
+        for n in hit.into_iter().flatten() {
+            if !group.contains(&n) {
+                group.push(n);
+            }
+        }
+        groups.push(group);
+    }
+    for group in groups {
+        let Some(best) = group.iter().min_by_key(|n| rank(n)) else {
+            continue;
+        };
+        for n in group.iter().filter(|n| *n != best && !is_ground(n)) {
+            circuit
+                .alias_net(n, best)
+                .map_err(|e| PartError::new("E0211", &Place::default(), e.message()))?;
+        }
+    }
+    for (a, b) in &plan.shorts {
+        nets.join(a, b);
+    }
+    Ok(())
+}
+
+/// Adds the items of a plan to a circuit.
+pub(crate) struct Builder<'a> {
+    pub circuit: &'a mut Circuit,
+    pub nets: &'a mut NetGraph,
+    /// The transient starts from initial conditions: `ic` of C and L counts.
+    pub uic: bool,
+    /// Control name (`#I<n>`) per meter.
+    pub meters: BTreeMap<String, String>,
+}
+
+impl Builder<'_> {
+    /// Add all items: meters first, every expression can name them.
+    pub(crate) fn add(&mut self, plan: &Plan) -> Result<(), Vec<PartError>> {
+        self.circuit.retry_operating_point();
+        let mut errors = Vec::new();
+        for item in &plan.items {
+            if let Some((name, a, b)) = meter_of(item) {
+                match self.circuit.meter(a, b) {
+                    Ok(control) => {
+                        self.meters.insert(name.to_owned(), control);
+                    }
+                    Err(e) => errors.push(reject(item, e.message())),
+                }
+            }
+        }
+        for item in &plan.items {
+            self.connect(item);
+            if let Err(e) = self.item(item) {
+                errors.push(e);
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
+    }
+
+    /// DC paths of the item on the nets outside of its meter.
+    fn connect(&mut self, item: &Item) {
+        let loc = SourceLoc {
+            file: item.place.file.clone(),
+            line: item.place.line,
+            col: item.place.col,
+        };
+        let n = &item.nets;
+        for net in n {
+            self.nets.touch(net, &loc);
+        }
+        let letter = match &item.kind {
+            ItemKind::Element { letter, .. } => letter.as_str(),
+            ItemKind::Signal { .. } => return self.nets.join(&n[0], "0"),
+            ItemKind::Wave { voltage: false, .. } => "I",
+            _ => "",
+        };
+        match (letter, n.as_slice()) {
+            ("I", _) => {}
+            ("M", [d, _, s, ..]) => self.nets.join(d, s),
+            ("Q", [c, b, e]) => {
+                self.nets.join(c, b);
+                self.nets.join(b, e);
+            }
+            (_, [a, b, ..]) => self.nets.join(a, b),
+            _ => {}
+        }
+    }
+
+    fn same(&self, a: &str, b: &str) -> bool {
+        let (a, b) = (self.circuit.canonical(a), self.circuit.canonical(b));
+        a == b || (is_ground(a) && is_ground(b))
+    }
+
+    fn item(&mut self, item: &Item) -> Built<()> {
+        let first = item
+            .meter
+            .as_deref()
+            .or(item.nets.first().map(String::as_str));
+        let (Some(a), b) = (first, item.nets.get(1).map_or("0", String::as_str)) else {
+            return Ok(());
+        };
+        let probe = format!("i({})", item.name);
+        let r = match &item.kind {
+            ItemKind::Meter => return Ok(()),
+            ItemKind::Element {
+                letter,
+                polarity,
+                params,
+            } => return self.element(item, a, b, letter, polarity, params),
+            ItemKind::Wave { voltage, wave } => {
+                if *voltage {
+                    self.circuit.voltage(a, b, wave.clone(), &probe)
+                } else {
+                    self.circuit.current_wave(a, b, wave.clone())
+                }
+            }
+            ItemKind::Source {
+                voltage: false,
+                expr,
+                ..
+            } => return self.source(item, a, b, expr, false, ""),
+            ItemKind::Source { expr, r_out, .. } => {
+                let a = self.series(item, a, *r_out, "r_out")?;
+                return self.source(item, &a, b, expr, true, &probe);
+            }
+            ItemKind::Switch { expr, ron, roff } => {
+                let control = helper(item, "closed");
+                // 0 or 1, whatever the condition gives.
+                let zero = number(0.0);
+                let flag = node(ExprKind::Binary("!="), vec![expr.clone(), zero]);
+                self.source(item, &control, "0", &flag, true, "")?;
+                self.circuit
+                    .voltage_switch(a, b, &control, "0", *ron, *roff, SWITCH_LEVEL, 0.0, false)
+                    .and_then(|()| self.circuit.settle_switch())
+            }
+            ItemKind::Signal { expr, tau: None } => {
+                return self.source(item, a, "0", expr, true, "")
+            }
+            ItemKind::Signal {
+                expr,
+                tau: Some(tau),
+            } => {
+                // tau dv/dt = f - v: current f into 1 Ohm parallel to tau farad.
+                self.source(item, "0", a, expr, false, "")?;
+                self.circuit
+                    .resistor(a, "0", 1.0)
+                    .and_then(|()| self.circuit.capacitor(a, "0", *tau))
+            }
+        };
+        r.map_err(|e| reject(item, e.message()))
+    }
+
+    /// Net behind a series resistance from `net`; `net` itself for 0 Ohm.
+    fn series(&mut self, item: &Item, net: &str, ohms: f64, what: &str) -> Built<String> {
+        if ohms == 0.0 {
+            return Ok(net.to_owned());
+        }
+        let inner = helper(item, what);
+        self.circuit
+            .resistor(net, &inner, ohms)
+            .map_err(|_| reject(item, format!("{what} must be finite and not negative")))?;
+        Ok(inner)
+    }
+
+    /// Source from `a` to `b` with the value of `expr`.
+    fn source(
+        &mut self,
+        item: &Item,
+        a: &str,
+        b: &str,
+        expr: &ExprPtr,
+        voltage: bool,
+        probe: &str,
+    ) -> Built<()> {
+        if voltage && self.same(a, b) {
+            return Err(reject(item, "both ends of a voltage source are one net"));
+        }
+        let tape =
+            compile(expr, &CompileOptions::default()).map_err(|e| reject(item, e.message()))?;
+        let mut controls = Vec::new();
+        for c in &tape.controls {
+            controls.push(match c.kind {
+                ControlKind::Time => "#T".to_owned(),
+                ControlKind::Node => c.name.clone(),
+                ControlKind::Current => self
+                    .meters
+                    .get(&c.name)
+                    .cloned()
+                    .ok_or_else(|| reject(item, format!("no current '{}'", c.name)))?,
+            });
+        }
+        let circuit = &mut *self.circuit;
+        let r = if controls.is_empty() {
+            let value = crate::expr::evaluate::<f64>(&tape, &[]);
+            if voltage {
+                circuit.voltage(a, b, dc(value), probe)
+            } else {
+                circuit.current(a, b, value)
+            }
+        } else {
+            let names: Vec<&str> = controls.iter().map(String::as_str).collect();
+            let grad = behaviour::gradient(tape.clone(), names.len());
+            let times = tape.breakpoints.clone();
+            let f = behaviour::value(tape);
+            times
+                .iter()
+                .try_for_each(|&t| circuit.breakpoint(t))
+                .and_then(|()| {
+                    if voltage {
+                        circuit.behavioural_voltage(a, b, &names, f, grad)?;
+                        if probe.is_empty() {
+                            Ok(())
+                        } else {
+                            circuit.probe_last_current(probe)
+                        }
+                    } else {
+                        circuit.behavioural_current_grad(a, b, &names, f, grad, "")
+                    }
+                })
+        };
+        r.map_err(|e| reject(item, e.message()))
+    }
+
+    /// Built-in element of SPEC section 9.2 between `a`, `b` and the further nets.
+    #[allow(clippy::too_many_lines)]
+    fn element(
+        &mut self,
+        item: &Item,
+        a: &str,
+        b: &str,
+        letter: &str,
+        polarity: &str,
+        params: &BTreeMap<String, f64>,
+    ) -> Built<()> {
+        let get = |key: &str, default: f64| params.get(key).copied().unwrap_or(default);
+        let unsupported = |text: String| {
+            let text = format!("{}: {text}", item.name);
+            Err(PartError::new("E0209", &item.place, text))
+        };
+        let net = |k: usize| item.nets.get(k).map_or("0", String::as_str);
+        let probe = format!("i({})", item.name);
+        let r = match letter {
+            // tc1 and tc2 have no effect: the engine runs at the reference temperature 27 degC.
+            "R" => self.circuit.resistor(a, b, get("r", 0.0)),
+            "C" => {
+                let ic = get("ic", 0.0);
+                if self.uic && ic != 0.0 {
+                    let start = if self.same(b, "0") {
+                        self.circuit.initial_voltage(a, ic)
+                    } else if self.same(a, "0") {
+                        self.circuit.initial_voltage(b, -ic)
+                    } else {
+                        return unsupported(
+                            "ic of a capacitor that is not connected to ground is not supported \
+                             with uic"
+                                .to_owned(),
+                        );
+                    };
+                    start.map_err(|e| reject(item, e.message()))?;
+                }
+                self.circuit.capacitor(a, b, get("c", 0.0))
+            }
+            "L" => {
+                if self.uic && get("ic", 0.0) != 0.0 {
+                    return unsupported("ic of an inductor is not supported with uic".to_owned());
+                }
+                self.circuit.inductor(a, b, get("l", 0.0), &probe)
+            }
+            "V" if self.same(a, b) => {
+                return Err(reject(item, "both ends of a voltage source are one net"))
+            }
+            "V" => self.circuit.voltage(a, b, dc(get("dc", 0.0)), &probe),
+            "I" => self.circuit.current(a, b, get("dc", 0.0)),
+            "E" | "G" => {
+                // gain * (v(cp) - v(cn))
+                let control = ExprKind::Voltage {
+                    name: net(2).to_owned(),
+                    name2: Some(net(3).to_owned()),
+                };
+                let gain = number(get(if letter == "E" { "gain" } else { "gm" }, 0.0));
+                let product = vec![gain, node(control, Vec::new())];
+                let expr = node(ExprKind::Binary("*"), product);
+                let probe = if letter == "E" { probe.as_str() } else { "" };
+                return self.source(item, a, b, &expr, letter == "E", probe);
+            }
+            "SW" => self
+                .circuit
+                .voltage_switch(
+                    a,
+                    b,
+                    net(2),
+                    net(3),
+                    get("ron", 1.0),
+                    get("roff", 1e12),
+                    get("vt", 0.0),
+                    get("vh", 0.0).abs(),
+                    false,
+                )
+                .and_then(|()| self.circuit.settle_switch()),
+            "D" => {
+                // eg and xti only matter away from the reference temperature.
+                let anode = self.series(item, a, get("rs", 0.0), "rs")?;
+                let d = DiodeParams {
+                    is: get("is", 1e-14),
+                    vt: get("n", 1.0) * THERMAL_VOLTAGE,
+                    bv: get("bv", 0.0),
+                    ibv: get("ibv", 1e-3),
+                    cjo: get("cjo", 0.0),
+                    vj: get("vj", 1.0),
+                    m: get("m", 0.5),
+                    tt: get("tt", 0.0),
+                    ..DiodeParams::default()
+                };
+                self.circuit.diode_model(&anode, b, &d)
+            }
+            "Q" => {
+                let nf = get("nf", 1.0);
+                let neutral = [("nr", nf), ("ikf", 0.0), ("ikr", 0.0), ("ise", 0.0)];
+                if let Some((key, _)) = neutral.iter().find(|(k, v)| get(k, *v) != *v) {
+                    return unsupported(format!(
+                        "parameter '{key}' of element 'Q' is not supported by the engine"
+                    ));
+                }
+                let m = BjtParams {
+                    is: get("is", 1e-16),
+                    bf: get("bf", 100.0),
+                    br: get("br", 1.0),
+                    vt: nf * THERMAL_VOLTAGE,
+                    cje: get("cje", 0.0),
+                    vje: get("vje", 0.75),
+                    mje: get("mje", 0.33),
+                    cjc: get("cjc", 0.0),
+                    vjc: get("vjc", 0.75),
+                    mjc: get("mjc", 0.33),
+                    tf: get("tf", 0.0),
+                    tr: get("tr", 0.0),
+                    vaf: get("vaf", 0.0),
+                    var: get("var", 0.0),
+                    ..BjtParams::default()
+                };
+                let c = self.series(item, a, get("rc", 0.0), "rc")?;
+                let base = self.series(item, b, get("rb", 0.0), "rb")?;
+                let e = self.series(item, net(2), get("re", 0.0), "re")?;
+                if polarity == "pnp" {
+                    self.circuit.pnp_model(&c, &base, &e, &m)
+                } else {
+                    self.circuit.npn_model(&c, &base, &e, &m)
+                }
+            }
+            "M" => return self.mosfet(item, a, polarity == "pmos", params),
+            other => return unsupported(format!("unknown model element type '{other}'")),
+        };
+        r.map_err(|e| reject(item, e.message()))
+    }
+
+    /// MOSFET level 1. Body effect is not modelled, so the body must be the source net and
+    /// `gamma`, `phi`, `cbs` have no effect. The body diode is added when the part gives
+    /// `is` or `cbd`.
+    fn mosfet(
+        &mut self,
+        item: &Item,
+        d: &str,
+        pmos: bool,
+        params: &BTreeMap<String, f64>,
+    ) -> Built<()> {
+        let get = |key: &str, default: f64| params.get(key).copied().unwrap_or(default);
+        let (g, s) = (item.nets[1].as_str(), item.nets[2].as_str());
+        if item.nets.get(3).is_some_and(|body| !self.same(body, s)) {
+            let text = format!(
+                "{}: the body must be connected to the source (body effect is not modelled)",
+                item.name
+            );
+            return Err(PartError::new("E0209", &item.place, text));
+        }
+        let (w, l) = (get("w", 1e-4), get("l", 1e-4));
+        if !(w > 0.0 && l > 0.0 && w.is_finite() && l.is_finite()) {
+            return Err(reject(item, "w and l must be positive"));
+        }
+        let k = get("kp", 2e-5) * w / l;
+        let (vto, lambda) = (get("vto", 0.0), get("lambda", 0.0));
+        let di = self.series(item, d, get("rd", 0.0), "rd")?;
+        let si = self.series(item, s, get("rs", 0.0), "rs")?;
+        let c = &mut *self.circuit;
+        let mut r = if pmos {
+            c.pmos(&di, g, &si, k, vto, lambda)
+        } else {
+            c.nmos(&di, g, &si, k, vto, lambda)
+        };
+        for (key, net) in [("cgso", &si), ("cgdo", &di)] {
+            let farad = get(key, 0.0) * w;
+            if farad != 0.0 && net != g {
+                r = r.and_then(|()| c.capacitor(g, net, farad));
+            }
+        }
+        if params.contains_key("is") || params.contains_key("cbd") {
+            let m = DiodeParams {
+                is: get("is", 1e-14),
+                vt: THERMAL_VOLTAGE,
+                cjo: get("cbd", 0.0),
+                vj: 0.8,
+                ..DiodeParams::default()
+            };
+            let (anode, cathode) = if pmos {
+                (di.as_str(), s)
+            } else {
+                (s, di.as_str())
+            };
+            r = r.and_then(|()| c.diode_model(anode, cathode, &m));
+        }
+        r.map_err(|e| reject(item, e.message()))
+    }
+}
+
+/// Meter devices of an item: name, from, to.
+fn meter_of(item: &Item) -> Option<(&str, &str, &str)> {
+    match (&item.kind, &item.meter, item.nets.as_slice()) {
+        (ItemKind::Meter, _, [a, b]) => Some((&item.name, a, b)),
+        (_, Some(m), [a, ..]) => Some((m, a, m)),
+        _ => None,
+    }
+}
+
+/// Helper net of an item.
+fn helper(item: &Item, what: &str) -> String {
+    format!("#({} {what})", item.name)
+}
+
+/// Value the engine does not accept.
+fn reject(item: &Item, text: impl std::fmt::Display) -> PartError {
+    PartError::new("E0211", &item.place, format!("{}: {text}", item.name))
+}

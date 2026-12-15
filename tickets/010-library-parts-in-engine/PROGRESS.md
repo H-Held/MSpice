@@ -4,7 +4,8 @@ Updated: 2026-12-15 21:30 UTC
 
 ## State
 
-Design done, no code yet.
+Code, `run --library`, `library-test`, tests C1 to C23, docs done. 32 reference tests pass,
+1 fails (`generic_capacitor esr_step`, wrong expected value, decision open), 8 SKIP.
 
 ## Design
 
@@ -54,7 +55,7 @@ domain to pins: expansion has one place where pins meet nets.
 
 ## Next step
 
-Typed part view in libformat.
+Benchmark against base, full run, SUMMARY, CHANGELOG, TASKS.
 
 ## Decisions and assumptions
 

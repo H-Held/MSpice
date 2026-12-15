@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 The LoHuWiKa Authors
 //! Circuit features added for library parts (LoHuWiKa#010): net aliases, switches that settle
-//! in the operating point, Early effect, inductor current as control.
+//! in the operating point, Early effect.
+
+#![allow(clippy::unwrap_used)]
 
 use lohuwika_core::sim::circuit::{BjtParams, Circuit, OpOutcome, Settings, Waveform};
 
@@ -127,15 +129,40 @@ fn early_voltage_must_not_be_negative() {
     );
 }
 
+/// The meter reads the device current exactly; a plain ammeter also reads the leakage
+/// conductance (1 pS) of its second node.
 #[test]
-fn inductor_current_is_a_control() {
+fn meter_reads_without_leakage() {
+    let current = |meter: bool| {
+        let mut c = Circuit::new();
+        c.voltage("a", "0", dc(1.0), "").unwrap();
+        let control = if meter {
+            c.meter("a", "b").unwrap()
+        } else {
+            c.ammeter("a", "b").unwrap()
+        };
+        c.resistor("b", "0", 1e12).unwrap();
+        c.probe_current(&control, "m").unwrap();
+        let OpOutcome::Converged(op) = c.operating_point(&Settings::default()).unwrap() else {
+            panic!("no operating point");
+        };
+        let hit = op.currents.iter().find(|(n, _)| n == "m");
+        hit.map(|(_, v)| *v).unwrap()
+    };
+    assert!(
+        (current(true) / 1e-12 - 1.0).abs() < 1e-3,
+        "{}",
+        current(true)
+    );
+    assert!(current(false) > 1.5e-12, "{}", current(false));
+}
+
+#[test]
+fn meter_needs_a_new_net() {
     let mut c = Circuit::new();
-    c.voltage("a", "0", dc(2.0), "").unwrap();
     c.resistor("a", "b", 1.0).unwrap();
-    c.inductor("b", "0", 1e-3, "").unwrap();
-    c.behavioural_voltage("out", "0", &["#I2"], Box::new(|v: &[f64]| 3.0 * v[0]), None)
-        .unwrap();
-    c.resistor("out", "0", 1.0).unwrap();
-    let v = voltages(&c);
-    assert!((v[2].1 - 6.0).abs() < 1e-6, "{v:?}");
+    for net in ["b", "0"] {
+        let e = c.meter("a", net).unwrap_err();
+        assert_eq!(e.message(), format!("meter needs a new net, got {net}"));
+    }
 }

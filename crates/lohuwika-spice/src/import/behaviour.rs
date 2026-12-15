@@ -8,13 +8,13 @@ use lohuwika_core::sim::circuit::{Behaviour, BehaviourGrad, MAX_DUAL_CONTROLS};
 use crate::expr::{evaluate, Tape};
 
 /// `f(v)` of a tape on plain values.
-pub(super) fn value(tape: Tape) -> Behaviour {
+pub(crate) fn value(tape: Tape) -> Behaviour {
     Box::new(move |v: &[f64]| evaluate(&tape, v))
 }
 
 /// Exact gradient of a tape with `controls` control values (dual numbers); `None` when there
 /// are no controls or more than [`MAX_DUAL_CONTROLS`] (the circuit then uses differences).
-pub(super) fn gradient(tape: Tape, controls: usize) -> Option<BehaviourGrad> {
+pub(crate) fn gradient(tape: Tape, controls: usize) -> Option<BehaviourGrad> {
     match controls {
         1 => Some(dual::<1>(tape)),
         2 => Some(dual::<2>(tape)),

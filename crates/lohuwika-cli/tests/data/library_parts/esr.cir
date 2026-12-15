@@ -1,0 +1,7 @@
+Current pulse into a library capacitor (LoHuWiKa#010 C8)
+I1 0 a PULSE(0 0.5 1u 1n 1n 1 2)
+X1 a 0 generic_capacitor capacitance=1 +esr esr=1
+I2 0 b PULSE(0 0.5 1u 1n 1n 1 2)
+X2 b 0 generic_capacitor capacitance=1 -esr
+.tran 10n 1.1u
+.end

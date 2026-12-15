@@ -1,0 +1,6 @@
+Divider of two library resistors (LoHuWiKa#010 C1)
+V1 in 0 5
+X1 in out generic_resistor r=1k
+X2 out 0 generic_resistor r=1k
+.op
+.end

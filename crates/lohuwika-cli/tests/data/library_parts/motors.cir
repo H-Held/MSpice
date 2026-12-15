@@ -1,0 +1,7 @@
+Two equal motors (LoHuWiKa#010 C11)
+V1 a 0 PULSE(0 12 0 1u 1u 1 2)
+X1 a 0 generic_motor_dc
+X2 a 0 generic_motor_dc
+X3 a 0 generic_motor_dc r_winding=20
+.tran 10u 5m
+.end

@@ -27,7 +27,7 @@
 //! assert!(sim.warnings.is_empty());
 //! ```
 
-mod behaviour;
+pub(crate) mod behaviour;
 mod diagnostic;
 mod directives;
 mod elements;
@@ -37,15 +37,20 @@ mod nets;
 mod sources;
 mod values;
 
-use lohuwika_core::sim::circuit::{Circuit, Settings};
+use std::borrow::Cow;
+
+use lohuwika_core::sim::circuit::{Circuit, Settings, SimResult};
 
 use crate::netlist::FlatNetlist;
+use crate::parts::{self, BuildError, PartLibrary, PartView, Plan};
 
 pub(crate) use diagnostic::Result;
 pub use diagnostic::{Diagnostic, ImportError};
+pub(crate) use directives::step_control;
 use directives::Tran;
+pub(crate) use elements::THERMAL_VOLTAGE;
 pub(crate) use interference::{MAINS_RMS, TELEGRAPH_HIGH, TELEGRAPH_LOW, WIFI_AMP};
-use nets::NetGraph;
+pub(crate) use nets::{is_ground, NetGraph};
 
 /// Options of [`build_simulation`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +86,19 @@ pub struct Simulation {
     /// The netlist has `.tran`. Without it (only with `.op`) `settings` holds the defaults
     /// plus `.options`, and only [`Circuit::operating_point`] applies.
     pub transient: bool,
+    /// Result columns of a netlist with library parts (LoHuWiKa#010).
+    pub parts: Option<PartView>,
+}
+
+impl Simulation {
+    /// The solver result with the columns the user sees; `r` itself without library parts.
+    #[must_use]
+    pub fn shown<'a>(&self, r: &'a SimResult) -> Cow<'a, SimResult> {
+        match &self.parts {
+            Some(view) => Cow::Owned(view.result(r)),
+            None => Cow::Borrowed(r),
+        }
+    }
 }
 
 /// Map a flattened netlist onto a circuit.
@@ -102,6 +120,15 @@ pub struct Simulation {
 /// assert!(err.to_string().contains("no .tran directive"));
 /// ```
 pub fn build_simulation(netlist: &FlatNetlist, opt: &ImportOptions) -> Result<Simulation> {
+    Ok(build(netlist, None, opt)?)
+}
+
+/// Build the simulation; the part cards of the netlist need a `library`.
+pub(crate) fn build(
+    netlist: &FlatNetlist,
+    library: Option<&PartLibrary>,
+    opt: &ImportOptions,
+) -> std::result::Result<Simulation, BuildError> {
     Importer {
         net: netlist,
         opt: *opt,
@@ -114,13 +141,14 @@ pub fn build_simulation(netlist: &FlatNetlist, opt: &ImportOptions) -> Result<Si
             measures: Vec::new(),
             op: false,
             transient: false,
+            parts: None,
         },
         tran: Tran::default(),
         ic: Vec::new(),
         nets: NetGraph::default(),
         resistors: measure::Resistors::new(),
     }
-    .run()
+    .run(library)
 }
 
 /// Parser and mapper state for one netlist.
@@ -137,18 +165,53 @@ pub(crate) struct Importer<'a> {
 }
 
 impl Importer<'_> {
-    fn run(mut self) -> Result<Simulation> {
+    fn run(mut self, library: Option<&PartLibrary>) -> std::result::Result<Simulation, BuildError> {
         self.check_report()?;
         self.directives()?;
         let net = self.net;
+        let plan = match library {
+            Some(library) if !net.parts.is_empty() => Some(parts::plan(&net.parts, library)?),
+            _ => None,
+        };
+        if let Some(plan) = &plan {
+            parts::join(plan, &mut self.sim.circuit, &mut self.nets)
+                .map_err(|e| BuildError::Parts(vec![e]))?;
+        }
         for e in &net.elements {
             self.element(e)?;
             self.nets.connect(e);
+        }
+        if let Some(plan) = &plan {
+            self.parts(plan)?;
         }
         self.nets.check_floating()?;
         self.resolve_measurements()?;
         self.apply_initial_conditions()?;
         self.sim.start = self.tran.start;
         Ok(self.sim)
+    }
+    /// Add the expanded part instances.
+    fn parts(&mut self, plan: &Plan) -> std::result::Result<(), BuildError> {
+        for card in &self.net.parts {
+            for n in &card.nodes {
+                self.nets.touch(n, &card.loc);
+            }
+        }
+        let mut builder = parts::Builder {
+            circuit: &mut self.sim.circuit,
+            nets: &mut self.nets,
+            uic: self.tran.uic,
+            meters: std::collections::BTreeMap::new(),
+        };
+        builder.add(plan).map_err(BuildError::Parts)?;
+        self.sim.parts = Some(PartView::new(plan, &self.sim.circuit));
+        self.sim
+            .warnings
+            .extend(plan.warnings.iter().map(|w| Diagnostic {
+                file: w.file.clone(),
+                line: w.line,
+                message: w.message.clone(),
+            }));
+        Ok(())
     }
 }

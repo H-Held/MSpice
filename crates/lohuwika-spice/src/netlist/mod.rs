@@ -12,10 +12,10 @@ mod model;
 mod read;
 
 pub use definitions::{collect_definitions, Definitions, ModelDef, Scope, SubcktDef};
-pub use flatten::{flatten, load_spice_file};
+pub use flatten::{flatten, flatten_with_parts, load_spice_file};
 pub use model::{
-    Deck, Directive, FlatElement, FlatModel, FlatNetlist, FlattenOptions, ReadOptions, ReportItem,
-    ReportKind,
+    CardParam, Deck, Directive, FlatElement, FlatModel, FlatNetlist, FlattenOptions, PartCard,
+    ReadOptions, ReportItem, ReportKind,
 };
 pub use read::{read_spice_file, read_spice_text};
 

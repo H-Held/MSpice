@@ -9,7 +9,7 @@ use super::Importer;
 use crate::netlist::{FlatElement, ReportKind, SourceLoc};
 
 /// Ground names as the circuit treats them.
-pub(super) fn is_ground(n: &str) -> bool {
+pub(crate) fn is_ground(n: &str) -> bool {
     n == "0" || n == "gnd"
 }
 
@@ -40,7 +40,7 @@ impl NetGraph {
     }
 
     /// Join the nets `a` and `b`; ground stays the root of its set.
-    fn join(&mut self, a: &str, b: &str) {
+    pub(crate) fn join(&mut self, a: &str, b: &str) {
         let ra = self.root(a);
         let rb = self.root(b);
         if ra == rb {
@@ -53,17 +53,24 @@ impl NetGraph {
         }
     }
 
+    /// Record the use of net `n` at `loc`.
+    pub(crate) fn touch(&mut self, n: &str, loc: &SourceLoc) {
+        if is_ground(n) || self.first_use.contains_key(n) {
+            return;
+        }
+        if !self.parent.contains_key(n) {
+            self.parent.insert(n.to_owned(), n.to_owned());
+        }
+        self.order.push(n.to_owned());
+        self.first_use.insert(n.to_owned(), loc.clone());
+    }
+
     /// Record the nets of `e` and the DC paths it provides. Current sources, the MOSFET
     /// gate and the control inputs of E/G/S provide none; everything else connects its
     /// terminals (capacitors included: the operating point is solved with them).
     pub(super) fn connect(&mut self, e: &FlatElement) {
         for n in &e.nodes {
-            if is_ground(n) || self.parent.contains_key(n) {
-                continue;
-            }
-            self.parent.insert(n.clone(), n.clone());
-            self.order.push(n.clone());
-            self.first_use.insert(n.clone(), e.loc.clone());
+            self.touch(n, &e.loc);
         }
         let nodes = &e.nodes;
         match e.kind {
@@ -80,8 +87,8 @@ impl NetGraph {
         }
     }
 
-    /// Nets without any DC path to ground make the MNA matrix singular: name them.
-    pub(super) fn check_floating(&self) -> Result<()> {
+    /// Groups of connected nets without a DC path to ground, in order of first use.
+    pub(crate) fn floating(&self) -> Vec<Vec<String>> {
         let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut order: Vec<String> = Vec::new();
         for n in &self.order {
@@ -94,9 +101,13 @@ impl NetGraph {
             }
             groups.entry(r).or_default().push(n.clone());
         }
+        order.iter().filter_map(|r| groups.remove(r)).collect()
+    }
+
+    /// Nets without any DC path to ground make the MNA matrix singular: name them.
+    pub(super) fn check_floating(&self) -> Result<()> {
         let mut errors = Vec::new();
-        for r in &order {
-            let g = &groups[r];
+        for g in self.floating() {
             let names = g
                 .iter()
                 .map(|n| format!("'{n}'"))
@@ -122,7 +133,7 @@ impl NetGraph {
 
     /// True when `net` is ground or was used by an element (valid `.ic` target).
     pub(super) fn knows(&self, net: &str) -> bool {
-        is_ground(net) || self.parent.contains_key(net)
+        is_ground(net) || self.first_use.contains_key(net)
     }
 }
 

@@ -14,7 +14,8 @@ use std::rc::Rc;
 
 use super::definitions::{collect_definitions, first_assignment, skip_words, words, Definitions};
 use super::model::{
-    Deck, Directive, FlatElement, FlatModel, FlatNetlist, FlattenOptions, ReportItem, ReportKind,
+    CardParam, Deck, Directive, FlatElement, FlatModel, FlatNetlist, FlattenOptions, PartCard,
+    ReportItem, ReportKind,
 };
 use crate::expr::{
     evaluate_parameter_expression, fmt_g17, fold, parse_expression, resolve, ExprError, Resolver,
@@ -141,6 +142,37 @@ struct Flattener {
     params: Vec<ParamFrame>,
     names: BTreeSet<String>,
     reported_models: BTreeSet<String>,
+    /// `X` cards without a subcircuit are library parts (LoHuWiKa#010).
+    parts: bool,
+}
+
+/// Split the `+feature` and `-feature` words off an `X` card: the rest of the text and the
+/// switches in order. Words inside braces and quotes are left alone.
+fn split_switches(text: &str) -> (String, Vec<(String, bool)>) {
+    let mut rest = String::new();
+    let mut switches = Vec::new();
+    let mut open = 0_i32;
+    let mut quote = false;
+    for word in text.split_inclusive(|c: char| c.is_ascii_whitespace()) {
+        let w = word.trim();
+        let name = w.strip_prefix(['+', '-']).unwrap_or("");
+        let plain = name.starts_with(|c: char| c.is_ascii_alphabetic())
+            && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_');
+        if plain && open == 0 && !quote {
+            switches.push((name.to_owned(), w.starts_with('+')));
+            continue;
+        }
+        for c in w.bytes() {
+            match c {
+                b'{' | b'(' => open += 1,
+                b'}' | b')' => open -= 1,
+                b'\'' => quote = !quote,
+                _ => {}
+            }
+        }
+        rest.push_str(word);
+    }
+    (rest, switches)
 }
 
 impl Flattener {
@@ -613,6 +645,54 @@ impl Flattener {
         self.out.elements.push(e);
     }
 
+    /// Store the card `X<name> <node>... <part> [<param>=<value>]... [+|-<feature>]...` of a
+    /// library part (LoHuWiKa#010).
+    fn part_card(&mut self, f: &Rc<Frame>, l: &Line, iname: &str) {
+        let (text, features) = split_switches(&l.text);
+        let a = first_assignment(&text).unwrap_or(text.len());
+        let (head, tail) = text.split_at(a);
+        let tail = tail.strip_prefix("params:").unwrap_or(tail);
+        let w = words(head);
+        let (given, ok) = split_assignments(tail);
+        if w.len() < 2 || !ok {
+            self.note(
+                &l.loc,
+                iname,
+                "X".to_owned(),
+                ReportKind::Unsupported,
+                format!("unreadable part instance: {}", l.text),
+            );
+            return;
+        }
+        if !self.names.insert(format!("x:{iname}")) {
+            self.note(
+                &l.loc,
+                iname,
+                "name".to_owned(),
+                ReportKind::Unsupported,
+                "duplicate instance name after flattening".to_owned(),
+            );
+        }
+        let params = given
+            .into_iter()
+            .map(|(name, text)| CardParam {
+                value: self
+                    .eval(&text, f.params)
+                    .map_err(|e| e.message().to_owned()),
+                name,
+                text,
+            })
+            .collect();
+        self.out.parts.push(PartCard {
+            name: iname.to_owned(),
+            part: w[w.len() - 1].to_owned(),
+            nodes: w[1..w.len() - 1].iter().map(|n| node_name(f, n)).collect(),
+            params,
+            features,
+            loc: l.loc.clone(),
+        });
+    }
+
     /// Expand a subcircuit instance `X`.
     fn instance(&mut self, f: &Rc<Frame>, l: &Line, tok: &[&str]) {
         let local = tok[0];
@@ -636,8 +716,17 @@ impl Flattener {
             );
             return;
         }
-        let sub = w[w.len() - 1];
+        let mut sub = w[w.len() - 1];
+        if self.parts {
+            // `+feature` words may follow the name of a library part.
+            let is_switch = |t: &&&str| t.starts_with(['+', '-']);
+            sub = w.iter().rev().find(|t| !is_switch(t)).unwrap_or(&sub);
+        }
         let Some(def_id) = self.find_subckt(f.scope, sub) else {
+            if self.parts {
+                self.part_card(f, l, &iname);
+                return;
+            }
             self.note(
                 &l.loc,
                 &iname,
@@ -814,6 +903,24 @@ impl Flattener {
 /// assert_eq!(net.elements[0].args, vec!["2000"]);
 /// ```
 pub fn flatten(deck: &Deck, opt: &FlattenOptions) -> FlatNetlist {
+    flatten_deck(deck, opt, false)
+}
+
+/// [`flatten`] for a run with part libraries (LoHuWiKa#010): an `X` card whose last word is
+/// no subcircuit goes to [`FlatNetlist::parts`]. Subcircuits of the netlist win over parts.
+///
+/// ```
+/// use lohuwika_spice::netlist::{flatten_with_parts, read_spice_text, FlattenOptions, ReadOptions};
+/// let deck = read_spice_text("t\nX1 a 0 generic_resistor resistance=2k\n", ".", "x", &ReadOptions::default());
+/// let net = flatten_with_parts(&deck, &FlattenOptions::default());
+/// assert_eq!(net.parts[0].part, "generic_resistor");
+/// assert_eq!(net.parts[0].params[0].value, Ok(2000.0));
+/// ```
+pub fn flatten_with_parts(deck: &Deck, opt: &FlattenOptions) -> FlatNetlist {
+    flatten_deck(deck, opt, true)
+}
+
+fn flatten_deck(deck: &Deck, opt: &FlattenOptions, parts: bool) -> FlatNetlist {
     let mut out = FlatNetlist {
         title: deck.title.clone(),
         files: deck.files.clone(),
@@ -832,6 +939,7 @@ pub fn flatten(deck: &Deck, opt: &FlattenOptions) -> FlatNetlist {
         }],
         names: BTreeSet::new(),
         reported_models: BTreeSet::new(),
+        parts,
     };
     let top_scope = &defs.scopes[0];
     fl.eval_params(&top_scope.params, &top_scope.param_locs, 0, "");

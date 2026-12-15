@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_test_fixed"
+name = "generic_test_fixed"
+version = "0.1.0"
+category = "test"
+description = "Resistor with a parameter that instances may not change (C7)."
+author = "The LoHuWiKa Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+
+[part.source]
+kind = "estimate"
+title = "Made for a test"
+
+[[pins]]
+name = "p"
+role = "analog"
+
+[[pins]]
+name = "n"
+role = "analog"
+
+[[parameters]]
+name = "r"
+type = "real"
+unit = "Ohm"
+default = "1 kOhm"
+min = "1 uOhm"
+adjustable = false
+
+[model]
+kind = "primitive"
+element = "R"
+nodes = ["p", "n"]
+params = { r = "{r}" }

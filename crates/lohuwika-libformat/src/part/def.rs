@@ -408,6 +408,8 @@ pub struct PartDef {
     pub params: Vec<ParamDef>,
     /// Features in file order.
     pub features: Vec<FeatureDef>,
+    /// Names of the curves.
+    pub curves: Vec<String>,
     /// Model.
     pub model: ModelDef,
     /// Reference tests in file order.
@@ -434,6 +436,7 @@ impl PartDef {
             pins: tables(&root, "pins").map(|t| text(t, "name")).collect(),
             params: tables(&root, "parameters").map(param).collect(),
             features: tables(&root, "features").map(feature).collect(),
+            curves: tables(&root, "curves").map(|t| text(t, "name")).collect(),
             model,
             tests: tables(&root, "tests").map(|t| test(t, dir)).collect(),
         })

@@ -147,6 +147,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   tests of a library. Loads and noise sources follow with LoHuWiKa#011. Codes
   E0200 to E0211, `docs/api/library.md`. Netlists without library parts:
   output byte-identical (LoHuWiKa#010). (Y)
+- Example `examples/esp32-demo`: ESP32-S3 with LED, UART and button line runs
+  its real firmware in lohuwika-emu (`lohuwika run --cosim`); pin map,
+  measurements with limits, reference report `expected.json` (LoHuWiKa#058). (Y)
 - Run report 1.1 (`lohuwika run --report json`): every measurement has `time`,
   the time its value belongs to (`find` its `at`, `max`/`min` first point with
   the value, `trig/targ` the targ crossing, else `null`). All 1.0 fields,

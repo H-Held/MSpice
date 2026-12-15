@@ -1,0 +1,25 @@
+* LoHuWiKa example: ESP32-S3 demo board with real firmware (co-simulation)
+* GPIO2, GPIO4 and GPIO43 belong to the firmware endpoint, see cosim.toml.
+* 3.3 V supply of the board with its bypass capacitor
+V1 vcc 0 3.3
+C1 vcc 0 100n
+* GPIO2: red LED behind 330 Ohm, 1.8 V at 5 mA and 2.0 V at 20 mA
+R1 gpio2 led 330
+D1 led 0 ledmod
+.model ledmod d(is=8.6e-18 n=2 rs=8.5)
+* GPIO43: UART0 TX with its load
+R2 tx 0 10k
+* GPIO4: button line, step 0 to 3.3 V behind RC 10 kOhm / 1 uF (tau 10 ms).
+* The step comes 5 ms after the first GPIO2 edge: the boot takes about 43 ms.
+VBTN btn_in 0 pulse(0 3.3 48m 1u 1u 1 2)
+R3 btn_in btn 10k
+C3 btn 0 1u
+.tran 10u 70m
+* LED current while on, blink period, time from the step to the high level of GPIO4
+.meas tran iled max i(R1)
+.meas tran period trig v(gpio2) val=1.65 rise=2 targ v(gpio2) val=1.65 rise=3
+.meas tran tbtn trig v(btn_in) val=1.65 rise=1 targ v(btn) val=2.475 rise=1
+.check iled min=4m max=6m
+.check period min=1.96m max=2.04m
+.check tbtn min=13.6m max=14.2m
+.end

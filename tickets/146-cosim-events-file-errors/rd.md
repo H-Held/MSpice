@@ -1,10 +1,10 @@
 # 146 - Co-simulation events file: report write errors, `dead_ps` as documented
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (error path, one field)
 - Task: SIL-01
 - Requested by: cleanup LoHuWiKa#143
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/146-cosim-events-file-errors
 - Merge into: dev

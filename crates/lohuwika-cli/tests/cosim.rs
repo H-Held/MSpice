@@ -634,6 +634,76 @@ fn c14_endpoint_bye_with_code() {
     assert!(rec.closed);
 }
 
+/// LoHuWiKa#147: endpoint e0 answers the first `advance` with `stopped` and `last_words` in
+/// one write and closes. e1 answers its first `advance` only after that, so the close lies
+/// before the engine sends the inputs of the second window (10 edges per window) to e0.
+fn run_with_last_words(last_words: &str) -> Run {
+    let gate = std::sync::Arc::default();
+    let e0 = Fake::start(Script {
+        last_words: Some((last_words.to_owned(), std::sync::Arc::clone(&gate))),
+        ..Script::default()
+    });
+    let e1 = Fake::start(Script {
+        wait_for: Some(gate),
+        ..Script::default()
+    });
+    let pin = in_pin("IN", "in", 1.0, 2.0, "");
+    let toml = endpoint("e0", &e0.address(), &pin) + &endpoint("e1", &e1.address(), &pin);
+    let cir = "* clock\nV1 in 0 pulse(0 3.3 0 1n 1n 99n 200n)\nR1 in 0 1k\n.tran 1u 100u\n.end\n";
+    let r = run(&mut Scratch::new(), cir, &toml, &[]);
+    assert_eq!(e0.finish().of_type("advance").len(), 1);
+    assert_eq!(
+        bye_of(&e1.finish()),
+        json!({"type": "bye", "reason": "done"})
+    );
+    assert_eq!(r.code, 1);
+    // Partial CSV up to the accepted time, the end of the first window.
+    let last = r.out.lines().last().unwrap();
+    let at = last.strip_prefix("# stopped at ").unwrap();
+    let at: f64 = at.strip_suffix(" s").unwrap().parse().unwrap();
+    assert!(at > 0.0 && at < 10e-6, "{at}");
+    assert!(*table(&r.out).col("time").last().unwrap() <= at);
+    r
+}
+
+const LOST: &str = "lohuwika: error E1028: endpoint e0: connection lost: ";
+
+// 147 C1, C2: the `bye` is reported, not the failed send. Windows drops received data on a
+// TCP reset: there E1028 is allowed (edge case in rd.md of 147).
+#[test]
+fn bye_before_a_failed_send_is_reported() {
+    let text = "endpoint error: EMU012: broken";
+    let error = json!({"type": "bye", "reason": "error", "code": "P0014", "text": text});
+    let done = json!({"type": "bye", "reason": "done"});
+    for _ in 0..20 {
+        for (bye, want) in [
+            (&error, format!("P0014 {text}")),
+            (&done, "done".to_owned()),
+        ] {
+            let r = run_with_last_words(&format!("{bye}\n"));
+            if !(cfg!(windows) && r.err.starts_with(LOST)) {
+                assert_eq!(
+                    r.err,
+                    format!("lohuwika: error E1023: endpoint e0 stopped: {want}\n")
+                );
+            }
+        }
+    }
+}
+
+// 147 C3, C4 (negative): closed without `bye` or with broken data: E1028 as before.
+#[test]
+fn close_without_bye_is_a_lost_connection() {
+    for last_words in ["", "{\"type\":\"bye\"}\n", "{\"type\":\"b"] {
+        let r = run_with_last_words(last_words);
+        if cfg!(target_os = "linux") {
+            assert_eq!(r.err, format!("{LOST}Broken pipe (os error 32)\n"));
+        } else {
+            assert!(r.err.starts_with(LOST), "{}", r.err);
+        }
+    }
+}
+
 // C15: unknown pin, unknown net, two drivers on one net.
 #[test]
 fn c15_pin_and_net_errors() {

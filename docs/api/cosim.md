@@ -148,7 +148,7 @@ accepted, and its last line is `# stopped at <t> s`.
 | E1020 | `endpoint <name>: cannot connect to <address>: <reason>` | no connection within 5 s |
 | E1021 | `endpoint <name>: protocol <found> not supported, engine supports <list>` | no common protocol version; the endpoint gets `bye` P0001 |
 | E1022 | `endpoint <name>: no reply within <ms> ms` | `timeout_ms` passed; the endpoint gets `bye` P0006 |
-| E1023 | `endpoint <name> stopped: <code> <text>` | the endpoint sent `bye` with an error (`done` when it ended without one) |
+| E1023 | `endpoint <name> stopped: <code> <text>` | the endpoint sent `bye` with an error (`done` when it ended without one); also when it closed right after and the next message of the engine could not be sent |
 | E1024 | `endpoint <name>: unknown pin '<pin>'` | pin not in the target of the endpoint |
 | E1025 | `cosim pin <pin>: unknown net '<net>'` | net not in the netlist; nothing is connected |
 | E1026 | `net '<net>' driven by two endpoint pins (<a>, <b>)` | two `out` pins on one net |

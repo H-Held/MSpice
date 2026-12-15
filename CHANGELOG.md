@@ -53,6 +53,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `lohuwika run --cosim`: an endpoint that sends `bye` and closes is reported as
+  E1023 `endpoint <name> stopped: <code> <text>` also when the next message of
+  the engine can no longer be sent. Before: E1028 `connection lost: Broken
+  pipe`. Without `bye` still E1028, same text (LoHuWiKa#147). (Z)
 - `lohuwika route` and `check_board`: a board with more than 63 copper layers
   is E1360 `<n> copper layers; at most 63 are supported`, exit 1, nothing
   written. Before, 65 layers ended with exit 3 and unrouted nets (layer 64

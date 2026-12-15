@@ -1,0 +1,32 @@
+# Pin map of the ESP32-S3 demo board (docs/api/cosim.md).
+# Firmware: lohuwika-emu examples/esp32s3/demo, started by hand, see README.md.
+[[endpoint]]
+name = "u1"
+address = "tcp:127.0.0.1:4000"
+target = "esp32s3"
+
+# LED: toggles every 1 ms.
+[[endpoint.pin]]
+pin = "GPIO2"
+net = "gpio2"
+mode = "out"
+v_high = 3.3
+v_low = 0.0
+r_out = 25.0
+
+# UART0 TX: 115200 baud 8N1.
+[[endpoint.pin]]
+pin = "GPIO43"
+net = "tx"
+mode = "out"
+v_high = 3.3
+v_low = 0.0
+r_out = 25.0
+
+# Button input: 0.25 and 0.75 of the 3.3 V supply.
+[[endpoint.pin]]
+pin = "GPIO4"
+net = "btn"
+mode = "in"
+threshold_low = 0.825
+threshold_high = 2.475

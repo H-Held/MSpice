@@ -79,8 +79,10 @@ A net is found by its exact name, else by a unique case-insensitive match.
   `v_low` from its time on; the change is a ramp of `t_edge` (an ideal step
   into a diode can stop the Newton solver at any step size). `pwm`,
   `pulses` and `uart` become the same level schedule as the single edges:
-  the CSV is the same. `pwm` with `dead_ps`: both edges of the pin are
-  delayed by the dead time. `uart`: start bit, data bits LSB first,
+  the CSV is the same. `pwm` with `dead_ps`: the turn-on edges of `pin` and
+  `pin_n` are delayed by the dead time, the turn-off edges are not. At
+  `high_ps` 0 and `high_ps` = `period_ps` both pins are constant, without
+  dead time. `uart`: start bit, data bits LSB first,
   parity, stop bits, idle high after the frame; bit time
   `floor(1e12 / baud)` ps.
 - `in`: the engine finds threshold crossings with hysteresis (rising above

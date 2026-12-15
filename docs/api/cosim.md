@@ -121,6 +121,10 @@ seconds (`ps / 1e12`). One window:
    Without: the input goes out late at `t_acc` with the notice
    `lohuwika: notice: cosim: <endpoint>.<pin>: input sent late at <t> s: ...`.
 
+The run ends when every endpoint is at the stop time, rounded up to ps, and
+the engine makes no more step (its last step can end up to 1e-14 s before the
+stop time). An output event at that last ps is applied at the stop time.
+
 `advance` never repeats `t_acc`. Every endpoint message restarts the reply
 timer `timeout_ms`. At the end (or on any error) every endpoint gets `bye`
 and the connection closes.

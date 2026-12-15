@@ -57,6 +57,12 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   or 0 gives constant levels on `pin` and `pin_n` (protocol draft 9.6).
   Before, the active pin switched off for the dead time in every period.
   Other duty values unchanged (LoHuWiKa#145). (Z)
+- `lohuwika run --cosim` ends at the stop time for every `.tran`. Before, it
+  hung for some values (`.tran 1u 200u`, `10n 3u`, `10u 10m`), for steps of
+  10 fs or less, and when a UART frame on an input pin was open at the stop
+  time or ended within 1e-14 s of an engine step. An output event at the last
+  ps of a stop time between two ps no longer fails with E0354. Runs that ended
+  before are byte-identical (LoHuWiKa#144). (Z)
 - `lohuwika route` and `check_board`: a board with more than 63 copper layers
   is E1360 `<n> copper layers; at most 63 are supported`, exit 1, nothing
   written. Before, 65 layers ended with exit 3 and unrouted nets (layer 64

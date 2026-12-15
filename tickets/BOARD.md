@@ -79,7 +79,6 @@ counts.
 | 112 | [Monte Carlo live: results and statistics as a stream while the runs go](112-monte-carlo-live-stream/rd.md) | blocked | hard | - | dev | 063 |
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
-| 144 | [Co-simulation: run does not end, or fails, at the stop time](144-cosim-end-of-run/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 146 | [Co-simulation events file: report write errors, `dead_ps` as documented](146-cosim-events-file-errors/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 147 | [Co-simulation: endpoint `bye` lost when the next send fails](147-cosim-bye-lost-on-send/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 148 | [Co-simulation: checkpoints per endpoint, also for `adc` pins](148-cosim-checkpoint-per-endpoint/rd.md) | ready | hard | - | dev | none |

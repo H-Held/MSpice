@@ -72,3 +72,4 @@
 | 143 | Cleanup after 043, 029, 138, 139, 057, 142, 141 | done | 2026-12-15 | dev | [SUMMARY](143-cleanup/SUMMARY.md) |
 | 058 | Example: ESP32-S3 demo circuit with firmware co-simulation | done | 2026-12-15 | dev | [SUMMARY](058-example-esp32-demo/SUMMARY.md) |
 | 145 | Co-simulation: PWM with dead time at 0 % and 100 % duty | done | 2026-12-15 | dev | [SUMMARY](145-cosim-pwm-dead-time-limits/SUMMARY.md) |
+| 144 | Co-simulation: run does not end, or fails, at the stop time | done | 2026-12-15 | dev | [SUMMARY](144-cosim-end-of-run/SUMMARY.md) |

@@ -5,7 +5,9 @@
 
 mod support;
 
+use std::ffi::OsStr;
 use std::fs;
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -45,19 +47,65 @@ fn check_examples(dir: &Path, limit: Duration) -> Vec<String> {
         {
             problems.push(format!("{name}: no .check in circuit.cir"));
         }
-        if let Err(e) = run(&netlist, limit) {
+        let config = folder.join("cosim.toml");
+        let result = if config.is_file() {
+            run_without_endpoint(&netlist, &config, limit)
+        } else {
+            run(&netlist, &[], limit)
+        };
+        if let Err(e) = result {
             problems.push(format!("{name}: {e}"));
         }
     }
     problems
 }
 
-/// Run `lohuwika run <netlist>` (CSV discarded): error text unless exit code 0 within
-/// `limit`.
-fn run(netlist: &Path, limit: Duration) -> Result<(), String> {
+/// Example with firmware (`cosim.toml`, LoHuWiKa#058): the checks need a running
+/// endpoint, `tests/esp32_demo.rs` runs them. Here the run must come as far as the
+/// connection: netlist, pin map and nets are good (checked before it), then E1020,
+/// exit 1. The copy of the config has a port with nothing listening.
+// TC-058-1: such a folder cannot end with exit code 0 without an endpoint.
+fn run_without_endpoint(netlist: &Path, config: &Path, limit: Duration) -> Result<(), String> {
+    let text = fs::read_to_string(config).map_err(|e| e.to_string())?;
+    let port = TcpListener::bind("127.0.0.1:0")
+        .and_then(|l| l.local_addr())
+        .map_err(|e| e.to_string())?
+        .port();
+    let lines: Vec<String> = text
+        .lines()
+        .map(|l| {
+            if l.starts_with("address = ") {
+                format!("address = \"tcp:127.0.0.1:{port}\"")
+            } else {
+                l.to_owned()
+            }
+        })
+        .collect();
+    let dir = support::unique_temp_dir("lohuwika-examples-cosim");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let copy = dir.join("cosim.toml");
+    fs::write(&copy, lines.join("\n")).map_err(|e| e.to_string())?;
+    let result = run(netlist, &["--cosim".as_ref(), copy.as_os_str()], limit);
+    let _ = fs::remove_dir_all(&dir);
+    match result {
+        Err(e)
+            if e.starts_with("exit code 1: lohuwika: error E1020: endpoint ")
+                && e.contains(&format!(": cannot connect to tcp:127.0.0.1:{port}: ")) =>
+        {
+            Ok(())
+        }
+        Err(e) => Err(e),
+        Ok(()) => Err("exit code 0 without its endpoint".to_owned()),
+    }
+}
+
+/// Run `lohuwika run <netlist> <extra>` (CSV discarded): error text unless exit code 0
+/// within `limit`.
+fn run(netlist: &Path, extra: &[&OsStr], limit: Duration) -> Result<(), String> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_lohuwika"))
         .arg("run")
         .arg(netlist)
+        .args(extra)
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
@@ -204,4 +252,40 @@ fn c9_missing_check_fails_and_names_the_folder() {
         &[("circuit.cir", no_check), ("README.md", "x\n")],
     );
     assert_eq!(t.check(LIMIT), ["nocheck: no .check in circuit.cir"]);
+}
+
+/// Pin map for the circuit [`GOOD`].
+const PIN_MAP: &str = "[[endpoint]]\nname = \"u1\"\naddress = \"tcp:127.0.0.1:4000\"\n\
+     [[endpoint.pin]]\npin = \"P\"\nnet = \"a\"\nmode = \"in\"\nthreshold_low = 1.0\nthreshold_high = 2.0\n";
+
+// LoHuWiKa#058: an example with `cosim.toml` passes up to the connection; a wrong net, a
+// wrong key and a broken netlist in it are found.
+#[test]
+fn example_with_firmware_is_checked_up_to_the_connection() {
+    let check = |cir: &str, toml: &str| {
+        TempExamples::new(
+            "fw",
+            &[
+                ("circuit.cir", cir),
+                ("cosim.toml", toml),
+                ("README.md", "x\n"),
+            ],
+        )
+        .check(LIMIT)
+    };
+    assert_eq!(check(GOOD, PIN_MAP), Vec::<String>::new());
+    assert_eq!(
+        check(GOOD, &PIN_MAP.replace("\"a\"", "\"nonet\"")),
+        ["fw: exit code 1: lohuwika: error E1025: cosim pin P: unknown net 'nonet'"]
+    );
+    let p = check(GOOD, &PIN_MAP.replace("mode", "mood"));
+    assert_eq!(p.len(), 1, "{p:?}");
+    assert!(
+        p[0].ends_with("cosim.toml:7:1: unknown key 'mood' in [[endpoint.pin]]"),
+        "{p:?}"
+    );
+    let p = check(&GOOD.replace("R1 a 0 1k", "R1 a 0"), PIN_MAP);
+    assert_eq!(p.len(), 1, "{p:?}");
+    assert!(p[0].starts_with("fw: exit code 1: "), "{p:?}");
+    assert!(!p[0].contains("E1020"), "{p:?}");
 }

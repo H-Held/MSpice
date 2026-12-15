@@ -7,6 +7,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- `generic_opamp` limits its output after the dominant pole, not before it: right
+  gain and phase in a transient (before: at most about 0.2 V/ms at +-5 V), slow
+  recovery after overdrive, see the part description. New reference test
+  `closed_loop_gain_10` (LoHuWiKa#010). (Z)
 - Protocol draft: new code `P0014` `endpoint error: <endpoint code>: <message>`;
   the endpoint reports its own error (example lohuwika-emu `EMU012`) with `bye`
   in every state, instead of closing without `bye`. Engine rule: never

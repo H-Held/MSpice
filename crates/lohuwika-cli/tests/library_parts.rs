@@ -680,3 +680,24 @@ fn comparator_in_a_transient() {
     );
     assert_eq!(r.code, 0, "{}", r.err);
 }
+
+/// The model before decision 2026-12-15-010 limited before the pole: about 0.2 V/ms.
+#[test]
+fn opamp_gain_test_detects_a_limit_before_the_pole() {
+    let c = Copy::new(
+        &library(),
+        "generic_opamp.toml",
+        "expr = \"a_ol * V(inp, inn) + (V(vpos) + V(vneg)) / 2\"",
+        "expr = \"limit(a_ol * V(inp, inn) + (V(vpos) + V(vneg)) / 2, \
+         V(vneg) + v_headroom, V(vpos) - v_headroom)\"",
+    );
+    let r = cli(&["library-test", &c.dir(), "--part", "generic_opamp"]);
+    assert_eq!(r.code, 1);
+    let l = lines(&r);
+    assert_eq!(l["PASS"], ["PASS generic_opamp voltage_follower"]);
+    assert_eq!(l["FAIL"].len(), 3, "{}", r.out);
+    for x in &l["FAIL"] {
+        let text = "error[E0206]: part generic_opamp test closed_loop_gain_10 probe V(out): got ";
+        assert!(x.contains(text), "{x}");
+    }
+}

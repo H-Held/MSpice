@@ -12,7 +12,11 @@ gain with one dominant pole (set by the gain-bandwidth product), output
 limited to the supply rails minus a headroom, output resistance and a
 constant supply current. The output stage is referenced to global ground and
 does not draw its load current from the supply pins. The output is limited
-before the pole, so recovery from saturation has no wind-up. Not modelled:
+after the pole, so recovery from saturation is slow: the internal state runs
+far past the limit and has to come back first. Measured with gain 10 at
++-15 V: after 100 us at 2 V input (20 V asked for) and back to 1 V, the output
+stays at the limit for another 188 us; the time grows with the duration of the
+overdrive. A real amplifier recovers within microseconds. Not modelled:
 slew-rate limit, input offset, bias currents, common-mode range, output
 current limit, noise."""
 author = "The LoHuWiKa Authors"
@@ -93,16 +97,16 @@ kind = "behavioral"
 
 [[model.signals]]
 name = "v_target"
-expr = "limit(a_ol * V(inp, inn) + (V(vpos) + V(vneg)) / 2, V(vneg) + v_headroom, V(vpos) - v_headroom)"
+expr = "a_ol * V(inp, inn) + (V(vpos) + V(vneg)) / 2"
 tau = "{a_ol / (2 * pi * gbw)}"
 unit = "V"
-description = "Output voltage before the output resistance, with the dominant pole"
+description = "Amplified input with the dominant pole, before the output limit"
 
 [[model.outputs]]
 name = "out_stage"
 source = "voltage"
 nodes = ["out", "0"]
-expr = "v_target"
+expr = "limit(v_target, V(vneg) + v_headroom, V(vpos) - v_headroom)"
 r_out = "{r_out}"
 
 [[model.elements]]
@@ -153,3 +157,73 @@ abs_tol = "1 mV"
 probe = "I(vpos)"
 value = "1 mA"
 rel_tol = 0.01
+
+# Expected values from the closed loop, not from the simulator. With f = 1 kHz:
+#   A     = a_ol / (1 + j f a_ol / gbw) = 1e5 / (1 + 100 j)
+#   out   = 0.1 V * A k / (1 + A k b),  k = 10000 / 10050 (r_out and R1 + R2), b = 1/10
+#         = 1 V / (1 + 10.05 / A) = 0.99985 V at -0.576 degrees
+# at 1.25 ms and 1.75 ms: +-0.99985 V * cos(0.576 deg) = +-0.9998 V (2.0 V peak to peak)
+# at 2 ms (input crosses zero): -0.99985 V * sin(0.576 deg) = -10.05 mV
+# The start transient has a time constant of 10.05 / (2 pi gbw) = 1.6 us.
+# Tolerance 5 mV: 10 us steps read between two samples cost up to
+# 1 V * (2 pi f * 10 us)^2 / 8 = 0.5 mV, the rest is margin for the step control.
+# 2 mV at the zero crossing: an amplifier without the pole gives 0 V and fails.
+[[tests]]
+name = "closed_loop_gain_10"
+description = "Non-inverting amplifier, gain 1 + 9k/1k = 10, 0.1 V at 1 kHz: 2 V peak to peak"
+analysis = "tran"
+stop = "2 ms"
+step = "10 us"
+
+[[tests.elements]]
+name = "R1"
+type = "R"
+nodes = ["inn", "0"]
+params = { r = "1 kOhm" }
+
+[[tests.elements]]
+name = "R2"
+type = "R"
+nodes = ["out", "inn"]
+params = { r = "9 kOhm" }
+
+[[tests.stimulus]]
+name = "vin"
+nodes = ["inp", "0"]
+source = "voltage"
+waveform = "sin"
+offset = 0
+amplitude = "0.1 V"
+frequency = "1 kHz"
+
+[[tests.stimulus]]
+name = "vp"
+nodes = ["vpos", "0"]
+source = "voltage"
+waveform = "dc"
+value = "15 V"
+
+[[tests.stimulus]]
+name = "vn"
+nodes = ["vneg", "0"]
+source = "voltage"
+waveform = "dc"
+value = "-15 V"
+
+[[tests.expect]]
+probe = "V(out)"
+at = "1.25 ms"
+value = "0.9998 V"
+abs_tol = "5 mV"
+
+[[tests.expect]]
+probe = "V(out)"
+at = "1.75 ms"
+value = "-0.9998 V"
+abs_tol = "5 mV"
+
+[[tests.expect]]
+probe = "V(out)"
+at = "2 ms"
+value = "-10.05 mV"
+abs_tol = "2 mV"

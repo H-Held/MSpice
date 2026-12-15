@@ -39,7 +39,8 @@
 
 ## Test changes
 
-None.
+- TC-010-1: `generic_capacitor esr_step` sets 100 uF, description corrected; value and
+  tolerance unchanged. Row in [TEST_CHANGES.md](../../docs/TEST_CHANGES.md).
 
 ## Not verified, open points
 

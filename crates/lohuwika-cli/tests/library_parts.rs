@@ -14,11 +14,6 @@ use support::{cli, fixture, unique_temp_dir, Run, Scratch, Table, ROOT};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/library_parts");
 
-/// The one shipped test that fails: its expected value is wrong, see
-/// `decisions/open/2026-12-15-010-capacitor-esr-test-value.md`. Remove with the answer.
-const OPEN_FAILURE: &str = "error[E0206]: part generic_capacitor test esr_step probe V(p, n): \
-     got 0.0295, expected 0.02 +- 0.001 (deviation 0.0095)";
-
 fn library() -> String {
     format!("{ROOT}/library")
 }
@@ -362,17 +357,26 @@ fn lib010_c17_no_library() {
     assert_eq!((r.code, r.out.as_str()), (1, ""));
 }
 
-/// Every reference test of `library/` passes, except for the open question to Henry: that
-/// failure is pinned with its exact text, so a change of it fails this test.
+/// Output of `library-test` on the shipped library: no failure, exit code 0.
+fn shipped() -> Run {
+    let r = cli(&["library-test", &library()]);
+    assert!(!lines(&r).contains_key("FAIL"), "{}", r.out);
+    assert_eq!((r.code, r.err.as_str()), (0, ""));
+    r
+}
+
+/// Every reference test of `library/` passes, and every part has one or is a visible SKIP.
 #[test]
 fn library_reference_tests() {
-    let r = cli(&["library-test", &library()]);
+    let r = shipped();
     let l = lines(&r);
-    let failed = l.get("FAIL").cloned().unwrap_or_default();
-    assert_eq!(failed.len(), 1, "{}", failed.join("\n"));
-    assert!(failed[0].ends_with(OPEN_FAILURE), "{}", failed[0]);
-    assert_eq!(r.code, 1, "the open failure stays visible in the exit code");
     assert!(!l.contains_key("NONE"), "{}", r.out);
+    let last = format!(
+        "library-test: {} passed, 0 failed, {} parts skipped, 0 parts without test",
+        l["PASS"].len(),
+        l["SKIP"].len()
+    );
+    assert_eq!(r.out.lines().last(), Some(last.as_str()));
 }
 
 #[test]
@@ -381,16 +385,14 @@ fn library_reference_tests_detects_wrong_value() {
     let r = cli(&["library-test", &c.dir()]);
     assert_eq!(r.code, 1);
     let l = lines(&r);
-    assert_eq!(l["FAIL"].len(), 2, "{}", r.out);
-    assert!(l["FAIL"][0].ends_with(OPEN_FAILURE), "{}", r.out);
-    assert!(l["FAIL"][1].ends_with(WRONG_VALUE), "{}", r.out);
+    assert_eq!(l["FAIL"].len(), 1, "{}", r.out);
+    assert!(l["FAIL"][0].ends_with(WRONG_VALUE), "{}", r.out);
 }
 
-/// Every simulated part has a passing test. `generic_capacitor` has one passing and the
-/// open one, so check C20 is not met for it (see `OPEN_FAILURE`).
+/// Every part of a simulated kind passes; no part is missing.
 #[test]
-fn lib010_c20_every_simulated_part_is_tested() {
-    let r = cli(&["library-test", &library()]);
+fn lib010_c20_every_simulated_part_passes() {
+    let r = shipped();
     let l = lines(&r);
     for (id, kind) in parts_by_kind() {
         let passes = l["PASS"]
@@ -398,6 +400,22 @@ fn lib010_c20_every_simulated_part_is_tested() {
             .any(|x| x.starts_with(&format!("PASS {id} ")));
         let simulated = matches!(kind.as_str(), "primitive" | "subcircuit" | "behavioral");
         assert_eq!(passes, simulated, "{id} ({kind})");
+    }
+}
+
+/// TC-010-1: `esr_step` still detects a wrong ESR after its change.
+#[test]
+fn capacitor_esr_step_detects_a_wrong_esr() {
+    for (new, got) in [("{esr * 1.1}", "0.0220095"), ("{esr / 1000}", "2.95e-05")] {
+        let new = format!("r = \"{new}\"");
+        let c = Copy::new(&library(), "generic_capacitor.toml", "r = \"{esr}\"", &new);
+        let r = cli(&["library-test", &c.dir(), "--part", "generic_capacitor"]);
+        let l = lines(&r);
+        assert_eq!((r.code, l["FAIL"].len()), (1, 1), "{}", r.out);
+        let text = format!(
+            "error[E0206]: part generic_capacitor test esr_step probe V(p, n): got {got}, "
+        );
+        assert!(l["FAIL"][0].contains(&text), "{}", r.out);
     }
 }
 
@@ -412,7 +430,7 @@ fn lib010_c21_load_is_not_supported_yet() {
 
 #[test]
 fn lib010_c22_skipped_parts_are_visible() {
-    let r = cli(&["library-test", &library()]);
+    let r = shipped();
     let want: Vec<String> = parts_by_kind()
         .into_iter()
         .filter(|(_, k)| k == "load" || k == "noise_source")

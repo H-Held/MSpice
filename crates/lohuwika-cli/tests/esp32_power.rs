@@ -15,7 +15,7 @@
 #![allow(clippy::disallowed_methods)] // std maths only for independent reference values
 mod support;
 
-use support::{cli, Run, Scratch, Table};
+use support::{cli, meas_row, Run, Scratch, Table};
 
 /// VDD absolute maximum (V).
 const VDD_ABS_MAX: f64 = 3.6;
@@ -77,18 +77,7 @@ fn vdd_when_en_reaches(t: &Table, level: f64) -> f64 {
 
 /// Row `name` of the measurement table: value and result cell.
 fn row(r: &Run, name: &str) -> (f64, String) {
-    let cells: Vec<String> = r
-        .err
-        .lines()
-        .filter(|l| l.contains(" | "))
-        .skip(1)
-        .map(|l| {
-            l.split('|')
-                .map(|c| c.trim().to_owned())
-                .collect::<Vec<_>>()
-        })
-        .find(|c| c[0] == name)
-        .unwrap_or_else(|| panic!("no row {name} in {}", r.err));
+    let cells = meas_row(&r.err, name);
     (cells[1].parse().expect("number"), cells[5].clone())
 }
 

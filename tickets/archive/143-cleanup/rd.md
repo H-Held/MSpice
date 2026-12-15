@@ -1,10 +1,10 @@
 # 143 - Cleanup after 043, 029, 138, 139, 057, 142, 141
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (review and refactor of 7 tickets, behaviour must stay the same)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket")
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/143-cleanup
 - Merge into: dev

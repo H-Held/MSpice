@@ -393,8 +393,7 @@ fn c17_uart_input_only_with_uart_baud() {
     );
 }
 
-/// LED pin of endpoint B drives net `drv`, which is the input of endpoint A. The edge at
-/// 1.0003 ms lies inside a window, not on a window end.
+/// Edge of endpoint B at 1.0003 ms: inside a window, not on a window end.
 const B_EDGE: u64 = 1_000_300_000;
 
 /// LED pin of endpoint B drives net `drv`, which is the input of endpoint A.
@@ -717,6 +716,8 @@ fn c19_no_events_file_without_option() {
     );
 }
 
+const ADC_PIN: &str = "[[endpoint.pin]]\npin = \"PC0\"\nnet = \"in\"\nmode = \"adc\"\n";
+
 // A `sample` on an `adc` pin gets the node voltage at its time.
 #[test]
 fn adc_sample_gets_the_node_voltage() {
@@ -726,11 +727,7 @@ fn adc_sample_gets_the_node_voltage() {
         ..Script::default()
     });
     let cir = "* adc\nV1 in 0 pwl(0 0 2m 2)\n.tran 10u 2m\n.end\n";
-    let toml = endpoint(
-        "u1",
-        &fake.address(),
-        "[[endpoint.pin]]\npin = \"PC0\"\nnet = \"in\"\nmode = \"adc\"\n",
-    );
+    let toml = endpoint("u1", &fake.address(), ADC_PIN);
     let mut s = Scratch::new();
     let r = run(&mut s, cir, &toml, &[]);
     let rec = fake.finish();
@@ -746,11 +743,7 @@ fn adc_sample_gets_the_node_voltage() {
         capabilities: vec!["pwm"],
         ..Script::default()
     });
-    let toml = endpoint(
-        "u1",
-        &fake.address(),
-        "[[endpoint.pin]]\npin = \"PC0\"\nnet = \"in\"\nmode = \"adc\"\n",
-    );
+    let toml = endpoint("u1", &fake.address(), ADC_PIN);
     let r = run(&mut s, cir, &toml, &[]);
     fake.finish();
     assert_eq!(r.code, 1);

@@ -1239,6 +1239,15 @@ pub(crate) fn operating_point(circuit: &Circuit, cfg: &Settings) -> Result<OpRun
     }
 }
 
+/// Solver failure at the smallest step: `message` with the time and the step size.
+fn step_error(message: &str, t: f64, dt: f64) -> Error {
+    Error::Solver(format!(
+        "{message} (t={} s, dt={} s)",
+        format_g(t, 9),
+        format_g(dt, 3)
+    ))
+}
+
 /// Control values of one B source at the step start, end and middle; reused over the run.
 #[derive(Default)]
 struct JumpBuf {
@@ -1479,7 +1488,11 @@ impl<'a> Run<'a> {
 
     /// Add a piece end before `stop` as breakpoint (LoHuWiKa#029): the run lands on it as on
     /// a breakpoint of the circuit.
+    /// Piece ends already passed have no effect any more and are dropped: a co-simulation
+    /// adds one per output event, and every snapshot copies the list.
     pub(super) fn add_stop(&mut self, t: f64) {
+        let passed = self.stops.partition_point(|&b| b <= self.state.t);
+        self.stops.drain(..passed);
         if let Err(pos) = self.stops.binary_search_by(|x| x.total_cmp(&t)) {
             self.stops.insert(pos, t);
         }
@@ -1586,10 +1599,10 @@ impl<'a> Run<'a> {
             let mut limit = cfg.stop - state.t;
             // Interference sources (LoHuWiKa#104) need fine steps on their pulse fronts.
             let mut wave_step = f64::INFINITY;
+            // Same tolerance as Waveform::next_event: a boundary just reached is not hit again.
+            let after = state.t + smax(1e-15, state.t.abs() * 1e-12);
             for d in &c.devices {
                 if let Some(k) = d.drive {
-                    // Same tolerance as for breakpoints and piece ends below (LoHuWiKa#057).
-                    let after = state.t + smax(1e-15, state.t.abs() * 1e-12);
                     limit = smin(
                         limit,
                         c.drivers[k].next_break(&engine.drives[k], after) - state.t,
@@ -1605,8 +1618,6 @@ impl<'a> Run<'a> {
                 }
             }
             {
-                // Same tolerance as Waveform::next_event: a breakpoint just reached is not hit again.
-                let after = state.t + smax(1e-15, state.t.abs() * 1e-12);
                 let own = c.breakpoints.iter().find(|&&b| b > after);
                 // Piece ends count as breakpoints of the circuit (LoHuWiKa#029).
                 let piece = stops.iter().find(|&&b| b > after);
@@ -1644,11 +1655,7 @@ impl<'a> Run<'a> {
                     Ok(()) => {}
                     Err(Error::Solver(message)) => {
                         if dt < cfg.max_step * 1e-6 {
-                            return Err(Error::Solver(format!(
-                                "{message} (t={} s, dt={} s)",
-                                format_g(state.t, 9),
-                                format_g(dt, 3)
-                            )));
+                            return Err(step_error(&message, state.t, dt));
                         }
                         *h = dt / engine.newton_cut;
                         result.rejected += 1;
@@ -1721,11 +1728,7 @@ impl<'a> Run<'a> {
                     Ok(()) => {}
                     Err(Error::Solver(message)) => {
                         if dt < cfg.max_step * 1e-6 {
-                            return Err(Error::Solver(format!(
-                                "{message} (t={} s, dt={} s)",
-                                format_g(state.t, 9),
-                                format_g(dt, 3)
-                            )));
+                            return Err(step_error(&message, state.t, dt));
                         }
                         *h = dt / engine.newton_cut;
                         result.rejected += 1;

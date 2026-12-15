@@ -188,37 +188,22 @@ impl Session {
         };
         let Some(target) = target.cloned() else {
             let offered: Vec<&str> = hello.targets.iter().map(|t| t.id.as_str()).collect();
-            s.bye_done();
-            return Err(CosimError::new(
-                "E1029",
-                format!(
-                    "endpoint {}: unknown target '{}', endpoint offers {}",
-                    cfg.name,
-                    cfg.target.as_deref().unwrap_or(""),
-                    offered.join(", ")
-                ),
-            ));
+            let text = format!(
+                "unknown target '{}', endpoint offers {}",
+                cfg.target.as_deref().unwrap_or(""),
+                offered.join(", ")
+            );
+            return Err(s.refuse("E1029", &text));
         };
         s.hello = hello;
         for p in &cfg.pins {
             let Some(info) = target.pins.iter().find(|i| i.name == p.pin) else {
-                s.bye_done();
-                return Err(CosimError::new(
-                    "E1024",
-                    format!("endpoint {}: unknown pin '{}'", cfg.name, p.pin),
-                ));
+                return Err(s.refuse("E1024", &format!("unknown pin '{}'", p.pin)));
             };
             if !info.modes.iter().any(|m| m == p.mode.as_str()) {
-                s.bye_done();
-                return Err(CosimError::new(
-                    "E1029",
-                    format!(
-                        "endpoint {}: pin '{}' does not offer mode '{}'",
-                        cfg.name,
-                        p.pin,
-                        p.mode.as_str()
-                    ),
-                ));
+                let mode = p.mode.as_str();
+                let text = format!("pin '{}' does not offer mode '{mode}'", p.pin);
+                return Err(s.refuse("E1029", &text));
             }
             let needs = match p.mode {
                 Mode::In if p.uart_baud.is_some() => Some("uart"),
@@ -226,15 +211,12 @@ impl Session {
                 _ => None,
             };
             if let Some(cap) = needs {
-                if !s.agreed.iter().any(|a| a == cap) {
-                    s.bye_done();
-                    return Err(CosimError::new(
-                        "E1029",
-                        format!(
-                            "endpoint {}: pin '{}' needs capability '{cap}', which the endpoint does not offer",
-                            cfg.name, p.pin
-                        ),
-                    ));
+                if !s.agreed(cap) {
+                    let text = format!(
+                        "pin '{}' needs capability '{cap}', which the endpoint does not offer",
+                        p.pin
+                    );
+                    return Err(s.refuse("E1029", &text));
                 }
             }
         }
@@ -284,26 +266,30 @@ impl Session {
         )
     }
 
-    /// Send `bye` `error` (if the connection is open) and close.
-    fn bye_error(&mut self, e: &ProtocolError) {
+    /// End the session with `bye` `done` because the config does not fit the endpoint.
+    fn refuse(&mut self, code: &'static str, text: &str) -> CosimError {
+        self.bye_done();
+        CosimError::new(code, format!("endpoint {}: {text}", self.name))
+    }
+
+    /// Send the `bye` message `v` (if the connection is open) and close.
+    fn bye(&mut self, v: &Value) {
         if self.state != State::Closed {
-            let v = protocol::bye_error(e);
-            self.log.push(format!("> {}", crate::value::to_json(&v)));
-            let _ = self.wire.send(&v);
+            self.log.push(format!("> {}", crate::value::to_json(v)));
+            let _ = self.wire.send(v);
             self.wire.close_after_bye();
             self.state = State::Closed;
         }
     }
 
+    /// Send `bye` `error` (if the connection is open) and close.
+    fn bye_error(&mut self, e: &ProtocolError) {
+        self.bye(&protocol::bye_error(e));
+    }
+
     /// End the session normally: `bye` `done`, wait `T_BYE` for the close.
     pub fn bye_done(&mut self) {
-        if self.state != State::Closed {
-            let v = protocol::bye_done();
-            self.log.push(format!("> {}", crate::value::to_json(&v)));
-            let _ = self.wire.send(&v);
-            self.wire.close_after_bye();
-            self.state = State::Closed;
-        }
+        self.bye(&protocol::bye_done());
     }
 
     /// Read and check one message. `what`: the message whose reply is due (`P0006`).

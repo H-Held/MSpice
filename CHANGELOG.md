@@ -13,6 +13,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   `advance` with `until` = `t_acc` (still `P0010`). Examples 11.6 and 11.7,
   checked by test `protocol_endpoint_error`. Draft version stays 0
   (LoHuWiKa#043). (Z)
+- Cleanup after 029, 043, 057, 138, 139, 141, 142: co-simulation loop and
+  session, stepwise errors and test helpers tidied, no behaviour change,
+  outputs byte-identical; bugs found: 144 to 148 (LoHuWiKa#143). (Z)
 - Cleanup after 117 to 119, 124, 125, 127 to 129: transient loop and drift defaults tidied, no behaviour change, outputs byte-identical (LoHuWiKa#134). (Z)
 - README and Getting started name the build needs per system: Windows
   toolchain `stable-x86_64-pc-windows-msvc` with the Build Tools workload

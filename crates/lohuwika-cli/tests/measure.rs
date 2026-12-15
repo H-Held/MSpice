@@ -8,7 +8,7 @@ mod support;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use support::{cli, Run, Scratch};
+use support::{cli, meas_row as row, meas_value as value, Run, Scratch};
 
 const MEAS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/meas");
 const DOC: &str = concat!(
@@ -33,26 +33,6 @@ fn rc_with(s: &mut Scratch, lines: &str) -> Run {
     let text = base.replace(".end", &format!("{lines}\n.end"));
     let path = s.write(&unique("t.cir"), &text);
     cli(&["run", &path])
-}
-
-/// Rows of the stderr table: cells of every line with `|`, header removed.
-fn rows(err: &str) -> Vec<Vec<String>> {
-    err.lines()
-        .filter(|l| l.contains(" | "))
-        .skip(1)
-        .map(|l| l.split('|').map(|c| c.trim().to_owned()).collect())
-        .collect()
-}
-
-fn row(err: &str, name: &str) -> Vec<String> {
-    rows(err)
-        .into_iter()
-        .find(|r| r[0] == name)
-        .unwrap_or_else(|| panic!("no row {name} in {err}"))
-}
-
-fn value(err: &str, name: &str) -> f64 {
-    row(err, name)[1].parse().expect("number")
 }
 
 fn near(v: f64, want: f64, rel: f64) {

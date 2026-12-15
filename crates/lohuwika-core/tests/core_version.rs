@@ -3,7 +3,8 @@
 //! Port of tests/core_version_test.cpp (ctest `core_version`): linkage and exported version.
 
 /// `Ok` if `text` has the form `x.y.z` or `x.y.z-pre` (digits without leading zeros,
-/// pre-release of ASCII letters, digits, `.` and `-`).
+/// pre-release of non-empty identifiers separated by `.`, each of ASCII letters, digits and
+/// `-`).
 fn version_form(text: &str) -> Result<(), String> {
     let (core, pre) = match text.split_once('-') {
         Some((core, pre)) => (core, Some(pre)),

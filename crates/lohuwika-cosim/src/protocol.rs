@@ -330,9 +330,11 @@ impl<'a> Obj<'a> {
     }
 
     fn require(&self, key: &str) -> Result<&'a Value, ProtocolError> {
-        self.get(key).ok_or_else(|| {
-            ProtocolError::malformed(&format!("missing field '{key}' in '{}'", self.ty))
-        })
+        self.get(key).ok_or_else(|| self.missing(key))
+    }
+
+    fn missing(&self, path: &str) -> ProtocolError {
+        ProtocolError::malformed(&format!("missing field '{path}' in '{}'", self.ty))
     }
 
     fn wrong(&self, path: &str) -> ProtocolError {
@@ -532,11 +534,11 @@ fn decode_hello(obj: &Obj<'_>) -> Result<Incoming, ProtocolError> {
         p.get("min")
             .map(|v| uint_item(obj, "protocol.min", v))
             .transpose()?
-            .ok_or_else(|| ProtocolError::malformed("missing field 'protocol.min' in 'hello'"))?,
+            .ok_or_else(|| obj.missing("protocol.min"))?,
         p.get("max")
             .map(|v| uint_item(obj, "protocol.max", v))
             .transpose()?
-            .ok_or_else(|| ProtocolError::malformed("missing field 'protocol.max' in 'hello'"))?,
+            .ok_or_else(|| obj.missing("protocol.max"))?,
     );
     let Some(Value::Map(software)) = obj.get("software") else {
         return Err(obj.wrong("software"));
@@ -545,9 +547,7 @@ fn decode_hello(obj: &Obj<'_>) -> Result<Incoming, ProtocolError> {
         match m.iter().find(|(key, _)| key == k).map(|(_, v)| v) {
             Some(Value::Text(s)) => Ok(s.clone()),
             Some(_) => Err(obj.wrong(&format!("software.{k}"))),
-            None => Err(ProtocolError::malformed(&format!(
-                "missing field 'software.{k}' in 'hello'"
-            ))),
+            None => Err(obj.missing(&format!("software.{k}"))),
         }
     };
     let software = (text_of(software, "name")?, text_of(software, "version")?);
@@ -574,22 +574,14 @@ fn decode_hello(obj: &Obj<'_>) -> Result<Incoming, ProtocolError> {
         let text = |k: &str| match to.get(k) {
             Some(Value::Text(s)) => Ok(s.clone()),
             Some(_) => Err(obj.wrong(&field(k))),
-            None => Err(ProtocolError::malformed(&format!(
-                "missing field '{}' in 'hello'",
-                field(k)
-            ))),
+            None => Err(obj.missing(&field(k))),
         };
         let id = text("id")?;
         let name = text("name")?;
         let resolution_ps = match to.get("resolution_ps") {
             Some(Value::Uint(u)) => *u,
             Some(_) => return Err(obj.wrong(&field("resolution_ps"))),
-            None => {
-                return Err(ProtocolError::malformed(&format!(
-                    "missing field '{}' in 'hello'",
-                    field("resolution_ps")
-                )))
-            }
+            None => return Err(obj.missing(&field("resolution_ps"))),
         };
         let Some(Value::List(pins)) = to.get("pins") else {
             return Err(obj.wrong(&field("pins")));

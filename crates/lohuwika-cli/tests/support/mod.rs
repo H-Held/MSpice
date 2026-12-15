@@ -149,6 +149,21 @@ impl Table {
     }
 }
 
+/// Cells of measurement `name` in the table on standard error (header row skipped).
+pub fn meas_row(err: &str, name: &str) -> Vec<String> {
+    err.lines()
+        .filter(|l| l.contains(" | "))
+        .skip(1)
+        .map(|l| l.split('|').map(|c| c.trim().to_owned()).collect())
+        .find(|r: &Vec<String>| r[0] == name)
+        .unwrap_or_else(|| panic!("no row {name} in {err}"))
+}
+
+/// Value of measurement `name` in the table on standard error.
+pub fn meas_value(err: &str, name: &str) -> f64 {
+    meas_row(err, name)[1].parse().expect("number")
+}
+
 /// Path of a fixture in `dir`.
 pub fn fixture(dir: &str, name: &str) -> String {
     Path::new(dir).join(name).to_string_lossy().into_owned()

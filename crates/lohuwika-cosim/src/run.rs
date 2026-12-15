@@ -20,7 +20,7 @@
 use std::io::Write;
 
 use lohuwika_core::sim::circuit::{
-    ps_to_s, Circuit, DriveSegment, PinDrive, Settings, SimResult, Snapshot, Transient,
+    ps_to_s, Circuit, DriveSegment, PinDrive, Sample, Settings, SimResult, Snapshot, Transient,
 };
 
 use crate::config::{Config, Mode, PinConfig};
@@ -76,15 +76,14 @@ struct Pin<'c> {
     node: usize,
     /// Pin driver (`out`).
     driver: Option<usize>,
-    /// Index into the input pin states (`in`).
-    input: Option<usize>,
 }
 
 struct Ep<'c> {
     s: Session,
     pins: Vec<Pin<'c>>,
-    /// Inputs the endpoint has applied, per input pin of this endpoint (same order as
-    /// `inputs` of the run).
+    /// Input pins of this endpoint: indices into `inputs` of the run, ascending.
+    inputs: Vec<usize>,
+    /// Inputs the endpoint has applied, per entry of `inputs`.
     applied: Vec<Vec<InEvent>>,
 }
 
@@ -94,6 +93,32 @@ fn ps_ceil(t: f64) -> u64 {
 
 fn ps_round(t: f64) -> u64 {
     (t * 1e12).round().max(0.0) as u64
+}
+
+fn sim_error(e: &lohuwika_core::Error) -> CosimError {
+    CosimError::new("E1013", format!("simulation failed: {}", e.message()))
+}
+
+/// Samples of the run so far.
+fn samples<'a>(tr: &'a Transient<'_>) -> &'a [Sample] {
+    tr.result().map(|r| r.samples.as_slice()).unwrap_or(&[])
+}
+
+/// Whether `events` starts with the payloads of `applied` (the times may differ).
+fn same_start(applied: &[InEvent], events: &[InEvent]) -> bool {
+    applied.len() <= events.len() && applied.iter().zip(events).all(|(a, f)| a.p == f.p)
+}
+
+/// Level after the last level event of `events`; low without one.
+fn last_level(events: &[InEvent]) -> bool {
+    events
+        .iter()
+        .rev()
+        .find_map(|e| match e.p {
+            Payload::Level(l) => Some(l),
+            Payload::Byte(_) => None,
+        })
+        .unwrap_or(false)
 }
 
 /// Seconds as JSON number text.
@@ -215,23 +240,15 @@ fn run_loop<'c>(
 ) {
     let mut tr = Transient::new();
     if let Err(e) = tr.start(circuit, settings) {
-        return (
-            tr,
-            eps,
-            Vec::new(),
-            Err(CosimError::new(
-                "E1013",
-                format!("simulation failed: {}", e.message()),
-            )),
-        );
+        return (tr, eps, Vec::new(), Err(sim_error(&e)));
     }
     let mut inputs = Vec::new();
     let mut owner = Vec::new();
     let mut eps = eps;
     for (ei, ep) in eps.iter_mut().enumerate() {
-        for (pi, p) in ep.pins.iter_mut().enumerate() {
+        for (pi, p) in ep.pins.iter().enumerate() {
             if p.cfg.mode == Mode::In {
-                p.input = Some(inputs.len());
+                ep.inputs.push(inputs.len());
                 inputs.push(InPin {
                     det: Detector::new(p.cfg.threshold_low, p.cfg.threshold_high),
                     rx: None,
@@ -255,30 +272,21 @@ fn run_loop<'c>(
         stop_ps: ps_ceil(settings.stop),
         window: settings.max_step,
     };
-    let r = lp.start_levels().and_then(|()| lp.run());
+    lp.start_levels();
+    let r = lp.run();
     (lp.tr, lp.eps, lp.notices, r)
 }
 
 impl Loop<'_, '_> {
-    fn samples(&self) -> &[lohuwika_core::sim::circuit::Sample] {
-        self.tr
-            .result()
-            .map(|r| r.samples.as_slice())
-            .unwrap_or(&[])
-    }
-
     /// Start levels of the input pins from the first sample; level 1 is sent at t = 0.
-    fn start_levels(&mut self) -> Result<(), CosimError> {
+    fn start_levels(&mut self) {
         self.read_samples();
         for k in 0..self.inputs.len() {
             let (ei, pi) = self.owner[k];
+            let cfg = self.eps[ei].pins[pi].cfg;
             let level = self.inputs[k].det.level();
-            if let Some(baud) = self.eps[ei].pins[pi].cfg.uart_baud {
-                self.inputs[k].rx = Some(UartRx::new(
-                    baud,
-                    self.eps[ei].pins[pi].cfg.uart_format,
-                    level,
-                ));
+            if let Some(baud) = cfg.uart_baud {
+                self.inputs[k].rx = Some(UartRx::new(baud, cfg.uart_format, level));
             } else if level {
                 self.inputs[k].events.push(InEvent {
                     t: 0,
@@ -286,23 +294,15 @@ impl Loop<'_, '_> {
                 });
             }
         }
-        Ok(())
     }
 
     /// Feed the samples recorded since the last call to the detectors.
     fn read_samples(&mut self) {
-        let n = self.samples().len();
-        for i in self.next_sample..n {
-            let s = &self
-                .tr
-                .result()
-                .map(|r| r.samples[i].clone())
-                .unwrap_or_default();
-            for k in 0..self.inputs.len() {
-                let (ei, pi) = self.owner[k];
+        let all = samples(&self.tr);
+        for s in &all[self.next_sample..] {
+            for (inp, &(ei, pi)) in self.inputs.iter_mut().zip(&self.owner) {
                 let node = self.eps[ei].pins[pi].node;
                 let v = s.volts.get(node).copied().unwrap_or(0.0);
-                let inp = &mut self.inputs[k];
                 if let Some((tc, level)) = inp.det.sample(s.time, v) {
                     match inp.rx.as_mut() {
                         Some(rx) => rx.change(tc, level),
@@ -336,7 +336,7 @@ impl Loop<'_, '_> {
                 }
             }
         }
-        self.next_sample = n;
+        self.next_sample = all.len();
     }
 
     /// End of the open UART frames (seconds), if any.
@@ -347,16 +347,12 @@ impl Loop<'_, '_> {
             .reduce(f64::max)
     }
 
-    fn sim_error(e: &lohuwika_core::Error) -> CosimError {
-        CosimError::new("E1013", format!("simulation failed: {}", e.message()))
-    }
-
     fn snapshot(&self) -> Result<Snapshot, CosimError> {
-        self.tr.snapshot().map_err(|e| Self::sim_error(&e))
+        self.tr.snapshot().map_err(|e| sim_error(&e))
     }
 
     /// Volts of node `node` at `t` ps, linear between the samples.
-    fn volts_at(samples: &[lohuwika_core::sim::circuit::Sample], node: usize, t: u64) -> f64 {
+    fn volts_at(samples: &[Sample], node: usize, t: u64) -> f64 {
         let t = ps_to_s(t);
         let k = samples.partition_point(|s| s.time < t);
         let v = |i: usize| samples[i].volts.get(node).copied().unwrap_or(0.0);
@@ -418,16 +414,11 @@ impl Loop<'_, '_> {
             self.eps.iter().map(|e| e.applied.clone()).collect();
         // 1. Speculate.
         if let Some(te) = land {
-            self.tr
-                .advance_to(ps_to_s(te))
-                .map_err(|e| Self::sim_error(&e))?;
+            self.tr.advance_to(ps_to_s(te)).map_err(|e| sim_error(&e))?;
             self.read_samples();
         }
         let target = (now + self.window).min(self.stop);
-        let mut reached = self
-            .tr
-            .advance_past(target)
-            .map_err(|e| Self::sim_error(&e))?;
+        let mut reached = self.tr.advance_past(target).map_err(|e| sim_error(&e))?;
         self.read_samples();
         while let Some(end) = self.open_frames() {
             if reached >= self.stop || end <= reached {
@@ -436,7 +427,7 @@ impl Loop<'_, '_> {
             reached = self
                 .tr
                 .advance_past(end.min(self.stop))
-                .map_err(|e| Self::sim_error(&e))?;
+                .map_err(|e| sim_error(&e))?;
             self.read_samples();
         }
         let mut until = ps_ceil(reached).min(self.stop_ps);
@@ -449,9 +440,6 @@ impl Loop<'_, '_> {
             && self.eps.iter().all(|e| e.s.agreed("checkpoint"));
         let mut checkpoints: Vec<Option<u64>> = vec![None; self.eps.len()];
         let mut stops: Vec<Option<(u64, Vec<Incoming>)>> = vec![None; self.eps.len()];
-        fn stops_event(s: &(u64, Vec<Incoming>)) -> bool {
-            !s.1.is_empty()
-        }
         let mut earliest: Option<u64> = None;
         for ei in 0..self.eps.len() {
             let grant = earliest.unwrap_or(until);
@@ -462,7 +450,7 @@ impl Loop<'_, '_> {
                 checkpoints[ei] = Some(self.eps[ei].s.checkpoint(0)?);
             }
             let stop = self.grant(ei, grant)?;
-            if stop.0 < grant || stops_event(&stop) {
+            if stop.0 < grant || !stop.1.is_empty() {
                 earliest = Some(stop.0);
             }
             stops[ei] = Some(stop);
@@ -477,8 +465,7 @@ impl Loop<'_, '_> {
                     break;
                 };
                 let at = checkpoints[ej].unwrap_or(0);
-                self.eps[ej].s.restore(0, at)?;
-                self.eps[ej].applied = saved_applied[ej].clone();
+                self.restore_endpoint(ej, at, &saved_applied[ej])?;
                 let stop = if at < te {
                     self.grant(ej, te)?
                 } else {
@@ -495,21 +482,20 @@ impl Loop<'_, '_> {
         if let Some(te) = earliest {
             let te_s = ps_to_s(te);
             if te_s < self.tr.time().unwrap_or(0.0) {
-                self.tr.restore(&saved).map_err(|e| Self::sim_error(&e))?;
+                self.tr.restore(&saved).map_err(|e| sim_error(&e))?;
                 self.inputs = saved_inputs.clone();
                 self.next_sample = saved_next;
             }
-            self.tr.advance_to(te_s).map_err(|e| Self::sim_error(&e))?;
+            self.tr.advance_to(te_s).map_err(|e| sim_error(&e))?;
             self.read_samples();
             // 5. Inputs before the time an endpoint has run to.
             if use_checkpoint && self.inputs_behind() {
                 for (ei, cp) in checkpoints.iter().enumerate() {
                     if let Some(at) = cp {
-                        self.eps[ei].s.restore(0, *at)?;
-                        self.eps[ei].applied = saved_applied[ei].clone();
+                        self.restore_endpoint(ei, *at, &saved_applied[ei])?;
                     }
                 }
-                self.tr.restore(&saved).map_err(|e| Self::sim_error(&e))?;
+                self.tr.restore(&saved).map_err(|e| sim_error(&e))?;
                 self.inputs = saved_inputs;
                 self.next_sample = saved_next;
                 return self.window_step(now, Some(te));
@@ -522,48 +508,54 @@ impl Loop<'_, '_> {
                 self.apply_output(ei, &m)?;
             }
         }
+        self.log_inputs(&saved_applied);
+        self.flush_log();
+        Ok(())
+    }
+
+    /// Endpoint `ei` back to its checkpoint at `at`, with the inputs `applied` then.
+    fn restore_endpoint(
+        &mut self,
+        ei: usize,
+        at: u64,
+        applied: &[Vec<InEvent>],
+    ) -> Result<(), CosimError> {
+        self.eps[ei].s.restore(0, at)?;
+        self.eps[ei].applied = applied.to_vec();
+        Ok(())
+    }
+
+    /// Log the inputs applied in this window; `before`: the applied inputs per endpoint and
+    /// input pin at its start.
+    fn log_inputs(&mut self, before: &[Vec<Vec<InEvent>>]) {
         for k in 0..self.inputs.len() {
             let (ei, pi) = self.owner[k];
-            let slot = self.slot(ei, k);
-            let from = saved_applied[ei].get(slot).map_or(0, Vec::len);
-            let new: Vec<InEvent> = self.eps[ei].applied[slot]
-                .iter()
-                .skip(from)
-                .copied()
-                .collect();
+            let Some(slot) = self.eps[ei].inputs.iter().position(|&i| i == k) else {
+                continue;
+            };
             let ep = self.eps[ei].s.name.clone();
-            let pin = self.eps[ei].pins[pi].cfg.pin.clone();
-            for f in new {
+            let cfg = self.eps[ei].pins[pi].cfg;
+            for i in before[ei][slot].len()..self.eps[ei].applied[slot].len() {
+                let f = self.eps[ei].applied[slot][i];
                 let (kind, value) = match f.p {
                     Payload::Level(l) => ("edge", serde_json::Value::from(u8::from(l))),
                     Payload::Byte(b) => ("uart", serde_json::json!([b])),
                 };
-                self.log_event(&ep, &pin, f.t, kind, value);
+                self.log_event(&ep, &cfg.pin, f.t, kind, value);
             }
         }
-        self.flush_log();
-        Ok(())
     }
 
     /// Inputs and `advance` of endpoint `ei` up to `grant`; returns `(at, output events)`.
     fn grant(&mut self, ei: usize, grant: u64) -> Result<(u64, Vec<Incoming>), CosimError> {
         self.send_inputs(ei, grant)?;
-        let samples: &[lohuwika_core::sim::circuit::Sample] = self
-            .tr
-            .result()
-            .map(|r| r.samples.as_slice())
-            .unwrap_or(&[]);
-        let ep = &mut self.eps[ei];
-        let pins: Vec<(String, usize)> = ep
-            .pins
-            .iter()
-            .map(|p| (p.cfg.pin.clone(), p.node))
-            .collect();
+        let samples = samples(&self.tr);
+        let Ep { s, pins, .. } = &mut self.eps[ei];
         let mut volts = |t: u64, pin: &str| -> f64 {
-            let node = pins.iter().find(|p| p.0 == pin).map_or(0, |p| p.1);
+            let node = pins.iter().find(|p| p.cfg.pin == pin).map_or(0, |p| p.node);
             Self::volts_at(samples, node, t)
         };
-        let stop = ep.s.advance(grant, &mut volts)?;
+        let stop = s.advance(grant, &mut volts)?;
         self.settle_inputs(ei, stop.at);
         Ok((stop.at, stop.events))
     }
@@ -571,30 +563,13 @@ impl Loop<'_, '_> {
     /// Whether an input event that the endpoints have not got lies before their `t_acc`,
     /// or one they got is gone.
     fn inputs_behind(&self) -> bool {
-        for (k, inp) in self.inputs.iter().enumerate() {
-            let (ei, _) = self.owner[k];
-            let slot = self.slot(ei, k);
-            let applied = &self.eps[ei].applied[slot];
-            let t_acc = self.eps[ei].s.t_acc;
-            for (i, a) in applied.iter().enumerate() {
-                match inp.events.get(i) {
-                    Some(f) if f.p == a.p => {}
-                    _ => return true,
-                }
-            }
-            if inp.events[applied.len().min(inp.events.len())..]
-                .iter()
-                .any(|f| f.t < t_acc)
-            {
-                return true;
-            }
-        }
-        false
-    }
-
-    /// Position of input `k` among the input pins of endpoint `ei`.
-    fn slot(&self, ei: usize, k: usize) -> usize {
-        self.owner[..k].iter().filter(|(e, _)| *e == ei).count()
+        self.eps.iter().any(|ep| {
+            ep.inputs.iter().zip(&ep.applied).any(|(&k, applied)| {
+                let events = &self.inputs[k].events;
+                !same_start(applied, events)
+                    || events[applied.len()..].iter().any(|f| f.t < ep.s.t_acc)
+            })
+        })
     }
 
     /// Send the input events of endpoint `ei` up to `until` that it has not got. Events
@@ -602,60 +577,40 @@ impl Loop<'_, '_> {
     /// corrected first.
     fn send_inputs(&mut self, ei: usize, until: u64) -> Result<(), CosimError> {
         let t_acc = self.eps[ei].s.t_acc;
-        let ks: Vec<usize> = (0..self.inputs.len())
-            .filter(|&k| self.owner[k].0 == ei)
-            .collect();
-        for (slot, k) in ks.into_iter().enumerate() {
-            let pi = self.owner[k].1;
-            let pin = self.eps[ei].pins[pi].cfg.pin.clone();
-            let events = self.inputs[k].events.clone();
+        for slot in 0..self.eps[ei].inputs.len() {
+            let k = self.eps[ei].inputs[slot];
+            let cfg = self.eps[ei].pins[self.owner[k].1].cfg;
+            let events = &self.inputs[k].events;
             // Resync after a difference that no restore fixed.
             let applied = &self.eps[ei].applied[slot];
-            let same = applied.iter().zip(&events).all(|(a, f)| a.p == f.p)
-                && applied.len() <= events.len();
-            if !same {
-                let have = applied.iter().rev().find_map(|a| match a.p {
-                    Payload::Level(l) => Some(l),
-                    Payload::Byte(_) => None,
-                });
+            if !same_start(applied, events) {
+                let have = last_level(applied);
                 let keep: Vec<InEvent> = events.iter().copied().filter(|f| f.t <= t_acc).collect();
-                let want = keep.iter().rev().find_map(|a| match a.p {
-                    Payload::Level(l) => Some(l),
-                    Payload::Byte(_) => None,
-                });
-                if self.eps[ei].pins[pi].cfg.uart_baud.is_none()
-                    && have.unwrap_or(false) != want.unwrap_or(false)
-                {
-                    self.eps[ei]
-                        .s
-                        .input_edge(t_acc, &pin, want.unwrap_or(false))?;
-                    self.late(ei, &pin, t_acc);
+                let want = last_level(&keep);
+                if cfg.uart_baud.is_none() && have != want {
+                    self.eps[ei].s.input_edge(t_acc, &cfg.pin, want)?;
+                    self.late(ei, &cfg.pin, t_acc);
                 }
                 self.eps[ei].applied[slot] = keep;
             }
-            let start = self.eps[ei].applied[slot].len();
-            for f in events.iter().skip(start) {
+            for i in self.eps[ei].applied[slot].len()..self.inputs[k].events.len() {
+                let f = self.inputs[k].events[i];
                 if f.t > until {
                     break;
                 }
-                let t = if f.t < t_acc {
-                    self.late(ei, &pin, t_acc);
-                    t_acc
-                } else {
-                    f.t
-                };
+                if f.t < t_acc {
+                    self.late(ei, &cfg.pin, t_acc);
+                }
+                let t = f.t.max(t_acc);
                 match f.p {
-                    Payload::Level(l) => self.eps[ei].s.input_edge(t, &pin, l)?,
-                    Payload::Byte(b) => {
-                        let cfg = self.eps[ei].pins[pi].cfg;
-                        self.eps[ei].s.input_uart(&Uart {
-                            t,
-                            pin: pin.clone(),
-                            baud: cfg.uart_baud.unwrap_or(1),
-                            format: cfg.uart_format,
-                            data: vec![b],
-                        })?;
-                    }
+                    Payload::Level(l) => self.eps[ei].s.input_edge(t, &cfg.pin, l)?,
+                    Payload::Byte(b) => self.eps[ei].s.input_uart(&Uart {
+                        t,
+                        pin: cfg.pin.clone(),
+                        baud: cfg.uart_baud.unwrap_or(1),
+                        format: cfg.uart_format,
+                        data: vec![b],
+                    })?,
                 }
             }
         }
@@ -675,21 +630,13 @@ impl Loop<'_, '_> {
     /// After `stopped {at}`: the inputs sent with `t <= at` are applied, later ones were
     /// discarded by the endpoint (DRAFT section 7) and are sent again.
     fn settle_inputs(&mut self, ei: usize, at: u64) {
-        let ks: Vec<usize> = (0..self.inputs.len())
-            .filter(|&k| self.owner[k].0 == ei)
-            .collect();
-        for (slot, k) in ks.into_iter().enumerate() {
-            let pi = self.owner[k].1;
-            let start = self.eps[ei].applied[slot].len();
-            let new: Vec<InEvent> = self.inputs[k]
-                .events
-                .iter()
-                .skip(start)
-                .take_while(|f| f.t <= at)
-                .copied()
-                .collect();
-            let _ = pi;
-            self.eps[ei].applied[slot].extend(new);
+        let Ep {
+            inputs, applied, ..
+        } = &mut self.eps[ei];
+        for (&k, got) in inputs.iter().zip(applied) {
+            let new = self.inputs[k].events.iter().skip(got.len());
+            let new: Vec<InEvent> = new.take_while(|f| f.t <= at).copied().collect();
+            got.extend(new);
         }
     }
 
@@ -757,7 +704,7 @@ impl Loop<'_, '_> {
             _ => {}
         }
         for (d, seg) in segs {
-            self.tr.drive(d, seg).map_err(|e| Self::sim_error(&e))?;
+            self.tr.drive(d, seg).map_err(|e| sim_error(&e))?;
         }
         Ok(())
     }
@@ -813,13 +760,9 @@ pub fn run(
                 .pins
                 .iter()
                 .zip(r)
-                .map(|(cfg, (node, driver))| Pin {
-                    cfg,
-                    node,
-                    driver,
-                    input: None,
-                })
+                .map(|(cfg, (node, driver))| Pin { cfg, node, driver })
                 .collect(),
+            inputs: Vec::new(),
             applied: Vec::new(),
         })
         .collect();

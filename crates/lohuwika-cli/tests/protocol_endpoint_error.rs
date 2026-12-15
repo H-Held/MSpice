@@ -4,8 +4,8 @@
 //! for `advance` to now (`docs/protocol/DRAFT.md`, sections 8, 9.3, 9.13, 10,
 //! 11.6, 11.7).
 //!
-//! The engine has no protocol code yet (SIL-01). This test holds a small reference
-//! check of a `P0014` `bye`, written from the draft text, and checks that the error
+//! This test holds a small reference check of a `P0014` `bye`, written from the draft
+//! text and independent of the engine code (`lohuwika-cosim`), and checks that the error
 //! table, the rule texts and the examples agree with it.
 
 mod support;

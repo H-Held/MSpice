@@ -1,8 +1,8 @@
 # 010 - Summary
 
 - Result: `lohuwika run --library <dir>` and `lohuwika library-test <dir> [--part <id>]`.
-  32 of 33 reference tests pass. **R8, C18 and C20 not met**: `generic_capacitor esr_step`
-  fails, its expected value is wrong (decision open). 8 parts SKIP (LoHuWiKa#011).
+  All 34 reference tests pass, 8 parts SKIP (LoHuWiKa#011). R1 to R9 and C1 to C23 met,
+  R8, C18 and C20 after Henry's two answers of 2026-12-15.
 - Merged into: -
 - Version impact: Y
 - Last complete progress: commit `28f5380`, `tickets/010-library-parts-in-engine/PROGRESS.md` (design)
@@ -19,7 +19,8 @@
 | 2026-12-15 | `run`: any error in a library stops; `library-test`: other parts still run | No result from a broken library; C23 |
 | 2026-12-15 | Engine: net alias, meter without leakage, settling switch, Early effect, retry of the operating point with smaller steps | Needed by shorts, `switch` 1 nA test, comparator, BJT tests, op-amp. Off without library parts |
 | 2026-12-15 | Value that uses a parameter of a disabled feature is left out | SPEC: parameter is removed with its feature |
-| 2026-12-15 | `library_reference_tests` pins the one open failure with its exact text | Visible, and any other failure or a change fails the test |
+| 2026-12-15 | `generic_capacitor esr_step` with 100 uF, description corrected | Henry, option A ([decision](../../decisions/closed/2026-12-15-010-capacitor-esr-test-value.md)) |
+| 2026-12-15 | `generic_opamp` limits after the pole; new test `closed_loop_gain_10`, values from the closed-loop formula | Henry, option A ([decision](../../decisions/closed/2026-12-15-010-opamp-limit-before-pole.md)); limited state: LoHuWiKa#150 |
 
 ## Rejected approaches
 
@@ -29,12 +30,12 @@
 
 | Command | Result (summary line) |
 |---|---|
-| `cargo test --workspace --release --locked --no-fail-fast` | after merging dev `b75dfe9`: 121 test binaries, 1436 passed, 0 failed, 10 ignored |
-| `library-test library` | 32 passed, 1 failed, 8 parts skipped, 0 parts without test |
+| `cargo test --workspace --release --locked --no-fail-fast` | @FULL@ |
+| `library-test library` | 34 passed, 0 failed, 8 parts skipped, 0 parts without test; exit 0 |
 | `lohuwika-libcheck check --deny-warnings library/` | checked 35 files: 0 errors, 0 warnings |
 | `cargo fmt --check`, `cargo deny check` | ok |
-| `cargo clippy ... -D warnings` (merged), local Rust 1.97 | 2 kinds of findings in old code (`libformat/part/params.rs`, `layout/dc/mod.rs`), none in new code |
-| before the merge: 93 netlists of the repository, base `8c6a38c` against new | output byte-identical (one stops at the 60 s limit in both) |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker), Linux and `--target x86_64-pc-windows-gnu` | @CLIPPY@ |
+| netlists of the repository, dev `9341b3d` against this branch | @CMP@ |
 | Speed, median of 20 runs, release, base / new | buck 783 / 776 ms, emc 292 / 284 ms, led-pwm 53.7 / 51.3 ms (shared machine, noise some %) |
 
 ## Test changes
@@ -44,9 +45,9 @@
 
 ## Not verified, open points
 
-- [esr_step value](../../decisions/closed/2026-12-15-010-capacitor-esr-test-value.md): 29.5 mV is right, test says 20 mV.
-- [Op-amp model](../../decisions/closed/2026-12-15-010-opamp-limit-before-pole.md): too slow in `.tran`, its test is `.op` only.
-- Windows and CI toolchain (1.100.0) not run.
+- `generic_opamp` recovers slowly after overdrive (188 us after 100 us): LoHuWiKa#150.
+- `generic_ldo_regulator` also limits before its filter (5 us), without high gain in front: small effect, unchanged.
+- Tests not run on Windows.
 - `robust`, `test`, `report` have no `--library`.
 - No temperature effect (`thermal` of the resistor), no MOSFET body effect: see limits in `docs/api/library.md`.
 - Plain `S` switch of a netlist still ignores its control in `.op` (old behaviour): own ticket.

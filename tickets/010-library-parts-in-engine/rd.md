@@ -1,6 +1,6 @@
 # 010 - Engine instantiates library parts and runs their reference tests
 
-- Status: in-progress
+- Status: done
 - Difficulty: expert (new engine layer: flattening, features, hierarchical names, test runner; every later part ticket depends on it)
 - Task: LIB-01
 - Requested by: Henry

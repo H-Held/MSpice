@@ -17,7 +17,7 @@
 
 `generic_opamp` filters first and limits in the output stage. In saturation the
 filter state runs far past the rails, so the output stays at the rail long after
-the overdrive ends. A real amplifier recovers in microseconds. Signals get
+the overdrive ends (gain 10, +-15 V, 100 us at 2 V, back to 1 V: 188 us). A real amplifier recovers in microseconds. Signals get
 optional limits for their state, the op-amp uses them.
 
 ## Requirements
@@ -30,7 +30,7 @@ optional limits for their state, the op-amp uses them.
   `closed_loop_gain_10` stay inside their tolerances.
 - R4: New reference test: recovery time after overdrive, expected value from a
   calculation.
-- R5: SPEC sections 11, 16 and the format changelog, validator and
+- R5: SPEC sections 9, 16 and the format changelog, validator and
   `docs/api/library.md` describe the keys.
 
 ## Edge cases and errors

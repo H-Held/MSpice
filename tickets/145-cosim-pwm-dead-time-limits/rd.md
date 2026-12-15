@@ -1,10 +1,10 @@
 # 145 - Co-simulation: PWM with dead time at 0 % and 100 % duty
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (one function, tests)
 - Task: SIL-01
 - Requested by: cleanup LoHuWiKa#143
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/145-cosim-pwm-dead-time-limits
 - Merge into: dev

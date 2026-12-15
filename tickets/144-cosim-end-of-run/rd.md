@@ -1,10 +1,10 @@
 # 144 - Co-simulation: run does not end, or fails, at the stop time
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (end condition in two time units, results must stay bit-identical)
 - Task: SIL-01
 - Requested by: cleanup LoHuWiKa#143
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/144-cosim-end-of-run
 - Merge into: dev

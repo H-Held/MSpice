@@ -401,7 +401,34 @@ impl Loop<'_, '_> {
                 return Ok(());
             }
             self.window_step(now, None)?;
+            // No step left although `now < stop`: the engine is at its end (`run_past`).
+            if done && self.tr.time().unwrap_or(0.0) <= now {
+                return Ok(());
+            }
         }
+    }
+
+    /// Run on from `from` (time reached) to `t` or past it; returns the time reached. The
+    /// engine takes a target up to 1e-14 s ahead as reached and makes no step: aim further
+    /// then. A result of `from` means that the engine is at the stop time.
+    fn run_past(&mut self, from: f64, t: f64) -> Result<f64, CosimError> {
+        let mut target = t.min(self.stop);
+        let mut ahead = self.window;
+        loop {
+            let reached = self.tr.advance_past(target).map_err(|e| sim_error(&e))?;
+            if reached > from || target >= self.stop {
+                return Ok(reached);
+            }
+            target = (target + ahead).min(self.stop);
+            ahead *= 2.0;
+        }
+    }
+
+    /// Land on `te` ps. The last ps can lie after a stop time between two ps: land on the
+    /// stop time then.
+    fn land(&mut self, te: u64) -> Result<(), CosimError> {
+        let t = ps_to_s(te).min(self.stop);
+        self.tr.advance_to(t).map_err(|e| sim_error(&e))
     }
 
     /// One window from circuit time `now`. `land`: redo of a window, land on this time
@@ -414,24 +441,24 @@ impl Loop<'_, '_> {
             self.eps.iter().map(|e| e.applied.clone()).collect();
         // 1. Speculate.
         if let Some(te) = land {
-            self.tr.advance_to(ps_to_s(te)).map_err(|e| sim_error(&e))?;
+            self.land(te)?;
             self.read_samples();
         }
-        let target = (now + self.window).min(self.stop);
-        let mut reached = self.tr.advance_past(target).map_err(|e| sim_error(&e))?;
+        let mut reached = self.run_past(now, now + self.window)?;
         self.read_samples();
         while let Some(end) = self.open_frames() {
             if reached >= self.stop || end <= reached {
                 break;
             }
-            reached = self
-                .tr
-                .advance_past(end.min(self.stop))
-                .map_err(|e| sim_error(&e))?;
+            let before = reached;
+            reached = self.run_past(before, end)?;
+            if reached <= before {
+                break;
+            }
             self.read_samples();
         }
         let mut until = ps_ceil(reached).min(self.stop_ps);
-        if reached >= self.stop {
+        if reached >= self.stop || reached <= now {
             until = self.stop_ps;
         }
         // 2./3. Inputs and advance per endpoint.
@@ -480,13 +507,12 @@ impl Loop<'_, '_> {
         }
         // 4. Early stop: back to the snapshot, land on t_e.
         if let Some(te) = earliest {
-            let te_s = ps_to_s(te);
-            if te_s < self.tr.time().unwrap_or(0.0) {
+            if ps_to_s(te).min(self.stop) < self.tr.time().unwrap_or(0.0) {
                 self.tr.restore(&saved).map_err(|e| sim_error(&e))?;
                 self.inputs = saved_inputs.clone();
                 self.next_sample = saved_next;
             }
-            self.tr.advance_to(te_s).map_err(|e| sim_error(&e))?;
+            self.land(te)?;
             self.read_samples();
             // 5. Inputs before the time an endpoint has run to.
             if use_checkpoint && self.inputs_behind() {

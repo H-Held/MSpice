@@ -776,6 +776,239 @@ fn endpoint_protocol_error_is_answered_with_bye() {
     );
 }
 
+/// [`run`] as a process of its own with a time limit: a run that hangs is killed and fails
+/// the test (LoHuWiKa#144).
+fn run_limited(s: &mut Scratch, cir: &str, toml: &str, extra: &[&str]) -> Run {
+    let net = s.write("c.cir", cir);
+    let cfg = s.write("c.toml", toml);
+    let (out, err) = (s.write("out", ""), s.write("err", ""));
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_lohuwika"))
+        .args(["run", net.as_str(), "--cosim", cfg.as_str()])
+        .args(extra)
+        .stdout(std::fs::File::create(&out).unwrap())
+        .stderr(std::fs::File::create(&err).unwrap())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let code = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status.code().unwrap_or(-1);
+        }
+        if Instant::now() > deadline {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("no end within 20 s: {extra:?}\n{cir}");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    Run {
+        code,
+        out: std::fs::read_to_string(&out).unwrap(),
+        err: std::fs::read_to_string(&err).unwrap(),
+    }
+}
+
+/// RC behind the pin with the given `.tran` values.
+fn rc_tran(tran: &str) -> String {
+    format!("* rc\nR1 pin a 1k\nC1 a 0 1n\n.tran {tran}\n.end\n")
+}
+
+fn untils(rec: &Record) -> Vec<u64> {
+    rec.of_type("advance")
+        .iter()
+        .map(|a| a["until"].as_u64().unwrap())
+        .collect()
+}
+
+/// The run ended at `stop` (text of the last CSV time) and the endpoint got the horizon
+/// `stop_ps` and `bye` `done`.
+fn assert_ended(what: &str, r: &Run, rec: &Record, stop: &str, stop_ps: u64) {
+    assert_eq!((r.code, r.err.as_str()), (0, ""), "{what}");
+    let last = r.out.lines().last().unwrap().split(',').next().unwrap();
+    assert_eq!(last, stop, "{what}");
+    let u = untils(rec);
+    assert_eq!(*u.last().unwrap(), stop_ps, "{what}");
+    assert_eq!(
+        bye_of(rec),
+        json!({"type": "bye", "reason": "done"}),
+        "{what}"
+    );
+}
+
+// LoHuWiKa#144 C1 (R1): the last engine step can end up to 1e-14 s before the stop time; the
+// run ends all the same. Last two: stop 0.005 ps after a whole ps; a step below 1e-14 s.
+#[test]
+fn t144_c1_run_ends_at_the_stop_time() {
+    for (tran, stop, stop_ps) in [
+        ("1u 200u", "0.0002", 200_000_000),
+        ("10n 3u", "3e-06", 3_000_000),
+        ("10u 10m", "0.01", 10_000_000_000),
+        ("10n 3.3u", "3.3e-06", 3_300_000),
+        ("1n 1000.005p", "1.000005e-09", 1001),
+        ("10f 5p", "4.99e-12", 5),
+    ] {
+        for extra in [&[][..], &["--fixed-step"]] {
+            let fake = Fake::start(Script::default());
+            let mut s = Scratch::new();
+            let toml = endpoint("u1", &fake.address(), &out_pin("LED", "pin"));
+            let r = run_limited(&mut s, &rc_tran(tran), &toml, extra);
+            assert_ended(
+                &format!("{tran} {extra:?}"),
+                &r,
+                &fake.finish(),
+                stop,
+                stop_ps,
+            );
+        }
+    }
+}
+
+// LoHuWiKa#144 C1 (R1): two endpoints, the first one with an early stop in the last window.
+#[test]
+fn t144_c1_two_endpoints_end_at_the_stop_time() {
+    let a = Fake::start(Script {
+        outputs: vec![edge(199_999_999, "LED", 1)],
+        ..Script::default()
+    });
+    let b = Fake::start(Script::default());
+    let mut s = Scratch::new();
+    let toml = format!(
+        "{}{}",
+        endpoint("u1", &a.address(), &out_pin("LED", "pin")),
+        endpoint("u2", &b.address(), &in_pin("IN", "a", 1.0, 2.3, ""))
+    );
+    let r = run_limited(&mut s, &rc_tran("1u 200u"), &toml, &[]);
+    for f in [a, b] {
+        assert_ended("two endpoints", &r, &f.finish(), "0.0002", 200_000_000);
+    }
+}
+
+// LoHuWiKa#144 C1 (R1): a UART frame on an input pin is still open at the stop time, or ends
+// less than 1e-14 s after an engine step (falling edge at 40 us, 9.5 bits = 100 us).
+#[test]
+fn t144_c1_open_uart_frame_does_not_hang() {
+    for (src, baud, tran, stop, stop_ps, notices) in [
+        (
+            "sin(1.65 1.65 10k)",
+            9600,
+            "1u 200u",
+            "0.0002",
+            200_000_000,
+            0,
+        ),
+        (
+            "pwl(0 3 400u -17)",
+            95_000,
+            "1u 300u",
+            "0.0003",
+            300_000_000,
+            1,
+        ),
+    ] {
+        let fake = Fake::start(Script::default());
+        let mut s = Scratch::new();
+        let uart = format!("uart_baud = {baud}\n");
+        let toml = endpoint("u1", &fake.address(), &in_pin("IN", "rx", 1.0, 2.3, &uart));
+        let cir = format!("* rx\nV1 rx 0 {src}\nR1 rx 0 1k\n.tran {tran}\n.end\n");
+        let mut r = run_limited(&mut s, &cir, &toml, &["--fixed-step"]);
+        let rec = fake.finish();
+        // The line stays low: the frame that ends has no stop bit.
+        assert_eq!(r.err.lines().count(), notices, "{}", r.err);
+        assert!(r.err.lines().all(|l| l
+            .starts_with("lohuwika: notice: cosim: u1.IN: UART frame at 0.0000")
+            && l.ends_with(" s dropped (stop bit or parity wrong)")));
+        r.err.clear();
+        assert_ended(src, &r, &rec, stop, stop_ps);
+        assert!(rec.of_type("uart").is_empty());
+    }
+}
+
+// LoHuWiKa#144 C2 (R2): an output event at the last ps of a stop time between two ps.
+#[test]
+fn t144_c2_event_at_the_last_ps() {
+    for extra in [None, Some("--fixed-step")] {
+        let fake = Fake::start(Script {
+            outputs: vec![edge(333_334, "LED", 1)],
+            ..Script::default()
+        });
+        let mut s = Scratch::new();
+        let toml = endpoint("u1", &fake.address(), &out_pin("LED", "pin"));
+        let ev = s.write("ev.jsonl", "");
+        let mut args = vec!["--events", ev.as_str()];
+        args.extend(extra);
+        let r = run_limited(&mut s, &rc_tran("1n 0.3333333333333u"), &toml, &args);
+        let rec = fake.finish();
+        assert_ended("last ps", &r, &rec, "3.333333333e-07", 333_334);
+        assert_eq!(
+            std::fs::read_to_string(&ev).unwrap(),
+            "{\"endpoint\":\"u1\",\"kind\":\"edge\",\"pin\":\"LED\",\"t\":3.33334e-7,\"value\":1}\n"
+        );
+    }
+}
+
+// LoHuWiKa#144 C3 (R1, negative): no reply to the last of the 200 `advance` messages.
+#[test]
+fn t144_c3_no_reply_in_the_last_window() {
+    let fake = Fake::start(Script {
+        silent_after: Some(199),
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let toml = endpoint("u1", &fake.address(), &out_pin("LED", "pin"))
+        .replace("timeout_ms = 5000", "timeout_ms = 200");
+    let r = run_limited(&mut s, &rc_tran("1u 200u"), &toml, &[]);
+    let rec = fake.finish();
+    assert_eq!(*untils(&rec).last().unwrap(), 200_000_000);
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        "lohuwika: error E1022: endpoint u1: no reply within 200 ms\n"
+    );
+    assert_eq!(bye_of(&rec)["code"], "P0006");
+}
+
+// LoHuWiKa#144 C4 (R2, negative): an event 1 ps after the last horizon stays P0007.
+#[test]
+fn t144_c4_event_after_the_last_ps() {
+    let fake = Fake::start(Script {
+        // Sent as it is on the `advance` that reaches 333334 ps.
+        bye_at: Some((333_334, edge(333_335, "LED", 1))),
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let toml = endpoint("u1", &fake.address(), &out_pin("LED", "pin"));
+    let r = run_limited(&mut s, &rc_tran("1n 0.3333333333333u"), &toml, &[]);
+    let rec = fake.finish();
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        "lohuwika: error E1028: endpoint u1: error P0007: time 333335 ps is after the end of the granted horizon 333334 ps\n"
+    );
+    assert_eq!(bye_of(&rec)["code"], "P0007");
+}
+
+// LoHuWiKa#144 C5 (R3): runs that ended before keep their windows: one `advance` per step,
+// none after an early stop at the stop time itself.
+#[test]
+fn t144_c5_windows_unchanged() {
+    for (tran, stop, stop_ps, windows) in [
+        ("1u 1m", "0.001", 1_000_000_000, 1000),
+        ("1u 3m", "0.003", 3_000_000_000, 3000),
+        ("1u 200u", "0.0002", 200_000_000, 200),
+    ] {
+        let fake = Fake::start(Script {
+            outputs: vec![edge(stop_ps, "LED", 1)],
+            ..Script::default()
+        });
+        let mut s = Scratch::new();
+        let toml = endpoint("u1", &fake.address(), &out_pin("LED", "pin"));
+        let r = run_limited(&mut s, &rc_tran(tran), &toml, &[]);
+        let rec = fake.finish();
+        assert_ended(tran, &r, &rec, stop, stop_ps);
+        assert_eq!(untils(&rec).len(), windows, "{tran}");
+    }
+}
+
 // C21, C22 (R9): links of docs/api/cosim.md resolve; a broken link is found.
 #[test]
 fn c21_c22_cosim_doc_links() {

@@ -39,6 +39,7 @@ None. No expected value of an existing test changed.
 - Units by the part library parser (`units::parse_quantity`): case-sensitive
   SI prefixes (`m` milli, `M` mega), unit required. Rd said "as in netlist
   values"; SPICE `M` = milli clashes with `1 MV`. Documented.
+  Henry confirmed 2026-12-15 (mail to Dennis).
 - `over = "0..5 s"`: bare number before `..` takes the unit of `t2`
   (example in `KICAD_FORK.md` section 8 and Studio's `TEST_RUNNER.md`).
 - Eval C8 `i(R1)`: resistors have no current column in `lohuwika run` (only
@@ -58,6 +59,7 @@ None. No expected value of an existing test changed.
 - `over` checks samples; window without sample checks the value at `t1`.
   Extra E1440 problems: `min is greater than max`, empty `expect`, missing
   `run`/`stop`/`expect`, bad probe syntax.
+  Henry confirmed 2026-12-15 (mail to Dennis): `min` greater than `max` stays an error.
 - C21: one fixture `negative/<code>_*.lohuwika.toml` per code with header
   `# args`, `# exit`, `# stderr`/`# stdout`; `negative_fixtures` runs them all,
   `c21_*` shows a removed fixture is found.

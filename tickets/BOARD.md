@@ -82,7 +82,6 @@ counts.
 | 146 | [Co-simulation events file: report write errors, `dead_ps` as documented](146-cosim-events-file-errors/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 148 | [Co-simulation: checkpoints per endpoint, also for `adc` pins](148-cosim-checkpoint-per-endpoint/rd.md) | ready | hard | - | dev | none |
 | 149 | [Co-simulation: no dead time when a running PWM changes to 0 % or 100 %](149-cosim-pwm-dead-time-on-change/rd.md) | ready | medium | - | dev | none |
-| 150 | [Op-amp: limited state, fast recovery after overdrive (format change)](150-opamp-state-limit/rd.md) | blocked | hard | - | dev | 010 |
 
 ## Releases
 

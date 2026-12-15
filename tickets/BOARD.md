@@ -177,7 +177,10 @@ None.
 
 ## Open decisions
 
-None.
+- [010: capacitor `esr_step` value](../decisions/open/2026-12-15-010-capacitor-esr-test-value.md): blocks the merge of 010.
+- [010: op-amp limits before its pole](../decisions/open/2026-12-15-010-opamp-limit-before-pole.md)
+- [058: firmware tests in CI](../decisions/open/2026-12-15-058-firmware-tests-in-ci.md)
+- [143: `run` prints engine warnings](../decisions/open/2026-12-15-143-run-prints-engine-warnings.md)
 
 ## Test changes
 

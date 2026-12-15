@@ -119,6 +119,31 @@ fn not_started<T>(what: &str) -> Result<T> {
     invalid(format!("E0352: {what} called before start"))
 }
 
+/// `E0354`: target `t` of `what` is no number.
+fn check_number(what: &str, t: f64) -> Result<()> {
+    if t.is_nan() {
+        return invalid(format!("E0354: {what}: time must be a number, got NaN"));
+    }
+    Ok(())
+}
+
+/// `E0354`: target `t` of `what` is after `Settings::stop`.
+fn check_stop(what: &str, t: f64, stop: f64) -> Result<()> {
+    if t > stop {
+        return invalid(format!("E0354: {what}: time {t} is after stop time {stop}"));
+    }
+    Ok(())
+}
+
+/// `E0353`: a step of `what` failed after the accepted time `t`; same variant as `e`.
+fn step_failed(what: &str, t: f64, e: &Error) -> Error {
+    let text = format!("E0353: {what}: simulation failed at t={t}: {}", e.message());
+    match e {
+        Error::InvalidArgument(_) => Error::InvalidArgument(text),
+        Error::Solver(_) => Error::Solver(text),
+    }
+}
+
 impl<'a> Transient<'a> {
     /// A transient that is not started yet.
     #[must_use]
@@ -172,9 +197,7 @@ impl<'a> Transient<'a> {
         let Some(run) = self.run.as_mut() else {
             return not_started("advance_to");
         };
-        if t.is_nan() {
-            return invalid("E0354: advance_to: time must be a number, got NaN");
-        }
+        check_number("advance_to", t)?;
         if t < self.now {
             return invalid(format!(
                 "E0350: advance_to: time {t} is before current time {}",
@@ -182,11 +205,7 @@ impl<'a> Transient<'a> {
             ));
         }
         let stop = run.settings().stop;
-        if t > stop {
-            return invalid(format!(
-                "E0354: advance_to: time {t} is after stop time {stop}"
-            ));
-        }
+        check_stop("advance_to", t, stop)?;
         if t == self.now {
             return Ok(());
         }
@@ -200,17 +219,7 @@ impl<'a> Transient<'a> {
                 self.now = t;
                 Ok(())
             }
-            Err(e) => {
-                let text = format!(
-                    "E0353: advance_to: simulation failed at t={}: {}",
-                    run.time(),
-                    e.message()
-                );
-                Err(match e {
-                    Error::InvalidArgument(_) => Error::InvalidArgument(text),
-                    Error::Solver(_) => Error::Solver(text),
-                })
-            }
+            Err(e) => Err(step_failed("advance_to", run.time(), &e)),
         }
     }
 

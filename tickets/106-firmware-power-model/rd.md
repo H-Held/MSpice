@@ -1,6 +1,6 @@
 # 106 - Supply current follows the firmware: MCU power states, current peaks, tests
 
-- Status: ready
+- Status: blocked
 - Difficulty: expert (engine side of a new protocol message, current profiles with ns-scale peaks, interaction with decoupling and PDN)
 - Task: none
 - Requested by: Henry
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/106-firmware-power-model
 - Merge into: dev
-- Needs: 057 (SIL-01 co-simulation `--cosim` on `dev`), 097 (`power` message in the draft on `dev`)
+- Needs: 010 (parts in the engine, on `dev`); 057 (SIL-01 co-simulation `--cosim` on `dev`), 097 (`power` message in the draft on `dev`)
 - Related: emu#028 (endpoints send `power`), 034/101 (decoupling), 049/080 (board PDN), 070 (ratings)
 - Decision: none
 - Version impact: Y
@@ -65,3 +65,4 @@ that the supply stays inside limits with the decoupling caps as placed.
 - 2026-12-11: Henry: "auch für alle Komponenten wo es so ist" → R5 peaks on any part.
 - 2026-12-11: E1400 to E1409 reserved (assumed).
 - 2026-12-11: Decoupling distance is checked by 034/101; this ticket checks the electrical result at the pin.
+- 2026-12-15: blocked by 010: R2 needs MCU parts as instances, the engine cannot instantiate library parts yet.

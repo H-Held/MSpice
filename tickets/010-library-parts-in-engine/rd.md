@@ -1,10 +1,10 @@
 # 010 - Engine instantiates library parts and runs their reference tests
 
-- Status: ready
+- Status: in-progress
 - Difficulty: expert (new engine layer: flattening, features, hierarchical names, test runner; every later part ticket depends on it)
 - Task: LIB-01
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/010-library-parts-in-engine
 - Merge into: dev

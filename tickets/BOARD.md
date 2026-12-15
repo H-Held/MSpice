@@ -7,7 +7,7 @@ counts.
 |---|---|---|---|---|---|---|
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
 | 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | ready | expert | - | dev | 006: own sparse LU on `dev` |
-| 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | ready | expert | - | dev | none |
+| 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | in-progress | expert | DennisPockrandt | dev | none |
 | 011 | [Loads, state machines and noise sources in the engine](011-loads-state-machines-noise/rd.md) | blocked | expert | - | dev | 010 |
 | 012 | [Stimulus modes for driving quantities and measurement files](012-stimulus-modes-measurements/rd.md) | blocked | hard | - | dev | 011 |
 | 013 | [Fit unknown part parameters to measurements (`lohuwika fit`)](013-parameter-fit/rd.md) | blocked | expert | - | dev | 012 |
@@ -39,7 +39,7 @@ counts.
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046 (done), 049 |
 | 049 | [PEEC: high-frequency current distribution on the board (R + jωL)](049-peec-hf-current/rd.md) | ready | expert | - | dev | 036 (done) |
 | 053 | [Main installer: LoHuWiKa and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020 (done), legal question "Joint installer" |
-| 058 | [Example: ESP32-S3 demo circuit with firmware co-simulation](058-example-esp32-demo/rd.md) | ready | medium | - | dev | 057 (done), emu#020 (done) |
+| 058 | [Example: ESP32-S3 demo circuit with firmware co-simulation](058-example-esp32-demo/rd.md) | in-progress | medium | DennisPockrandt | dev | 057 (done), emu#020 (done) |
 | 060 | [FFT of transient results: spectrum, THD, SNR, SINAD, SFDR, ENOB](060-fft-analysis/rd.md) | ready | hard | - | dev | none |
 | 062 | [Parameter step `.step`](062-parameter-step/rd.md) | ready | medium | - | dev | none |
 | 063 | [Tolerance analysis: Monte Carlo and worst case](063-monte-carlo-worst-case/rd.md) | blocked | hard | - | dev | 062 (step runner on `dev`) |
@@ -73,13 +73,14 @@ counts.
 | 101 | [Decoupling: manufacturer reference layout, per-pin assignment, DC-DC hot loop](101-decoupling-reference-layout/rd.md) | blocked | hard | - | dev | 034 |
 | 102 | [Decoupling: apply the manufacturer reference layout automatically](102-decoupling-apply-reference/rd.md) | blocked | hard | - | dev | 101, 022 |
 | 105 | [Conducted emissions: LISN, receiver detectors, limit lines](105-conducted-emissions/rd.md) | blocked | hard | - | dev | 060 |
-| 106 | [Supply current follows the firmware: MCU power states, current peaks, tests](106-firmware-power-model/rd.md) | ready | expert | - | dev | 057 (done), 097 (done) |
+| 106 | [Supply current follows the firmware: MCU power states, current peaks, tests](106-firmware-power-model/rd.md) | blocked | expert | - | dev | 010, 057 (done), 097 (done) |
 | 108 | [Autorouter: differential pairs, length matching, priorities, post-processing](108-autorouter-extensions/rd.md) | blocked | expert | - | dev | 107 |
 | 110 | [Layout check: stray field of inductors into nearby traces](110-layout-inductor-stray-field/rd.md) | blocked | expert | - | dev | 109 |
 | 111 | [More calculators: wire cross-section, shunt, inductor ripple, decoupling](111-calc-wire-shunt/rd.md) | blocked | medium | - | dev | 069 |
 | 112 | [Monte Carlo live: results and statistics as a stream while the runs go](112-monte-carlo-live-stream/rd.md) | blocked | hard | - | dev | 063 |
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
+| 143 | [Cleanup after 043, 029, 138, 139, 057, 142, 141](143-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 
 ## Releases
 
@@ -137,7 +138,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 - 112: needs 063. 113: needs 112. 114: needs 021 and 101 (Henry, 2026-12-11).
 - 098: needs 010 and 011. 099: needs 098. 101: needs 034. 102: needs 101 and
-  022. 105: needs 060. 106: needs 057 and 097. 108: needs 107. 110: needs 109.
+  022. 105: needs 060. 106: needs 010 (parts in the engine; 057 and 097 done). 108: needs 107. 110: needs 109.
   111: needs 069 (all Henry, 2026-12-11).
 - 011: needs 010. 012: needs 011. 013: needs 012.
 - 014, 015, 016: need 011 and 012. 017: needs 014 and 016.

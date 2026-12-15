@@ -1,6 +1,6 @@
 # 145 - Co-simulation: PWM with dead time at 0 % and 100 % duty
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (one function, tests)
 - Task: SIL-01
 - Requested by: cleanup LoHuWiKa#143

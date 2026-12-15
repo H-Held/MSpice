@@ -247,14 +247,47 @@ impl Session {
 
     fn send(&mut self, v: &Value) -> Result<(), CosimError> {
         self.log.push(format!("> {}", crate::value::to_json(v)));
-        self.wire.send(v).map_err(|e| {
-            self.state = State::Closed;
-            self.wire.stream.shutdown();
-            CosimError::new(
-                "E1028",
-                format!("endpoint {}: connection lost: {e}", self.name),
-            )
-        })
+        let Err(e) = self.wire.send(v) else {
+            return Ok(());
+        };
+        // An endpoint may send `bye` and close at any time: then the `bye` is the reason,
+        // not the failed send (DRAFT 9.13, LoHuWiKa#147).
+        if let Some(b) = self.unread_bye() {
+            return Err(self.stopped(&b));
+        }
+        self.state = State::Closed;
+        self.wire.stream.shutdown();
+        Err(CosimError::new(
+            "E1028",
+            format!("endpoint {}: connection lost: {e}", self.name),
+        ))
+    }
+
+    /// After a failed send: the `bye` the endpoint sent before it closed. `None`: no valid
+    /// `bye`, or a broken or unexpected message before it.
+    fn unread_bye(&mut self) -> Option<Option<(String, String)>> {
+        loop {
+            let v = self.wire.read_rest().ok()?;
+            self.log.push(format!("< {}", crate::value::to_json(&v)));
+            let ty = message_type(&v).ok()?;
+            if !self.state.allows(ty) {
+                return None;
+            }
+            if let Incoming::Bye(b) = decode(ty, &v).ok()? {
+                return Some(b);
+            }
+        }
+    }
+
+    /// The endpoint sent `bye`: close, and give the E1023 error.
+    fn stopped(&mut self, bye: &Option<(String, String)>) -> CosimError {
+        self.state = State::Closed;
+        self.wire.stream.shutdown();
+        let text = match bye {
+            Some((code, text)) => format!("{code} {text}"),
+            None => "done".to_owned(),
+        };
+        CosimError::new("E1023", format!("endpoint {} stopped: {text}", self.name))
     }
 
     /// Send `bye` with `e`, close, and give the E1028 error.
@@ -359,16 +392,7 @@ impl Session {
             Err(e) => return Err(self.fail(e)),
         };
         if let Incoming::Bye(b) = &m {
-            self.state = State::Closed;
-            self.wire.stream.shutdown();
-            let text = match b {
-                Some((code, text)) => format!("{code} {text}"),
-                None => "done".to_owned(),
-            };
-            return Err(CosimError::new(
-                "E1023",
-                format!("endpoint {} stopped: {text}", self.name),
-            ));
+            return Err(self.stopped(b));
         }
         Ok(m)
     }
@@ -400,7 +424,7 @@ impl Session {
     /// Send an input `edge` (state `idle`, pin mode `in`, `t >= t_acc`).
     ///
     /// # Errors
-    /// E1028 when the connection is lost.
+    /// E1023 (endpoint `bye`), E1028 when the connection is lost.
     pub fn input_edge(&mut self, t: u64, pin: &str, level: bool) -> Result<(), CosimError> {
         debug_assert!(self.state == State::Idle && t >= self.t_acc);
         self.send(&protocol::edge(t, pin, level))
@@ -409,7 +433,7 @@ impl Session {
     /// Send an input `uart` (state `idle`, pin mode `in`, `t >= t_acc`).
     ///
     /// # Errors
-    /// E1028 when the connection is lost.
+    /// E1023 (endpoint `bye`), E1028 when the connection is lost.
     pub fn input_uart(&mut self, u: &Uart) -> Result<(), CosimError> {
         debug_assert!(self.state == State::Idle && u.t >= self.t_acc);
         self.send(&protocol::uart(u))

@@ -79,8 +79,10 @@ A net is found by its exact name, else by a unique case-insensitive match.
   `v_low` from its time on; the change is a ramp of `t_edge` (an ideal step
   into a diode can stop the Newton solver at any step size). `pwm`,
   `pulses` and `uart` become the same level schedule as the single edges:
-  the CSV is the same. `pwm` with `dead_ps`: both edges of the pin are
-  delayed by the dead time. `uart`: start bit, data bits LSB first,
+  the CSV is the same. `pwm` with `dead_ps`: the turn-on edges of `pin` and
+  `pin_n` are delayed by the dead time, the turn-off edges are not. At
+  `high_ps` 0 and `high_ps` = `period_ps` both pins are constant, without
+  dead time. `uart`: start bit, data bits LSB first,
   parity, stop bits, idle high after the frame; bit time
   `floor(1e12 / baud)` ps.
 - `in`: the engine finds threshold crossings with hysteresis (rising above
@@ -161,7 +163,7 @@ second line.
 | E1020 | `endpoint <name>: cannot connect to <address>: <reason>` | no connection within 5 s |
 | E1021 | `endpoint <name>: protocol <found> not supported, engine supports <list>` | no common protocol version; the endpoint gets `bye` P0001 |
 | E1022 | `endpoint <name>: no reply within <ms> ms` | `timeout_ms` passed; the endpoint gets `bye` P0006 |
-| E1023 | `endpoint <name> stopped: <code> <text>` | the endpoint sent `bye` with an error (`done` when it ended without one) |
+| E1023 | `endpoint <name> stopped: <code> <text>` | the endpoint sent `bye` with an error (`done` when it ended without one); also when it closed right after and the next message of the engine could not be sent |
 | E1024 | `endpoint <name>: unknown pin '<pin>'` | pin not in the target of the endpoint |
 | E1025 | `cosim pin <pin>: unknown net '<net>'` | net not in the netlist; nothing is connected |
 | E1026 | `net '<net>' driven by two endpoint pins (<a>, <b>)` | two `out` pins on one net |

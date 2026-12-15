@@ -634,6 +634,76 @@ fn c14_endpoint_bye_with_code() {
     assert!(rec.closed);
 }
 
+/// LoHuWiKa#147: endpoint e0 answers the first `advance` with `stopped` and `last_words` in
+/// one write and closes. e1 answers its first `advance` only after that, so the close lies
+/// before the engine sends the inputs of the second window (10 edges per window) to e0.
+fn run_with_last_words(last_words: &str) -> Run {
+    let gate = std::sync::Arc::default();
+    let e0 = Fake::start(Script {
+        last_words: Some((last_words.to_owned(), std::sync::Arc::clone(&gate))),
+        ..Script::default()
+    });
+    let e1 = Fake::start(Script {
+        wait_for: Some(gate),
+        ..Script::default()
+    });
+    let pin = in_pin("IN", "in", 1.0, 2.0, "");
+    let toml = endpoint("e0", &e0.address(), &pin) + &endpoint("e1", &e1.address(), &pin);
+    let cir = "* clock\nV1 in 0 pulse(0 3.3 0 1n 1n 99n 200n)\nR1 in 0 1k\n.tran 1u 100u\n.end\n";
+    let r = run(&mut Scratch::new(), cir, &toml, &[]);
+    assert_eq!(e0.finish().of_type("advance").len(), 1);
+    assert_eq!(
+        bye_of(&e1.finish()),
+        json!({"type": "bye", "reason": "done"})
+    );
+    assert_eq!(r.code, 1);
+    // Partial CSV up to the accepted time, the end of the first window.
+    let last = r.out.lines().last().unwrap();
+    let at = last.strip_prefix("# stopped at ").unwrap();
+    let at: f64 = at.strip_suffix(" s").unwrap().parse().unwrap();
+    assert!(at > 0.0 && at < 10e-6, "{at}");
+    assert!(*table(&r.out).col("time").last().unwrap() <= at);
+    r
+}
+
+const LOST: &str = "lohuwika: error E1028: endpoint e0: connection lost: ";
+
+// 147 C1, C2: the `bye` is reported, not the failed send. Windows drops received data on a
+// TCP reset: there E1028 is allowed (edge case in rd.md of 147).
+#[test]
+fn bye_before_a_failed_send_is_reported() {
+    let text = "endpoint error: EMU012: broken";
+    let error = json!({"type": "bye", "reason": "error", "code": "P0014", "text": text});
+    let done = json!({"type": "bye", "reason": "done"});
+    for _ in 0..20 {
+        for (bye, want) in [
+            (&error, format!("P0014 {text}")),
+            (&done, "done".to_owned()),
+        ] {
+            let r = run_with_last_words(&format!("{bye}\n"));
+            if !(cfg!(windows) && r.err.starts_with(LOST)) {
+                assert_eq!(
+                    r.err,
+                    format!("lohuwika: error E1023: endpoint e0 stopped: {want}\n")
+                );
+            }
+        }
+    }
+}
+
+// 147 C3, C4 (negative): closed without `bye` or with broken data: E1028 as before.
+#[test]
+fn close_without_bye_is_a_lost_connection() {
+    for last_words in ["", "{\"type\":\"bye\"}\n", "{\"type\":\"b"] {
+        let r = run_with_last_words(last_words);
+        if cfg!(target_os = "linux") {
+            assert_eq!(r.err, format!("{LOST}Broken pipe (os error 32)\n"));
+        } else {
+            assert!(r.err.starts_with(LOST), "{}", r.err);
+        }
+    }
+}
+
 // C15: unknown pin, unknown net, two drivers on one net.
 #[test]
 fn c15_pin_and_net_errors() {
@@ -773,6 +843,85 @@ fn endpoint_protocol_error_is_answered_with_bye() {
         bye_of(&rec),
         json!({"type": "bye", "reason": "error", "code": "P0010",
                "text": "invalid value for 'level' in 'edge': must be 0 or 1"})
+    );
+}
+
+/// `pwm` at 0.1 ms on LED (net `p`) and TX (net `n`), period 100 us, 1 kOhm loads.
+fn complementary_pwm(high_ps: u64, dead_ps: u64, polarity: &str) -> (Run, Record) {
+    let fake = Fake::start(Script {
+        outputs: vec![
+            json!({"type": "pwm", "t": 100_000_000, "channel": "t1", "pin": "LED", "pin_n": "TX",
+                   "period_ps": 100_000_000, "high_ps": high_ps, "dead_ps": dead_ps,
+                   "polarity": polarity}),
+        ],
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let cir = "* half bridge\nR1 p 0 1k\nR2 n 0 1k\n.tran 1u 1m\n.end\n";
+    let pins = format!("{}{}", out_pin("LED", "p"), out_pin("TX", "n"));
+    let r = run(&mut s, cir, &endpoint("u1", &fake.address(), &pins), &[]);
+    (r, fake.finish())
+}
+
+/// Smallest and largest value of `col` after the first edge of the `pwm` (0.101 ms).
+fn range_after_start(t: &Table, col: &str) -> (f64, f64) {
+    let pairs = t.col("time").iter().zip(t.col(col));
+    let after = pairs.filter(|(&time, _)| time >= 0.101e-3).map(|(_, &v)| v);
+    after.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
+        (lo.min(v), hi.max(v))
+    })
+}
+
+// LoHuWiKa#145 C1 to C3: `pwm` with dead time at 100 % and 0 % gives constant levels.
+#[test]
+fn pwm_dead_time_limits_are_constant() {
+    let high = 3.3 * 1000.0 / 1025.0;
+    for (high_ps, polarity, p, n) in [
+        (100_000_000, "high", high, 0.0),
+        (0, "high", 0.0, high),
+        (100_000_000, "low", 0.0, high),
+        (0, "low", high, 0.0),
+    ] {
+        let (r, _) = complementary_pwm(high_ps, 10_000_000, polarity);
+        assert_eq!(r.code, 0, "{}", r.err);
+        let t = table(&r.out);
+        for (col, want) in [("v(p)", p), ("v(n)", n)] {
+            let (lo, hi) = range_after_start(&t, col);
+            assert!(
+                (lo - want).abs() < 1e-9 && (hi - want).abs() < 1e-9,
+                "{high_ps} {polarity} {col}: {lo} to {hi}, not {want}"
+            );
+        }
+    }
+}
+
+// LoHuWiKa#145 C4, C5 (negative): at 50 % the pins still switch with the dead time between
+// them; a dead time above half the period is refused.
+#[test]
+fn pwm_dead_time_between_the_limits_and_too_long() {
+    let (r, _) = complementary_pwm(50_000_000, 10_000_000, "high");
+    assert_eq!(r.code, 0, "{}", r.err);
+    let t = table(&r.out);
+    // Period from 0.2 ms: p on 10 to 50 us, n on 60 to 100 us.
+    for (us, p, n) in [
+        (205.0, false, false),
+        (230.0, true, false),
+        (255.0, false, false),
+        (280.0, false, true),
+    ] {
+        assert_eq!(t.at("v(p)", us * 1e-6) > 1.65, p, "p at {us} us");
+        assert_eq!(t.at("v(n)", us * 1e-6) > 1.65, n, "n at {us} us");
+    }
+    let (r, rec) = complementary_pwm(100_000_000, 50_000_001, "high");
+    assert_eq!(r.code, 1);
+    let text = "invalid value for 'dead_ps' in 'pwm': must be at most 50000000";
+    assert_eq!(
+        r.err,
+        format!("lohuwika: error E1028: endpoint u1: error P0010: {text}\n")
+    );
+    assert_eq!(
+        bye_of(&rec),
+        json!({"type": "bye", "reason": "error", "code": "P0010", "text": text})
     );
 }
 

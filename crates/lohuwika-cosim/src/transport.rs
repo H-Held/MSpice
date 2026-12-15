@@ -15,6 +15,8 @@ pub const MAX_FRAME: usize = 1_048_576;
 pub const T_FRAME: Duration = Duration::from_millis(1000);
 /// `T_BYE`: after `bye`, wait this long for the other side to close.
 pub const T_BYE: Duration = Duration::from_millis(1000);
+/// After a failed send: read at most this long what the other side sent before it closed.
+pub const T_REST: Duration = Duration::from_millis(1000);
 /// `T_HELLO`.
 pub const T_HELLO: Duration = Duration::from_millis(5000);
 /// Longest wait for a TCP connection.
@@ -186,6 +188,8 @@ pub struct Wire {
     pub stream: Stream,
     pub encoding: Encoding,
     buf: Vec<u8>,
+    /// After a failed send: no read waits past this time.
+    end: Option<Instant>,
 }
 
 impl Wire {
@@ -195,6 +199,7 @@ impl Wire {
             stream,
             encoding,
             buf: Vec::new(),
+            end: None,
         }
     }
 
@@ -244,6 +249,10 @@ impl Wire {
         let limit = match *frame_start {
             Some(t0) => Some(t0 + T_FRAME),
             None => deadline,
+        };
+        let limit = match (limit, self.end) {
+            (Some(l), Some(end)) => Some(l.min(end)),
+            (l, end) => l.or(end),
         };
         let wait = match limit {
             Some(l) => {
@@ -337,6 +346,16 @@ impl Wire {
                 from_json(&line).map_err(|d| ReadError::Malformed(Some(d.into())))
             }
         }
+    }
+
+    /// After a failed send: read the next message the other side sent before it closed. All
+    /// calls together wait at most `T_REST`.
+    ///
+    /// # Errors
+    /// See [`ReadError`].
+    pub fn read_rest(&mut self) -> Result<Value, ReadError> {
+        self.end.get_or_insert_with(|| Instant::now() + T_REST);
+        self.read(None)
     }
 
     /// After a `bye`: wait up to `T_BYE` for the other side to close, then close.

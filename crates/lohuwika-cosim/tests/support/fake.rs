@@ -8,10 +8,30 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
+
+/// Signal between two fakes.
+#[derive(Debug, Default)]
+pub struct Gate(Mutex<bool>, Condvar);
+
+impl Gate {
+    fn open(&self) {
+        *self.0.lock().unwrap() = true;
+        self.1.notify_all();
+    }
+
+    /// Wait until the gate is open; panics after 20 s.
+    fn wait(&self) {
+        let open = self.0.lock().unwrap();
+        let limit = Duration::from_secs(20);
+        let (open, _) = self.1.wait_timeout_while(open, limit, |o| !*o).unwrap();
+        assert!(*open, "gate not opened within 20 s");
+    }
+}
 
 /// What the fake does.
 #[derive(Clone, Debug)]
@@ -29,6 +49,11 @@ pub struct Script {
     pub silent_after: Option<usize>,
     /// On the first `advance` whose horizon reaches this time: send this `bye`.
     pub bye_at: Option<(u64, Value)>,
+    /// On the first `advance`: send `stopped` and this text in one write, close the
+    /// connection, then open the gate.
+    pub last_words: Option<(String, Arc<Gate>)>,
+    /// Answer `advance` only after this gate is open.
+    pub wait_for: Option<Arc<Gate>>,
 }
 
 impl Default for Script {
@@ -46,6 +71,8 @@ impl Default for Script {
             samples: Vec::new(),
             silent_after: None,
             bye_at: None,
+            last_words: None,
+            wait_for: None,
         }
     }
 }
@@ -204,6 +231,17 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
                     continue;
                 }
                 let until = m["until"].as_u64().unwrap();
+                if let Some(gate) = &s.wait_for {
+                    gate.wait();
+                }
+                if let Some((text, closed)) = &s.last_words {
+                    let stopped = json!({"type": "stopped", "at": until, "reason": "horizon"});
+                    w.write_all(format!("{stopped}\n{text}").as_bytes())
+                        .unwrap();
+                    drop((r, w));
+                    closed.open();
+                    return rec;
+                }
                 if let Some((t, bye)) = &s.bye_at {
                     if *t <= until {
                         send(&mut w, bye);

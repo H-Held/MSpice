@@ -80,7 +80,6 @@ counts.
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 146 | [Co-simulation events file: report write errors, `dead_ps` as documented](146-cosim-events-file-errors/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
-| 147 | [Co-simulation: endpoint `bye` lost when the next send fails](147-cosim-bye-lost-on-send/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 148 | [Co-simulation: checkpoints per endpoint, also for `adc` pins](148-cosim-checkpoint-per-endpoint/rd.md) | ready | hard | - | dev | none |
 
 ## Releases

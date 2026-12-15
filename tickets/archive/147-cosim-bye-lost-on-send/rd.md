@@ -1,10 +1,10 @@
 # 147 - Co-simulation: endpoint `bye` lost when the next send fails
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (race of two connection ends, needs a stable test)
 - Task: SIL-01
 - Requested by: cleanup LoHuWiKa#143
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/147-cosim-bye-lost-on-send
 - Merge into: dev

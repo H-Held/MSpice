@@ -29,12 +29,12 @@
 
 | Command | Result (summary line) |
 |---|---|
-| `cargo test --workspace --release --locked --no-fail-fast` | 121 test binaries, 1436 passed, 0 failed, 10 ignored |
+| `cargo test --workspace --release --locked --no-fail-fast` | after merging dev `b75dfe9`: 121 test binaries, 1436 passed, 0 failed, 10 ignored |
 | `library-test library` | 32 passed, 1 failed, 8 parts skipped, 0 parts without test |
 | `lohuwika-libcheck check --deny-warnings library/` | checked 35 files: 0 errors, 0 warnings |
 | `cargo fmt --check`, `cargo deny check` | ok |
-| `cargo clippy ... -D warnings`, local Rust 1.97 | 2 kinds of findings in old code (`libformat/part/params.rs`, `layout/dc/mod.rs`), none in new code |
-| 93 netlists of the repository, base `8c6a38c` against new | output byte-identical (one stops at the 60 s limit in both) |
+| `cargo clippy ... -D warnings` (merged), local Rust 1.97 | 2 kinds of findings in old code (`libformat/part/params.rs`, `layout/dc/mod.rs`), none in new code |
+| before the merge: 93 netlists of the repository, base `8c6a38c` against new | output byte-identical (one stops at the 60 s limit in both) |
 | Speed, median of 20 runs, release, base / new | buck 783 / 776 ms, emc 292 / 284 ms, led-pwm 53.7 / 51.3 ms (shared machine, noise some %) |
 
 ## Test changes

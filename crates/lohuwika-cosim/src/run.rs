@@ -31,6 +31,8 @@ use crate::session::Session;
 
 /// Node of a pin and its driver index (`out` pins).
 type PinNode = (usize, Option<usize>);
+/// Notices of a run and the first error of its events sink.
+type Reports = (Vec<String>, Option<std::io::Error>);
 
 /// Result of [`run`].
 #[derive(Debug)]
@@ -236,16 +238,10 @@ fn run_loop<'c>(
     settings: &'c Settings,
     eps: Vec<Ep<'c>>,
     events: Option<&mut dyn Write>,
-) -> (
-    Transient<'c>,
-    Vec<Ep<'c>>,
-    Vec<String>,
-    Option<std::io::Error>,
-    Result<(), CosimError>,
-) {
+) -> (Transient<'c>, Vec<Ep<'c>>, Reports, Result<(), CosimError>) {
     let mut tr = Transient::new();
     if let Err(e) = tr.start(circuit, settings) {
-        return (tr, eps, Vec::new(), None, Err(sim_error(&e)));
+        return (tr, eps, Reports::default(), Err(sim_error(&e)));
     }
     let mut inputs = Vec::new();
     let mut owner = Vec::new();
@@ -282,7 +278,7 @@ fn run_loop<'c>(
     let r = lp.run();
     // A buffered sink often reports a full disk only here.
     lp.write_events(|w| w.flush());
-    (lp.tr, lp.eps, lp.notices, lp.events_error, r)
+    (lp.tr, lp.eps, (lp.notices, lp.events_error), r)
 }
 
 impl Loop<'_, '_> {
@@ -807,7 +803,7 @@ pub fn run(
             applied: Vec::new(),
         })
         .collect();
-    let (tr, eps, notices, events_error, r) = run_loop(circuit, settings, eps, events);
+    let (tr, eps, (notices, events_error), r) = run_loop(circuit, settings, eps, events);
     let accepted = eps.iter().map(|e| e.s.t_acc).min().unwrap_or(0);
     let mut log = Vec::new();
     for mut e in eps {

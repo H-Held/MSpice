@@ -1,6 +1,6 @@
 # Ticket board
 
-Last updated: 2026-12-14. Rules: [README.md](README.md). Only the state on `dev`
+Last updated: 2026-12-15. Rules: [README.md](README.md). Only the state on `dev`
 counts.
 
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
@@ -82,6 +82,7 @@ counts.
 | 146 | [Co-simulation events file: report write errors, `dead_ps` as documented](146-cosim-events-file-errors/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 148 | [Co-simulation: checkpoints per endpoint, also for `adc` pins](148-cosim-checkpoint-per-endpoint/rd.md) | ready | hard | - | dev | none |
 | 149 | [Co-simulation: no dead time when a running PWM changes to 0 % or 100 %](149-cosim-pwm-dead-time-on-change/rd.md) | ready | medium | - | dev | none |
+| 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | blocked | hard | - | dev | 010 (with option A) |
 
 ## Releases
 

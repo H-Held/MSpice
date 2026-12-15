@@ -1,10 +1,10 @@
 # 058 - Example: ESP32-S3 demo circuit with firmware co-simulation
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (example files, CLI reference run, test against emu)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/058-example-esp32-demo
 - Merge into: dev

@@ -292,5 +292,6 @@ Inputs, outputs, GitLab and exit codes: [ci.md](ci.md). Full workflow:
 
 - More examples (buck converter, LED PWM, op-amp): [examples/](../examples/README.md)
 - Measurements and checks: [api/measurements.md](api/measurements.md)
+- Library parts in a netlist: [api/library.md](api/library.md)
 - Report files: [api/report.md](api/report.md)
 - All options: `lohuwika --help`

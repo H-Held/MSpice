@@ -137,6 +137,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Library parts in netlists: `lohuwika run --library <dir>` with cards
+  `X1 out 0 generic_capacitor capacitance=10u +esr`; parts of kind `primitive`,
+  `subcircuit` and `behavioral`, parts in parts, features, signals as columns
+  `s(x1.<signal>)`. `lohuwika library-test <dir> [--part <id>]` runs the reference
+  tests of a library. Loads and noise sources follow with LoHuWiKa#011. Codes
+  E0200 to E0211, `docs/api/library.md`. Netlists without library parts:
+  output byte-identical (LoHuWiKa#010). (Y)
 - Run report 1.1 (`lohuwika run --report json`): every measurement has `time`,
   the time its value belongs to (`find` its `at`, `max`/`min` first point with
   the value, `trig/targ` the targ crossing, else `null`). All 1.0 fields,

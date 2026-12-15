@@ -624,3 +624,41 @@ fn wrong_command_lines() {
         assert!(r.err.contains(text), "{args:?}: {}", r.err);
     }
 }
+
+/// A `.subckt` of the netlist wins over a part of the same name.
+#[test]
+fn subcircuit_wins_over_part() {
+    let v = op_values(&run_text(
+        ".subckt generic_resistor a b\nR1 a b 3k\n.ends\nV1 a 0 3\nX1 a 0 generic_resistor\n.op",
+    ));
+    assert!((v["i(v1)"].0 + 1e-3).abs() < 1e-9, "{v:?}");
+}
+
+#[test]
+fn part_inside_a_subcircuit() {
+    let body = |r: &str| {
+        format!(
+            ".param rr=2k\n.subckt cell a b\nX1 a b generic_resistor r={r}\n.ends\n\
+             V1 a 0 3\nXc a 0 cell\n.op"
+        )
+    };
+    let v = op_values(&run_text(&body("{rr/2}")));
+    assert!((v["i(v1)"].0 + 3e-3).abs() < 1e-9, "{v:?}");
+    let r = run_text(&body("{rr*0}"));
+    assert_eq!(
+        r.err,
+        "t.cir:4:1: error[E0202]: parameter 'r' = 0 outside [1e-06, inf]\n"
+    );
+}
+
+/// Switch output in a transient: a comparator turns a sine into a square wave.
+#[test]
+fn comparator_in_a_transient() {
+    let r = run_text(
+        "Vcc vcc 0 5\nVi in 0 sin(2.5 2 1k)\nVr ref 0 2.5\nRp out vcc 10k\n\
+         X1 in ref out vcc 0 generic_comparator\n.tran 5u 2m\n\
+         .meas tran pp pp v(out)\n.check pp min=4.9 max=5\n\
+         .meas tran d duty v(out) val=2.5\n.check d min=49 max=51",
+    );
+    assert_eq!(r.code, 0, "{}", r.err);
+}

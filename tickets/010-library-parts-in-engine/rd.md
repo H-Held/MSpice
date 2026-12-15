@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none
 - Related: LoHuWiKa#011 (loads, state machines), LoHuWiKa#012 (stimulus modes); all of 011-017 build on this
-- Decision: none
+- Decision: [esr_step value](../../decisions/open/2026-12-15-010-capacitor-esr-test-value.md), [op-amp model](../../decisions/open/2026-12-15-010-opamp-limit-before-pole.md)
 - Version impact: Y
 
 ## Goal

@@ -38,14 +38,14 @@ tests: second endpoint answers only after the first one has closed.
 | before the fix: `session_bye` | 1 passed; 3 failed (E1028 instead of E1023) |
 | before the fix: `cosim` | 21 passed; 1 failed; 2 ignored |
 | repeated under load: `session_bye` 200 times, new `cosim` tests 100 times | 0 failures |
-| `cargo test --workspace --release --locked --no-fail-fast` on `4818269` | 1389 passed, 0 failed, 10 ignored |
+| `cargo test --workspace --release --locked --no-fail-fast` on `01514f9` (with `dev` `c62f165`) | 1397 passed, 0 failed, 13 ignored |
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker) | pass |
 | same for `lohuwika-cosim`, `lohuwika-cli`, targets `x86_64-pc-windows-gnu` and `-msvc` | pass |
 | `lohuwika-libcheck check --deny-warnings library/` | 35 files, 0 errors, 0 warnings |
 
 Not verified: test run on Windows (CI) and macOS; `cargo deny check` (not
-installed, `Cargo.lock` unchanged); the 10 ignored tests, among them the real
+installed, `Cargo.lock` unchanged); the 13 ignored tests, among them the real
 lohuwika-emu ones.
 
 ## Decisions

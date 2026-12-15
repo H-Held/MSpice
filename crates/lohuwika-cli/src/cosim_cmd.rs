@@ -35,10 +35,15 @@ fn print_error(err: &mut dyn Write, netlist: &str, code: &str, text: &str) {
     }
 }
 
+/// Outcome for the run report (E1013 as the normal simulation failure).
+fn outcome_of(code: &'static str, text: String) -> RunOutcome {
+    let code = if code == "E1013" { report::RUN } else { code };
+    RunOutcome::error(code, text)
+}
+
 fn failed(err: &mut dyn Write, netlist: &str, code: &'static str, text: String) -> Ran {
     print_error(err, netlist, code, &text);
-    let code = if code == "E1013" { report::RUN } else { code };
-    Ran::Failed(RunOutcome::error(code, text))
+    Ran::Failed(outcome_of(code, text))
 }
 
 /// Read `config`, run the co-simulation of `sim`, write `events` if given.
@@ -96,12 +101,7 @@ pub(crate) fn run(
         return Ran::Done(outcome.result);
     };
     print_error(err, netlist, e.code, &e.text);
-    let code = if e.code == "E1013" {
-        report::RUN
-    } else {
-        e.code
-    };
-    let fail = RunOutcome::error(code, e.text.clone());
+    let fail = outcome_of(e.code, e.text.clone());
     match outcome.stopped_at {
         Some(at) if e.keeps_samples() => Ran::Stopped {
             result: outcome.result,

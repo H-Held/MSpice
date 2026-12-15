@@ -52,7 +52,8 @@ struct Options {
     watch: bool,
 }
 
-fn list_arg(text: &str) -> Vec<String> {
+/// Entries of a comma list, trimmed, empty ones dropped (also `--nets` of `route`).
+pub(crate) fn list_arg(text: &str) -> Vec<String> {
     text.split(',')
         .map(str::trim)
         .filter(|s| !s.is_empty())

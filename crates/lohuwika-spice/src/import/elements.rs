@@ -214,6 +214,7 @@ impl Importer<'_> {
             fc: get(&p, "fc", 0.5),
             tf: get(&p, "tf", 0.0),
             tr: get(&p, "tr", 0.0),
+            ..BjtParams::default()
         };
         let n = &e.nodes;
         if rb > 0.0 || re > 0.0 || rc > 0.0 {

@@ -87,9 +87,9 @@ pub type BehaviourRef = Box<dyn Fn(&[LongDouble]) -> LongDouble>;
 ///   (`diode_model`).
 /// - `Nmos`/`Pmos`: `a` drain, `b` source, `c` gate; `v` = k, `p` = VTO, `q` = lambda.
 /// - `Npn`/`Pnp`: `a` collector, `b` emitter, `c` base; `v` = IS, `p` = BF, `q` = BR,
-///   `s` = VT.
+///   `s` = VT, `r` = 1/VAF and `t` = 1/VAR (0: no Early effect).
 /// - `Sw`: `a`, `b` switch terminals, `c`/`d` control; `v` = Ron, `p` = Roff, `q` = threshold,
-///   `r` = hysteresis, `initial` state.
+///   `r` = hysteresis, `initial` state, `settles` in the operating point.
 /// - `Drv`: `a` input, `b` GND, `c` output, `d` VDD; `v` = r_high, `p` = r_low,
 ///   `q` = threshold, `r` = hysteresis, `s` = delay on, `t` = delay off.
 /// - `Led`: `a` anode, `b` cathode; `led`.
@@ -125,6 +125,9 @@ pub(crate) struct Device {
     pub curve: Option<crate::magnetics::InductorCurve>,
     /// Pin driver index of a driven `I` (LoHuWiKa#057); its value follows the run's schedule.
     pub drive: Option<usize>,
+    /// The state of an `Sw` follows its control voltage in the operating point
+    /// (LoHuWiKa#010); otherwise it keeps `initial` there.
+    pub settles: bool,
 }
 
 impl Device {

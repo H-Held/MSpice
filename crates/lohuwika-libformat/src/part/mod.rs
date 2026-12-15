@@ -8,6 +8,7 @@ mod behavior;
 mod bench;
 mod checker;
 mod curves;
+pub mod def;
 mod features;
 mod inductor;
 mod info;

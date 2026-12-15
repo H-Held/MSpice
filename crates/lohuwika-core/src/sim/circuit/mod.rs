@@ -239,6 +239,8 @@ pub struct Circuit {
     /// Unique per circuit object of the process: a [`Snapshot`] restores only into a run
     /// of the circuit it was taken from (LoHuWiKa#029).
     pub(crate) id: u64,
+    /// Nets that are another name of a node (LoHuWiKa#010), alias -> net.
+    pub(crate) aliases: BTreeMap<String, String>,
 }
 
 /// Source of [`Circuit`] ids.
@@ -291,6 +293,7 @@ impl Circuit {
             couplings: Vec::new(),
             drivers: Vec::new(),
             id: NEXT_CIRCUIT_ID.fetch_add(1, Ordering::Relaxed),
+            aliases: BTreeMap::new(),
         }
     }
 
@@ -302,10 +305,61 @@ impl Circuit {
         if let Some(&index) = self.mapping.get(name) {
             return index;
         }
+        if let Some(target) = self.aliases.get(name).cloned() {
+            return self.node(&target);
+        }
         let index = self.names.len();
         self.names.push(name.to_string());
         self.mapping.insert(name.to_string(), index);
         index
+    }
+
+    /// Make `net` another name of the node `target` (LoHuWiKa#010): a connection without an
+    /// element, so both always have exactly the same potential. `net` gets no column of its
+    /// own. Must be called before `net` is used.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::Circuit;
+    /// let mut c = Circuit::new();
+    /// c.alias_net("b", "a").unwrap();
+    /// c.resistor("b", "0", 1.0).unwrap();
+    /// assert_eq!(c.node_names(), ["0", "a"]);
+    /// assert!(c.alias_net("a", "x").is_err());
+    /// ```
+    ///
+    /// # Errors
+    /// `net` is ground, already used, already an alias, or `target` leads back to `net`.
+    pub fn alias_net(&mut self, net: &str, target: &str) -> Result<()> {
+        let mut end = target;
+        while let Some(next) = self.aliases.get(end) {
+            end = next;
+        }
+        if is_ground(net)
+            || end == net
+            || self.mapping.contains_key(net)
+            || self.aliases.contains_key(net)
+        {
+            return invalid(format!("net {net} cannot become an alias of {target}"));
+        }
+        let end = end.to_string();
+        self.aliases.insert(net.to_string(), end);
+        Ok(())
+    }
+
+    /// Let the voltage-controlled switch added last take its state from its control voltage
+    /// in the operating point (LoHuWiKa#010). Without this call a switch keeps its initial
+    /// state until the first time step.
+    ///
+    /// # Errors
+    /// The last device is not a switch.
+    pub fn settle_switch(&mut self) -> Result<()> {
+        match self.devices.last_mut() {
+            Some(d) if d.kind() == Kind::Sw => {
+                d.settles = true;
+                Ok(())
+            }
+            _ => invalid("settle_switch needs a switch as last device"),
+        }
     }
 
     fn add(&mut self, mut device: Device) {
@@ -857,8 +911,17 @@ impl Circuit {
                 "invalid PNP charge parameters"
             });
         }
+        if !(m.vaf >= 0.0 && m.vaf.is_finite() && m.var >= 0.0 && m.var.is_finite()) {
+            return invalid("Early voltages vaf and var must be finite and not negative");
+        }
         self.bjt(kind, c, b, e, m.is, m.bf, m.br, m.vt)?;
         let owner = self.devices.len() - 1;
+        if m.vaf > 0.0 {
+            self.devices[owner].r = 1.0 / m.vaf;
+        }
+        if m.var > 0.0 {
+            self.devices[owner].t = 1.0 / m.var;
+        }
         let nb = self.node(b);
         let ne = self.node(e);
         let nc = self.node(c);
@@ -1035,7 +1098,7 @@ impl Circuit {
         if let Some(rest) = control.strip_prefix("#I") {
             let k = parse_index(rest)?;
             return match self.devices.get(k) {
-                Some(d) if matches!(d.kind(), Kind::V | Kind::Bv) => Ok(Term::Current(k)),
+                Some(d) if matches!(d.kind(), Kind::V | Kind::Bv | Kind::L) => Ok(Term::Current(k)),
                 _ => invalid(format!(
                     "current control must name a voltage source: {control}"
                 )),

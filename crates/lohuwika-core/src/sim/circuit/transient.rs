@@ -804,6 +804,9 @@ fn stamp_device(
                 let iec = d.v * (limited_exp(vbc / d.s) - 1.0);
                 sgn * if base {
                     icc / d.p + iec / d.q
+                } else if d.r != 0.0 || d.t != 0.0 {
+                    // Early effect (SPICE Gummel-Poon with IKF = IKR = infinity).
+                    (icc - iec) * (1.0 - vbc * d.r - vbe * d.t) - iec / d.q
                 } else {
                     icc - iec * (1.0 + 1.0 / d.q)
                 }
@@ -1081,17 +1084,41 @@ fn find_operating_point(
     state: &mut State,
     result: &mut SimResult,
 ) -> Result<std::result::Result<(), Error>> {
-    engine.frozen = Some(0.0);
     let mut op = state.clone();
     let mut next = state.clone();
+    if let Some(e) = continuation(engine, &mut op, &mut next, result)? {
+        return Ok(Err(e));
+    }
+    if let Some(e) = settle_op_switches(engine, &mut op, &mut next, result)? {
+        return Ok(Err(e));
+    }
+    state.on.clone_from(&op.on);
+    state.x.clone_from(&op.x);
+    state.x2.clone_from(&op.x);
+    state.cap_current.iter_mut().for_each(|v| *v = 0.0);
+    state.junction_current.iter_mut().for_each(|v| *v = 0.0);
+    state.restart = true;
+    result.operating_point = true;
+    Ok(Ok(()))
+}
+
+/// The pseudo-transient steps of [`find_operating_point`] from `op` to the solution in `op`.
+/// Returns the solver error that stopped them.
+fn continuation(
+    engine: &mut Engine<'_>,
+    op: &mut State,
+    next: &mut State,
+    result: &mut SimResult,
+) -> Result<Option<Error>> {
+    engine.frozen = Some(0.0);
     let mut stopped = None;
     let mut hk = 1e-9_f64;
     while hk <= 1e6 * 1.0001 {
         op.restart = true;
         op.steps = 0;
         engine.newton_failure = None;
-        match engine.step(&op, hk, &mut result.newton_iterations, &mut next) {
-            Ok(()) => std::mem::swap(&mut op, &mut next),
+        match engine.step(op, hk, &mut result.newton_iterations, next) {
+            Ok(()) => std::mem::swap(op, next),
             Err(e @ Error::Solver(_)) => {
                 stopped = Some(e);
                 break;
@@ -1102,16 +1129,46 @@ fn find_operating_point(
         hk *= 10f64.sqrt();
     }
     engine.frozen = None;
-    if let Some(e) = stopped {
-        return Ok(Err(e));
+    Ok(stopped)
+}
+
+/// Bring the switches marked by [`Circuit::settle_switch`] to the state their control voltage
+/// asks for (LoHuWiKa#010): change states, solve again, until nothing changes. No such switch:
+/// no work. Returns the solver error that stopped it.
+fn settle_op_switches(
+    engine: &mut Engine<'_>,
+    op: &mut State,
+    next: &mut State,
+    result: &mut SimResult,
+) -> Result<Option<Error>> {
+    let c = engine.circuit;
+    let switches: Vec<usize> = (0..c.devices.len())
+        .filter(|&i| c.devices[i].settles)
+        .collect();
+    // Every round changes at least one switch; a longer chain than this has no stable state.
+    for _ in 0..2 * switches.len() + 8 {
+        let mut changed = false;
+        for &i in &switches {
+            let d = &c.devices[i];
+            let vc = v_at(&op.x, d.c) - v_at(&op.x, d.d);
+            let on = if op.on[i] {
+                vc >= d.q - d.r
+            } else {
+                vc > d.q + d.r
+            };
+            changed |= on != op.on[i];
+            op.on[i] = on;
+        }
+        if !changed {
+            return Ok(None);
+        }
+        if let Some(e) = continuation(engine, op, next, result)? {
+            return Ok(Some(e));
+        }
     }
-    state.x.clone_from(&op.x);
-    state.x2.clone_from(&op.x);
-    state.cap_current.iter_mut().for_each(|v| *v = 0.0);
-    state.junction_current.iter_mut().for_each(|v| *v = 0.0);
-    state.restart = true;
-    result.operating_point = true;
-    Ok(Ok(()))
+    Ok(Some(Error::Solver(
+        "operating point: a switch does not settle".into(),
+    )))
 }
 
 /// Result of [`operating_point`].

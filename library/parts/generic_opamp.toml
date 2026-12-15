@@ -14,9 +14,10 @@ constant supply current. The output stage is referenced to global ground and
 does not draw its load current from the supply pins. The output is limited
 after the pole, so recovery from saturation is slow: the internal state runs
 far past the limit and has to come back first. Measured with gain 10 at
-+-15 V: after 100 us at 2 V input (20 V asked for) and back to 1 V, the output
-stays at the limit for another 188 us; the time grows with the duration of the
-overdrive. A real amplifier recovers within microseconds. Not modelled:
++-15 V, 2 V input (20 V asked for), then back to 1 V: the output stays at the
+limit for another 188 us after 100 us of overdrive and for 17 ms after 100 ms;
+84 ms when the input only goes back to 1.34 V, just inside the linear range. A
+real amplifier recovers within microseconds (LoHuWiKa#150 adds a state limit). Not modelled:
 slew-rate limit, input offset, bias currents, common-mode range, output
 current limit, noise."""
 author = "The LoHuWiKa Authors"

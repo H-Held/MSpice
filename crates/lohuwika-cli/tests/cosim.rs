@@ -776,6 +776,85 @@ fn endpoint_protocol_error_is_answered_with_bye() {
     );
 }
 
+/// `pwm` at 0.1 ms on LED (net `p`) and TX (net `n`), period 100 us, 1 kOhm loads.
+fn complementary_pwm(high_ps: u64, dead_ps: u64, polarity: &str) -> (Run, Record) {
+    let fake = Fake::start(Script {
+        outputs: vec![
+            json!({"type": "pwm", "t": 100_000_000, "channel": "t1", "pin": "LED", "pin_n": "TX",
+                   "period_ps": 100_000_000, "high_ps": high_ps, "dead_ps": dead_ps,
+                   "polarity": polarity}),
+        ],
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let cir = "* half bridge\nR1 p 0 1k\nR2 n 0 1k\n.tran 1u 1m\n.end\n";
+    let pins = format!("{}{}", out_pin("LED", "p"), out_pin("TX", "n"));
+    let r = run(&mut s, cir, &endpoint("u1", &fake.address(), &pins), &[]);
+    (r, fake.finish())
+}
+
+/// Smallest and largest value of `col` after the first edge of the `pwm` (0.101 ms).
+fn range_after_start(t: &Table, col: &str) -> (f64, f64) {
+    let pairs = t.col("time").iter().zip(t.col(col));
+    let after = pairs.filter(|(&time, _)| time >= 0.101e-3).map(|(_, &v)| v);
+    after.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
+        (lo.min(v), hi.max(v))
+    })
+}
+
+// LoHuWiKa#145 C1 to C3: `pwm` with dead time at 100 % and 0 % gives constant levels.
+#[test]
+fn pwm_dead_time_limits_are_constant() {
+    let high = 3.3 * 1000.0 / 1025.0;
+    for (high_ps, polarity, p, n) in [
+        (100_000_000, "high", high, 0.0),
+        (0, "high", 0.0, high),
+        (100_000_000, "low", 0.0, high),
+        (0, "low", high, 0.0),
+    ] {
+        let (r, _) = complementary_pwm(high_ps, 10_000_000, polarity);
+        assert_eq!(r.code, 0, "{}", r.err);
+        let t = table(&r.out);
+        for (col, want) in [("v(p)", p), ("v(n)", n)] {
+            let (lo, hi) = range_after_start(&t, col);
+            assert!(
+                (lo - want).abs() < 1e-9 && (hi - want).abs() < 1e-9,
+                "{high_ps} {polarity} {col}: {lo} to {hi}, not {want}"
+            );
+        }
+    }
+}
+
+// LoHuWiKa#145 C4, C5 (negative): at 50 % the pins still switch with the dead time between
+// them; a dead time above half the period is refused.
+#[test]
+fn pwm_dead_time_between_the_limits_and_too_long() {
+    let (r, _) = complementary_pwm(50_000_000, 10_000_000, "high");
+    assert_eq!(r.code, 0, "{}", r.err);
+    let t = table(&r.out);
+    // Period from 0.2 ms: p on 10 to 50 us, n on 60 to 100 us.
+    for (us, p, n) in [
+        (205.0, false, false),
+        (230.0, true, false),
+        (255.0, false, false),
+        (280.0, false, true),
+    ] {
+        assert_eq!(t.at("v(p)", us * 1e-6) > 1.65, p, "p at {us} us");
+        assert_eq!(t.at("v(n)", us * 1e-6) > 1.65, n, "n at {us} us");
+    }
+    let (r, rec) = complementary_pwm(100_000_000, 50_000_001, "high");
+    assert_eq!(r.code, 1);
+    let text = "invalid value for 'dead_ps' in 'pwm': must be at most 50000000";
+    assert_eq!(
+        r.err,
+        format!("lohuwika: error E1028: endpoint u1: error P0010: {text}\n")
+    );
+    assert_eq!(
+        bye_of(&rec),
+        json!({"type": "bye", "reason": "error", "code": "P0010", "text": text})
+    );
+}
+
 // C21, C22 (R9): links of docs/api/cosim.md resolve; a broken link is found.
 #[test]
 fn c21_c22_cosim_doc_links() {

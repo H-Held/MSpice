@@ -63,14 +63,14 @@ pub fn uart_segment(u: &Uart) -> DriveSegment {
 
 /// `pwm` output: segment of `pin` and, with `pin_n`, of the complementary pin. Turn-on
 /// edges of both pins are delayed by `dead_ps` (assumption, the draft does not place the
-/// dead time).
+/// dead time). `high_ps` 0 and `period_ps` have no edges, so both levels are constant.
 #[must_use]
 pub fn pwm_segments(p: &Pwm) -> (DriveSegment, Option<DriveSegment>) {
     let (on, off) = (p.active_high, !p.active_high);
     let (period, high, dead) = (p.period_ps, p.high_ps, p.dead_ps);
     let main = if high == 0 {
         DriveSegment::level(p.t, off)
-    } else if high == period && dead == 0 {
+    } else if high == period {
         DriveSegment::level(p.t, on)
     } else {
         let mut items = Vec::new();
@@ -87,10 +87,10 @@ pub fn pwm_segments(p: &Pwm) -> (DriveSegment, Option<DriveSegment>) {
     };
     let comp = p.pin_n.as_ref().map(|_| {
         let first = (high + dead).min(period);
-        if first >= period {
-            DriveSegment::level(p.t, off)
-        } else if first == 0 {
+        if high == 0 {
             DriveSegment::level(p.t, on)
+        } else if first >= period {
+            DriveSegment::level(p.t, off)
         } else {
             DriveSegment::pattern(p.t, vec![(off, first), (on, period - first)], true, off)
         }
@@ -292,6 +292,125 @@ mod tests {
         let total: u64 = seg.items.iter().map(|i| i.1).sum();
         assert_eq!(total, 2 * 86_805_555);
         assert_eq!(seg.items[0], (false, 8_680_555));
+    }
+
+    fn pwm(period_ps: u64, high_ps: u64, dead_ps: u64, active_high: bool) -> Pwm {
+        Pwm {
+            t: 7,
+            channel: "t1".into(),
+            pin: "A".into(),
+            pin_n: Some("B".into()),
+            period_ps,
+            high_ps,
+            dead_ps,
+            active_high,
+        }
+    }
+
+    /// Level of `seg` during the picosecond `k` after its start. Times stay far below
+    /// 2^53 ps, so half picoseconds are exact enough.
+    fn level_in(seg: &DriveSegment, k: u64) -> bool {
+        seg.level_at(((seg.start_ps + k) as f64 + 0.5) / 1e12)
+            .expect("after the start")
+    }
+
+    // LoHuWiKa#145 R1, R2: DRAFT 9.6, no edge at 0 % and 100 % for every valid dead time.
+    #[test]
+    fn pwm_limits_are_constant_with_dead_time() {
+        for active in [true, false] {
+            for dead in [0, 1, 10, 49, 50] {
+                let (main, comp) = pwm_segments(&pwm(100, 100, dead, active));
+                assert_eq!(main, DriveSegment::level(7, active), "100 %, dead {dead}");
+                assert_eq!(comp, Some(DriveSegment::level(7, !active)));
+                let (main, comp) = pwm_segments(&pwm(100, 0, dead, active));
+                assert_eq!(main, DriveSegment::level(7, !active), "0 %, dead {dead}");
+                assert_eq!(comp, Some(DriveSegment::level(7, active)));
+            }
+        }
+        // Without `pin_n` there is no second segment.
+        let mut p = pwm(100, 100, 10, true);
+        p.pin_n = None;
+        assert_eq!(pwm_segments(&p), (DriveSegment::level(7, true), None));
+    }
+
+    // LoHuWiKa#145 R3 (negative): next to the limits the dead time stays, also when it is
+    // longer than the on or the off time. Expected segments written down from `8c6a38c`.
+    #[test]
+    fn pwm_next_to_the_limits_keeps_the_dead_time() {
+        let pat = |items: &[(bool, u64)]| DriveSegment::pattern(7, items.to_vec(), true, false);
+        for (high, main, comp) in [
+            (
+                99,
+                pat(&[(false, 10), (true, 89), (false, 1)]),
+                DriveSegment::level(7, false),
+            ),
+            (
+                90,
+                pat(&[(false, 10), (true, 80), (false, 10)]),
+                DriveSegment::level(7, false),
+            ),
+            (
+                89,
+                pat(&[(false, 10), (true, 79), (false, 11)]),
+                pat(&[(false, 99), (true, 1)]),
+            ),
+            (
+                50,
+                pat(&[(false, 10), (true, 40), (false, 50)]),
+                pat(&[(false, 60), (true, 40)]),
+            ),
+            (
+                11,
+                pat(&[(false, 10), (true, 1), (false, 89)]),
+                pat(&[(false, 21), (true, 79)]),
+            ),
+            (
+                10,
+                pat(&[(false, 10), (false, 90)]),
+                pat(&[(false, 20), (true, 80)]),
+            ),
+            (
+                1,
+                pat(&[(false, 1), (false, 99)]),
+                pat(&[(false, 11), (true, 89)]),
+            ),
+        ] {
+            let got = pwm_segments(&pwm(100, high, 10, true));
+            assert_eq!(got, (main, Some(comp)), "high {high}");
+        }
+    }
+
+    // LoHuWiKa#145: every period up to 12 ps with every valid duty and dead time: the pins
+    // are never active together, and between the turn-off of one pin and the turn-on of the
+    // other lie at least `dead_ps`.
+    #[test]
+    fn pwm_pins_are_never_active_together() {
+        for period in 1..=12_u64 {
+            for high in 0..=period {
+                for dead in 0..=period / 2 {
+                    for active in [true, false] {
+                        let what = format!("{period} {high} {dead} {active}");
+                        let (main, comp) = pwm_segments(&pwm(period, high, dead, active));
+                        let comp = comp.expect("pin_n is set");
+                        assert_eq!(main.problem(), None, "{what}");
+                        assert_eq!(comp.problem(), None, "{what}");
+                        // Last active pin and the end of its active time.
+                        let mut last: Option<(bool, u64)> = None;
+                        for k in 0..3 * period {
+                            let a = level_in(&main, k) == active;
+                            let b = level_in(&comp, k) == active;
+                            assert!(!(a && b), "both active: {what}, ps {k}");
+                            if a || b {
+                                if let Some((pin, end)) = last {
+                                    assert!(pin == a || k - end >= dead, "{what}, ps {k}");
+                                }
+                                last = Some((a, k + 1));
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

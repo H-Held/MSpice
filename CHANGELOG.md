@@ -53,6 +53,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `lohuwika run --cosim`: `pwm` with `dead_ps` > 0 at `high_ps` = `period_ps`
+  or 0 gives constant levels on `pin` and `pin_n` (protocol draft 9.6).
+  Before, the active pin switched off for the dead time in every period.
+  Other duty values unchanged (LoHuWiKa#145). (Z)
 - `lohuwika route` and `check_board`: a board with more than 63 copper layers
   is E1360 `<n> copper layers; at most 63 are supported`, exit 1, nothing
   written. Before, 65 layers ended with exit 3 and unrouted nets (layer 64

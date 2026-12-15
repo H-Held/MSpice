@@ -38,13 +38,14 @@ Before the fix `t146_c1_*` (exit 0, empty standard error), C3 and C4 failed;
 C2 passed. The unit tests need the new code: with the last flush unchecked 2
 of 4 fail, with all write errors dropped 3 of 4.
 
-## Base `db00f25` against branch
+## Base `db00f25` against `193d82c`
 
 Scratch script with a fake endpoint, not in the repository, 1000 random cases
 (`edge`, `pwm`, `pulses`, `uart`, input pins, `checkpoint`, both step modes,
 with and without `--events`, protocol errors). Exit code, CSV, standard error
-and every message to the endpoint: 1000 byte-identical. Events file (847
-cases): 531 byte-identical, 316 differ only in `dead_ps` (531 `pwm` lines), as R2.
+and every message to the endpoint: 1000 byte-identical. Events file (851
+cases): 520 byte-identical, 331 differ only in `dead_ps` (572 `pwm` lines), as R2.
+Not repeated after the merge of `dev` (145 changes the levels on purpose).
 
 ## Decisions
 
@@ -59,11 +60,11 @@ cases): 531 byte-identical, 316 differ only in `dead_ps` (531 `pwm` lines), as R
 
 | Command | Result |
 |---|---|
-| `cargo test --workspace --release --locked --no-fail-fast` at `193d82c` | @FULL@ |
-| of it `lohuwika-cli --test cosim` | `@COSIM@` |
+| `cargo test --workspace --release --locked --no-fail-fast` at `52fe433` (`dev` `9341b3d` merged) | 1419 passed, 0 failed, 13 ignored |
+| of it `lohuwika-cli --test cosim` | `test result: ok. 37 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out` |
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker), Linux and `--target x86_64-pc-windows-gnu` | pass |
-| `lohuwika-libcheck check --deny-warnings library/` | `@LIB@` |
+| `lohuwika-libcheck check --deny-warnings library/` | `checked 35 files: 0 errors, 0 warnings` |
 
 ## Test changes
 

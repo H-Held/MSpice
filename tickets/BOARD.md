@@ -39,7 +39,6 @@ counts.
 | 047 | [EMC: high-frequency return current paths and near field in the viewer](047-hf-return-current-emc/rd.md) | blocked | hard | - | dev | 046 (done), 049 |
 | 049 | [PEEC: high-frequency current distribution on the board (R + jωL)](049-peec-hf-current/rd.md) | ready | expert | - | dev | 036 (done) |
 | 053 | [Main installer: LoHuWiKa and Studio, emu and eda optional](053-main-installer/rd.md) | blocked | hard | - | dev | emu#018, 020 (done), legal question "Joint installer" |
-| 058 | [Example: ESP32-S3 demo circuit with firmware co-simulation](058-example-esp32-demo/rd.md) | in-progress | medium | DennisPockrandt | dev | 057 (done), emu#020 (done) |
 | 060 | [FFT of transient results: spectrum, THD, SNR, SINAD, SFDR, ENOB](060-fft-analysis/rd.md) | ready | hard | - | dev | none |
 | 062 | [Parameter step `.step`](062-parameter-step/rd.md) | ready | medium | - | dev | none |
 | 063 | [Tolerance analysis: Monte Carlo and worst case](063-monte-carlo-worst-case/rd.md) | blocked | hard | - | dev | 062 (step runner on `dev`) |
@@ -197,3 +196,4 @@ Entries stay after archiving.
 - 137: TC-137-1 new golden data of 4 fixed-step switch cases (sample counts; values of `models_gate_driver_gate`, decision `2026-12-13-137-gate-driver-golden-values`) (archived)
 - 138: TC-138-1, CLI version test pre-release rule, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
 - 142: TC-142-1, report test c1 expects `report_version` "1.1". Row in `docs/TEST_CHANGES.md`.
+- 058: TC-058-1, `examples_run` runs a folder with `cosim.toml` up to E1020 (no endpoint there), see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)

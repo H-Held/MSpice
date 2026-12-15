@@ -70,3 +70,4 @@
 | 142 | Run report 1.1: time of each measurement | done | 2026-12-14 | dev | [SUMMARY](142-report-time-field/SUMMARY.md) |
 | 141 | `lohuwika test`: run the `[[tests]]` of a project, JSON test report 1.0 | done | 2026-12-15 | dev | [141](141-lohuwika-test-cli/SUMMARY.md) |
 | 143 | Cleanup after 043, 029, 138, 139, 057, 142, 141 | done | 2026-12-15 | dev | [SUMMARY](143-cleanup/SUMMARY.md) |
+| 058 | Example: ESP32-S3 demo circuit with firmware co-simulation | done | 2026-12-15 | dev | [SUMMARY](058-example-esp32-demo/SUMMARY.md) |

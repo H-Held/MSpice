@@ -11,6 +11,9 @@ lohuwika-emu serve --target scripted --listen tcp:127.0.0.1:4000 &
 lohuwika run board.cir --cosim board.toml --events events.jsonl -o board.csv
 ```
 
+Complete example with ESP32-S3 firmware:
+[examples/esp32-demo](../../examples/esp32-demo/README.md).
+
 - `--cosim <file.toml>`: endpoints and pin map. The netlist needs `.tran`.
 - `--events <file>`: also write every pin event as a JSON line (only with
   `--cosim`; without the option no file is written).

@@ -8,17 +8,7 @@
 
 mod support;
 
-use support::{cli, fixture, CLI_FIXTURES};
-
-/// Measurement `name` from the table on standard error.
-fn meas(err: &str, name: &str) -> f64 {
-    err.lines()
-        .find_map(|l| {
-            let cells: Vec<&str> = l.split('|').map(str::trim).collect();
-            (cells.first() == Some(&name)).then(|| cells[1].parse().expect("number"))
-        })
-        .unwrap_or_else(|| panic!("no {name} in {err}"))
-}
+use support::{cli, fixture, meas_value as meas, CLI_FIXTURES};
 
 fn run(netlist: &str, fixed: bool) -> String {
     let path = fixture(CLI_FIXTURES, netlist);

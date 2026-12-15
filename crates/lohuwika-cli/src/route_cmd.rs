@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use lohuwika_route::{run, Options};
 
+use crate::pdf_report::list_arg;
 use crate::{interrupt, usage_error};
 
 pub(crate) fn route_command(args: &[String], _out: &mut dyn Write, err: &mut dyn Write) -> i32 {
@@ -75,13 +76,7 @@ pub(crate) fn route_command(args: &[String], _out: &mut dyn Write, err: &mut dyn
                 }
             },
             "--nets" => {
-                opts.nets = Some(
-                    v.split(',')
-                        .map(str::trim)
-                        .filter(|s| !s.is_empty())
-                        .map(str::to_owned)
-                        .collect(),
-                )
+                opts.nets = Some(list_arg(&v));
             }
             "--progress" => match v.as_str() {
                 "json" => opts.progress_json = true,

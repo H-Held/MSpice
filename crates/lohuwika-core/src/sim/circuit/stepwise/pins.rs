@@ -5,8 +5,8 @@
 //!
 //! Codes `E0355` to `E0357`; texts in `docs/api/transient.md`.
 
-use super::{not_started, Transient};
-use crate::error::{invalid, Error, Result};
+use super::{check_number, check_stop, not_started, step_failed, Transient};
+use crate::error::{invalid, Result};
 use crate::sim::circuit::drive::{ps_to_s, DriveSegment};
 
 impl Transient<'_> {
@@ -44,15 +44,8 @@ impl Transient<'_> {
         let Some(run) = self.run.as_mut() else {
             return not_started("advance_past");
         };
-        if t.is_nan() {
-            return invalid("E0354: advance_past: time must be a number, got NaN");
-        }
-        let stop = run.settings().stop;
-        if t > stop {
-            return invalid(format!(
-                "E0354: advance_past: time {t} is after stop time {stop}"
-            ));
-        }
+        check_number("advance_past", t)?;
+        check_stop("advance_past", t, run.settings().stop)?;
         if t <= self.now {
             return Ok(self.now);
         }
@@ -63,17 +56,7 @@ impl Transient<'_> {
                 self.now = run.time().max(self.now);
                 Ok(self.now)
             }
-            Err(e) => {
-                let text = format!(
-                    "E0353: advance_past: simulation failed at t={}: {}",
-                    run.time(),
-                    e.message()
-                );
-                Err(match e {
-                    Error::InvalidArgument(_) => Error::InvalidArgument(text),
-                    Error::Solver(_) => Error::Solver(text),
-                })
-            }
+            Err(e) => Err(step_failed("advance_past", run.time(), &e)),
         }
     }
 

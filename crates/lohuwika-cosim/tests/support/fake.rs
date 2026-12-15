@@ -118,7 +118,6 @@ struct Saved {
 
 fn serve(listener: &TcpListener, s: &Script) -> Record {
     let mut rec = Record::default();
-    listener.set_nonblocking(false).unwrap();
     // Accept with a deadline: a test that never connects ends after 20 s.
     listener.set_nonblocking(true).unwrap();
     let deadline = Instant::now() + Duration::from_secs(20);

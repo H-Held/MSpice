@@ -10,6 +10,9 @@ use crate::transport::{Address, Encoding};
 
 /// Default `T_REPLY` (DRAFT 3.3).
 pub const DEFAULT_TIMEOUT_MS: u64 = 10_000;
+/// Default `t_edge`: 1 ns, about an MCU pin. An ideal step into a diode can leave Newton
+/// without a solution (057: 3.3 V, 330 Ohm, LED failed at dt 1e-13 s).
+pub const DEFAULT_T_EDGE: f64 = 1e-9;
 
 /// Pin direction seen from the endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,10 +94,6 @@ fn at(pos: Pos, message: String) -> ConfigError {
 }
 
 const ENDPOINT_KEYS: [&str; 6] = ["name", "address", "timeout_ms", "encoding", "target", "pin"];
-/// Default `t_edge`: 1 ns, about an MCU pin. An ideal step into a diode can leave Newton
-/// without a solution (057: 3.3 V, 330 Ohm, LED failed at dt 1e-13 s).
-pub const DEFAULT_T_EDGE: f64 = 1e-9;
-
 const PIN_KEYS: [&str; 11] = [
     "pin",
     "net",
@@ -108,6 +107,15 @@ const PIN_KEYS: [&str; 11] = [
     "uart_baud",
     "uart_format",
 ];
+/// Keys only for `mode = "in"`.
+const IN_KEYS: [&str; 4] = [
+    "threshold_low",
+    "threshold_high",
+    "uart_baud",
+    "uart_format",
+];
+/// Keys only for `mode = "out"`.
+const OUT_KEYS: [&str; 4] = ["v_high", "v_low", "r_out", "t_edge"];
 
 /// Key access of one table with positions.
 struct Tab<'a> {
@@ -318,13 +326,6 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
                 uart_format: UartFormat::N1,
                 line: pt.span.start.line,
             };
-            const IN_KEYS: [&str; 4] = [
-                "threshold_low",
-                "threshold_high",
-                "uart_baud",
-                "uart_format",
-            ];
-            const OUT_KEYS: [&str; 4] = ["v_high", "v_low", "r_out", "t_edge"];
             match mode {
                 Mode::Out => {
                     p.only_for(&IN_KEYS, mode)?;

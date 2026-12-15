@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 The LoHuWiKa Authors
-//! Project of `lohuwika report` (LoHuWiKa#096): directory, project file `<name>.lohuwika.toml` with
-//! its `[report]` table, netlist; UTC dates and the Git commit of the folder.
+//! Project of `lohuwika report` (LoHuWiKa#096) and `lohuwika test` (LoHuWiKa#141):
+//! directory, project file `<name>.lohuwika.toml` with its `[report]` table, netlist; UTC
+//! dates and the Git commit of the folder.
 
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -26,6 +27,7 @@ fn strip_project_suffix(name: &str) -> &str {
         .or_else(|| name.strip_suffix(OLD_PROJECT_SUFFIX))
         .unwrap_or(name)
 }
+
 /// Netlist endings looked for in a project directory.
 const NETLIST_EXT: [&str; 2] = ["cir", "sp"];
 

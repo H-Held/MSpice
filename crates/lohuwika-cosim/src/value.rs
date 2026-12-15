@@ -164,6 +164,8 @@ fn cbor_put(v: &Value, out: &mut Vec<u8>) {
     }
 }
 
+const BAD: Detail = "not valid CBOR";
+
 /// Decode exactly one CBOR data item filling `bytes`.
 ///
 /// # Errors
@@ -173,12 +175,10 @@ pub fn from_cbor(bytes: &[u8]) -> Result<Value, Detail> {
     let mut pos = 0;
     let v = cbor_item(bytes, &mut pos, 0)?;
     if pos != bytes.len() {
-        return Err("not valid CBOR");
+        return Err(BAD);
     }
     Ok(v)
 }
-
-const BAD: Detail = "not valid CBOR";
 
 fn take<'a>(b: &'a [u8], pos: &mut usize, n: usize) -> Result<&'a [u8], Detail> {
     let end = pos.checked_add(n).ok_or(BAD)?;

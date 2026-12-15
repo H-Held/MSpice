@@ -1,0 +1,37 @@
+{
+  "duration_ms": 4812,
+  "errors": [],
+  "lohuwika": "0.1.0-dev",
+  "measurements": [
+    {
+      "max": 0.006,
+      "min": 0.004,
+      "name": "iled",
+      "result": "PASS",
+      "time": 0.0430036331575,
+      "unit": "A",
+      "value": 0.004265734798233605
+    },
+    {
+      "max": 0.00204,
+      "min": 0.00196,
+      "name": "period",
+      "result": "PASS",
+      "time": 0.04700363050199627,
+      "unit": "s",
+      "value": 0.002000003
+    },
+    {
+      "max": 0.0142,
+      "min": 0.0136,
+      "name": "tbtn",
+      "result": "PASS",
+      "time": 0.06186344370766971,
+      "unit": "s",
+      "value": 0.01386294370766971
+    }
+  ],
+  "netlist": "examples/esp32-demo/circuit.cir",
+  "report_version": "1.1",
+  "status": "ok"
+}

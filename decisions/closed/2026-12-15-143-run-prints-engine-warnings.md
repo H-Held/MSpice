@@ -2,7 +2,7 @@
 
 - Ticket: 143 (cleanup, merged; finding K4)
 - Asked: 2026-12-15, DennisPockrandt
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -31,4 +31,4 @@ Everything.
 
 ## Answer
 
-Only Henry's explicit answer, with date. Filled in by Henry's AI.
+Henry, 2026-12-15 (mail to Dennis): A. Ticket 151.

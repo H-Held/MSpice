@@ -167,14 +167,6 @@ fn problems(d: &Demo) -> Vec<String> {
     out
 }
 
-/// Measurement table of standard error (without notices and the E1001 line).
-fn check_table(err: &str) -> String {
-    err.lines()
-        .filter(|l| l.contains(" | "))
-        .map(|l| format!("{l}\n"))
-        .collect()
-}
-
 /// Firmware script for the fake: boot text at 10 ms, GPIO2 toggles every 1 ms from
 /// 43 ms, tick lines as the firmware sends them, `btn` at 61.9 ms when `btn`.
 fn firmware_script(btn: bool) -> Script {
@@ -408,6 +400,14 @@ mod speed_slow {
             let _ = self.0.kill();
             let _ = self.0.wait();
         }
+    }
+
+    /// Measurement table of standard error (without notices and the E1001 line).
+    fn check_table(err: &str) -> String {
+        err.lines()
+            .filter(|l| l.contains(" | "))
+            .map(|l| format!("{l}\n"))
+            .collect()
     }
 
     /// Run `circuit` against the demo firmware on a free port.

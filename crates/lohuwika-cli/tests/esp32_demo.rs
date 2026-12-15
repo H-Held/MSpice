@@ -222,7 +222,8 @@ fn c05_circuit_with_a_scripted_endpoint() {
     assert_eq!(inputs[0]["pin"], "GPIO4");
     assert_eq!(inputs[0]["level"], 1);
     let t = inputs[0]["t"].as_u64().unwrap() as f64 * 1e-12;
-    let want = 48e-3 + 10e-3 * 4.0_f64.ln();
+    // 10 ms * ln 4 to 0.75 of the step.
+    let want = 48e-3 + 10e-3 * 2.0 * std::f64::consts::LN_2;
     assert!((t - want).abs() <= 1e-4, "GPIO4 high at {t} s, not {want}");
 }
 

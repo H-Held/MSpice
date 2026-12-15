@@ -82,6 +82,7 @@ counts.
 | 146 | [Co-simulation events file: report write errors, `dead_ps` as documented](146-cosim-events-file-errors/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 148 | [Co-simulation: checkpoints per endpoint, also for `adc` pins](148-cosim-checkpoint-per-endpoint/rd.md) | ready | hard | - | dev | none |
 | 149 | [Co-simulation: no dead time when a running PWM changes to 0 % or 100 %](149-cosim-pwm-dead-time-on-change/rd.md) | ready | medium | - | dev | none |
+| 150 | [Op-amp: limited state, fast recovery after overdrive (format change)](150-opamp-state-limit/rd.md) | blocked | hard | - | dev | 010 |
 
 ## Releases
 
@@ -175,8 +176,6 @@ None.
 
 ## Open decisions
 
-- [010: capacitor `esr_step` value](../decisions/open/2026-12-15-010-capacitor-esr-test-value.md): blocks the merge of 010.
-- [010: op-amp limits before its pole](../decisions/open/2026-12-15-010-opamp-limit-before-pole.md)
 - [058: firmware tests in CI](../decisions/open/2026-12-15-058-firmware-tests-in-ci.md)
 - [143: `run` prints engine warnings](../decisions/open/2026-12-15-143-run-prints-engine-warnings.md)
 

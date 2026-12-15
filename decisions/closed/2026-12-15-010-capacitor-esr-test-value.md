@@ -2,7 +2,7 @@
 
 - Ticket: 010
 - Asked: 2026-12-15, DennisPockrandt
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -37,4 +37,6 @@ Everything else. `library_reference_tests` names this failure with its exact tex
 
 ## Answer
 
-Only Henry's explicit answer, with date. Filled in by Henry's AI.
+2026-12-15, Henry (mail to Dennis): option A. The calculation is right,
+1 A * 0.95 ns / 100 nF = 9.5 mV; the description is wrong by a factor of 1000.
+The description text is corrected at the same time.

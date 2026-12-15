@@ -43,8 +43,8 @@ None.
 
 ## Not verified, open points
 
-- [esr_step value](../../decisions/open/2026-12-15-010-capacitor-esr-test-value.md): 29.5 mV is right, test says 20 mV.
-- [Op-amp model](../../decisions/open/2026-12-15-010-opamp-limit-before-pole.md): too slow in `.tran`, its test is `.op` only.
+- [esr_step value](../../decisions/closed/2026-12-15-010-capacitor-esr-test-value.md): 29.5 mV is right, test says 20 mV.
+- [Op-amp model](../../decisions/closed/2026-12-15-010-opamp-limit-before-pole.md): too slow in `.tran`, its test is `.op` only.
 - Windows and CI toolchain (1.100.0) not run.
 - `robust`, `test`, `report` have no `--library`.
 - No temperature effect (`thermal` of the resistor), no MOSFET body effect: see limits in `docs/api/library.md`.

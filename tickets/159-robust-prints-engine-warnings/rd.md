@@ -1,10 +1,10 @@
 # 159 - `lohuwika robust` prints the warnings of the engine
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (one output)
 - Task: none
 - Requested by: cleanup LoHuWiKa#155
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/159-robust-prints-engine-warnings
 - Merge into: dev

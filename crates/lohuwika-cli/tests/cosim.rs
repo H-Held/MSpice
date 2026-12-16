@@ -1004,6 +1004,64 @@ fn pwm_after_an_edge_does_not_wait() {
     );
 }
 
+/// Two `pwm` of LED (net `p`) and TX (net `n`), at 0.1 and 0.33 ms, dead time 5 us: CSV.
+/// Each: `pin`, `pin_n`, `high_ps`, polarity. Period 100 us.
+fn two_pwm(messages: [(&str, &str, u64, &str); 2]) -> Table {
+    let mut t = 100_000_000_u64;
+    let mut outputs = Vec::new();
+    for (pin, pin_n, high_ps, polarity) in messages {
+        outputs.push(
+            json!({"type": "pwm", "t": t, "channel": "t1", "pin": pin, "pin_n": pin_n,
+            "period_ps": 100_000_000, "high_ps": high_ps, "dead_ps": 5_000_000,
+            "polarity": polarity}),
+        );
+        t += 230_000_000;
+    }
+    let fake = Fake::start(Script {
+        outputs,
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let cir = "* half bridge\nR1 p 0 1k\nR2 n 0 1k\n.tran 1u 1m\n.end\n";
+    let pins = format!("{}{}", out_pin("LED", "p"), out_pin("TX", "n"));
+    let r = run(&mut s, cir, &endpoint("u1", &fake.address(), &pins), &[]);
+    fake.finish();
+    assert_eq!((r.code, r.err.as_str()), (0, ""));
+    table(&r.out)
+}
+
+// LoHuWiKa#158 C1: 0 % of one polarity, 100 % of the other: same levels, no edge at the
+// second message.
+#[test]
+fn t158_c1_polarity_with_the_same_levels() {
+    for (first, second, p_high) in [("high", "low", false), ("low", "high", true)] {
+        let t = two_pwm([("LED", "TX", 0, first), ("LED", "TX", 100_000_000, second)]);
+        for (col, high) in [("v(p)", p_high), ("v(n)", !p_high)] {
+            let after = t.col("time").iter().zip(t.col(col));
+            let mut after = after.filter(|(&time, _)| time > 0.101e-3);
+            assert!(after.all(|(_, &v)| (v > 1.6) == high), "{first} {col}");
+        }
+    }
+}
+
+// LoHuWiKa#158 C2: LED is on at 0.33 ms; with the pins exchanged TX turns on after the dead
+// time, by 100 % as `pin`. 0 % leaves LED on.
+#[test]
+fn t158_c2_exchanged_pins_keep_the_dead_time() {
+    let half = ("LED", "TX", 50_000_000, "high");
+    let t = two_pwm([half, ("TX", "LED", 100_000_000, "high")]);
+    let levels = |us: f64| (t.at("v(p)", us * 1e-6) > 1.6, t.at("v(n)", us * 1e-6) > 1.6);
+    assert_eq!(levels(329.9), (true, false));
+    assert_eq!(levels(330.1), (false, false));
+    assert_eq!(levels(334.9), (false, false));
+    assert_eq!(levels(335.1), (false, true));
+    let t = two_pwm([half, ("TX", "LED", 0, "high")]);
+    for us in [329.9, 330.1, 340.0, 900.0] {
+        assert!(t.at("v(p)", us * 1e-6) > 1.6, "{us}");
+        assert!(t.at("v(n)", us * 1e-6) < 1.6, "{us}");
+    }
+}
+
 /// [`run`] as a process of its own with a time limit: a run that hangs is killed and fails
 /// the test (LoHuWiKa#144).
 fn run_limited(s: &mut Scratch, cir: &str, toml: &str, extra: &[&str]) -> Run {

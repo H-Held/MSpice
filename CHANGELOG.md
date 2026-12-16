@@ -64,6 +64,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `lohuwika run --cosim`: a new `pwm` with `pin` and `pin_n` exchanged keeps the dead time; a
+  new `pwm` with the other polarity and the same levels gives no pulse (LoHuWiKa#158). (Z)
 - `lohuwika run --cosim`, endpoints without `checkpoint`: an output event in the last ps
   before the stop time no longer ends the run with E0350. An input that comes when the
   endpoint is at the stop time gives the notice `input at <t> s lost` (LoHuWiKa#157). (Z)

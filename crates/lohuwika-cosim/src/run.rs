@@ -880,8 +880,14 @@ impl Loop<'_, '_> {
                 let comp = p.pin_n.as_ref();
                 let comp = comp.and_then(|n| driver(&self.eps[ei].pins, n));
                 if let (Some(m), Some(c)) = (main, comp) {
-                    let before = self.pwm.iter().find(|r| r.0 == [m, c]).map(|r| &r.1);
-                    if let Some(run) = PwmRun::next(p, before) {
+                    let before = self.pwm.iter().find_map(|(pins, run)| {
+                        if *pins == [m, c] {
+                            Some(run.clone())
+                        } else {
+                            (*pins == [c, m]).then(|| run.swapped())
+                        }
+                    });
+                    if let Some(run) = PwmRun::next(p, before.as_ref()) {
                         for (d, list) in [m, c].into_iter().zip(&run.segs) {
                             segs.extend(list.iter().map(|s| (d, s.clone())));
                         }

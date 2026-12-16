@@ -1,6 +1,6 @@
 # 011 - Loads, state machines and noise sources in the engine
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (event-driven process next to the analog solution, breakpoints with 1 ns accuracy, seeded noise)
 - Task: LIB-02
 - Requested by: Henry
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/011-loads-state-machines-noise
 - Merge into: dev
-- Needs: LoHuWiKa#010: engine instantiates `primitive`/`subcircuit`/`behavioral` parts and `library-test` on `dev`
+- Needs: none (010 done)
 - Related: LoHuWiKa#008 (same transient loop), LoHuWiKa#012
 - Decision: none
 - Version impact: Y

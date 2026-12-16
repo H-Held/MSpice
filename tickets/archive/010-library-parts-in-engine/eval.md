@@ -2,7 +2,7 @@
 
 ## Setup
 
-Windows GNU: linker as in [TESTING.md](../../docs/TESTING.md). New
+Windows GNU: linker as in [TESTING.md](../../../docs/TESTING.md). New
 `CARGO_TARGET_DIR`. Test circuits live in `crates/lohuwika-cli/tests/data/library_parts/`.
 
 ```sh

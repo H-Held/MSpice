@@ -3,7 +3,7 @@
 - Result: `lohuwika run --library <dir>` and `lohuwika library-test <dir> [--part <id>]`.
   All 34 reference tests pass, 8 parts SKIP (LoHuWiKa#011). R1 to R9 and C1 to C23 met,
   R8, C18 and C20 after Henry's two answers of 2026-12-15.
-- Merged into: -
+- Merged into: `dev`
 - Version impact: Y
 - Last complete progress: commit `28f5380`, `tickets/010-library-parts-in-engine/PROGRESS.md` (design)
 
@@ -19,8 +19,8 @@
 | 2026-12-15 | `run`: any error in a library stops; `library-test`: other parts still run | No result from a broken library; C23 |
 | 2026-12-15 | Engine: net alias, meter without leakage, settling switch, Early effect, retry of the operating point with smaller steps | Needed by shorts, `switch` 1 nA test, comparator, BJT tests, op-amp. Off without library parts |
 | 2026-12-15 | Value that uses a parameter of a disabled feature is left out | SPEC: parameter is removed with its feature |
-| 2026-12-15 | `generic_capacitor esr_step` with 100 uF, description corrected | Henry, option A ([decision](../../decisions/closed/2026-12-15-010-capacitor-esr-test-value.md)) |
-| 2026-12-15 | `generic_opamp` limits after the pole; new test `closed_loop_gain_10`, values from the closed-loop formula | Henry, option A ([decision](../../decisions/closed/2026-12-15-010-opamp-limit-before-pole.md)); limited state: [LoHuWiKa#150](../150-signal-state-limit/rd.md) |
+| 2026-12-15 | `generic_capacitor esr_step` with 100 uF, description corrected | Henry, option A ([decision](../../../decisions/closed/2026-12-15-010-capacitor-esr-test-value.md)) |
+| 2026-12-15 | `generic_opamp` limits after the pole; new test `closed_loop_gain_10`, values from the closed-loop formula | Henry, option A ([decision](../../../decisions/closed/2026-12-15-010-opamp-limit-before-pole.md)); limited state: [LoHuWiKa#150](../../150-signal-state-limit/rd.md) |
 
 ## Rejected approaches
 
@@ -41,12 +41,12 @@
 ## Test changes
 
 - TC-010-1: `generic_capacitor esr_step` sets 100 uF, description corrected; value and
-  tolerance unchanged. Row in [TEST_CHANGES.md](../../docs/TEST_CHANGES.md).
+  tolerance unchanged. Row in [TEST_CHANGES.md](../../../docs/TEST_CHANGES.md).
 
 ## Not verified, open points
 
 - `generic_opamp` recovers slowly after overdrive: 188 us after 100 us, 17 ms after 100 ms, worst case
-  measured 84 ms (calculation agrees): [LoHuWiKa#150](../150-signal-state-limit/rd.md).
+  measured 84 ms (calculation agrees): [LoHuWiKa#150](../../150-signal-state-limit/rd.md).
 - `generic_ldo_regulator` also limits before its filter (5 us), without high gain in front: small effect, unchanged.
 - Tests not run on Windows.
 - `robust`, `test`, `report` have no `--library`.

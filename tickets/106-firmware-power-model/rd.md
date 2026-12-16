@@ -1,6 +1,6 @@
 # 106 - Supply current follows the firmware: MCU power states, current peaks, tests
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (engine side of a new protocol message, current profiles with ns-scale peaks, interaction with decoupling and PDN)
 - Task: none
 - Requested by: Henry
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/106-firmware-power-model
 - Merge into: dev
-- Needs: 010 (parts in the engine, on `dev`); 057 (SIL-01 co-simulation `--cosim` on `dev`), 097 (`power` message in the draft on `dev`)
+- Needs: none (010, 057, 097 done)
 - Related: emu#028 (endpoints send `power`), 034/101 (decoupling), 049/080 (board PDN), 070 (ratings)
 - Decision: none
 - Version impact: Y

@@ -49,6 +49,17 @@ Reference: ngspice 44.2, same netlists, maximum step 0.2 ns:
 - `led_line_no_clamp.cir` runs with `method=euler`, not with `trap` or `gear`.
 - Which check rejects the steps (Newton or error estimate) is not known yet.
 
+More findings from the speed work (2026-12-17, netlists in `scripts/bench/suite50` on
+`ticket/161-fast-output-and-solver-base--reference`):
+
+- The same collapse appears with tight tolerances in other converters: `smps_l1` with `reltol=3e-6 abstol=1e-9` stops at
+  t = 0.69 us after 17.6 million steps, `smps_l2` at 1.3 ns after 3 million. With default tolerances both run. Seen in the
+  compiled solver too, whose device derivatives are exact. So inexact derivatives are not the only cause.
+- `smps_s2` with `reltol=3e-3` ends with `Newton iteration failed`.
+- Reported by the authors of the netlists, not checked again: Newton failures at `reltol=1e-6` with ESR plus ESL in series
+  with a capacitor, a diode parallel to a switch, a body diode at the high side switch, a floating NMOS gate.
+- If 162 is merged first, the fix is needed in `transient.rs` and in `compiled/run.rs`.
+
 ## Requirements
 
 - R1: `led_line_clamp.cir` runs to 384 us with default tolerances, adaptive and with

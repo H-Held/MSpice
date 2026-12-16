@@ -20,6 +20,54 @@ user option; threads exist only in the example `batch_bench`. Like LTspice:
 one simulation splits its work into blocks and runs them on several cores.
 Automatic by default, user can set the number.
 
+## Findings (2026-12-17)
+
+Measured 2026-12-16 on a Ryzen 9 9900X3D (2 x 6 cores), Windows 11, release build, with the
+compiled solver of 162. Reference branch `ticket/008-threads-in-one-run--reference` (`303bd74`), switch
+`LOHUWIKA_CORES=<n>`.
+
+**Recommendation: do this ticket after 162.** The general solver is about to be replaced. The numbers below are
+for the compiled solver. Splitting the general solver was not tried.
+
+How it works there:
+
+- `compiled/split.rs`: the statements of the solver form a graph. Union-find joins dependent statements into
+  groups up to a cost limit. Result: `first` (independent parts, parallel), `middle` (joint part, one
+  core), `last` (independent parts, parallel). These are the subnets, found automatically. The limit is tried
+  from 1 to 32 pieces, the best estimate wins.
+- `compiled/team.rs`: threads wait in a loop (yield after 20 000 turns), not in the system. One meeting
+  costs about 0.1 to 0.25 us. Waking a sleeping thread would cost more than a whole step.
+- Device loops, residual check and acceptance are split by rows or lanes. Maxima are joined in a fixed way.
+- Every statement gives the same bits on any core. So results do not depend on the number of cores. A first version
+  differed on 3 circuits, because one thread reset the shared maximum too early. Fixed; in the second run
+  (10 circuits, 3 of them the former failures) all were equal. Repeat for all 50 circuits.
+
+Solver time against 1 core:
+
+| Circuit | Time per step | Result |
+|---|---|---|
+| chain of 60 op-amps | about 120 us | 2.4 times with 6 cores |
+| chain of 200 op-amps | about 400 us | 1.9 to 2.0 times with 6 to 8 cores, 0.5 times in one run with 2 cores |
+| `opamp_l1` to `l3` | 27 to 38 us | 1.4 to 1.7 times with 4 cores |
+| `diode_l3` | 29 us | 1.1 to 1.3 times with 4 cores |
+| `cmos_l1` to `l3`, `timer`, `lc_l1` | 6 to 12 us | 0.9 to 1.1 times with 2 to 4 cores |
+| `smps_l1` | 1.1 us | 0.46 times with 2, 0.22 times with 6 cores |
+| ladders and lines (`rc_l2`, `rc_l3`, `lc_l2`) | 2 to 13 us | no gain, one long chain |
+
+All 25 long circuits together: 0.95 times with 2, 0.85 with 4, 0.73 with 6 cores. So never switch it on for all.
+
+Consequences:
+
+- The choice must follow the cost per step, not `n`. Suggested: several cores from about 30 us per step, 4 to 6 cores at
+  most. The operation counts are known after planning. Better still: measure the first 1000 steps with 1 and with
+  4 cores and keep the faster (same bits, so switching is safe).
+- R1 names `N_PAR` with `n`. Better: a limit in operations per Newton iteration. Henry wanted "only the sensible number".
+- Pinning to one half of the CPU matters (10 circuits, 4 cores, mean): free 0.97, second half 1.05, first half 0.84 times.
+  Op-amps: free 1.4 to 1.5, second half 1.5 to 1.7. One machine only, so do not pin by default.
+- Behavioural formulas stay on one core: `Behaviour = Box<dyn Fn>` is not `Sync`. Changing this breaks the public API
+  and needs a decision. 163 (compiled formulas) avoids the question.
+- For many small runs (`.step`, Monte Carlo) one run per core is better: see 062.
+
 ## Requirements
 
 - R1: `Settings` gets `threads: usize`. The value is an upper limit, never a

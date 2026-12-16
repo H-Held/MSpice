@@ -22,6 +22,25 @@ stop simulating every cycle. This ticket only detects and reports. It never
 changes the result: a run with detection gives bit-identical samples to a run
 without it, up to the end of the run or, with `--steady-stop`, up to the stop.
 
+## Findings (2026-12-17)
+
+Measured 2026-12-16 on a Ryzen 9 9900X3D (2 x 6 cores), Windows 11, release build, with the
+compiled solver of 162.
+
+- Nothing recognises repeated behaviour today. Only the matrix factors of the last step are kept while step size and
+  switch states stay the same.
+- Tried: keep 16 sets of factors, found by step size and switch states. Hits below 3 % in 18 of 25 long circuits,
+  because the step control gives a new step size almost every time (best: `filt_l2` 64 %, `osc_l1` 54 %, `osc_l3`
+  28 %, `filt_l1` 14 %). Such a cache pays only with quantised step sizes (for example powers of `2^(1/4)`) or with
+  step sizes kept while the error is between 0.3 and 1. Both change the time points: own decision.
+- With repeating step sizes the saving is at most the share of the `PREP` program: 37 % of the matrix operations in `lc_l2`,
+  31 % in `lc_l3`, 15 % in `lc_l1`, 12 % in `rc_l1`, 7 to 9 % in converters.
+- The large gain is skipping whole periods (030, 031), not faster periods. The detection of this ticket is the key.
+- The frequency of a lasting oscillation comes almost for free from the last four points: see 164,
+  "Protection found and tested". Useful for `auto`, where no clock edge exists.
+- Hook: with 162 the loop exists twice, in `transient.rs` and in `compiled/run.rs`. Put the observer behind
+  `accept`, so that both use it.
+
 ## Requirements
 
 - R1: CLI options on `lohuwika run`: `--steady <probe>|auto`, `--steady-tol <rel>`

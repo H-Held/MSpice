@@ -1,6 +1,6 @@
 # Ticket board
 
-Last updated: 2026-12-16. Rules: [README.md](README.md). Only the state on `dev`
+Last updated: 2026-12-17. Rules: [README.md](README.md). Only the state on `dev`
 counts.
 
 | # | Title | Status | Difficulty | Locked by | Target | Needs |
@@ -81,6 +81,14 @@ counts.
 | 156 | [Co-simulation: endpoint that answers a late UART byte](156-cosim-late-uart-byte-answered/rd.md) | ready | hard | - | dev | none |
 | 159 | [`lohuwika robust` prints the warnings of the engine](159-robust-prints-engine-warnings/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 160 | [Transient: PWM into an inductive LED line stops with a step collapse](160-pwm-inductive-load-step-collapse/rd.md) | ready | expert | - | dev | none |
+| 161 | [Faster CSV and general solver, same bytes](161-fast-output-and-solver-base/rd.md) | ready | hard | - | dev | none |
+| 162 | [Compiled solver: netlist to machine code, always on](162-compiled-solver/rd.md) | blocked | expert | - | dev | 161 |
+| 163 | [Compiled solver for the remaining parts and modes](163-compiled-solver-all-parts/rd.md) | blocked | expert | - | dev | 162 |
+| 164 | [Fast mode with selectable speed, safe for resonators](164-fast-mode/rd.md) | blocked | hard | - | dev | 162 |
+| 165 | [Results of long runs: less memory, less disk space](165-compact-results/rd.md) | blocked | hard | - | dev | 162 |
+| 166 | [Reuse stored results when nothing changed](166-reuse-results/rd.md) | blocked | hard | - | dev | 165 |
+| 167 | [Equal subcircuits: plan once, calculate side by side](167-repeated-subcircuits/rd.md) | blocked | expert | - | dev | 162 |
+| 168 | [Tests: sporadic co-simulation failure on Windows, path with spaces](168-windows-test-fixes/rd.md) | ready | easy | - | dev | none |
 
 ## Releases
 
@@ -96,6 +104,8 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
+- 161: faster CSV and general solver, same bytes (Henry, 2026-12-17). Start of the speed chain 161 → 162 → 163, 164, 165, 167;
+  166 after 165. Finished code on reference branches. 168: two tests that fail without a fault, any time.
 - 160: PWM power stage with cable stops after 1 us to 46 us (Lucas, 2026-12-16).
 - 149: found by 145. 153: found by 148 (sporadic test failure). 154: found by cleanup 152 (wrong UART bytes). 149 and 154 share `crates/lohuwika-cosim/src/run.rs`: one after the other. 144 to 148 merged (2026-12-15, 2026-12-16).
 - 124 to 132: bugs found by cleanup 116 (2026-12-11), all `Needs: none`. 125 and 126 share `lohuwika-route`; 128 and 129 share the interference code.
@@ -138,6 +148,8 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Waiting (and why)
 
+- 162: needs 161. 163, 164, 165, 167: need 162. 166: needs 165 (Henry, 2026-12-17). 008 is ready, but should come after 162
+  (findings in its `rd.md`).
 - 112: needs 063. 113: needs 112. 114: needs 021 and 101 (Henry, 2026-12-11).
 - 098: needs 011. 099: needs 098. 101: needs 034. 102: needs 101 and
   022. 105: needs 060. 108: needs 107. 110: needs 109.

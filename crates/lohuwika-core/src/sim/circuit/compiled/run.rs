@@ -692,7 +692,10 @@ impl<'a> Sim<'a> {
                     let f = 0.9 / lohuwika_math::cbrt(max(ratio, 1e-6));
                     min(max_step, dt * f.clamp(0.2, 2.0))
                 };
-                h = min(h, max(ring, 0.2 * dt));
+                // Never finer than the error control at the normal tolerance.
+                let normal = ratio * cfg.rel_tol / 1e-4;
+                let usual = dt * (0.9 / lohuwika_math::cbrt(max(normal, 1e-6))).clamp(0.2, 2.0);
+                h = min(h, max(ring, usual));
             } else {
                 let solved = self.step(&s, dt, &mut next, false)
                     && self.step(&s, dt / 2.0, &mut half, false)

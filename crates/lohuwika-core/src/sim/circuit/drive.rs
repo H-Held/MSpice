@@ -228,9 +228,7 @@ impl Schedule {
 
     /// Schedule at the start of a run.
     pub(crate) fn of(d: &Driver) -> Self {
-        let load = d
-            .load
-            .map(|amps| LoadSchedule::new(LoadSegment::constant(0, amps), d.edge));
+        let load = d.load.clone().map(|first| LoadSchedule::new(first, d.edge));
         Self {
             load,
             ..Self::new(d.high_at_start)
@@ -299,14 +297,14 @@ impl Schedule {
 }
 
 /// One driver of a circuit: levels of a pin in amperes, start level and edge length.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Driver {
     pub amps_low: f64,
     pub amps_high: f64,
     pub high_at_start: bool,
     pub edge: f64,
-    /// Load driver: current at the start.
-    pub load: Option<f64>,
+    /// Load driver: current from the start on.
+    pub load: Option<LoadSegment>,
 }
 
 /// Most boundaries looked at to find the ramp at a time; more inside one edge length

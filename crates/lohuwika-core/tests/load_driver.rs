@@ -21,7 +21,9 @@ fn supply(amps: f64, cap: Option<f64>) -> (Circuit, usize) {
     if let Some(farad) = cap {
         c.capacitor("vdd", "0", farad).unwrap();
     }
-    let k = c.load_driver("vdd", "0", amps, 10e-9).unwrap();
+    let k = c
+        .load_driver("vdd", "0", LoadSegment::constant(0, amps), 10e-9)
+        .unwrap();
     (c, k)
 }
 
@@ -102,8 +104,10 @@ fn restore_takes_a_segment_back() {
 #[test]
 fn errors() {
     let (mut c, k) = supply(0.1, None);
-    assert!(c.load_driver("vdd", "0", f64::NAN, 1e-9).is_err());
-    assert!(c.load_driver("vdd", "0", 0.1, 0.0).is_err());
+    for (start, amps, edge) in [(0, f64::NAN, 1e-9), (1, 0.1, 1e-9), (0, 0.1, 0.0)] {
+        let first = LoadSegment::constant(start, amps);
+        assert!(c.load_driver("vdd", "0", first, edge).is_err());
+    }
     let drive = PinDrive {
         low: 0.0,
         high: 1.0,

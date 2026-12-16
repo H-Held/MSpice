@@ -88,6 +88,8 @@ pub struct Simulation {
     pub transient: bool,
     /// Result columns of a netlist with library parts (LoHuWiKa#010).
     pub parts: Option<PartView>,
+    /// Library parts with a supply current per power state (LoHuWiKa#106).
+    pub power: Vec<crate::parts::power::PowerPart>,
 }
 
 impl Simulation {
@@ -142,6 +144,7 @@ pub(crate) fn build(
             op: false,
             transient: false,
             parts: None,
+            power: Vec::new(),
         },
         tran: Tran::default(),
         ic: Vec::new(),
@@ -202,8 +205,10 @@ impl Importer<'_> {
             nets: &mut self.nets,
             uic: self.tran.uic,
             meters: std::collections::BTreeMap::new(),
+            power: Vec::new(),
         };
         builder.add(plan).map_err(BuildError::Parts)?;
+        self.sim.power = builder.power;
         self.sim.parts = Some(PartView::new(plan, &self.sim.circuit));
         self.sim
             .warnings

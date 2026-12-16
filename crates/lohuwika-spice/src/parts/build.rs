@@ -8,6 +8,7 @@ use lohuwika_core::sim::circuit::{BjtParams, Circuit, DiodeParams, Waveform};
 
 use super::expand::{Item, ItemKind, Plan};
 use super::library::{PartError, Place};
+use super::power::PowerPart;
 use crate::expr::{compile, node, number, CompileOptions, ControlKind, ExprKind, ExprPtr};
 use crate::import::{behaviour, is_ground, NetGraph, THERMAL_VOLTAGE};
 use crate::netlist::SourceLoc;
@@ -79,6 +80,8 @@ pub(crate) struct Builder<'a> {
     pub uic: bool,
     /// Control name (`#I<n>`) per meter.
     pub meters: BTreeMap<String, String>,
+    /// Instances with `[power]`.
+    pub power: Vec<PowerPart>,
 }
 
 impl Builder<'_> {
@@ -100,6 +103,15 @@ impl Builder<'_> {
             self.connect(item);
             if let Err(e) = self.item(item) {
                 errors.push(e);
+            }
+        }
+        for p in &plan.power {
+            match PowerPart::build(p, self.circuit) {
+                Ok(part) => self.power.push(part),
+                Err(e) => {
+                    let text = format!("{}: {}", p.name, e.message());
+                    errors.push(PartError::new("E0211", &Place::default(), text));
+                }
             }
         }
         if errors.is_empty() {

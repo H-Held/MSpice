@@ -678,7 +678,7 @@ impl Circuit {
     }
 
     /// Load driver (LoHuWiKa#106): current source from net `a` through the source to net
-    /// `b` with `amps` from t = 0 on. The current follows the schedule set with
+    /// `b` with the current `first` from t = 0 on. The current follows the schedule set with
     /// [`Transient::load`] and changes over `edge` seconds. Returns the driver index for it;
     /// pin and load drivers share the count.
     ///
@@ -687,7 +687,7 @@ impl Circuit {
     /// let mut c = Circuit::new();
     /// c.voltage("in", "0", Waveform { low: 3.3, high: 3.3, ..Waveform::default() }, "").unwrap();
     /// c.resistor("in", "vdd", 1.0).unwrap();
-    /// let mcu = c.load_driver("vdd", "0", 0.1, 10e-9).unwrap();
+    /// let mcu = c.load_driver("vdd", "0", LoadSegment::constant(0, 0.1), 10e-9).unwrap();
     /// let settings = Settings { stop: 1e-3, max_step: 1e-5, ..Settings::default() };
     /// let mut t = Transient::new();
     /// t.start(&c, &settings).unwrap();
@@ -700,10 +700,20 @@ impl Circuit {
     /// ```
     ///
     /// # Errors
-    /// `amps` not finite, or `edge` not positive and finite.
-    pub fn load_driver(&mut self, a: &str, b: &str, amps: f64, edge: f64) -> Result<usize> {
-        if !(amps.is_finite() && positive(edge)) {
-            return invalid("load driver needs a finite current and a positive finite edge length");
+    /// `first` with a [`LoadSegment::problem`] or a start other than 0, or `edge` not
+    /// positive and finite.
+    pub fn load_driver(
+        &mut self,
+        a: &str,
+        b: &str,
+        first: LoadSegment,
+        edge: f64,
+    ) -> Result<usize> {
+        if let Some(problem) = first.problem() {
+            return invalid(format!("load driver: {problem}"));
+        }
+        if first.start_ps != 0 || !positive(edge) {
+            return invalid("load driver needs a start at 0 and a positive finite edge length");
         }
         let index = self.drivers.len();
         let (na, nb) = (self.node(a), self.node(b));
@@ -716,7 +726,7 @@ impl Circuit {
             amps_high: 0.0,
             high_at_start: false,
             edge,
-            load: Some(amps),
+            load: Some(first),
         });
         Ok(index)
     }

@@ -171,7 +171,9 @@ impl LoadSegment {
         self.peaks.iter().find_map(LoadPeak::problem)
     }
 
-    fn at(&self, t: f64) -> f64 {
+    /// Current in amperes at `t` seconds, at or after the start.
+    #[must_use]
+    pub fn at(&self, t: f64) -> f64 {
         let dt = t - ps_to_s(self.start_ps);
         self.amps + self.peaks.iter().map(|p| p.at(dt)).sum::<f64>()
     }

@@ -15,6 +15,7 @@ use lohuwika_libformat::part::def::{
 use super::expr::{self, Current, Scope};
 use super::instance::{is_part, settings, Given};
 use super::library::{PartError, PartLibrary, Place};
+use super::power::PowerPlan;
 use crate::expr::ExprPtr;
 
 /// Deepest nesting of parts in parts.
@@ -81,6 +82,8 @@ pub(crate) struct Plan {
     /// Nets that are one node.
     pub shorts: Vec<(String, String)>,
     pub signals: Vec<SignalColumn>,
+    /// Supply currents per power state.
+    pub power: Vec<PowerPlan>,
     pub warnings: Vec<PartError>,
 }
 
@@ -227,6 +230,14 @@ impl<'a> Expander<'a> {
             }
         }
 
+        if let Some(power) = &def.power {
+            let net = |pin: &String| scope.nodes[pin].clone();
+            self.plan.power.push(PowerPlan {
+                name: path.clone(),
+                nets: [net(&power.nodes[0]), net(&power.nodes[1])],
+                def: power.clone(),
+            });
+        }
         for e in &model.elements {
             self.element(call, e, on(&e.feature), &scope, depth);
         }

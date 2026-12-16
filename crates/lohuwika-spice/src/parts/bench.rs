@@ -383,6 +383,7 @@ impl<'a> Bench<'a> {
             nets: &mut graph,
             uic: false,
             meters: BTreeMap::new(),
+            power: Vec::new(),
         };
         builder.add(&x.plan)?;
         let meters = builder.meters;

@@ -116,8 +116,8 @@ its own.
   A segment replaces the ones that start at or after its start. The level
   changes just after each boundary (at the boundary time the old level
   holds); boundaries are breakpoints. Snapshots hold the schedule.
-- `Circuit::load_driver(a, b, amps, edge)` (LoHuWiKa#106): current source from `a`
-  through the source to `b`, `amps` from t = 0 on. `Transient::load(driver,
+- `Circuit::load_driver(a, b, first, edge)` (LoHuWiKa#106): current source from `a`
+  through the source to `b`, `LoadSegment` `first` from t = 0 on. `Transient::load(driver,
   LoadSegment {start_ps, amps, peaks})` changes it: constant current plus peaks
   that add up, reached over `edge` seconds. `LoadPeak {shape, amps, width_ps,
   period_ps}`: `Triangle`, `Pulse` (rise and fall 5 % of the width each) or

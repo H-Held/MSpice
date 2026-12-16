@@ -1,0 +1,4 @@
+code: E0040
+message: unknown pin `vcc` in [power]
+file: tests/invalid/E0040_power_pin.toml
+line: 27

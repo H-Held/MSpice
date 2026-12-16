@@ -206,6 +206,9 @@ impl<'a> PartChecker<'a> {
                 opt("features", VT::ArrayOfTables),
                 opt("curves", VT::ArrayOfTables),
                 opt("inductor", VT::Table),
+                opt("power", VT::Table),
+                opt("power_states", VT::ArrayOfTables),
+                opt("peaks", VT::ArrayOfTables),
                 req("model", VT::Table),
                 opt("tests", VT::ArrayOfTables),
             ],
@@ -234,6 +237,7 @@ impl<'a> PartChecker<'a> {
         if let Some(t) = root.get("inductor").and_then(Node::as_table) {
             self.check_inductor(t);
         }
+        self.check_power(&root);
 
         let errors_before_model = self.ctx.diags.errors();
         let model = root.get("model").and_then(Node::as_table);
@@ -932,7 +936,7 @@ impl<'a> PartChecker<'a> {
 
 /// The array node of a key, if the key holds an array of tables (an empty
 /// array counts).
-fn array_of_tables<'t>(t: &'t Table, key: &str) -> Option<&'t Node> {
+pub(super) fn array_of_tables<'t>(t: &'t Table, key: &str) -> Option<&'t Node> {
     let n = t.get(key)?;
     if crate::ctx::matches(n, VT::ArrayOfTables) {
         Some(n)

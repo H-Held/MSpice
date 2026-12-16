@@ -8,6 +8,7 @@
 use super::{check_number, check_stop, not_started, step_failed, Transient};
 use crate::error::{invalid, Result};
 use crate::sim::circuit::drive::{ps_to_s, DriveSegment};
+use crate::sim::circuit::load::LoadSegment;
 
 impl Transient<'_> {
     /// Run on until the time reaches at least `t` (seconds, at most `Settings::stop`).
@@ -93,22 +94,55 @@ impl Transient<'_> {
             return not_started("drive");
         };
         let count = run.circuit().pin_drivers();
-        if driver >= count {
+        if driver >= count || run.is_load(driver) {
             return invalid(format!(
                 "E0355: drive: unknown pin driver {driver}, the circuit has {count}"
             ));
         }
-        let start = ps_to_s(segment.start_ps);
-        if start < self.now {
-            return invalid(format!(
-                "E0356: drive: start {start} is before current time {}",
-                self.now
-            ));
-        }
-        if let Some(problem) = segment.problem() {
-            return invalid(format!("E0357: drive: {problem}"));
-        }
+        check_segment("drive", segment.start_ps, self.now, segment.problem())?;
         run.drive(driver, segment, self.now);
         Ok(())
+    }
+
+    /// Add `segment` to the schedule of load driver `driver`
+    /// ([`Circuit::load_driver`](crate::sim::circuit::Circuit::load_driver), example
+    /// there). It replaces the segments that start at or after its start. Restored by
+    /// [`restore`](Self::restore).
+    ///
+    /// # Errors
+    /// As [`drive`](Self::drive), with `load` and `load driver` in the text; E0357 for
+    /// [`LoadSegment::problem`].
+    pub fn load(&mut self, driver: usize, segment: LoadSegment) -> Result<()> {
+        let Some(run) = self.run.as_mut() else {
+            return not_started("load");
+        };
+        let count = run.circuit().pin_drivers();
+        if driver >= count || !run.is_load(driver) {
+            return invalid(format!(
+                "E0355: load: unknown load driver {driver}, the circuit has {count} drivers"
+            ));
+        }
+        check_segment("load", segment.start_ps, self.now, segment.problem())?;
+        run.load(driver, segment, self.now);
+        Ok(())
+    }
+}
+
+/// E0356 and E0357 for a segment that starts at `start_ps`.
+fn check_segment(
+    method: &str,
+    start_ps: u64,
+    now: f64,
+    problem: Option<&'static str>,
+) -> Result<()> {
+    let start = ps_to_s(start_ps);
+    if start < now {
+        return invalid(format!(
+            "E0356: {method}: start {start} is before current time {now}"
+        ));
+    }
+    match problem {
+        Some(p) => invalid(format!("E0357: {method}: {p}")),
+        None => Ok(()),
     }
 }

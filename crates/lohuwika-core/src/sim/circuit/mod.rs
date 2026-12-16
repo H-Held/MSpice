@@ -28,6 +28,7 @@ pub mod describe;
 pub mod device;
 pub mod drive;
 pub mod interference;
+pub mod load;
 pub mod settings;
 pub mod stepwise;
 pub mod transient;
@@ -44,6 +45,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub use device::{Behaviour, BehaviourGrad};
 pub use drive::{ps_to_s, DriveSegment, PinDrive};
 pub use interference::{Dip, Harmonic, Interference};
+pub use load::{LoadPeak, LoadSegment, PeakShape};
 pub use settings::{
     BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings, MIN_DEFAULT_STEPS,
 };
@@ -234,7 +236,7 @@ pub struct Circuit {
     pub(crate) current_instance: Option<usize>,
     /// Magnetic couplings of linear inductors (LoHuWiKa#109).
     pub(crate) couplings: Vec<Coupling>,
-    /// Pin drivers (LoHuWiKa#057), index = [`Device::drive`].
+    /// Pin and load drivers (LoHuWiKa#057, LoHuWiKa#106), index = [`Device::drive`].
     pub(crate) drivers: Vec<drive::Driver>,
     /// Unique per circuit object of the process: a [`Snapshot`] restores only into a run
     /// of the circuit it was taken from (LoHuWiKa#029).
@@ -670,11 +672,57 @@ impl Circuit {
             amps_high: drive.high / drive.ohms,
             high_at_start,
             edge: drive.edge,
+            load: None,
         });
         Ok(index)
     }
 
-    /// Number of pin drivers ([`pin_driver`](Self::pin_driver)).
+    /// Load driver (LoHuWiKa#106): current source from net `a` through the source to net
+    /// `b` with `amps` from t = 0 on. The current follows the schedule set with
+    /// [`Transient::load`] and changes over `edge` seconds. Returns the driver index for it;
+    /// pin and load drivers share the count.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::{Circuit, LoadSegment, Settings, Transient, Waveform};
+    /// let mut c = Circuit::new();
+    /// c.voltage("in", "0", Waveform { low: 3.3, high: 3.3, ..Waveform::default() }, "").unwrap();
+    /// c.resistor("in", "vdd", 1.0).unwrap();
+    /// let mcu = c.load_driver("vdd", "0", 0.1, 10e-9).unwrap();
+    /// let settings = Settings { stop: 1e-3, max_step: 1e-5, ..Settings::default() };
+    /// let mut t = Transient::new();
+    /// t.start(&c, &settings).unwrap();
+    /// t.load(mcu, LoadSegment::constant(500_000_000, 0.02)).unwrap(); // after 500 us
+    /// t.advance_to(1e-3).unwrap();
+    /// let r = t.result().unwrap();
+    /// let vdd = r.nodes.iter().position(|n| n == "vdd").unwrap();
+    /// assert!((r.samples[1].volts[vdd] - 3.2).abs() < 1e-9);
+    /// assert!((r.samples.last().unwrap().volts[vdd] - 3.28).abs() < 1e-9);
+    /// ```
+    ///
+    /// # Errors
+    /// `amps` not finite, or `edge` not positive and finite.
+    pub fn load_driver(&mut self, a: &str, b: &str, amps: f64, edge: f64) -> Result<usize> {
+        if !(amps.is_finite() && positive(edge)) {
+            return invalid("load driver needs a finite current and a positive finite edge length");
+        }
+        let index = self.drivers.len();
+        let (na, nb) = (self.node(a), self.node(b));
+        let mut d = Device::new(Kind::I, na, nb);
+        d.shaped = true;
+        d.drive = Some(index);
+        self.add(d);
+        self.drivers.push(drive::Driver {
+            amps_low: 0.0,
+            amps_high: 0.0,
+            high_at_start: false,
+            edge,
+            load: Some(amps),
+        });
+        Ok(index)
+    }
+
+    /// Number of drivers ([`pin_driver`](Self::pin_driver) and
+    /// [`load_driver`](Self::load_driver)).
     #[must_use]
     pub fn pin_drivers(&self) -> usize {
         self.drivers.len()

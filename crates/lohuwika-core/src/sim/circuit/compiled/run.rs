@@ -10,7 +10,7 @@ use crate::sim::circuit::device::NEWTON_STEP_LIMIT;
 use crate::sim::circuit::transient::{
     behaviour, eval_with_gradient, partial, start_solution, Rows, Scratch, NO_OPERATING_POINT,
 };
-use crate::sim::circuit::SimResult;
+use crate::sim::circuit::{SimResult, Waveform};
 use crate::sim::linear_solver::{LinearBackend, LinearSolver};
 use crate::sim::sparse_lu::PIVOT_MIN;
 
@@ -19,6 +19,39 @@ const OP_NEWTON_MAX: usize = 200;
 /// Largest residual of a row, relative to the sum of its summands. Above it the solution is
 /// computed again with a pivot search.
 const RESIDUAL_MAX: f64 = 1e-9;
+
+/// Next event of a waveform. [`Waveform::next_event`] may name a later event when it is asked
+/// within its tolerance before the end of a period, so a value is kept only after two different
+/// times gave it.
+#[derive(Clone, Copy)]
+struct NextEvent {
+    at: f64,
+    asked: f64,
+    sure: bool,
+}
+
+impl Default for NextEvent {
+    fn default() -> Self {
+        Self {
+            at: f64::NEG_INFINITY,
+            asked: f64::NEG_INFINITY,
+            sure: false,
+        }
+    }
+}
+
+impl NextEvent {
+    fn after(&mut self, wave: &Waveform, t: f64) -> f64 {
+        let near = t + 1e-12 * max(1.0, t) >= self.at;
+        if !self.sure || near || wave.special.is_some() {
+            let at = wave.next_event(t);
+            self.sure = !near && at == self.at && t > self.asked;
+            self.at = at;
+            self.asked = t;
+        }
+        self.at
+    }
+}
 
 /// One time point; vectors of unknowns have ground at 0.
 #[derive(Clone)]
@@ -53,8 +86,7 @@ pub(super) struct Sim<'a> {
     unstable: bool,
     pivoting: LinearSolver,
     scratch: Scratch,
-    /// Next event per source, valid while the time is before it.
-    events: Vec<f64>,
+    events: Vec<NextEvent>,
     iterations: u32,
     pivoted: u32,
     row_sums: Vec<(f64, f64)>,
@@ -108,7 +140,7 @@ impl<'a> Sim<'a> {
             unstable: false,
             scratch: Scratch::default(),
             pivoting: LinearSolver::new(),
-            events: vec![f64::NEG_INFINITY; c.sources.len()],
+            events: vec![NextEvent::default(); c.sources.len()],
             iterations: 0,
             pivoted: 0,
             row_sums: vec![(0.0, 0.0); c.n],
@@ -551,14 +583,10 @@ impl<'a> Sim<'a> {
             let mut limit = stop - s.t;
             let mut wave_step = f64::INFINITY;
             for (src, event) in self.c.sources.iter().zip(&mut self.events) {
-                // The next event stays the same until the time comes close to it.
+                limit = min(limit, event.after(src.wave, s.t) - s.t);
                 if src.wave.special.is_some() {
-                    *event = src.wave.next_event(s.t);
                     wave_step = min(wave_step, src.wave.step_limit(s.t));
-                } else if s.t + 1e-12 * max(1.0, s.t) >= *event {
-                    *event = src.wave.next_event(s.t);
                 }
-                limit = min(limit, *event - s.t);
             }
             let mut dt = min(min(h, limit), wave_step);
             if s.restart && s.steps > 0 {
@@ -649,5 +677,45 @@ impl<'a> Sim<'a> {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every edge is found from any step sequence that lands on the events, also when the sum
+    /// of the steps ends just before a period.
+    #[test]
+    fn kept_events_equal_the_asked_ones() {
+        let wave = Waveform {
+            high: 1.0,
+            pulse: true,
+            delay: 2e-7,
+            rise: 1e-9,
+            fall: 2e-9,
+            on: 3e-7,
+            period: 1e-6,
+            ..Waveform::default()
+        };
+        for offset in [0.0, -5e-14, 5e-14, -2e-13] {
+            let (mut t, mut event) = (0.0, NextEvent::default());
+            let (mut steps, mut edges) = (0, 0);
+            while t < 2e-5 {
+                let want = wave.next_event(t);
+                assert_eq!(event.after(&wave, t), want, "t = {t}");
+                if want - t <= 1.7e-8 {
+                    t = want + offset;
+                    edges += 1;
+                    // Continue behind the event, as the steps after a restart.
+                    assert_eq!(event.after(&wave, t), wave.next_event(t));
+                    t = want + 1e-12;
+                } else {
+                    t += 1.7e-8;
+                }
+                steps += 1;
+            }
+            assert!(steps > 1000 && edges > 75, "{steps} {edges}");
+        }
     }
 }

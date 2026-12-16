@@ -53,6 +53,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `lohuwika run --cosim --events`: a failed write or flush of the events file is
+  E1027 `cannot write events file <file>: <reason>`, exit 1, no CSV. Before,
+  the events were lost with exit 0. `dead_ps` of a `pwm` event is in the file
+  exactly when it is not 0, as documented; before, it depended on `pin_n`.
+  Everything else byte-identical (LoHuWiKa#146). (Z)
 - `lohuwika run --cosim`: `pwm` with `dead_ps` > 0 at `high_ps` = `period_ps`
   or 0 gives constant levels on `pin` and `pin_n` (protocol draft 9.6).
   Before, the active pin switched off for the dead time in every period.

@@ -1,0 +1,16 @@
+* diode string, current source sinks leakage
+.model dled d(is=1e-19 n=3 rs=1)
+V1 v 0 24
+R6 v d 100k
+D1 v l1 dled
+D2 l1 l2 dled
+D3 l2 l3 dled
+D4 l3 l4 dled
+D5 l4 l5 dled
+D6 l5 d dled
+C1 v d 10n
+I1 d 0 10u
+C2 d 0 300p
+.options reltol=1e-3 abstol=1e-6
+.tran 10n 100u 0 20n
+.end

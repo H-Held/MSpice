@@ -1,7 +1,7 @@
-* Sallen-Key band-pass 1 kHz Q 4, two tones
+* Cascaded RC high-pass, gain stage and RC low-pass: active wide band-pass
 * suite50: class=short category=filt
-* Single-opamp Sallen-Key band-pass at 1 kHz (Q 4), driven by 1 kHz and 2.7 kHz tones.
-* Opamp is a generic E-source model with a 1 MHz GBW pole.
+* Active band-pass 300 Hz to 3 kHz: RC high-pass, gain-11 opamp, RC low-pass, opamp buffer.
+* Passes the 1 kHz tone (gain about 10), attenuates 100 Hz hum and the 20 kHz tone.
 * generic opamp: gain 1e5, GBW 1 MHz, Rout 50
 .subckt opamp p n o
 Rd p n 10Meg
@@ -12,17 +12,19 @@ E2 c 0 b 0 1
 Ro c o 50
 Rl o 0 1Meg
 .ENDS
-V1 in 0 SIN(0 0.5 1k)
-V2 in2 in SIN(0 0.2 2.7k)
-Ra1 in2 ax 15915.5
-Ca1 ax ay 1e-08
-Ra2 ay 0 15915.5
-Ca2 ax 0 1e-08
-Ra3 ax out 31831
-Xa ay an out opamp
-Raa an 0 10k
-Rab out an 17500
-Rload out 0 10k
-Cload out 0 1n
-.tran 4u 6m
+* 100 Hz hum + 1 kHz signal + 20 kHz noise tone
+V1 s0 0 SIN(0 0.05 100)
+V2 s1 s0 SIN(0 0.1 1k)
+V3 in s1 SIN(0 0.05 20k)
+Chp in h 0.53u
+Rhp h 0 1k
+X1 h n1 o1 opamp
+Ra n1 0 1k
+Rb o1 n1 10k
+Rlp o1 l 5.3k
+Clp l 0 10n
+X2 l n2 o2 opamp
+Rc o2 n2 100
+Rload o2 0 10k
+.tran 8u 3m 0 8u
 .end

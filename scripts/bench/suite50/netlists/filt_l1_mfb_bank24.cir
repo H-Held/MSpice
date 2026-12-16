@@ -190,5 +190,5 @@ Rmf mix mo 10k
 Xm 0 mix mo opamp
 Rfb mo bus0 220k
 Rmo mo 0 100k
-.tran 1u 30m
+.tran 1u 70m 0 1u
 .end

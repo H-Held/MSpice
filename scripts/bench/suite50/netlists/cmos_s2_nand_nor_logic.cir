@@ -81,5 +81,5 @@ CG22 qw 0 4f
 CD22 n4 0 2.4f
 CL2 n4 0 30f
 CL3 an 0 20f
-.tran 25p 10n
+.tran 25p 10n 0 25p
 .end

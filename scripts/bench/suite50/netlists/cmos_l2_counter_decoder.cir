@@ -1,805 +1,975 @@
-* Four-bit ripple counter of TG flip-flops with a 4-to-16 decoder
+* Four-bit ripple up-counter of NAND flip-flops with a 4-to-16 decoder
 * suite50: class=long category=cmos
-* Four master-slave transmission-gate D flip-flops toggle in a ripple chain; the count drives NAND4 decoder lines with wire RC and loads.
+* Four edge-triggered NAND-latch D flip-flops (7474 style, reset at start) count clock pulses in a ripple chain; the count drives NAND4 decoder lines with wire RC and loads.
 VDD vdd 0 3.3
 .model nm nmos (level=1 kp=110u vto=0.7 lambda=0.03)
 .model pm pmos (level=1 kp=45u vto=-0.7 lambda=0.04)
-VCK sck 0 pulse(0 3.3 0.5n 100p 100p 2n 4n)
+VCK sck 0 pulse(0 3.3 2.5n 100p 100p 2.5n 5n)
+VCLR sclr 0 pwl(0 0 1.5n 0 1.6n 3.3)
 RS1 sck ck0 300
-MP1 ckb0 ck0 vdd vdd pm w=2.0u l=0.5u
-CG1 ck0 0 4f
-CD1 ckb0 0 2.4f
-MN1 ckb0 ck0 0 0 nm w=1.0u l=0.5u
-CG2 ck0 0 2f
-CD2 ckb0 0 1.2f
-MN2 qb0 ckb0 f0m f0m nm w=2.0u l=0.5u
-CG3 ckb0 0 4f
-CD3 qb0 0 2.4f
-MP2 qb0 ck0 f0m f0m pm w=4.0u l=0.5u
-CG4 ck0 0 8f
-CD4 qb0 0 4.8f
-MP3 f0mb f0m vdd vdd pm w=4.0u l=0.5u
-CG5 f0m 0 8f
-CD5 f0mb 0 4.8f
-MN3 f0mb f0m 0 0 nm w=2.0u l=0.5u
-CG6 f0m 0 4f
-CD6 f0mb 0 2.4f
-MP4 f0mf f0mb vdd vdd pm w=4.0u l=0.5u
-CG7 f0mb 0 8f
-CD7 f0mf 0 4.8f
-MN4 f0mf f0mb 0 0 nm w=2.0u l=0.5u
-CG8 f0mb 0 4f
-CD8 f0mf 0 2.4f
-MN5 f0mf ck0 f0m f0m nm w=2.0u l=0.5u
-CG9 ck0 0 4f
-CD9 f0mf 0 2.4f
-MP5 f0mf ckb0 f0m f0m pm w=4.0u l=0.5u
-CG10 ckb0 0 8f
-CD10 f0mf 0 4.8f
-MN6 f0mb ck0 qb0 qb0 nm w=2.0u l=0.5u
-CG11 ck0 0 4f
-CD11 f0mb 0 2.4f
-MP6 f0mb ckb0 qb0 qb0 pm w=4.0u l=0.5u
-CG12 ckb0 0 8f
-CD12 f0mb 0 4.8f
-MP7 q0 qb0 vdd vdd pm w=4.0u l=0.5u
-CG13 qb0 0 8f
-CD13 q0 0 4.8f
-MN7 q0 qb0 0 0 nm w=2.0u l=0.5u
-CG14 qb0 0 4f
-CD14 q0 0 2.4f
-MP8 f0sf q0 vdd vdd pm w=4.0u l=0.5u
-CG15 q0 0 8f
-CD15 f0sf 0 4.8f
-MN8 f0sf q0 0 0 nm w=2.0u l=0.5u
-CG16 q0 0 4f
-CD16 f0sf 0 2.4f
-MN9 f0sf ckb0 qb0 qb0 nm w=2.0u l=0.5u
-CG17 ckb0 0 4f
-CD17 f0sf 0 2.4f
-MP9 f0sf ck0 qb0 qb0 pm w=4.0u l=0.5u
-CG18 ck0 0 8f
-CD18 f0sf 0 4.8f
-RW1 q0 ck1 250
+RS2 sclr clr 300
+MP1 f0g1 f0g4 vdd vdd pm w=4.0u l=0.5u
+CG1 f0g4 0 8f
+CD1 f0g1 0 4.8f
+MP2 f0g1 f0g2 vdd vdd pm w=4.0u l=0.5u
+CG2 f0g2 0 8f
+CD2 f0g1 0 4.8f
+MN1 f0g1 f0g4 f0g1_x0 f0g1_x0 nm w=4.0u l=0.5u
+CG3 f0g4 0 8f
+CD3 f0g1 0 4.8f
+MN2 f0g1_x0 f0g2 0 0 nm w=4.0u l=0.5u
+CG4 f0g2 0 8f
+CD4 f0g1_x0 0 4.8f
+MP3 f0g2 clr vdd vdd pm w=4.0u l=0.5u
+CG5 clr 0 8f
+CD5 f0g2 0 4.8f
+MP4 f0g2 f0g1 vdd vdd pm w=4.0u l=0.5u
+CG6 f0g1 0 8f
+CD6 f0g2 0 4.8f
+MP5 f0g2 ck0 vdd vdd pm w=4.0u l=0.5u
+CG7 ck0 0 8f
+CD7 f0g2 0 4.8f
+MN3 f0g2 clr f0g2_x0 f0g2_x0 nm w=6.0u l=0.5u
+CG8 clr 0 12f
+CD8 f0g2 0 7.2f
+MN4 f0g2_x0 f0g1 f0g2_x1 f0g2_x1 nm w=6.0u l=0.5u
+CG9 f0g1 0 12f
+CD9 f0g2_x0 0 7.2f
+MN5 f0g2_x1 ck0 0 0 nm w=6.0u l=0.5u
+CG10 ck0 0 12f
+CD10 f0g2_x1 0 7.2f
+MP6 f0g3 f0g2 vdd vdd pm w=4.0u l=0.5u
+CG11 f0g2 0 8f
+CD11 f0g3 0 4.8f
+MP7 f0g3 ck0 vdd vdd pm w=4.0u l=0.5u
+CG12 ck0 0 8f
+CD12 f0g3 0 4.8f
+MP8 f0g3 f0g4 vdd vdd pm w=4.0u l=0.5u
+CG13 f0g4 0 8f
+CD13 f0g3 0 4.8f
+MN6 f0g3 f0g2 f0g3_x0 f0g3_x0 nm w=6.0u l=0.5u
+CG14 f0g2 0 12f
+CD14 f0g3 0 7.2f
+MN7 f0g3_x0 ck0 f0g3_x1 f0g3_x1 nm w=6.0u l=0.5u
+CG15 ck0 0 12f
+CD15 f0g3_x0 0 7.2f
+MN8 f0g3_x1 f0g4 0 0 nm w=6.0u l=0.5u
+CG16 f0g4 0 12f
+CD16 f0g3_x1 0 7.2f
+MP9 f0g4 clr vdd vdd pm w=4.0u l=0.5u
+CG17 clr 0 8f
+CD17 f0g4 0 4.8f
+MP10 f0g4 f0g3 vdd vdd pm w=4.0u l=0.5u
+CG18 f0g3 0 8f
+CD18 f0g4 0 4.8f
+MP11 f0g4 qb0 vdd vdd pm w=4.0u l=0.5u
+CG19 qb0 0 8f
+CD19 f0g4 0 4.8f
+MN9 f0g4 clr f0g4_x0 f0g4_x0 nm w=6.0u l=0.5u
+CG20 clr 0 12f
+CD20 f0g4 0 7.2f
+MN10 f0g4_x0 f0g3 f0g4_x1 f0g4_x1 nm w=6.0u l=0.5u
+CG21 f0g3 0 12f
+CD21 f0g4_x0 0 7.2f
+MN11 f0g4_x1 qb0 0 0 nm w=6.0u l=0.5u
+CG22 qb0 0 12f
+CD22 f0g4_x1 0 7.2f
+MP12 q0 f0g2 vdd vdd pm w=4.0u l=0.5u
+CG23 f0g2 0 8f
+CD23 q0 0 4.8f
+MP13 q0 qb0 vdd vdd pm w=4.0u l=0.5u
+CG24 qb0 0 8f
+CD24 q0 0 4.8f
+MN12 q0 f0g2 q0_x0 q0_x0 nm w=4.0u l=0.5u
+CG25 f0g2 0 8f
+CD25 q0 0 4.8f
+MN13 q0_x0 qb0 0 0 nm w=4.0u l=0.5u
+CG26 qb0 0 8f
+CD26 q0_x0 0 4.8f
+MP14 qb0 clr vdd vdd pm w=4.0u l=0.5u
+CG27 clr 0 8f
+CD27 qb0 0 4.8f
+MP15 qb0 q0 vdd vdd pm w=4.0u l=0.5u
+CG28 q0 0 8f
+CD28 qb0 0 4.8f
+MP16 qb0 f0g3 vdd vdd pm w=4.0u l=0.5u
+CG29 f0g3 0 8f
+CD29 qb0 0 4.8f
+MN14 qb0 clr qb0_x0 qb0_x0 nm w=6.0u l=0.5u
+CG30 clr 0 12f
+CD30 qb0 0 7.2f
+MN15 qb0_x0 q0 qb0_x1 qb0_x1 nm w=6.0u l=0.5u
+CG31 q0 0 12f
+CD31 qb0_x0 0 7.2f
+MN16 qb0_x1 f0g3 0 0 nm w=6.0u l=0.5u
+CG32 f0g3 0 12f
+CD32 qb0_x1 0 7.2f
+RW1 qb0 ck1 250
 CW1 ck1 0 12f
-MP10 ckb1 ck1 vdd vdd pm w=2.0u l=0.5u
-CG19 ck1 0 4f
-CD19 ckb1 0 2.4f
-MN10 ckb1 ck1 0 0 nm w=1.0u l=0.5u
-CG20 ck1 0 2f
-CD20 ckb1 0 1.2f
-MN11 qb1 ckb1 f1m f1m nm w=2.0u l=0.5u
-CG21 ckb1 0 4f
-CD21 qb1 0 2.4f
-MP11 qb1 ck1 f1m f1m pm w=4.0u l=0.5u
-CG22 ck1 0 8f
-CD22 qb1 0 4.8f
-MP12 f1mb f1m vdd vdd pm w=4.0u l=0.5u
-CG23 f1m 0 8f
-CD23 f1mb 0 4.8f
-MN12 f1mb f1m 0 0 nm w=2.0u l=0.5u
-CG24 f1m 0 4f
-CD24 f1mb 0 2.4f
-MP13 f1mf f1mb vdd vdd pm w=4.0u l=0.5u
-CG25 f1mb 0 8f
-CD25 f1mf 0 4.8f
-MN13 f1mf f1mb 0 0 nm w=2.0u l=0.5u
-CG26 f1mb 0 4f
-CD26 f1mf 0 2.4f
-MN14 f1mf ck1 f1m f1m nm w=2.0u l=0.5u
-CG27 ck1 0 4f
-CD27 f1mf 0 2.4f
-MP14 f1mf ckb1 f1m f1m pm w=4.0u l=0.5u
-CG28 ckb1 0 8f
-CD28 f1mf 0 4.8f
-MN15 f1mb ck1 qb1 qb1 nm w=2.0u l=0.5u
-CG29 ck1 0 4f
-CD29 f1mb 0 2.4f
-MP15 f1mb ckb1 qb1 qb1 pm w=4.0u l=0.5u
-CG30 ckb1 0 8f
-CD30 f1mb 0 4.8f
-MP16 q1 qb1 vdd vdd pm w=4.0u l=0.5u
-CG31 qb1 0 8f
-CD31 q1 0 4.8f
-MN16 q1 qb1 0 0 nm w=2.0u l=0.5u
-CG32 qb1 0 4f
-CD32 q1 0 2.4f
-MP17 f1sf q1 vdd vdd pm w=4.0u l=0.5u
-CG33 q1 0 8f
-CD33 f1sf 0 4.8f
-MN17 f1sf q1 0 0 nm w=2.0u l=0.5u
-CG34 q1 0 4f
-CD34 f1sf 0 2.4f
-MN18 f1sf ckb1 qb1 qb1 nm w=2.0u l=0.5u
-CG35 ckb1 0 4f
-CD35 f1sf 0 2.4f
-MP18 f1sf ck1 qb1 qb1 pm w=4.0u l=0.5u
-CG36 ck1 0 8f
-CD36 f1sf 0 4.8f
-RW2 q1 ck2 250
+MP17 f1g1 f1g4 vdd vdd pm w=4.0u l=0.5u
+CG33 f1g4 0 8f
+CD33 f1g1 0 4.8f
+MP18 f1g1 f1g2 vdd vdd pm w=4.0u l=0.5u
+CG34 f1g2 0 8f
+CD34 f1g1 0 4.8f
+MN17 f1g1 f1g4 f1g1_x0 f1g1_x0 nm w=4.0u l=0.5u
+CG35 f1g4 0 8f
+CD35 f1g1 0 4.8f
+MN18 f1g1_x0 f1g2 0 0 nm w=4.0u l=0.5u
+CG36 f1g2 0 8f
+CD36 f1g1_x0 0 4.8f
+MP19 f1g2 clr vdd vdd pm w=4.0u l=0.5u
+CG37 clr 0 8f
+CD37 f1g2 0 4.8f
+MP20 f1g2 f1g1 vdd vdd pm w=4.0u l=0.5u
+CG38 f1g1 0 8f
+CD38 f1g2 0 4.8f
+MP21 f1g2 ck1 vdd vdd pm w=4.0u l=0.5u
+CG39 ck1 0 8f
+CD39 f1g2 0 4.8f
+MN19 f1g2 clr f1g2_x0 f1g2_x0 nm w=6.0u l=0.5u
+CG40 clr 0 12f
+CD40 f1g2 0 7.2f
+MN20 f1g2_x0 f1g1 f1g2_x1 f1g2_x1 nm w=6.0u l=0.5u
+CG41 f1g1 0 12f
+CD41 f1g2_x0 0 7.2f
+MN21 f1g2_x1 ck1 0 0 nm w=6.0u l=0.5u
+CG42 ck1 0 12f
+CD42 f1g2_x1 0 7.2f
+MP22 f1g3 f1g2 vdd vdd pm w=4.0u l=0.5u
+CG43 f1g2 0 8f
+CD43 f1g3 0 4.8f
+MP23 f1g3 ck1 vdd vdd pm w=4.0u l=0.5u
+CG44 ck1 0 8f
+CD44 f1g3 0 4.8f
+MP24 f1g3 f1g4 vdd vdd pm w=4.0u l=0.5u
+CG45 f1g4 0 8f
+CD45 f1g3 0 4.8f
+MN22 f1g3 f1g2 f1g3_x0 f1g3_x0 nm w=6.0u l=0.5u
+CG46 f1g2 0 12f
+CD46 f1g3 0 7.2f
+MN23 f1g3_x0 ck1 f1g3_x1 f1g3_x1 nm w=6.0u l=0.5u
+CG47 ck1 0 12f
+CD47 f1g3_x0 0 7.2f
+MN24 f1g3_x1 f1g4 0 0 nm w=6.0u l=0.5u
+CG48 f1g4 0 12f
+CD48 f1g3_x1 0 7.2f
+MP25 f1g4 clr vdd vdd pm w=4.0u l=0.5u
+CG49 clr 0 8f
+CD49 f1g4 0 4.8f
+MP26 f1g4 f1g3 vdd vdd pm w=4.0u l=0.5u
+CG50 f1g3 0 8f
+CD50 f1g4 0 4.8f
+MP27 f1g4 qb1 vdd vdd pm w=4.0u l=0.5u
+CG51 qb1 0 8f
+CD51 f1g4 0 4.8f
+MN25 f1g4 clr f1g4_x0 f1g4_x0 nm w=6.0u l=0.5u
+CG52 clr 0 12f
+CD52 f1g4 0 7.2f
+MN26 f1g4_x0 f1g3 f1g4_x1 f1g4_x1 nm w=6.0u l=0.5u
+CG53 f1g3 0 12f
+CD53 f1g4_x0 0 7.2f
+MN27 f1g4_x1 qb1 0 0 nm w=6.0u l=0.5u
+CG54 qb1 0 12f
+CD54 f1g4_x1 0 7.2f
+MP28 q1 f1g2 vdd vdd pm w=4.0u l=0.5u
+CG55 f1g2 0 8f
+CD55 q1 0 4.8f
+MP29 q1 qb1 vdd vdd pm w=4.0u l=0.5u
+CG56 qb1 0 8f
+CD56 q1 0 4.8f
+MN28 q1 f1g2 q1_x0 q1_x0 nm w=4.0u l=0.5u
+CG57 f1g2 0 8f
+CD57 q1 0 4.8f
+MN29 q1_x0 qb1 0 0 nm w=4.0u l=0.5u
+CG58 qb1 0 8f
+CD58 q1_x0 0 4.8f
+MP30 qb1 clr vdd vdd pm w=4.0u l=0.5u
+CG59 clr 0 8f
+CD59 qb1 0 4.8f
+MP31 qb1 q1 vdd vdd pm w=4.0u l=0.5u
+CG60 q1 0 8f
+CD60 qb1 0 4.8f
+MP32 qb1 f1g3 vdd vdd pm w=4.0u l=0.5u
+CG61 f1g3 0 8f
+CD61 qb1 0 4.8f
+MN30 qb1 clr qb1_x0 qb1_x0 nm w=6.0u l=0.5u
+CG62 clr 0 12f
+CD62 qb1 0 7.2f
+MN31 qb1_x0 q1 qb1_x1 qb1_x1 nm w=6.0u l=0.5u
+CG63 q1 0 12f
+CD63 qb1_x0 0 7.2f
+MN32 qb1_x1 f1g3 0 0 nm w=6.0u l=0.5u
+CG64 f1g3 0 12f
+CD64 qb1_x1 0 7.2f
+RW2 qb1 ck2 250
 CW2 ck2 0 12f
-MP19 ckb2 ck2 vdd vdd pm w=2.0u l=0.5u
-CG37 ck2 0 4f
-CD37 ckb2 0 2.4f
-MN19 ckb2 ck2 0 0 nm w=1.0u l=0.5u
-CG38 ck2 0 2f
-CD38 ckb2 0 1.2f
-MN20 qb2 ckb2 f2m f2m nm w=2.0u l=0.5u
-CG39 ckb2 0 4f
-CD39 qb2 0 2.4f
-MP20 qb2 ck2 f2m f2m pm w=4.0u l=0.5u
-CG40 ck2 0 8f
-CD40 qb2 0 4.8f
-MP21 f2mb f2m vdd vdd pm w=4.0u l=0.5u
-CG41 f2m 0 8f
-CD41 f2mb 0 4.8f
-MN21 f2mb f2m 0 0 nm w=2.0u l=0.5u
-CG42 f2m 0 4f
-CD42 f2mb 0 2.4f
-MP22 f2mf f2mb vdd vdd pm w=4.0u l=0.5u
-CG43 f2mb 0 8f
-CD43 f2mf 0 4.8f
-MN22 f2mf f2mb 0 0 nm w=2.0u l=0.5u
-CG44 f2mb 0 4f
-CD44 f2mf 0 2.4f
-MN23 f2mf ck2 f2m f2m nm w=2.0u l=0.5u
-CG45 ck2 0 4f
-CD45 f2mf 0 2.4f
-MP23 f2mf ckb2 f2m f2m pm w=4.0u l=0.5u
-CG46 ckb2 0 8f
-CD46 f2mf 0 4.8f
-MN24 f2mb ck2 qb2 qb2 nm w=2.0u l=0.5u
-CG47 ck2 0 4f
-CD47 f2mb 0 2.4f
-MP24 f2mb ckb2 qb2 qb2 pm w=4.0u l=0.5u
-CG48 ckb2 0 8f
-CD48 f2mb 0 4.8f
-MP25 q2 qb2 vdd vdd pm w=4.0u l=0.5u
-CG49 qb2 0 8f
-CD49 q2 0 4.8f
-MN25 q2 qb2 0 0 nm w=2.0u l=0.5u
-CG50 qb2 0 4f
-CD50 q2 0 2.4f
-MP26 f2sf q2 vdd vdd pm w=4.0u l=0.5u
-CG51 q2 0 8f
-CD51 f2sf 0 4.8f
-MN26 f2sf q2 0 0 nm w=2.0u l=0.5u
-CG52 q2 0 4f
-CD52 f2sf 0 2.4f
-MN27 f2sf ckb2 qb2 qb2 nm w=2.0u l=0.5u
-CG53 ckb2 0 4f
-CD53 f2sf 0 2.4f
-MP27 f2sf ck2 qb2 qb2 pm w=4.0u l=0.5u
-CG54 ck2 0 8f
-CD54 f2sf 0 4.8f
-RW3 q2 ck3 250
+MP33 f2g1 f2g4 vdd vdd pm w=4.0u l=0.5u
+CG65 f2g4 0 8f
+CD65 f2g1 0 4.8f
+MP34 f2g1 f2g2 vdd vdd pm w=4.0u l=0.5u
+CG66 f2g2 0 8f
+CD66 f2g1 0 4.8f
+MN33 f2g1 f2g4 f2g1_x0 f2g1_x0 nm w=4.0u l=0.5u
+CG67 f2g4 0 8f
+CD67 f2g1 0 4.8f
+MN34 f2g1_x0 f2g2 0 0 nm w=4.0u l=0.5u
+CG68 f2g2 0 8f
+CD68 f2g1_x0 0 4.8f
+MP35 f2g2 clr vdd vdd pm w=4.0u l=0.5u
+CG69 clr 0 8f
+CD69 f2g2 0 4.8f
+MP36 f2g2 f2g1 vdd vdd pm w=4.0u l=0.5u
+CG70 f2g1 0 8f
+CD70 f2g2 0 4.8f
+MP37 f2g2 ck2 vdd vdd pm w=4.0u l=0.5u
+CG71 ck2 0 8f
+CD71 f2g2 0 4.8f
+MN35 f2g2 clr f2g2_x0 f2g2_x0 nm w=6.0u l=0.5u
+CG72 clr 0 12f
+CD72 f2g2 0 7.2f
+MN36 f2g2_x0 f2g1 f2g2_x1 f2g2_x1 nm w=6.0u l=0.5u
+CG73 f2g1 0 12f
+CD73 f2g2_x0 0 7.2f
+MN37 f2g2_x1 ck2 0 0 nm w=6.0u l=0.5u
+CG74 ck2 0 12f
+CD74 f2g2_x1 0 7.2f
+MP38 f2g3 f2g2 vdd vdd pm w=4.0u l=0.5u
+CG75 f2g2 0 8f
+CD75 f2g3 0 4.8f
+MP39 f2g3 ck2 vdd vdd pm w=4.0u l=0.5u
+CG76 ck2 0 8f
+CD76 f2g3 0 4.8f
+MP40 f2g3 f2g4 vdd vdd pm w=4.0u l=0.5u
+CG77 f2g4 0 8f
+CD77 f2g3 0 4.8f
+MN38 f2g3 f2g2 f2g3_x0 f2g3_x0 nm w=6.0u l=0.5u
+CG78 f2g2 0 12f
+CD78 f2g3 0 7.2f
+MN39 f2g3_x0 ck2 f2g3_x1 f2g3_x1 nm w=6.0u l=0.5u
+CG79 ck2 0 12f
+CD79 f2g3_x0 0 7.2f
+MN40 f2g3_x1 f2g4 0 0 nm w=6.0u l=0.5u
+CG80 f2g4 0 12f
+CD80 f2g3_x1 0 7.2f
+MP41 f2g4 clr vdd vdd pm w=4.0u l=0.5u
+CG81 clr 0 8f
+CD81 f2g4 0 4.8f
+MP42 f2g4 f2g3 vdd vdd pm w=4.0u l=0.5u
+CG82 f2g3 0 8f
+CD82 f2g4 0 4.8f
+MP43 f2g4 qb2 vdd vdd pm w=4.0u l=0.5u
+CG83 qb2 0 8f
+CD83 f2g4 0 4.8f
+MN41 f2g4 clr f2g4_x0 f2g4_x0 nm w=6.0u l=0.5u
+CG84 clr 0 12f
+CD84 f2g4 0 7.2f
+MN42 f2g4_x0 f2g3 f2g4_x1 f2g4_x1 nm w=6.0u l=0.5u
+CG85 f2g3 0 12f
+CD85 f2g4_x0 0 7.2f
+MN43 f2g4_x1 qb2 0 0 nm w=6.0u l=0.5u
+CG86 qb2 0 12f
+CD86 f2g4_x1 0 7.2f
+MP44 q2 f2g2 vdd vdd pm w=4.0u l=0.5u
+CG87 f2g2 0 8f
+CD87 q2 0 4.8f
+MP45 q2 qb2 vdd vdd pm w=4.0u l=0.5u
+CG88 qb2 0 8f
+CD88 q2 0 4.8f
+MN44 q2 f2g2 q2_x0 q2_x0 nm w=4.0u l=0.5u
+CG89 f2g2 0 8f
+CD89 q2 0 4.8f
+MN45 q2_x0 qb2 0 0 nm w=4.0u l=0.5u
+CG90 qb2 0 8f
+CD90 q2_x0 0 4.8f
+MP46 qb2 clr vdd vdd pm w=4.0u l=0.5u
+CG91 clr 0 8f
+CD91 qb2 0 4.8f
+MP47 qb2 q2 vdd vdd pm w=4.0u l=0.5u
+CG92 q2 0 8f
+CD92 qb2 0 4.8f
+MP48 qb2 f2g3 vdd vdd pm w=4.0u l=0.5u
+CG93 f2g3 0 8f
+CD93 qb2 0 4.8f
+MN46 qb2 clr qb2_x0 qb2_x0 nm w=6.0u l=0.5u
+CG94 clr 0 12f
+CD94 qb2 0 7.2f
+MN47 qb2_x0 q2 qb2_x1 qb2_x1 nm w=6.0u l=0.5u
+CG95 q2 0 12f
+CD95 qb2_x0 0 7.2f
+MN48 qb2_x1 f2g3 0 0 nm w=6.0u l=0.5u
+CG96 f2g3 0 12f
+CD96 qb2_x1 0 7.2f
+RW3 qb2 ck3 250
 CW3 ck3 0 12f
-MP28 ckb3 ck3 vdd vdd pm w=2.0u l=0.5u
-CG55 ck3 0 4f
-CD55 ckb3 0 2.4f
-MN28 ckb3 ck3 0 0 nm w=1.0u l=0.5u
-CG56 ck3 0 2f
-CD56 ckb3 0 1.2f
-MN29 qb3 ckb3 f3m f3m nm w=2.0u l=0.5u
-CG57 ckb3 0 4f
-CD57 qb3 0 2.4f
-MP29 qb3 ck3 f3m f3m pm w=4.0u l=0.5u
-CG58 ck3 0 8f
-CD58 qb3 0 4.8f
-MP30 f3mb f3m vdd vdd pm w=4.0u l=0.5u
-CG59 f3m 0 8f
-CD59 f3mb 0 4.8f
-MN30 f3mb f3m 0 0 nm w=2.0u l=0.5u
-CG60 f3m 0 4f
-CD60 f3mb 0 2.4f
-MP31 f3mf f3mb vdd vdd pm w=4.0u l=0.5u
-CG61 f3mb 0 8f
-CD61 f3mf 0 4.8f
-MN31 f3mf f3mb 0 0 nm w=2.0u l=0.5u
-CG62 f3mb 0 4f
-CD62 f3mf 0 2.4f
-MN32 f3mf ck3 f3m f3m nm w=2.0u l=0.5u
-CG63 ck3 0 4f
-CD63 f3mf 0 2.4f
-MP32 f3mf ckb3 f3m f3m pm w=4.0u l=0.5u
-CG64 ckb3 0 8f
-CD64 f3mf 0 4.8f
-MN33 f3mb ck3 qb3 qb3 nm w=2.0u l=0.5u
-CG65 ck3 0 4f
-CD65 f3mb 0 2.4f
-MP33 f3mb ckb3 qb3 qb3 pm w=4.0u l=0.5u
-CG66 ckb3 0 8f
-CD66 f3mb 0 4.8f
-MP34 q3 qb3 vdd vdd pm w=4.0u l=0.5u
-CG67 qb3 0 8f
-CD67 q3 0 4.8f
-MN34 q3 qb3 0 0 nm w=2.0u l=0.5u
-CG68 qb3 0 4f
-CD68 q3 0 2.4f
-MP35 f3sf q3 vdd vdd pm w=4.0u l=0.5u
-CG69 q3 0 8f
-CD69 f3sf 0 4.8f
-MN35 f3sf q3 0 0 nm w=2.0u l=0.5u
-CG70 q3 0 4f
-CD70 f3sf 0 2.4f
-MN36 f3sf ckb3 qb3 qb3 nm w=2.0u l=0.5u
-CG71 ckb3 0 4f
-CD71 f3sf 0 2.4f
-MP36 f3sf ck3 qb3 qb3 pm w=4.0u l=0.5u
-CG72 ck3 0 8f
-CD72 f3sf 0 4.8f
+MP49 f3g1 f3g4 vdd vdd pm w=4.0u l=0.5u
+CG97 f3g4 0 8f
+CD97 f3g1 0 4.8f
+MP50 f3g1 f3g2 vdd vdd pm w=4.0u l=0.5u
+CG98 f3g2 0 8f
+CD98 f3g1 0 4.8f
+MN49 f3g1 f3g4 f3g1_x0 f3g1_x0 nm w=4.0u l=0.5u
+CG99 f3g4 0 8f
+CD99 f3g1 0 4.8f
+MN50 f3g1_x0 f3g2 0 0 nm w=4.0u l=0.5u
+CG100 f3g2 0 8f
+CD100 f3g1_x0 0 4.8f
+MP51 f3g2 clr vdd vdd pm w=4.0u l=0.5u
+CG101 clr 0 8f
+CD101 f3g2 0 4.8f
+MP52 f3g2 f3g1 vdd vdd pm w=4.0u l=0.5u
+CG102 f3g1 0 8f
+CD102 f3g2 0 4.8f
+MP53 f3g2 ck3 vdd vdd pm w=4.0u l=0.5u
+CG103 ck3 0 8f
+CD103 f3g2 0 4.8f
+MN51 f3g2 clr f3g2_x0 f3g2_x0 nm w=6.0u l=0.5u
+CG104 clr 0 12f
+CD104 f3g2 0 7.2f
+MN52 f3g2_x0 f3g1 f3g2_x1 f3g2_x1 nm w=6.0u l=0.5u
+CG105 f3g1 0 12f
+CD105 f3g2_x0 0 7.2f
+MN53 f3g2_x1 ck3 0 0 nm w=6.0u l=0.5u
+CG106 ck3 0 12f
+CD106 f3g2_x1 0 7.2f
+MP54 f3g3 f3g2 vdd vdd pm w=4.0u l=0.5u
+CG107 f3g2 0 8f
+CD107 f3g3 0 4.8f
+MP55 f3g3 ck3 vdd vdd pm w=4.0u l=0.5u
+CG108 ck3 0 8f
+CD108 f3g3 0 4.8f
+MP56 f3g3 f3g4 vdd vdd pm w=4.0u l=0.5u
+CG109 f3g4 0 8f
+CD109 f3g3 0 4.8f
+MN54 f3g3 f3g2 f3g3_x0 f3g3_x0 nm w=6.0u l=0.5u
+CG110 f3g2 0 12f
+CD110 f3g3 0 7.2f
+MN55 f3g3_x0 ck3 f3g3_x1 f3g3_x1 nm w=6.0u l=0.5u
+CG111 ck3 0 12f
+CD111 f3g3_x0 0 7.2f
+MN56 f3g3_x1 f3g4 0 0 nm w=6.0u l=0.5u
+CG112 f3g4 0 12f
+CD112 f3g3_x1 0 7.2f
+MP57 f3g4 clr vdd vdd pm w=4.0u l=0.5u
+CG113 clr 0 8f
+CD113 f3g4 0 4.8f
+MP58 f3g4 f3g3 vdd vdd pm w=4.0u l=0.5u
+CG114 f3g3 0 8f
+CD114 f3g4 0 4.8f
+MP59 f3g4 qb3 vdd vdd pm w=4.0u l=0.5u
+CG115 qb3 0 8f
+CD115 f3g4 0 4.8f
+MN57 f3g4 clr f3g4_x0 f3g4_x0 nm w=6.0u l=0.5u
+CG116 clr 0 12f
+CD116 f3g4 0 7.2f
+MN58 f3g4_x0 f3g3 f3g4_x1 f3g4_x1 nm w=6.0u l=0.5u
+CG117 f3g3 0 12f
+CD117 f3g4_x0 0 7.2f
+MN59 f3g4_x1 qb3 0 0 nm w=6.0u l=0.5u
+CG118 qb3 0 12f
+CD118 f3g4_x1 0 7.2f
+MP60 q3 f3g2 vdd vdd pm w=4.0u l=0.5u
+CG119 f3g2 0 8f
+CD119 q3 0 4.8f
+MP61 q3 qb3 vdd vdd pm w=4.0u l=0.5u
+CG120 qb3 0 8f
+CD120 q3 0 4.8f
+MN60 q3 f3g2 q3_x0 q3_x0 nm w=4.0u l=0.5u
+CG121 f3g2 0 8f
+CD121 q3 0 4.8f
+MN61 q3_x0 qb3 0 0 nm w=4.0u l=0.5u
+CG122 qb3 0 8f
+CD122 q3_x0 0 4.8f
+MP62 qb3 clr vdd vdd pm w=4.0u l=0.5u
+CG123 clr 0 8f
+CD123 qb3 0 4.8f
+MP63 qb3 q3 vdd vdd pm w=4.0u l=0.5u
+CG124 q3 0 8f
+CD124 qb3 0 4.8f
+MP64 qb3 f3g3 vdd vdd pm w=4.0u l=0.5u
+CG125 f3g3 0 8f
+CD125 qb3 0 4.8f
+MN62 qb3 clr qb3_x0 qb3_x0 nm w=6.0u l=0.5u
+CG126 clr 0 12f
+CD126 qb3 0 7.2f
+MN63 qb3_x0 q3 qb3_x1 qb3_x1 nm w=6.0u l=0.5u
+CG127 q3 0 12f
+CD127 qb3_x0 0 7.2f
+MN64 qb3_x1 f3g3 0 0 nm w=6.0u l=0.5u
+CG128 f3g3 0 12f
+CD128 qb3_x1 0 7.2f
 RW4 q0 dq0 150
 CW4 dq0 0 10f
-MP37 dn0 dq0 vdd vdd pm w=4.0u l=0.5u
-CG73 dq0 0 8f
-CD73 dn0 0 4.8f
-MN37 dn0 dq0 0 0 nm w=2.0u l=0.5u
-CG74 dq0 0 4f
-CD74 dn0 0 2.4f
+MP65 dn0 dq0 vdd vdd pm w=4.0u l=0.5u
+CG129 dq0 0 8f
+CD129 dn0 0 4.8f
+MN65 dn0 dq0 0 0 nm w=2.0u l=0.5u
+CG130 dq0 0 4f
+CD130 dn0 0 2.4f
 RW5 q1 dq1 150
 CW5 dq1 0 10f
-MP38 dn1 dq1 vdd vdd pm w=4.0u l=0.5u
-CG75 dq1 0 8f
-CD75 dn1 0 4.8f
-MN38 dn1 dq1 0 0 nm w=2.0u l=0.5u
-CG76 dq1 0 4f
-CD76 dn1 0 2.4f
+MP66 dn1 dq1 vdd vdd pm w=4.0u l=0.5u
+CG131 dq1 0 8f
+CD131 dn1 0 4.8f
+MN66 dn1 dq1 0 0 nm w=2.0u l=0.5u
+CG132 dq1 0 4f
+CD132 dn1 0 2.4f
 RW6 q2 dq2 150
 CW6 dq2 0 10f
-MP39 dn2 dq2 vdd vdd pm w=4.0u l=0.5u
-CG77 dq2 0 8f
-CD77 dn2 0 4.8f
-MN39 dn2 dq2 0 0 nm w=2.0u l=0.5u
-CG78 dq2 0 4f
-CD78 dn2 0 2.4f
+MP67 dn2 dq2 vdd vdd pm w=4.0u l=0.5u
+CG133 dq2 0 8f
+CD133 dn2 0 4.8f
+MN67 dn2 dq2 0 0 nm w=2.0u l=0.5u
+CG134 dq2 0 4f
+CD134 dn2 0 2.4f
 RW7 q3 dq3 150
 CW7 dq3 0 10f
-MP40 dn3 dq3 vdd vdd pm w=4.0u l=0.5u
-CG79 dq3 0 8f
-CD79 dn3 0 4.8f
-MN40 dn3 dq3 0 0 nm w=2.0u l=0.5u
-CG80 dq3 0 4f
-CD80 dn3 0 2.4f
-MP41 y0 dn0 vdd vdd pm w=3.0u l=0.5u
-CG81 dn0 0 6f
-CD81 y0 0 3.6f
-MP42 y0 dn1 vdd vdd pm w=3.0u l=0.5u
-CG82 dn1 0 6f
-CD82 y0 0 3.6f
-MP43 y0 dn2 vdd vdd pm w=3.0u l=0.5u
-CG83 dn2 0 6f
-CD83 y0 0 3.6f
-MP44 y0 dn3 vdd vdd pm w=3.0u l=0.5u
-CG84 dn3 0 6f
-CD84 y0 0 3.6f
-MN41 y0 dn0 y0_x0 y0_x0 nm w=6.0u l=0.5u
-CG85 dn0 0 12f
-CD85 y0 0 7.2f
-MN42 y0_x0 dn1 y0_x1 y0_x1 nm w=6.0u l=0.5u
-CG86 dn1 0 12f
-CD86 y0_x0 0 7.2f
-MN43 y0_x1 dn2 y0_x2 y0_x2 nm w=6.0u l=0.5u
-CG87 dn2 0 12f
-CD87 y0_x1 0 7.2f
-MN44 y0_x2 dn3 0 0 nm w=6.0u l=0.5u
-CG88 dn3 0 12f
-CD88 y0_x2 0 7.2f
-MP45 o0 y0 vdd vdd pm w=4.0u l=0.5u
-CG89 y0 0 8f
-CD89 o0 0 4.8f
-MN45 o0 y0 0 0 nm w=2.0u l=0.5u
-CG90 y0 0 4f
-CD90 o0 0 2.4f
+MP68 dn3 dq3 vdd vdd pm w=4.0u l=0.5u
+CG135 dq3 0 8f
+CD135 dn3 0 4.8f
+MN68 dn3 dq3 0 0 nm w=2.0u l=0.5u
+CG136 dq3 0 4f
+CD136 dn3 0 2.4f
+MP69 y0 dn0 vdd vdd pm w=3.0u l=0.5u
+CG137 dn0 0 6f
+CD137 y0 0 3.6f
+MP70 y0 dn1 vdd vdd pm w=3.0u l=0.5u
+CG138 dn1 0 6f
+CD138 y0 0 3.6f
+MP71 y0 dn2 vdd vdd pm w=3.0u l=0.5u
+CG139 dn2 0 6f
+CD139 y0 0 3.6f
+MP72 y0 dn3 vdd vdd pm w=3.0u l=0.5u
+CG140 dn3 0 6f
+CD140 y0 0 3.6f
+MN69 y0 dn0 y0_x0 y0_x0 nm w=6.0u l=0.5u
+CG141 dn0 0 12f
+CD141 y0 0 7.2f
+MN70 y0_x0 dn1 y0_x1 y0_x1 nm w=6.0u l=0.5u
+CG142 dn1 0 12f
+CD142 y0_x0 0 7.2f
+MN71 y0_x1 dn2 y0_x2 y0_x2 nm w=6.0u l=0.5u
+CG143 dn2 0 12f
+CD143 y0_x1 0 7.2f
+MN72 y0_x2 dn3 0 0 nm w=6.0u l=0.5u
+CG144 dn3 0 12f
+CD144 y0_x2 0 7.2f
+MP73 o0 y0 vdd vdd pm w=4.0u l=0.5u
+CG145 y0 0 8f
+CD145 o0 0 4.8f
+MN73 o0 y0 0 0 nm w=2.0u l=0.5u
+CG146 y0 0 4f
+CD146 o0 0 2.4f
 RW8 o0 o0w 400
 CW8 o0w 0 30f
 CL1 o0w 0 40f
 RL1 o0w 0 20Meg
-MP46 y1 dq0 vdd vdd pm w=3.0u l=0.5u
-CG91 dq0 0 6f
-CD91 y1 0 3.6f
-MP47 y1 dn1 vdd vdd pm w=3.0u l=0.5u
-CG92 dn1 0 6f
-CD92 y1 0 3.6f
-MP48 y1 dn2 vdd vdd pm w=3.0u l=0.5u
-CG93 dn2 0 6f
-CD93 y1 0 3.6f
-MP49 y1 dn3 vdd vdd pm w=3.0u l=0.5u
-CG94 dn3 0 6f
-CD94 y1 0 3.6f
-MN46 y1 dq0 y1_x0 y1_x0 nm w=6.0u l=0.5u
-CG95 dq0 0 12f
-CD95 y1 0 7.2f
-MN47 y1_x0 dn1 y1_x1 y1_x1 nm w=6.0u l=0.5u
-CG96 dn1 0 12f
-CD96 y1_x0 0 7.2f
-MN48 y1_x1 dn2 y1_x2 y1_x2 nm w=6.0u l=0.5u
-CG97 dn2 0 12f
-CD97 y1_x1 0 7.2f
-MN49 y1_x2 dn3 0 0 nm w=6.0u l=0.5u
-CG98 dn3 0 12f
-CD98 y1_x2 0 7.2f
-MP50 o1 y1 vdd vdd pm w=4.0u l=0.5u
-CG99 y1 0 8f
-CD99 o1 0 4.8f
-MN50 o1 y1 0 0 nm w=2.0u l=0.5u
-CG100 y1 0 4f
-CD100 o1 0 2.4f
+MP74 y1 dq0 vdd vdd pm w=3.0u l=0.5u
+CG147 dq0 0 6f
+CD147 y1 0 3.6f
+MP75 y1 dn1 vdd vdd pm w=3.0u l=0.5u
+CG148 dn1 0 6f
+CD148 y1 0 3.6f
+MP76 y1 dn2 vdd vdd pm w=3.0u l=0.5u
+CG149 dn2 0 6f
+CD149 y1 0 3.6f
+MP77 y1 dn3 vdd vdd pm w=3.0u l=0.5u
+CG150 dn3 0 6f
+CD150 y1 0 3.6f
+MN74 y1 dq0 y1_x0 y1_x0 nm w=6.0u l=0.5u
+CG151 dq0 0 12f
+CD151 y1 0 7.2f
+MN75 y1_x0 dn1 y1_x1 y1_x1 nm w=6.0u l=0.5u
+CG152 dn1 0 12f
+CD152 y1_x0 0 7.2f
+MN76 y1_x1 dn2 y1_x2 y1_x2 nm w=6.0u l=0.5u
+CG153 dn2 0 12f
+CD153 y1_x1 0 7.2f
+MN77 y1_x2 dn3 0 0 nm w=6.0u l=0.5u
+CG154 dn3 0 12f
+CD154 y1_x2 0 7.2f
+MP78 o1 y1 vdd vdd pm w=4.0u l=0.5u
+CG155 y1 0 8f
+CD155 o1 0 4.8f
+MN78 o1 y1 0 0 nm w=2.0u l=0.5u
+CG156 y1 0 4f
+CD156 o1 0 2.4f
 RW9 o1 o1w 400
 CW9 o1w 0 30f
 CL2 o1w 0 48f
 RL2 o1w 0 20Meg
-MP51 y2 dn0 vdd vdd pm w=3.0u l=0.5u
-CG101 dn0 0 6f
-CD101 y2 0 3.6f
-MP52 y2 dq1 vdd vdd pm w=3.0u l=0.5u
-CG102 dq1 0 6f
-CD102 y2 0 3.6f
-MP53 y2 dn2 vdd vdd pm w=3.0u l=0.5u
-CG103 dn2 0 6f
-CD103 y2 0 3.6f
-MP54 y2 dn3 vdd vdd pm w=3.0u l=0.5u
-CG104 dn3 0 6f
-CD104 y2 0 3.6f
-MN51 y2 dn0 y2_x0 y2_x0 nm w=6.0u l=0.5u
-CG105 dn0 0 12f
-CD105 y2 0 7.2f
-MN52 y2_x0 dq1 y2_x1 y2_x1 nm w=6.0u l=0.5u
-CG106 dq1 0 12f
-CD106 y2_x0 0 7.2f
-MN53 y2_x1 dn2 y2_x2 y2_x2 nm w=6.0u l=0.5u
-CG107 dn2 0 12f
-CD107 y2_x1 0 7.2f
-MN54 y2_x2 dn3 0 0 nm w=6.0u l=0.5u
-CG108 dn3 0 12f
-CD108 y2_x2 0 7.2f
-MP55 o2 y2 vdd vdd pm w=4.0u l=0.5u
-CG109 y2 0 8f
-CD109 o2 0 4.8f
-MN55 o2 y2 0 0 nm w=2.0u l=0.5u
-CG110 y2 0 4f
-CD110 o2 0 2.4f
+MP79 y2 dn0 vdd vdd pm w=3.0u l=0.5u
+CG157 dn0 0 6f
+CD157 y2 0 3.6f
+MP80 y2 dq1 vdd vdd pm w=3.0u l=0.5u
+CG158 dq1 0 6f
+CD158 y2 0 3.6f
+MP81 y2 dn2 vdd vdd pm w=3.0u l=0.5u
+CG159 dn2 0 6f
+CD159 y2 0 3.6f
+MP82 y2 dn3 vdd vdd pm w=3.0u l=0.5u
+CG160 dn3 0 6f
+CD160 y2 0 3.6f
+MN79 y2 dn0 y2_x0 y2_x0 nm w=6.0u l=0.5u
+CG161 dn0 0 12f
+CD161 y2 0 7.2f
+MN80 y2_x0 dq1 y2_x1 y2_x1 nm w=6.0u l=0.5u
+CG162 dq1 0 12f
+CD162 y2_x0 0 7.2f
+MN81 y2_x1 dn2 y2_x2 y2_x2 nm w=6.0u l=0.5u
+CG163 dn2 0 12f
+CD163 y2_x1 0 7.2f
+MN82 y2_x2 dn3 0 0 nm w=6.0u l=0.5u
+CG164 dn3 0 12f
+CD164 y2_x2 0 7.2f
+MP83 o2 y2 vdd vdd pm w=4.0u l=0.5u
+CG165 y2 0 8f
+CD165 o2 0 4.8f
+MN83 o2 y2 0 0 nm w=2.0u l=0.5u
+CG166 y2 0 4f
+CD166 o2 0 2.4f
 RW10 o2 o2w 400
 CW10 o2w 0 30f
 CL3 o2w 0 56f
 RL3 o2w 0 20Meg
-MP56 y3 dq0 vdd vdd pm w=3.0u l=0.5u
-CG111 dq0 0 6f
-CD111 y3 0 3.6f
-MP57 y3 dq1 vdd vdd pm w=3.0u l=0.5u
-CG112 dq1 0 6f
-CD112 y3 0 3.6f
-MP58 y3 dn2 vdd vdd pm w=3.0u l=0.5u
-CG113 dn2 0 6f
-CD113 y3 0 3.6f
-MP59 y3 dn3 vdd vdd pm w=3.0u l=0.5u
-CG114 dn3 0 6f
-CD114 y3 0 3.6f
-MN56 y3 dq0 y3_x0 y3_x0 nm w=6.0u l=0.5u
-CG115 dq0 0 12f
-CD115 y3 0 7.2f
-MN57 y3_x0 dq1 y3_x1 y3_x1 nm w=6.0u l=0.5u
-CG116 dq1 0 12f
-CD116 y3_x0 0 7.2f
-MN58 y3_x1 dn2 y3_x2 y3_x2 nm w=6.0u l=0.5u
-CG117 dn2 0 12f
-CD117 y3_x1 0 7.2f
-MN59 y3_x2 dn3 0 0 nm w=6.0u l=0.5u
-CG118 dn3 0 12f
-CD118 y3_x2 0 7.2f
-MP60 o3 y3 vdd vdd pm w=4.0u l=0.5u
-CG119 y3 0 8f
-CD119 o3 0 4.8f
-MN60 o3 y3 0 0 nm w=2.0u l=0.5u
-CG120 y3 0 4f
-CD120 o3 0 2.4f
+MP84 y3 dq0 vdd vdd pm w=3.0u l=0.5u
+CG167 dq0 0 6f
+CD167 y3 0 3.6f
+MP85 y3 dq1 vdd vdd pm w=3.0u l=0.5u
+CG168 dq1 0 6f
+CD168 y3 0 3.6f
+MP86 y3 dn2 vdd vdd pm w=3.0u l=0.5u
+CG169 dn2 0 6f
+CD169 y3 0 3.6f
+MP87 y3 dn3 vdd vdd pm w=3.0u l=0.5u
+CG170 dn3 0 6f
+CD170 y3 0 3.6f
+MN84 y3 dq0 y3_x0 y3_x0 nm w=6.0u l=0.5u
+CG171 dq0 0 12f
+CD171 y3 0 7.2f
+MN85 y3_x0 dq1 y3_x1 y3_x1 nm w=6.0u l=0.5u
+CG172 dq1 0 12f
+CD172 y3_x0 0 7.2f
+MN86 y3_x1 dn2 y3_x2 y3_x2 nm w=6.0u l=0.5u
+CG173 dn2 0 12f
+CD173 y3_x1 0 7.2f
+MN87 y3_x2 dn3 0 0 nm w=6.0u l=0.5u
+CG174 dn3 0 12f
+CD174 y3_x2 0 7.2f
+MP88 o3 y3 vdd vdd pm w=4.0u l=0.5u
+CG175 y3 0 8f
+CD175 o3 0 4.8f
+MN88 o3 y3 0 0 nm w=2.0u l=0.5u
+CG176 y3 0 4f
+CD176 o3 0 2.4f
 RW11 o3 o3w 400
 CW11 o3w 0 30f
 CL4 o3w 0 64f
 RL4 o3w 0 20Meg
-MP61 y4 dn0 vdd vdd pm w=3.0u l=0.5u
-CG121 dn0 0 6f
-CD121 y4 0 3.6f
-MP62 y4 dn1 vdd vdd pm w=3.0u l=0.5u
-CG122 dn1 0 6f
-CD122 y4 0 3.6f
-MP63 y4 dq2 vdd vdd pm w=3.0u l=0.5u
-CG123 dq2 0 6f
-CD123 y4 0 3.6f
-MP64 y4 dn3 vdd vdd pm w=3.0u l=0.5u
-CG124 dn3 0 6f
-CD124 y4 0 3.6f
-MN61 y4 dn0 y4_x0 y4_x0 nm w=6.0u l=0.5u
-CG125 dn0 0 12f
-CD125 y4 0 7.2f
-MN62 y4_x0 dn1 y4_x1 y4_x1 nm w=6.0u l=0.5u
-CG126 dn1 0 12f
-CD126 y4_x0 0 7.2f
-MN63 y4_x1 dq2 y4_x2 y4_x2 nm w=6.0u l=0.5u
-CG127 dq2 0 12f
-CD127 y4_x1 0 7.2f
-MN64 y4_x2 dn3 0 0 nm w=6.0u l=0.5u
-CG128 dn3 0 12f
-CD128 y4_x2 0 7.2f
-MP65 o4 y4 vdd vdd pm w=4.0u l=0.5u
-CG129 y4 0 8f
-CD129 o4 0 4.8f
-MN65 o4 y4 0 0 nm w=2.0u l=0.5u
-CG130 y4 0 4f
-CD130 o4 0 2.4f
+MP89 y4 dn0 vdd vdd pm w=3.0u l=0.5u
+CG177 dn0 0 6f
+CD177 y4 0 3.6f
+MP90 y4 dn1 vdd vdd pm w=3.0u l=0.5u
+CG178 dn1 0 6f
+CD178 y4 0 3.6f
+MP91 y4 dq2 vdd vdd pm w=3.0u l=0.5u
+CG179 dq2 0 6f
+CD179 y4 0 3.6f
+MP92 y4 dn3 vdd vdd pm w=3.0u l=0.5u
+CG180 dn3 0 6f
+CD180 y4 0 3.6f
+MN89 y4 dn0 y4_x0 y4_x0 nm w=6.0u l=0.5u
+CG181 dn0 0 12f
+CD181 y4 0 7.2f
+MN90 y4_x0 dn1 y4_x1 y4_x1 nm w=6.0u l=0.5u
+CG182 dn1 0 12f
+CD182 y4_x0 0 7.2f
+MN91 y4_x1 dq2 y4_x2 y4_x2 nm w=6.0u l=0.5u
+CG183 dq2 0 12f
+CD183 y4_x1 0 7.2f
+MN92 y4_x2 dn3 0 0 nm w=6.0u l=0.5u
+CG184 dn3 0 12f
+CD184 y4_x2 0 7.2f
+MP93 o4 y4 vdd vdd pm w=4.0u l=0.5u
+CG185 y4 0 8f
+CD185 o4 0 4.8f
+MN93 o4 y4 0 0 nm w=2.0u l=0.5u
+CG186 y4 0 4f
+CD186 o4 0 2.4f
 RW12 o4 o4w 400
 CW12 o4w 0 30f
 CL5 o4w 0 72f
 RL5 o4w 0 20Meg
-MP66 y5 dq0 vdd vdd pm w=3.0u l=0.5u
-CG131 dq0 0 6f
-CD131 y5 0 3.6f
-MP67 y5 dn1 vdd vdd pm w=3.0u l=0.5u
-CG132 dn1 0 6f
-CD132 y5 0 3.6f
-MP68 y5 dq2 vdd vdd pm w=3.0u l=0.5u
-CG133 dq2 0 6f
-CD133 y5 0 3.6f
-MP69 y5 dn3 vdd vdd pm w=3.0u l=0.5u
-CG134 dn3 0 6f
-CD134 y5 0 3.6f
-MN66 y5 dq0 y5_x0 y5_x0 nm w=6.0u l=0.5u
-CG135 dq0 0 12f
-CD135 y5 0 7.2f
-MN67 y5_x0 dn1 y5_x1 y5_x1 nm w=6.0u l=0.5u
-CG136 dn1 0 12f
-CD136 y5_x0 0 7.2f
-MN68 y5_x1 dq2 y5_x2 y5_x2 nm w=6.0u l=0.5u
-CG137 dq2 0 12f
-CD137 y5_x1 0 7.2f
-MN69 y5_x2 dn3 0 0 nm w=6.0u l=0.5u
-CG138 dn3 0 12f
-CD138 y5_x2 0 7.2f
-MP70 o5 y5 vdd vdd pm w=4.0u l=0.5u
-CG139 y5 0 8f
-CD139 o5 0 4.8f
-MN70 o5 y5 0 0 nm w=2.0u l=0.5u
-CG140 y5 0 4f
-CD140 o5 0 2.4f
+MP94 y5 dq0 vdd vdd pm w=3.0u l=0.5u
+CG187 dq0 0 6f
+CD187 y5 0 3.6f
+MP95 y5 dn1 vdd vdd pm w=3.0u l=0.5u
+CG188 dn1 0 6f
+CD188 y5 0 3.6f
+MP96 y5 dq2 vdd vdd pm w=3.0u l=0.5u
+CG189 dq2 0 6f
+CD189 y5 0 3.6f
+MP97 y5 dn3 vdd vdd pm w=3.0u l=0.5u
+CG190 dn3 0 6f
+CD190 y5 0 3.6f
+MN94 y5 dq0 y5_x0 y5_x0 nm w=6.0u l=0.5u
+CG191 dq0 0 12f
+CD191 y5 0 7.2f
+MN95 y5_x0 dn1 y5_x1 y5_x1 nm w=6.0u l=0.5u
+CG192 dn1 0 12f
+CD192 y5_x0 0 7.2f
+MN96 y5_x1 dq2 y5_x2 y5_x2 nm w=6.0u l=0.5u
+CG193 dq2 0 12f
+CD193 y5_x1 0 7.2f
+MN97 y5_x2 dn3 0 0 nm w=6.0u l=0.5u
+CG194 dn3 0 12f
+CD194 y5_x2 0 7.2f
+MP98 o5 y5 vdd vdd pm w=4.0u l=0.5u
+CG195 y5 0 8f
+CD195 o5 0 4.8f
+MN98 o5 y5 0 0 nm w=2.0u l=0.5u
+CG196 y5 0 4f
+CD196 o5 0 2.4f
 RW13 o5 o5w 400
 CW13 o5w 0 30f
 CL6 o5w 0 80f
 RL6 o5w 0 20Meg
-MP71 y6 dn0 vdd vdd pm w=3.0u l=0.5u
-CG141 dn0 0 6f
-CD141 y6 0 3.6f
-MP72 y6 dq1 vdd vdd pm w=3.0u l=0.5u
-CG142 dq1 0 6f
-CD142 y6 0 3.6f
-MP73 y6 dq2 vdd vdd pm w=3.0u l=0.5u
-CG143 dq2 0 6f
-CD143 y6 0 3.6f
-MP74 y6 dn3 vdd vdd pm w=3.0u l=0.5u
-CG144 dn3 0 6f
-CD144 y6 0 3.6f
-MN71 y6 dn0 y6_x0 y6_x0 nm w=6.0u l=0.5u
-CG145 dn0 0 12f
-CD145 y6 0 7.2f
-MN72 y6_x0 dq1 y6_x1 y6_x1 nm w=6.0u l=0.5u
-CG146 dq1 0 12f
-CD146 y6_x0 0 7.2f
-MN73 y6_x1 dq2 y6_x2 y6_x2 nm w=6.0u l=0.5u
-CG147 dq2 0 12f
-CD147 y6_x1 0 7.2f
-MN74 y6_x2 dn3 0 0 nm w=6.0u l=0.5u
-CG148 dn3 0 12f
-CD148 y6_x2 0 7.2f
-MP75 o6 y6 vdd vdd pm w=4.0u l=0.5u
-CG149 y6 0 8f
-CD149 o6 0 4.8f
-MN75 o6 y6 0 0 nm w=2.0u l=0.5u
-CG150 y6 0 4f
-CD150 o6 0 2.4f
+MP99 y6 dn0 vdd vdd pm w=3.0u l=0.5u
+CG197 dn0 0 6f
+CD197 y6 0 3.6f
+MP100 y6 dq1 vdd vdd pm w=3.0u l=0.5u
+CG198 dq1 0 6f
+CD198 y6 0 3.6f
+MP101 y6 dq2 vdd vdd pm w=3.0u l=0.5u
+CG199 dq2 0 6f
+CD199 y6 0 3.6f
+MP102 y6 dn3 vdd vdd pm w=3.0u l=0.5u
+CG200 dn3 0 6f
+CD200 y6 0 3.6f
+MN99 y6 dn0 y6_x0 y6_x0 nm w=6.0u l=0.5u
+CG201 dn0 0 12f
+CD201 y6 0 7.2f
+MN100 y6_x0 dq1 y6_x1 y6_x1 nm w=6.0u l=0.5u
+CG202 dq1 0 12f
+CD202 y6_x0 0 7.2f
+MN101 y6_x1 dq2 y6_x2 y6_x2 nm w=6.0u l=0.5u
+CG203 dq2 0 12f
+CD203 y6_x1 0 7.2f
+MN102 y6_x2 dn3 0 0 nm w=6.0u l=0.5u
+CG204 dn3 0 12f
+CD204 y6_x2 0 7.2f
+MP103 o6 y6 vdd vdd pm w=4.0u l=0.5u
+CG205 y6 0 8f
+CD205 o6 0 4.8f
+MN103 o6 y6 0 0 nm w=2.0u l=0.5u
+CG206 y6 0 4f
+CD206 o6 0 2.4f
 RW14 o6 o6w 400
 CW14 o6w 0 30f
 CL7 o6w 0 88f
 RL7 o6w 0 20Meg
-MP76 y7 dq0 vdd vdd pm w=3.0u l=0.5u
-CG151 dq0 0 6f
-CD151 y7 0 3.6f
-MP77 y7 dq1 vdd vdd pm w=3.0u l=0.5u
-CG152 dq1 0 6f
-CD152 y7 0 3.6f
-MP78 y7 dq2 vdd vdd pm w=3.0u l=0.5u
-CG153 dq2 0 6f
-CD153 y7 0 3.6f
-MP79 y7 dn3 vdd vdd pm w=3.0u l=0.5u
-CG154 dn3 0 6f
-CD154 y7 0 3.6f
-MN76 y7 dq0 y7_x0 y7_x0 nm w=6.0u l=0.5u
-CG155 dq0 0 12f
-CD155 y7 0 7.2f
-MN77 y7_x0 dq1 y7_x1 y7_x1 nm w=6.0u l=0.5u
-CG156 dq1 0 12f
-CD156 y7_x0 0 7.2f
-MN78 y7_x1 dq2 y7_x2 y7_x2 nm w=6.0u l=0.5u
-CG157 dq2 0 12f
-CD157 y7_x1 0 7.2f
-MN79 y7_x2 dn3 0 0 nm w=6.0u l=0.5u
-CG158 dn3 0 12f
-CD158 y7_x2 0 7.2f
-MP80 o7 y7 vdd vdd pm w=4.0u l=0.5u
-CG159 y7 0 8f
-CD159 o7 0 4.8f
-MN80 o7 y7 0 0 nm w=2.0u l=0.5u
-CG160 y7 0 4f
-CD160 o7 0 2.4f
+MP104 y7 dq0 vdd vdd pm w=3.0u l=0.5u
+CG207 dq0 0 6f
+CD207 y7 0 3.6f
+MP105 y7 dq1 vdd vdd pm w=3.0u l=0.5u
+CG208 dq1 0 6f
+CD208 y7 0 3.6f
+MP106 y7 dq2 vdd vdd pm w=3.0u l=0.5u
+CG209 dq2 0 6f
+CD209 y7 0 3.6f
+MP107 y7 dn3 vdd vdd pm w=3.0u l=0.5u
+CG210 dn3 0 6f
+CD210 y7 0 3.6f
+MN104 y7 dq0 y7_x0 y7_x0 nm w=6.0u l=0.5u
+CG211 dq0 0 12f
+CD211 y7 0 7.2f
+MN105 y7_x0 dq1 y7_x1 y7_x1 nm w=6.0u l=0.5u
+CG212 dq1 0 12f
+CD212 y7_x0 0 7.2f
+MN106 y7_x1 dq2 y7_x2 y7_x2 nm w=6.0u l=0.5u
+CG213 dq2 0 12f
+CD213 y7_x1 0 7.2f
+MN107 y7_x2 dn3 0 0 nm w=6.0u l=0.5u
+CG214 dn3 0 12f
+CD214 y7_x2 0 7.2f
+MP108 o7 y7 vdd vdd pm w=4.0u l=0.5u
+CG215 y7 0 8f
+CD215 o7 0 4.8f
+MN108 o7 y7 0 0 nm w=2.0u l=0.5u
+CG216 y7 0 4f
+CD216 o7 0 2.4f
 RW15 o7 o7w 400
 CW15 o7w 0 30f
 CL8 o7w 0 96f
 RL8 o7w 0 20Meg
-MP81 y8 dn0 vdd vdd pm w=3.0u l=0.5u
-CG161 dn0 0 6f
-CD161 y8 0 3.6f
-MP82 y8 dn1 vdd vdd pm w=3.0u l=0.5u
-CG162 dn1 0 6f
-CD162 y8 0 3.6f
-MP83 y8 dn2 vdd vdd pm w=3.0u l=0.5u
-CG163 dn2 0 6f
-CD163 y8 0 3.6f
-MP84 y8 dq3 vdd vdd pm w=3.0u l=0.5u
-CG164 dq3 0 6f
-CD164 y8 0 3.6f
-MN81 y8 dn0 y8_x0 y8_x0 nm w=6.0u l=0.5u
-CG165 dn0 0 12f
-CD165 y8 0 7.2f
-MN82 y8_x0 dn1 y8_x1 y8_x1 nm w=6.0u l=0.5u
-CG166 dn1 0 12f
-CD166 y8_x0 0 7.2f
-MN83 y8_x1 dn2 y8_x2 y8_x2 nm w=6.0u l=0.5u
-CG167 dn2 0 12f
-CD167 y8_x1 0 7.2f
-MN84 y8_x2 dq3 0 0 nm w=6.0u l=0.5u
-CG168 dq3 0 12f
-CD168 y8_x2 0 7.2f
-MP85 o8 y8 vdd vdd pm w=4.0u l=0.5u
-CG169 y8 0 8f
-CD169 o8 0 4.8f
-MN85 o8 y8 0 0 nm w=2.0u l=0.5u
-CG170 y8 0 4f
-CD170 o8 0 2.4f
+MP109 y8 dn0 vdd vdd pm w=3.0u l=0.5u
+CG217 dn0 0 6f
+CD217 y8 0 3.6f
+MP110 y8 dn1 vdd vdd pm w=3.0u l=0.5u
+CG218 dn1 0 6f
+CD218 y8 0 3.6f
+MP111 y8 dn2 vdd vdd pm w=3.0u l=0.5u
+CG219 dn2 0 6f
+CD219 y8 0 3.6f
+MP112 y8 dq3 vdd vdd pm w=3.0u l=0.5u
+CG220 dq3 0 6f
+CD220 y8 0 3.6f
+MN109 y8 dn0 y8_x0 y8_x0 nm w=6.0u l=0.5u
+CG221 dn0 0 12f
+CD221 y8 0 7.2f
+MN110 y8_x0 dn1 y8_x1 y8_x1 nm w=6.0u l=0.5u
+CG222 dn1 0 12f
+CD222 y8_x0 0 7.2f
+MN111 y8_x1 dn2 y8_x2 y8_x2 nm w=6.0u l=0.5u
+CG223 dn2 0 12f
+CD223 y8_x1 0 7.2f
+MN112 y8_x2 dq3 0 0 nm w=6.0u l=0.5u
+CG224 dq3 0 12f
+CD224 y8_x2 0 7.2f
+MP113 o8 y8 vdd vdd pm w=4.0u l=0.5u
+CG225 y8 0 8f
+CD225 o8 0 4.8f
+MN113 o8 y8 0 0 nm w=2.0u l=0.5u
+CG226 y8 0 4f
+CD226 o8 0 2.4f
 RW16 o8 o8w 400
 CW16 o8w 0 30f
 CL9 o8w 0 104f
 RL9 o8w 0 20Meg
-MP86 y9 dq0 vdd vdd pm w=3.0u l=0.5u
-CG171 dq0 0 6f
-CD171 y9 0 3.6f
-MP87 y9 dn1 vdd vdd pm w=3.0u l=0.5u
-CG172 dn1 0 6f
-CD172 y9 0 3.6f
-MP88 y9 dn2 vdd vdd pm w=3.0u l=0.5u
-CG173 dn2 0 6f
-CD173 y9 0 3.6f
-MP89 y9 dq3 vdd vdd pm w=3.0u l=0.5u
-CG174 dq3 0 6f
-CD174 y9 0 3.6f
-MN86 y9 dq0 y9_x0 y9_x0 nm w=6.0u l=0.5u
-CG175 dq0 0 12f
-CD175 y9 0 7.2f
-MN87 y9_x0 dn1 y9_x1 y9_x1 nm w=6.0u l=0.5u
-CG176 dn1 0 12f
-CD176 y9_x0 0 7.2f
-MN88 y9_x1 dn2 y9_x2 y9_x2 nm w=6.0u l=0.5u
-CG177 dn2 0 12f
-CD177 y9_x1 0 7.2f
-MN89 y9_x2 dq3 0 0 nm w=6.0u l=0.5u
-CG178 dq3 0 12f
-CD178 y9_x2 0 7.2f
-MP90 o9 y9 vdd vdd pm w=4.0u l=0.5u
-CG179 y9 0 8f
-CD179 o9 0 4.8f
-MN90 o9 y9 0 0 nm w=2.0u l=0.5u
-CG180 y9 0 4f
-CD180 o9 0 2.4f
+MP114 y9 dq0 vdd vdd pm w=3.0u l=0.5u
+CG227 dq0 0 6f
+CD227 y9 0 3.6f
+MP115 y9 dn1 vdd vdd pm w=3.0u l=0.5u
+CG228 dn1 0 6f
+CD228 y9 0 3.6f
+MP116 y9 dn2 vdd vdd pm w=3.0u l=0.5u
+CG229 dn2 0 6f
+CD229 y9 0 3.6f
+MP117 y9 dq3 vdd vdd pm w=3.0u l=0.5u
+CG230 dq3 0 6f
+CD230 y9 0 3.6f
+MN114 y9 dq0 y9_x0 y9_x0 nm w=6.0u l=0.5u
+CG231 dq0 0 12f
+CD231 y9 0 7.2f
+MN115 y9_x0 dn1 y9_x1 y9_x1 nm w=6.0u l=0.5u
+CG232 dn1 0 12f
+CD232 y9_x0 0 7.2f
+MN116 y9_x1 dn2 y9_x2 y9_x2 nm w=6.0u l=0.5u
+CG233 dn2 0 12f
+CD233 y9_x1 0 7.2f
+MN117 y9_x2 dq3 0 0 nm w=6.0u l=0.5u
+CG234 dq3 0 12f
+CD234 y9_x2 0 7.2f
+MP118 o9 y9 vdd vdd pm w=4.0u l=0.5u
+CG235 y9 0 8f
+CD235 o9 0 4.8f
+MN118 o9 y9 0 0 nm w=2.0u l=0.5u
+CG236 y9 0 4f
+CD236 o9 0 2.4f
 RW17 o9 o9w 400
 CW17 o9w 0 30f
 CL10 o9w 0 112f
 RL10 o9w 0 20Meg
-MP91 y10 dn0 vdd vdd pm w=3.0u l=0.5u
-CG181 dn0 0 6f
-CD181 y10 0 3.6f
-MP92 y10 dq1 vdd vdd pm w=3.0u l=0.5u
-CG182 dq1 0 6f
-CD182 y10 0 3.6f
-MP93 y10 dn2 vdd vdd pm w=3.0u l=0.5u
-CG183 dn2 0 6f
-CD183 y10 0 3.6f
-MP94 y10 dq3 vdd vdd pm w=3.0u l=0.5u
-CG184 dq3 0 6f
-CD184 y10 0 3.6f
-MN91 y10 dn0 y10_x0 y10_x0 nm w=6.0u l=0.5u
-CG185 dn0 0 12f
-CD185 y10 0 7.2f
-MN92 y10_x0 dq1 y10_x1 y10_x1 nm w=6.0u l=0.5u
-CG186 dq1 0 12f
-CD186 y10_x0 0 7.2f
-MN93 y10_x1 dn2 y10_x2 y10_x2 nm w=6.0u l=0.5u
-CG187 dn2 0 12f
-CD187 y10_x1 0 7.2f
-MN94 y10_x2 dq3 0 0 nm w=6.0u l=0.5u
-CG188 dq3 0 12f
-CD188 y10_x2 0 7.2f
-MP95 o10 y10 vdd vdd pm w=4.0u l=0.5u
-CG189 y10 0 8f
-CD189 o10 0 4.8f
-MN95 o10 y10 0 0 nm w=2.0u l=0.5u
-CG190 y10 0 4f
-CD190 o10 0 2.4f
+MP119 y10 dn0 vdd vdd pm w=3.0u l=0.5u
+CG237 dn0 0 6f
+CD237 y10 0 3.6f
+MP120 y10 dq1 vdd vdd pm w=3.0u l=0.5u
+CG238 dq1 0 6f
+CD238 y10 0 3.6f
+MP121 y10 dn2 vdd vdd pm w=3.0u l=0.5u
+CG239 dn2 0 6f
+CD239 y10 0 3.6f
+MP122 y10 dq3 vdd vdd pm w=3.0u l=0.5u
+CG240 dq3 0 6f
+CD240 y10 0 3.6f
+MN119 y10 dn0 y10_x0 y10_x0 nm w=6.0u l=0.5u
+CG241 dn0 0 12f
+CD241 y10 0 7.2f
+MN120 y10_x0 dq1 y10_x1 y10_x1 nm w=6.0u l=0.5u
+CG242 dq1 0 12f
+CD242 y10_x0 0 7.2f
+MN121 y10_x1 dn2 y10_x2 y10_x2 nm w=6.0u l=0.5u
+CG243 dn2 0 12f
+CD243 y10_x1 0 7.2f
+MN122 y10_x2 dq3 0 0 nm w=6.0u l=0.5u
+CG244 dq3 0 12f
+CD244 y10_x2 0 7.2f
+MP123 o10 y10 vdd vdd pm w=4.0u l=0.5u
+CG245 y10 0 8f
+CD245 o10 0 4.8f
+MN123 o10 y10 0 0 nm w=2.0u l=0.5u
+CG246 y10 0 4f
+CD246 o10 0 2.4f
 RW18 o10 o10w 400
 CW18 o10w 0 30f
 CL11 o10w 0 120f
 RL11 o10w 0 20Meg
-MP96 y11 dq0 vdd vdd pm w=3.0u l=0.5u
-CG191 dq0 0 6f
-CD191 y11 0 3.6f
-MP97 y11 dq1 vdd vdd pm w=3.0u l=0.5u
-CG192 dq1 0 6f
-CD192 y11 0 3.6f
-MP98 y11 dn2 vdd vdd pm w=3.0u l=0.5u
-CG193 dn2 0 6f
-CD193 y11 0 3.6f
-MP99 y11 dq3 vdd vdd pm w=3.0u l=0.5u
-CG194 dq3 0 6f
-CD194 y11 0 3.6f
-MN96 y11 dq0 y11_x0 y11_x0 nm w=6.0u l=0.5u
-CG195 dq0 0 12f
-CD195 y11 0 7.2f
-MN97 y11_x0 dq1 y11_x1 y11_x1 nm w=6.0u l=0.5u
-CG196 dq1 0 12f
-CD196 y11_x0 0 7.2f
-MN98 y11_x1 dn2 y11_x2 y11_x2 nm w=6.0u l=0.5u
-CG197 dn2 0 12f
-CD197 y11_x1 0 7.2f
-MN99 y11_x2 dq3 0 0 nm w=6.0u l=0.5u
-CG198 dq3 0 12f
-CD198 y11_x2 0 7.2f
-MP100 o11 y11 vdd vdd pm w=4.0u l=0.5u
-CG199 y11 0 8f
-CD199 o11 0 4.8f
-MN100 o11 y11 0 0 nm w=2.0u l=0.5u
-CG200 y11 0 4f
-CD200 o11 0 2.4f
+MP124 y11 dq0 vdd vdd pm w=3.0u l=0.5u
+CG247 dq0 0 6f
+CD247 y11 0 3.6f
+MP125 y11 dq1 vdd vdd pm w=3.0u l=0.5u
+CG248 dq1 0 6f
+CD248 y11 0 3.6f
+MP126 y11 dn2 vdd vdd pm w=3.0u l=0.5u
+CG249 dn2 0 6f
+CD249 y11 0 3.6f
+MP127 y11 dq3 vdd vdd pm w=3.0u l=0.5u
+CG250 dq3 0 6f
+CD250 y11 0 3.6f
+MN124 y11 dq0 y11_x0 y11_x0 nm w=6.0u l=0.5u
+CG251 dq0 0 12f
+CD251 y11 0 7.2f
+MN125 y11_x0 dq1 y11_x1 y11_x1 nm w=6.0u l=0.5u
+CG252 dq1 0 12f
+CD252 y11_x0 0 7.2f
+MN126 y11_x1 dn2 y11_x2 y11_x2 nm w=6.0u l=0.5u
+CG253 dn2 0 12f
+CD253 y11_x1 0 7.2f
+MN127 y11_x2 dq3 0 0 nm w=6.0u l=0.5u
+CG254 dq3 0 12f
+CD254 y11_x2 0 7.2f
+MP128 o11 y11 vdd vdd pm w=4.0u l=0.5u
+CG255 y11 0 8f
+CD255 o11 0 4.8f
+MN128 o11 y11 0 0 nm w=2.0u l=0.5u
+CG256 y11 0 4f
+CD256 o11 0 2.4f
 RW19 o11 o11w 400
 CW19 o11w 0 30f
 CL12 o11w 0 128f
 RL12 o11w 0 20Meg
-MP101 y12 dn0 vdd vdd pm w=3.0u l=0.5u
-CG201 dn0 0 6f
-CD201 y12 0 3.6f
-MP102 y12 dn1 vdd vdd pm w=3.0u l=0.5u
-CG202 dn1 0 6f
-CD202 y12 0 3.6f
-MP103 y12 dq2 vdd vdd pm w=3.0u l=0.5u
-CG203 dq2 0 6f
-CD203 y12 0 3.6f
-MP104 y12 dq3 vdd vdd pm w=3.0u l=0.5u
-CG204 dq3 0 6f
-CD204 y12 0 3.6f
-MN101 y12 dn0 y12_x0 y12_x0 nm w=6.0u l=0.5u
-CG205 dn0 0 12f
-CD205 y12 0 7.2f
-MN102 y12_x0 dn1 y12_x1 y12_x1 nm w=6.0u l=0.5u
-CG206 dn1 0 12f
-CD206 y12_x0 0 7.2f
-MN103 y12_x1 dq2 y12_x2 y12_x2 nm w=6.0u l=0.5u
-CG207 dq2 0 12f
-CD207 y12_x1 0 7.2f
-MN104 y12_x2 dq3 0 0 nm w=6.0u l=0.5u
-CG208 dq3 0 12f
-CD208 y12_x2 0 7.2f
-MP105 o12 y12 vdd vdd pm w=4.0u l=0.5u
-CG209 y12 0 8f
-CD209 o12 0 4.8f
-MN105 o12 y12 0 0 nm w=2.0u l=0.5u
-CG210 y12 0 4f
-CD210 o12 0 2.4f
+MP129 y12 dn0 vdd vdd pm w=3.0u l=0.5u
+CG257 dn0 0 6f
+CD257 y12 0 3.6f
+MP130 y12 dn1 vdd vdd pm w=3.0u l=0.5u
+CG258 dn1 0 6f
+CD258 y12 0 3.6f
+MP131 y12 dq2 vdd vdd pm w=3.0u l=0.5u
+CG259 dq2 0 6f
+CD259 y12 0 3.6f
+MP132 y12 dq3 vdd vdd pm w=3.0u l=0.5u
+CG260 dq3 0 6f
+CD260 y12 0 3.6f
+MN129 y12 dn0 y12_x0 y12_x0 nm w=6.0u l=0.5u
+CG261 dn0 0 12f
+CD261 y12 0 7.2f
+MN130 y12_x0 dn1 y12_x1 y12_x1 nm w=6.0u l=0.5u
+CG262 dn1 0 12f
+CD262 y12_x0 0 7.2f
+MN131 y12_x1 dq2 y12_x2 y12_x2 nm w=6.0u l=0.5u
+CG263 dq2 0 12f
+CD263 y12_x1 0 7.2f
+MN132 y12_x2 dq3 0 0 nm w=6.0u l=0.5u
+CG264 dq3 0 12f
+CD264 y12_x2 0 7.2f
+MP133 o12 y12 vdd vdd pm w=4.0u l=0.5u
+CG265 y12 0 8f
+CD265 o12 0 4.8f
+MN133 o12 y12 0 0 nm w=2.0u l=0.5u
+CG266 y12 0 4f
+CD266 o12 0 2.4f
 RW20 o12 o12w 400
 CW20 o12w 0 30f
 CL13 o12w 0 136f
 RL13 o12w 0 20Meg
-MP106 y13 dq0 vdd vdd pm w=3.0u l=0.5u
-CG211 dq0 0 6f
-CD211 y13 0 3.6f
-MP107 y13 dn1 vdd vdd pm w=3.0u l=0.5u
-CG212 dn1 0 6f
-CD212 y13 0 3.6f
-MP108 y13 dq2 vdd vdd pm w=3.0u l=0.5u
-CG213 dq2 0 6f
-CD213 y13 0 3.6f
-MP109 y13 dq3 vdd vdd pm w=3.0u l=0.5u
-CG214 dq3 0 6f
-CD214 y13 0 3.6f
-MN106 y13 dq0 y13_x0 y13_x0 nm w=6.0u l=0.5u
-CG215 dq0 0 12f
-CD215 y13 0 7.2f
-MN107 y13_x0 dn1 y13_x1 y13_x1 nm w=6.0u l=0.5u
-CG216 dn1 0 12f
-CD216 y13_x0 0 7.2f
-MN108 y13_x1 dq2 y13_x2 y13_x2 nm w=6.0u l=0.5u
-CG217 dq2 0 12f
-CD217 y13_x1 0 7.2f
-MN109 y13_x2 dq3 0 0 nm w=6.0u l=0.5u
-CG218 dq3 0 12f
-CD218 y13_x2 0 7.2f
-MP110 o13 y13 vdd vdd pm w=4.0u l=0.5u
-CG219 y13 0 8f
-CD219 o13 0 4.8f
-MN110 o13 y13 0 0 nm w=2.0u l=0.5u
-CG220 y13 0 4f
-CD220 o13 0 2.4f
+MP134 y13 dq0 vdd vdd pm w=3.0u l=0.5u
+CG267 dq0 0 6f
+CD267 y13 0 3.6f
+MP135 y13 dn1 vdd vdd pm w=3.0u l=0.5u
+CG268 dn1 0 6f
+CD268 y13 0 3.6f
+MP136 y13 dq2 vdd vdd pm w=3.0u l=0.5u
+CG269 dq2 0 6f
+CD269 y13 0 3.6f
+MP137 y13 dq3 vdd vdd pm w=3.0u l=0.5u
+CG270 dq3 0 6f
+CD270 y13 0 3.6f
+MN134 y13 dq0 y13_x0 y13_x0 nm w=6.0u l=0.5u
+CG271 dq0 0 12f
+CD271 y13 0 7.2f
+MN135 y13_x0 dn1 y13_x1 y13_x1 nm w=6.0u l=0.5u
+CG272 dn1 0 12f
+CD272 y13_x0 0 7.2f
+MN136 y13_x1 dq2 y13_x2 y13_x2 nm w=6.0u l=0.5u
+CG273 dq2 0 12f
+CD273 y13_x1 0 7.2f
+MN137 y13_x2 dq3 0 0 nm w=6.0u l=0.5u
+CG274 dq3 0 12f
+CD274 y13_x2 0 7.2f
+MP138 o13 y13 vdd vdd pm w=4.0u l=0.5u
+CG275 y13 0 8f
+CD275 o13 0 4.8f
+MN138 o13 y13 0 0 nm w=2.0u l=0.5u
+CG276 y13 0 4f
+CD276 o13 0 2.4f
 RW21 o13 o13w 400
 CW21 o13w 0 30f
 CL14 o13w 0 144f
 RL14 o13w 0 20Meg
-MP111 y14 dn0 vdd vdd pm w=3.0u l=0.5u
-CG221 dn0 0 6f
-CD221 y14 0 3.6f
-MP112 y14 dq1 vdd vdd pm w=3.0u l=0.5u
-CG222 dq1 0 6f
-CD222 y14 0 3.6f
-MP113 y14 dq2 vdd vdd pm w=3.0u l=0.5u
-CG223 dq2 0 6f
-CD223 y14 0 3.6f
-MP114 y14 dq3 vdd vdd pm w=3.0u l=0.5u
-CG224 dq3 0 6f
-CD224 y14 0 3.6f
-MN111 y14 dn0 y14_x0 y14_x0 nm w=6.0u l=0.5u
-CG225 dn0 0 12f
-CD225 y14 0 7.2f
-MN112 y14_x0 dq1 y14_x1 y14_x1 nm w=6.0u l=0.5u
-CG226 dq1 0 12f
-CD226 y14_x0 0 7.2f
-MN113 y14_x1 dq2 y14_x2 y14_x2 nm w=6.0u l=0.5u
-CG227 dq2 0 12f
-CD227 y14_x1 0 7.2f
-MN114 y14_x2 dq3 0 0 nm w=6.0u l=0.5u
-CG228 dq3 0 12f
-CD228 y14_x2 0 7.2f
-MP115 o14 y14 vdd vdd pm w=4.0u l=0.5u
-CG229 y14 0 8f
-CD229 o14 0 4.8f
-MN115 o14 y14 0 0 nm w=2.0u l=0.5u
-CG230 y14 0 4f
-CD230 o14 0 2.4f
+MP139 y14 dn0 vdd vdd pm w=3.0u l=0.5u
+CG277 dn0 0 6f
+CD277 y14 0 3.6f
+MP140 y14 dq1 vdd vdd pm w=3.0u l=0.5u
+CG278 dq1 0 6f
+CD278 y14 0 3.6f
+MP141 y14 dq2 vdd vdd pm w=3.0u l=0.5u
+CG279 dq2 0 6f
+CD279 y14 0 3.6f
+MP142 y14 dq3 vdd vdd pm w=3.0u l=0.5u
+CG280 dq3 0 6f
+CD280 y14 0 3.6f
+MN139 y14 dn0 y14_x0 y14_x0 nm w=6.0u l=0.5u
+CG281 dn0 0 12f
+CD281 y14 0 7.2f
+MN140 y14_x0 dq1 y14_x1 y14_x1 nm w=6.0u l=0.5u
+CG282 dq1 0 12f
+CD282 y14_x0 0 7.2f
+MN141 y14_x1 dq2 y14_x2 y14_x2 nm w=6.0u l=0.5u
+CG283 dq2 0 12f
+CD283 y14_x1 0 7.2f
+MN142 y14_x2 dq3 0 0 nm w=6.0u l=0.5u
+CG284 dq3 0 12f
+CD284 y14_x2 0 7.2f
+MP143 o14 y14 vdd vdd pm w=4.0u l=0.5u
+CG285 y14 0 8f
+CD285 o14 0 4.8f
+MN143 o14 y14 0 0 nm w=2.0u l=0.5u
+CG286 y14 0 4f
+CD286 o14 0 2.4f
 RW22 o14 o14w 400
 CW22 o14w 0 30f
 CL15 o14w 0 152f
 RL15 o14w 0 20Meg
-MP116 y15 dq0 vdd vdd pm w=3.0u l=0.5u
-CG231 dq0 0 6f
-CD231 y15 0 3.6f
-MP117 y15 dq1 vdd vdd pm w=3.0u l=0.5u
-CG232 dq1 0 6f
-CD232 y15 0 3.6f
-MP118 y15 dq2 vdd vdd pm w=3.0u l=0.5u
-CG233 dq2 0 6f
-CD233 y15 0 3.6f
-MP119 y15 dq3 vdd vdd pm w=3.0u l=0.5u
-CG234 dq3 0 6f
-CD234 y15 0 3.6f
-MN116 y15 dq0 y15_x0 y15_x0 nm w=6.0u l=0.5u
-CG235 dq0 0 12f
-CD235 y15 0 7.2f
-MN117 y15_x0 dq1 y15_x1 y15_x1 nm w=6.0u l=0.5u
-CG236 dq1 0 12f
-CD236 y15_x0 0 7.2f
-MN118 y15_x1 dq2 y15_x2 y15_x2 nm w=6.0u l=0.5u
-CG237 dq2 0 12f
-CD237 y15_x1 0 7.2f
-MN119 y15_x2 dq3 0 0 nm w=6.0u l=0.5u
-CG238 dq3 0 12f
-CD238 y15_x2 0 7.2f
-MP120 o15 y15 vdd vdd pm w=4.0u l=0.5u
-CG239 y15 0 8f
-CD239 o15 0 4.8f
-MN120 o15 y15 0 0 nm w=2.0u l=0.5u
-CG240 y15 0 4f
-CD240 o15 0 2.4f
+MP144 y15 dq0 vdd vdd pm w=3.0u l=0.5u
+CG287 dq0 0 6f
+CD287 y15 0 3.6f
+MP145 y15 dq1 vdd vdd pm w=3.0u l=0.5u
+CG288 dq1 0 6f
+CD288 y15 0 3.6f
+MP146 y15 dq2 vdd vdd pm w=3.0u l=0.5u
+CG289 dq2 0 6f
+CD289 y15 0 3.6f
+MP147 y15 dq3 vdd vdd pm w=3.0u l=0.5u
+CG290 dq3 0 6f
+CD290 y15 0 3.6f
+MN144 y15 dq0 y15_x0 y15_x0 nm w=6.0u l=0.5u
+CG291 dq0 0 12f
+CD291 y15 0 7.2f
+MN145 y15_x0 dq1 y15_x1 y15_x1 nm w=6.0u l=0.5u
+CG292 dq1 0 12f
+CD292 y15_x0 0 7.2f
+MN146 y15_x1 dq2 y15_x2 y15_x2 nm w=6.0u l=0.5u
+CG293 dq2 0 12f
+CD293 y15_x1 0 7.2f
+MN147 y15_x2 dq3 0 0 nm w=6.0u l=0.5u
+CG294 dq3 0 12f
+CD294 y15_x2 0 7.2f
+MP148 o15 y15 vdd vdd pm w=4.0u l=0.5u
+CG295 y15 0 8f
+CD295 o15 0 4.8f
+MN148 o15 y15 0 0 nm w=2.0u l=0.5u
+CG296 y15 0 4f
+CD296 o15 0 2.4f
 RW23 o15 o15w 400
 CW23 o15w 0 30f
 CL16 o15w 0 160f
@@ -808,6 +978,5 @@ RQ1 q0 0 50Meg
 RQ2 q1 0 50Meg
 RQ3 q2 0 50Meg
 RQ4 q3 0 50Meg
-.ic v(qb0)=3.3 v(q0)=0 v(f0sf)=3.3 v(f0m)=3.3 v(f0mb)=0 v(f0mf)=3.3 v(qb1)=3.3 v(q1)=0 v(f1sf)=3.3 v(f1m)=3.3 v(f1mb)=0 v(f1mf)=3.3 v(qb2)=3.3 v(q2)=0 v(f2sf)=3.3 v(f2m)=3.3 v(f2mb)=0 v(f2mf)=3.3 v(qb3)=3.3 v(q3)=0 v(f3sf)=3.3 v(f3m)=3.3 v(f3mb)=0 v(f3mf)=3.3
-.tran 5p 110n
+.tran 5p 130n 0 5p
 .end

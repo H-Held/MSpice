@@ -14,7 +14,8 @@ Rb2 b1 0 12k
 Q1 c1 b1 e1 QN
 Re1 e1 0 1k
 Ce1 e1 0 10u
-L1 vcc c1 100u
+L1 vcc l1a 100u
+Rs1 l1a c1 0.5
 Rl1 vcc c1 40k
 C1t vcc c1 25.3n
 Cc1 c1 b2 4.7n
@@ -23,10 +24,11 @@ Rb4 b2 0 12k
 Q2 c2 b2 e2 QN
 Re2 e2 0 1k
 Ce2 e2 0 10u
-L2 vcc c2 100u
+L2 vcc l2a 100u
+Rs2 l2a c2 0.5
 Rl2 vcc c2 40k
 C2t vcc c2 25.3n
 Cc2 c2 out 10n
 Rload out 0 10k
-.tran 50n 60u
+.tran 50n 60u 0 50n
 .end

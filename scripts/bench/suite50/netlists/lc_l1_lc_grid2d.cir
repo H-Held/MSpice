@@ -1,6 +1,6 @@
 * 2D LC grid 16x16
 * suite50: class=long category=lc
-* Square lattice of inductors with shunt capacitors and loss (a 2D wave medium); pulse enters at one corner and scatters toward the loaded corners.
+* Square lattice of 4 nH inductors (5 ohm series R each) with 10 pF shunt capacitors: a lossy 2D wave medium; pulse enters at one corner and scatters toward the loaded corners.
 Vs src 0 PULSE(0 1 0 8n 8n 16n 300n)
 Rs src g_0_0 10
 C_0_0 g_0_0 0 10p
@@ -1477,5 +1477,5 @@ C_15_15 g_15_15 0 10p
 Rd_15_15 g_15_15 0 2Meg
 Rt g_15_15 0 50
 Rt2 g_15_0 0 200
-.tran 0.05n 300n
+.tran 0.05n 500n 0 0.05n
 .end

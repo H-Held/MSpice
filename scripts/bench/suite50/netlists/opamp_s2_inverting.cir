@@ -31,13 +31,13 @@ Q11 vee cb eo2 qq
 Ro1 eo1 out 10
 Ro2 eo2 out 10
  .ends opa
-Vcc vcc 0 15
-Vee 0 vee 15
+Vcc vcc 0 pwl(0 0 20u 15)
+Vee 0 vee pwl(0 0 20u 15)
 Vin src 0 pulse(-0.5 0.5 20u 2u 2u 60u 150u)
 R1 src sum 2k
 Rf sum out 20k
 Cf sum out 2p
 X1 0 sum out vcc vee opa
 Rl out 0 2k
-.tran 1u 200u
+.tran 1u 200u 0 1u
 .end

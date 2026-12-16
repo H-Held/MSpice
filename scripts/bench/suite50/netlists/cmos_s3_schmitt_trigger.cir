@@ -1,0 +1,40 @@
+* Six-transistor CMOS Schmitt trigger squaring a noisy slow ramp
+* suite50: class=short category=cmos
+* Slow 5 ns triangle with 600 MHz ripple of 0.25 V; the hysteresis keeps the output free of ripple chatter. Output inverter drives 40 fF.
+VDD vdd 0 3.3
+.model nm nmos (level=1 kp=110u vto=0.7 lambda=0.03)
+.model pm pmos (level=1 kp=45u vto=-0.7 lambda=0.04)
+VRAMP sr 0 pulse(0 3.3 0.5n 5n 5n 0.3n 11n)
+VNOISE sin sr sin(0 0.25 600Meg)
+RS1 sin in 300
+MP1 pm1 in vdd vdd pm w=8u l=0.5u
+CG1 in 0 16f
+CD1 pm1 0 9.6f
+MP2 out1 in pm1 pm1 pm w=8u l=0.5u
+CG2 in 0 16f
+CD2 out1 0 9.6f
+MN1 nm1 in 0 0 nm w=4u l=0.5u
+CG3 in 0 8f
+CD3 nm1 0 4.8f
+MN2 out1 in nm1 nm1 nm w=4u l=0.5u
+CG4 in 0 8f
+CD4 out1 0 4.8f
+MP3 0 out1 pm1 pm1 pm w=8u l=0.5u
+CG5 out1 0 16f
+CD5 0 0 9.6f
+MN3 vdd out1 nm1 nm1 nm w=4u l=0.5u
+CG6 out1 0 8f
+CD6 vdd 0 4.8f
+MP4 out out1 vdd vdd pm w=4.0u l=0.5u
+CG7 out1 0 8f
+CD7 out 0 4.8f
+MN4 out out1 0 0 nm w=2.0u l=0.5u
+CG8 out1 0 4f
+CD8 out 0 2.4f
+RW1 out outw 200
+CW1 outw 0 15f
+CL1 outw 0 40f
+RL1 outw 0 10Meg
+RIN1 in 0 5Meg
+.tran 20p 12n 0 20p
+.end

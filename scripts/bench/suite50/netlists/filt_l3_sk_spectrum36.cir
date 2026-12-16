@@ -1,22 +1,32 @@
-* 36-channel Sallen-Key spectrum bank with envelope detectors and clipping opamps
+* 36-channel Sallen-Key spectrum bank, 0.5 V soft-clipping opamps, envelope detectors
 * suite50: class=long category=filt
-* 36 Sallen-Key band-pass channels (300 Hz to 8 kHz, Q 5) built on a tanh-clipping behavioural opamp.
+* 36 Sallen-Key band-pass channels (300 Hz to 8 kHz, Q 5) built on behavioural opamps that clip at 0.5 V (tanh).
 * A 300 Hz to 9.3 kHz chirp (B source) drives the bus; a diode peak detector reads every channel.
-* behavioural opamp: gain 1e4, pole 100 Hz stage, tanh output limit 10 V
+* generic opamp: gain 1e5, GBW 1 MHz, Rout 50
+.subckt opamp p n o
+Rd p n 10Meg
+E1 a 0 p n 1e5
+R1 a b 1k
+C1 b 0 15.9u
+E2 c 0 b 0 1
+Ro c o 50
+Rl o 0 1Meg
+.ENDS
+* behavioural opamp: gain 1e4, pole 100 Hz stage, tanh output limit 0.5 V
 .subckt bop p n o
 Rd p n 10Meg
 B1 a 0 V=1e4*(V(p)-V(n))
 R1 a b 1k
 C1 b 0 1.59u
-B2 c 0 V=10*tanh(V(b)/10)
+B2 c 0 V=0.5*tanh(V(b)/0.5)
 Ro c o 50
 Rl o 0 1Meg
 .ENDS
 * generic diode
 .model DD D(IS=1e-14 N=1.05 RS=10 CJO=2p)
-B1 in 0 V=0.8*sin(6.2831853*(300+9000*time/5m)*time)
+B1 in 0 V=0.8*sin(6.2831853*(300+9000*time/9.5m)*time)
 Rin in bus0 1k
-Xb bus0 bus bus bop
+Xb bus0 bus bus opamp
 Rs01 bus s0x 53051.6
 Cs01 s0x s0y 1e-08
 Rs02 s0y 0 53051.6
@@ -413,5 +423,5 @@ Rs35b o35 s35n 18000
 Dd35 o35 e35 DD
 Re35 e35 0 100k
 Ce35 e35 0 22n
-.tran 1u 5m
+.tran 1u 9500u 0 1u
 .end

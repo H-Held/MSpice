@@ -1,6 +1,6 @@
 * opamp instrumentation amplifier
 * suite50: class=short category=opamp
-* Classic three op-amp instrumentation amplifier, gain 11, differential 50 Hz-like sine over common mode.
+* Classic three op-amp instrumentation amplifier, gain 11, differential 10 kHz sine over common mode.
 .model qn npn is=1e-15 bf=150 br=2 cje=1p cjc=0.6p tf=0.3n rb=50
 .model qp pnp is=1e-15 bf=60 br=2 cje=1.2p cjc=0.8p tf=1n rb=80
 .model qo npn is=1e-15 bf=120 br=2 cje=2p cjc=1p tf=0.4n rb=20
@@ -31,8 +31,8 @@ Q11 vee cb eo2 qq
 Ro1 eo1 out 10
 Ro2 eo2 out 10
  .ends opa
-Vcc vcc 0 15
-Vee 0 vee 15
+Vcc vcc 0 pwl(0 0 20u 15)
+Vee 0 vee pwl(0 0 20u 15)
 Vd d 0 sin(0 0.1 10k)
 Vcm cm 0 sin(2 1 3k)
 Ed inp cm d 0 0.5
@@ -48,5 +48,5 @@ Ri6 ib im2 10k
 Ri7 im2 0 10k
 X3 im2 im1 out vcc vee opa
 Rl out 0 5k
-.tran 1u 120u
+.tran 1u 80u 0 1u
 .end

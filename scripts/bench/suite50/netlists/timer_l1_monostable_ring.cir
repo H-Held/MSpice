@@ -1,23 +1,23 @@
 * Ring of 12 monostable timers, each built from tanh comparators, a transistor latch, discharge npn and output inverter
 * suite50: class=long category=timer
-* Falling output edge of one stage triggers the next through 470 pF and 10 k; supply shared with 0.5 ohm source and bypass. One low pulse on the first trigger pull-up starts it.
-Vin vin 0 5
+* Falling output edge of one stage triggers the next through 470 pF and 10 k; supply shared through 0.5 ohm source resistance and 100 nF bypass. One low pulse on the first trigger pull-up starts it.
+Vin vin 0 PWL(0 0 2u 5)
 Rs vin vcc 0.5
 Cbyp vcc 0 100n
-Lw vin vcc2 1u
-Rlw vcc2 0 1k
-Vk kn 0 PULSE(5 0 2u 20n 20n 8u 1)
+Vk kn 0 PWL(0 0 2u 5 5u 5 5.02u 0 13u 0 13.02u 5)
 Rt1d1 vcc t1ctl 5k
 Rt1d2 t1ctl t1lo 5k
 Rt1d3 t1lo 0 5k
-Bt1th t1cth 0 V=2.5*(1+tanh(40*(V(t1thr)-V(t1ctl))))
-Bt1tr t1ctr 0 V=2.5*(1+tanh(40*(V(t1lo)-V(t1trg))))
+Bt1th t1cth 0 V=2.5*(1+tanh(15*(V(t1thr)-V(t1ctl))))
+Bt1tr t1ctr 0 V=2.5*(1+tanh(15*(V(t1lo)-V(t1trg))))
 Rt1ca vcc t1ca 4.7k
 Rt1cb vcc t1cb 4.7k
 Qt1a t1ca t1ba 0 QN
 Qt1b t1cb t1bb 0 QN
 Rt1xa t1ca t1bb 22k
 Rt1xb t1cb t1ba 22k
+Ct1pa vcc t1ba 100p
+Ct1pl t1lo 0 1n
 Rt1ga t1ba 0 47k
 Rt1gb t1bb 0 47k
 Dt1sa t1cth t1sa DS
@@ -38,14 +38,16 @@ Ct1tc t12out t1trg 470p
 Rt2d1 vcc t2ctl 5k
 Rt2d2 t2ctl t2lo 5k
 Rt2d3 t2lo 0 5k
-Bt2th t2cth 0 V=2.5*(1+tanh(40*(V(t2thr)-V(t2ctl))))
-Bt2tr t2ctr 0 V=2.5*(1+tanh(40*(V(t2lo)-V(t2trg))))
+Bt2th t2cth 0 V=2.5*(1+tanh(15*(V(t2thr)-V(t2ctl))))
+Bt2tr t2ctr 0 V=2.5*(1+tanh(15*(V(t2lo)-V(t2trg))))
 Rt2ca vcc t2ca 4.7k
 Rt2cb vcc t2cb 4.7k
 Qt2a t2ca t2ba 0 QN
 Qt2b t2cb t2bb 0 QN
 Rt2xa t2ca t2bb 22k
 Rt2xb t2cb t2ba 22k
+Ct2pa vcc t2ba 100p
+Ct2pl t2lo 0 1n
 Rt2ga t2ba 0 47k
 Rt2gb t2bb 0 47k
 Dt2sa t2cth t2sa DS
@@ -66,14 +68,16 @@ Ct2tc t1out t2trg 470p
 Rt3d1 vcc t3ctl 5k
 Rt3d2 t3ctl t3lo 5k
 Rt3d3 t3lo 0 5k
-Bt3th t3cth 0 V=2.5*(1+tanh(40*(V(t3thr)-V(t3ctl))))
-Bt3tr t3ctr 0 V=2.5*(1+tanh(40*(V(t3lo)-V(t3trg))))
+Bt3th t3cth 0 V=2.5*(1+tanh(15*(V(t3thr)-V(t3ctl))))
+Bt3tr t3ctr 0 V=2.5*(1+tanh(15*(V(t3lo)-V(t3trg))))
 Rt3ca vcc t3ca 4.7k
 Rt3cb vcc t3cb 4.7k
 Qt3a t3ca t3ba 0 QN
 Qt3b t3cb t3bb 0 QN
 Rt3xa t3ca t3bb 22k
 Rt3xb t3cb t3ba 22k
+Ct3pa vcc t3ba 100p
+Ct3pl t3lo 0 1n
 Rt3ga t3ba 0 47k
 Rt3gb t3bb 0 47k
 Dt3sa t3cth t3sa DS
@@ -94,14 +98,16 @@ Ct3tc t2out t3trg 470p
 Rt4d1 vcc t4ctl 5k
 Rt4d2 t4ctl t4lo 5k
 Rt4d3 t4lo 0 5k
-Bt4th t4cth 0 V=2.5*(1+tanh(40*(V(t4thr)-V(t4ctl))))
-Bt4tr t4ctr 0 V=2.5*(1+tanh(40*(V(t4lo)-V(t4trg))))
+Bt4th t4cth 0 V=2.5*(1+tanh(15*(V(t4thr)-V(t4ctl))))
+Bt4tr t4ctr 0 V=2.5*(1+tanh(15*(V(t4lo)-V(t4trg))))
 Rt4ca vcc t4ca 4.7k
 Rt4cb vcc t4cb 4.7k
 Qt4a t4ca t4ba 0 QN
 Qt4b t4cb t4bb 0 QN
 Rt4xa t4ca t4bb 22k
 Rt4xb t4cb t4ba 22k
+Ct4pa vcc t4ba 100p
+Ct4pl t4lo 0 1n
 Rt4ga t4ba 0 47k
 Rt4gb t4bb 0 47k
 Dt4sa t4cth t4sa DS
@@ -122,14 +128,16 @@ Ct4tc t3out t4trg 470p
 Rt5d1 vcc t5ctl 5k
 Rt5d2 t5ctl t5lo 5k
 Rt5d3 t5lo 0 5k
-Bt5th t5cth 0 V=2.5*(1+tanh(40*(V(t5thr)-V(t5ctl))))
-Bt5tr t5ctr 0 V=2.5*(1+tanh(40*(V(t5lo)-V(t5trg))))
+Bt5th t5cth 0 V=2.5*(1+tanh(15*(V(t5thr)-V(t5ctl))))
+Bt5tr t5ctr 0 V=2.5*(1+tanh(15*(V(t5lo)-V(t5trg))))
 Rt5ca vcc t5ca 4.7k
 Rt5cb vcc t5cb 4.7k
 Qt5a t5ca t5ba 0 QN
 Qt5b t5cb t5bb 0 QN
 Rt5xa t5ca t5bb 22k
 Rt5xb t5cb t5ba 22k
+Ct5pa vcc t5ba 100p
+Ct5pl t5lo 0 1n
 Rt5ga t5ba 0 47k
 Rt5gb t5bb 0 47k
 Dt5sa t5cth t5sa DS
@@ -150,14 +158,16 @@ Ct5tc t4out t5trg 470p
 Rt6d1 vcc t6ctl 5k
 Rt6d2 t6ctl t6lo 5k
 Rt6d3 t6lo 0 5k
-Bt6th t6cth 0 V=2.5*(1+tanh(40*(V(t6thr)-V(t6ctl))))
-Bt6tr t6ctr 0 V=2.5*(1+tanh(40*(V(t6lo)-V(t6trg))))
+Bt6th t6cth 0 V=2.5*(1+tanh(15*(V(t6thr)-V(t6ctl))))
+Bt6tr t6ctr 0 V=2.5*(1+tanh(15*(V(t6lo)-V(t6trg))))
 Rt6ca vcc t6ca 4.7k
 Rt6cb vcc t6cb 4.7k
 Qt6a t6ca t6ba 0 QN
 Qt6b t6cb t6bb 0 QN
 Rt6xa t6ca t6bb 22k
 Rt6xb t6cb t6ba 22k
+Ct6pa vcc t6ba 100p
+Ct6pl t6lo 0 1n
 Rt6ga t6ba 0 47k
 Rt6gb t6bb 0 47k
 Dt6sa t6cth t6sa DS
@@ -178,14 +188,16 @@ Ct6tc t5out t6trg 470p
 Rt7d1 vcc t7ctl 5k
 Rt7d2 t7ctl t7lo 5k
 Rt7d3 t7lo 0 5k
-Bt7th t7cth 0 V=2.5*(1+tanh(40*(V(t7thr)-V(t7ctl))))
-Bt7tr t7ctr 0 V=2.5*(1+tanh(40*(V(t7lo)-V(t7trg))))
+Bt7th t7cth 0 V=2.5*(1+tanh(15*(V(t7thr)-V(t7ctl))))
+Bt7tr t7ctr 0 V=2.5*(1+tanh(15*(V(t7lo)-V(t7trg))))
 Rt7ca vcc t7ca 4.7k
 Rt7cb vcc t7cb 4.7k
 Qt7a t7ca t7ba 0 QN
 Qt7b t7cb t7bb 0 QN
 Rt7xa t7ca t7bb 22k
 Rt7xb t7cb t7ba 22k
+Ct7pa vcc t7ba 100p
+Ct7pl t7lo 0 1n
 Rt7ga t7ba 0 47k
 Rt7gb t7bb 0 47k
 Dt7sa t7cth t7sa DS
@@ -206,14 +218,16 @@ Ct7tc t6out t7trg 470p
 Rt8d1 vcc t8ctl 5k
 Rt8d2 t8ctl t8lo 5k
 Rt8d3 t8lo 0 5k
-Bt8th t8cth 0 V=2.5*(1+tanh(40*(V(t8thr)-V(t8ctl))))
-Bt8tr t8ctr 0 V=2.5*(1+tanh(40*(V(t8lo)-V(t8trg))))
+Bt8th t8cth 0 V=2.5*(1+tanh(15*(V(t8thr)-V(t8ctl))))
+Bt8tr t8ctr 0 V=2.5*(1+tanh(15*(V(t8lo)-V(t8trg))))
 Rt8ca vcc t8ca 4.7k
 Rt8cb vcc t8cb 4.7k
 Qt8a t8ca t8ba 0 QN
 Qt8b t8cb t8bb 0 QN
 Rt8xa t8ca t8bb 22k
 Rt8xb t8cb t8ba 22k
+Ct8pa vcc t8ba 100p
+Ct8pl t8lo 0 1n
 Rt8ga t8ba 0 47k
 Rt8gb t8bb 0 47k
 Dt8sa t8cth t8sa DS
@@ -234,14 +248,16 @@ Ct8tc t7out t8trg 470p
 Rt9d1 vcc t9ctl 5k
 Rt9d2 t9ctl t9lo 5k
 Rt9d3 t9lo 0 5k
-Bt9th t9cth 0 V=2.5*(1+tanh(40*(V(t9thr)-V(t9ctl))))
-Bt9tr t9ctr 0 V=2.5*(1+tanh(40*(V(t9lo)-V(t9trg))))
+Bt9th t9cth 0 V=2.5*(1+tanh(15*(V(t9thr)-V(t9ctl))))
+Bt9tr t9ctr 0 V=2.5*(1+tanh(15*(V(t9lo)-V(t9trg))))
 Rt9ca vcc t9ca 4.7k
 Rt9cb vcc t9cb 4.7k
 Qt9a t9ca t9ba 0 QN
 Qt9b t9cb t9bb 0 QN
 Rt9xa t9ca t9bb 22k
 Rt9xb t9cb t9ba 22k
+Ct9pa vcc t9ba 100p
+Ct9pl t9lo 0 1n
 Rt9ga t9ba 0 47k
 Rt9gb t9bb 0 47k
 Dt9sa t9cth t9sa DS
@@ -262,14 +278,16 @@ Ct9tc t8out t9trg 470p
 Rt10d1 vcc t10ctl 5k
 Rt10d2 t10ctl t10lo 5k
 Rt10d3 t10lo 0 5k
-Bt10th t10cth 0 V=2.5*(1+tanh(40*(V(t10thr)-V(t10ctl))))
-Bt10tr t10ctr 0 V=2.5*(1+tanh(40*(V(t10lo)-V(t10trg))))
+Bt10th t10cth 0 V=2.5*(1+tanh(15*(V(t10thr)-V(t10ctl))))
+Bt10tr t10ctr 0 V=2.5*(1+tanh(15*(V(t10lo)-V(t10trg))))
 Rt10ca vcc t10ca 4.7k
 Rt10cb vcc t10cb 4.7k
 Qt10a t10ca t10ba 0 QN
 Qt10b t10cb t10bb 0 QN
 Rt10xa t10ca t10bb 22k
 Rt10xb t10cb t10ba 22k
+Ct10pa vcc t10ba 100p
+Ct10pl t10lo 0 1n
 Rt10ga t10ba 0 47k
 Rt10gb t10bb 0 47k
 Dt10sa t10cth t10sa DS
@@ -290,14 +308,16 @@ Ct10tc t9out t10trg 470p
 Rt11d1 vcc t11ctl 5k
 Rt11d2 t11ctl t11lo 5k
 Rt11d3 t11lo 0 5k
-Bt11th t11cth 0 V=2.5*(1+tanh(40*(V(t11thr)-V(t11ctl))))
-Bt11tr t11ctr 0 V=2.5*(1+tanh(40*(V(t11lo)-V(t11trg))))
+Bt11th t11cth 0 V=2.5*(1+tanh(15*(V(t11thr)-V(t11ctl))))
+Bt11tr t11ctr 0 V=2.5*(1+tanh(15*(V(t11lo)-V(t11trg))))
 Rt11ca vcc t11ca 4.7k
 Rt11cb vcc t11cb 4.7k
 Qt11a t11ca t11ba 0 QN
 Qt11b t11cb t11bb 0 QN
 Rt11xa t11ca t11bb 22k
 Rt11xb t11cb t11ba 22k
+Ct11pa vcc t11ba 100p
+Ct11pl t11lo 0 1n
 Rt11ga t11ba 0 47k
 Rt11gb t11bb 0 47k
 Dt11sa t11cth t11sa DS
@@ -318,14 +338,16 @@ Ct11tc t10out t11trg 470p
 Rt12d1 vcc t12ctl 5k
 Rt12d2 t12ctl t12lo 5k
 Rt12d3 t12lo 0 5k
-Bt12th t12cth 0 V=2.5*(1+tanh(40*(V(t12thr)-V(t12ctl))))
-Bt12tr t12ctr 0 V=2.5*(1+tanh(40*(V(t12lo)-V(t12trg))))
+Bt12th t12cth 0 V=2.5*(1+tanh(15*(V(t12thr)-V(t12ctl))))
+Bt12tr t12ctr 0 V=2.5*(1+tanh(15*(V(t12lo)-V(t12trg))))
 Rt12ca vcc t12ca 4.7k
 Rt12cb vcc t12cb 4.7k
 Qt12a t12ca t12ba 0 QN
 Qt12b t12cb t12bb 0 QN
 Rt12xa t12ca t12bb 22k
 Rt12xb t12cb t12ba 22k
+Ct12pa vcc t12ba 100p
+Ct12pl t12lo 0 1n
 Rt12ga t12ba 0 47k
 Rt12gb t12bb 0 47k
 Dt12sa t12cth t12sa DS
@@ -343,8 +365,7 @@ Rt12r2 t12dis t12thr 22
 Ct12t t12thr 0 1e-09
 Rt12tp vcc t12trg 10k
 Ct12tc t11out t12trg 470p
-.ic V(t1ca)=0.1 V(t1cb)=5 V(t1ba)=0.75 V(t1bb)=0 V(t1trg)=5 V(t1thr)=0 V(t1out)=0 V(t1ctl)=3.3 V(t1lo)=1.67 V(t2ca)=0.1 V(t2cb)=5 V(t2ba)=0.75 V(t2bb)=0 V(t2trg)=5 V(t2thr)=0 V(t2out)=0 V(t2ctl)=3.3 V(t2lo)=1.67 V(t3ca)=0.1 V(t3cb)=5 V(t3ba)=0.75 V(t3bb)=0 V(t3trg)=5 V(t3thr)=0 V(t3out)=0 V(t3ctl)=3.3 V(t3lo)=1.67 V(t4ca)=0.1 V(t4cb)=5 V(t4ba)=0.75 V(t4bb)=0 V(t4trg)=5 V(t4thr)=0 V(t4out)=0 V(t4ctl)=3.3 V(t4lo)=1.67 V(t5ca)=0.1 V(t5cb)=5 V(t5ba)=0.75 V(t5bb)=0 V(t5trg)=5 V(t5thr)=0 V(t5out)=0 V(t5ctl)=3.3 V(t5lo)=1.67 V(t6ca)=0.1 V(t6cb)=5 V(t6ba)=0.75 V(t6bb)=0 V(t6trg)=5 V(t6thr)=0 V(t6out)=0 V(t6ctl)=3.3 V(t6lo)=1.67 V(t7ca)=0.1 V(t7cb)=5 V(t7ba)=0.75 V(t7bb)=0 V(t7trg)=5 V(t7thr)=0 V(t7out)=0 V(t7ctl)=3.3 V(t7lo)=1.67 V(t8ca)=0.1 V(t8cb)=5 V(t8ba)=0.75 V(t8bb)=0 V(t8trg)=5 V(t8thr)=0 V(t8out)=0 V(t8ctl)=3.3 V(t8lo)=1.67 V(t9ca)=0.1 V(t9cb)=5 V(t9ba)=0.75 V(t9bb)=0 V(t9trg)=5 V(t9thr)=0 V(t9out)=0 V(t9ctl)=3.3 V(t9lo)=1.67 V(t10ca)=0.1 V(t10cb)=5 V(t10ba)=0.75 V(t10bb)=0 V(t10trg)=5 V(t10thr)=0 V(t10out)=0 V(t10ctl)=3.3 V(t10lo)=1.67 V(t11ca)=0.1 V(t11cb)=5 V(t11ba)=0.75 V(t11bb)=0 V(t11trg)=5 V(t11thr)=0 V(t11out)=0 V(t11ctl)=3.3 V(t11lo)=1.67 V(t12ca)=0.1 V(t12cb)=5 V(t12ba)=0.75 V(t12bb)=0 V(t12trg)=5 V(t12thr)=0 V(t12out)=0 V(t12ctl)=3.3 V(t12lo)=1.67
-.tran 40n 0.4m
+.tran 40n 0.4m 0 40n
 .model QN NPN(IS=1e-14 BF=150 BR=2 CJE=2p CJC=1p TF=0.3n TR=10n)
 .model DS D(IS=1e-14 CJO=1p TT=1n)
 .end

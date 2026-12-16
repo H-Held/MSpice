@@ -32,8 +32,8 @@ Q11 vee cb eo2 qq
 Ro1 eo1 out 10
 Ro2 eo2 out 10
  .ends opa
-Vcc vcc 0 15
-Vee 0 vee 15
+Vcc vcc 0 pwl(0 0 20u 15)
+Vee 0 vee pwl(0 0 20u 15)
 Vin src 0 pulse(-1 1 0 2u 2u 18u 40u)
 Vin2 in0 src sin(0 0.5 3k)
 Rg in0 in 2k
@@ -118,5 +118,5 @@ X20 a19 b20 b20 vcc vee opa
 R20 b20 a20 4.0k
 C20 a20 0 1.60n
 Rb20 b20 0 47k
-.tran 0.5u 450u
+.tran 0.5u 560u 0 0.5u
 .end

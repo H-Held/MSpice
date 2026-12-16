@@ -1,4 +1,4 @@
-* Binary RC tree depth 4, sine drive
+* Binary RC tree, 5 levels, sine drive
 * suite50: class=short category=rc
 * Clock-tree style RC distribution: each node splits into two branches with growing resistance, leaves loaded by resistors.
 Vs root_in 0 SIN(0 1 20k)
@@ -160,5 +160,5 @@ Rtr0bbbba r0bbbba 0 120k
 Rr0bbbbb r0bbbb r0bbbbb 4840.0
 Cr0bbbbb r0bbbbb 0 5n
 Rtr0bbbbb r0bbbbb 0 120k
-.tran 0.2u 110u
+.tran 0.2u 110u 0 0.2u
 .end

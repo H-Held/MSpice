@@ -1,6 +1,6 @@
 * 22x22 diode OR matrix
 * suite50: class=long category=diode
-* 22 pulsed row drivers with different periods feed a pseudo-random diode matrix; each of 22 columns is a wired-OR with its own RC load.
+* 22 pulsed row drivers with different periods feed a pseudo-random diode matrix (diodes with series resistance); each of 22 columns is a wired-OR with its own RC load.
 Vr0 r0 0 PULSE(0 5 0u 1u 1u 5.6u 14u)
 Rr0 r0 q0 120
 Vr1 r1 0 PULSE(0 5 0.5u 1u 1u 6.4u 16u)
@@ -460,6 +460,6 @@ D21_16 q21 y16 DK
 D21_17 q21 y17 DK
 D21_19 q21 y19 DK
 D21_20 q21 y20 DK
-.model DK D(IS=1e-12 N=1.1 CJO=8p VJ=0.5 M=0.35 TT=2n BV=75 IBV=1e-5)
-.tran 20n 7e-05
+.model DK D(IS=1e-12 N=1.1 RS=1 CJO=8p VJ=0.5 M=0.35 TT=2n BV=75 IBV=1e-5)
+.tran 20n 5e-05 0 20n
 .end

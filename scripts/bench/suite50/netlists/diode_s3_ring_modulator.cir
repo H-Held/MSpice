@@ -19,5 +19,5 @@ RL o 0 10k
 Rg1 n1 0 1meg
 Rg3 n3 0 1meg
 .model DF D(IS=5e-14 N=1.05 RS=0.05 CJO=60p VJ=0.6 M=0.45 TT=20n BV=300 IBV=1e-4)
-.tran 2u 1m
+.tran 2u 1m 0 2u
 .end

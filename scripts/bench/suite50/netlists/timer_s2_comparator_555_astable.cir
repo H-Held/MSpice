@@ -1,6 +1,6 @@
 * 555-style astable from tanh comparators, transistor latch, discharge npn and output inverter
 * suite50: class=short category=timer
-* 1k / 2.2k / 22 nF, about 80 us period, own design with generic parts.
+* 1k / 2.2k / 22 nF, timing cap starts empty (uic) and the trigger comparator sets the latch, 63 us period, own design with generic parts.
 Vcc vcc 0 5
 Rtd1 vcc tctl 5k
 Rtd2 tctl tlo 5k

@@ -1,0 +1,26 @@
+* Three sample-and-hold channels into a filtered sum
+* suite50: class=short category=rc
+* Three sine sources sampled by switches (SW model) on staggered 20 kHz clock phases onto hold capacitors, then mixed through resistors into an RC-filtered sum node.
+Vclk1 k1 0 PULSE(0 5 0 50n 50n 20u 50u)
+Vclk2 k2 0 PULSE(0 5 12u 50n 50n 20u 50u)
+Vclk3 k3 0 PULSE(0 5 25u 50n 50n 20u 50u)
+V1 s1 0 SIN(1 0.8 700)
+V2 s2 0 SIN(2 0.6 1.3k)
+V3 s3 0 SIN(0.5 0.4 2.1k)
+.model SW1 SW(ron=100 roff=100meg vt=2.5 vh=0.1)
+S1 s1 h1 k1 0 SW1
+Ch1 h1 0 7n
+Rb1 h1 0 10meg
+Rm1 h1 sum 13k
+S2 s2 h2 k2 0 SW1
+Ch2 h2 0 9n
+Rb2 h2 0 10meg
+Rm2 h2 sum 16k
+S3 s3 h3 k3 0 SW1
+Ch3 h3 0 11n
+Rb3 h3 0 10meg
+Rm3 h3 sum 19k
+Rsum sum 0 33k
+Cf sum 0 4n
+.tran 0.5u 1m 0 0.5u
+.end

@@ -32,22 +32,26 @@ Q11 vee cb eo2 qq
 Ro1 eo1 out 10
 Ro2 eo2 out 10
  .ends opa
-Vcc vcc 0 15
-Vee 0 vee 15
+Vcc vcc 0 pwl(0 0 20u 15)
+Vee 0 vee pwl(0 0 20u 15)
 Vd1 d1 0 sin(0 0.1 10k)
-Vc1 cm1 0 sin(0.5 0.5 4k)
+Vc1 cm1 cmx1 sin(0 0.5 4k)
+Vo1 cmx1 0 pwl(0 0 25u 0.5)
 Ed1 ip1 cm1 d1 0 0.5
 Em1 im1 cm1 d1 0 -0.5
 Vd2 d2 0 sin(0 0.08 13k)
-Vc2 cm2 0 sin(1.0 0.5 5k)
+Vc2 cm2 cmx2 sin(0 0.5 5k)
+Vo2 cmx2 0 pwl(0 0 25u 1.0)
 Ed2 ip2 cm2 d2 0 0.5
 Em2 im2 cm2 d2 0 -0.5
 Vd3 d3 0 sin(0 0.06 17k)
-Vc3 cm3 0 sin(-0.5 0.5 6k)
+Vc3 cm3 cmx3 sin(0 0.5 6k)
+Vo3 cmx3 0 pwl(0 0 25u -0.5)
 Ed3 ip3 cm3 d3 0 0.5
 Em3 im3 cm3 d3 0 -0.5
 Vd4 d4 0 sin(0 0.05 23k)
-Vc4 cm4 0 sin(1.5 0.5 7k)
+Vc4 cm4 cmx4 sin(0 0.5 7k)
+Vo4 cmx4 0 pwl(0 0 25u 1.5)
 Ed4 ip4 cm4 d4 0 0.5
 Em4 im4 cm4 d4 0 -0.5
 X1 ip1 q1n1 q1a vcc vee opa
@@ -105,5 +109,5 @@ Rbf iy fo 1k
 X15 iy fo fo vcc vee opa
 Rf2 fo 0 10k
 Cf2 fo 0 100p
-.tran 0.5u 2.4m
+.tran 0.5u 4m 0 0.5u
 .end

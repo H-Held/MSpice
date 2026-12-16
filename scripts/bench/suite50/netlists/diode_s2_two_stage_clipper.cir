@@ -1,0 +1,29 @@
+* Two-stage biased diode clipper
+* suite50: class=short category=diode
+* 4 V 2 kHz sine clipped by diode pairs to bias rails, first at about +1.15/-1.15 V, then at about +2.5/-2.5 V (each plus one diode drop), junction capacitance included.
+Vin in 0 SIN(0 4 2k)
+Vcc vcc 0 DC 5
+Vee vee 0 DC -5
+Rs in x 1k
+Rh1 vcc h1 3.3k
+Rl1 h1 0 1k
+Ch1 h1 0 100n
+Rh2 vee l1 3.3k
+Rl2 l1 0 1k
+Cl1 l1 0 100n
+Da x h1 DF
+Db l1 x DF
+Rm x y 2.2k
+Rh3 vcc h2 1k
+Rl3 h2 0 1k
+Ch2 h2 0 100n
+Rh4 vee l2 1k
+Rl4 l2 0 1k
+Cl2 l2 0 100n
+Dc y h2 DF
+Dd l2 y DF
+Cy y 0 1n
+RL y 0 100k
+.model DF D(IS=5e-14 N=1.05 RS=0.05 CJO=60p VJ=0.6 M=0.45 TT=20n BV=300 IBV=1e-4)
+.tran 2u 1m 0 2u
+.end

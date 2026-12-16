@@ -1,6 +1,6 @@
-* Two-transistor astable multivibrator, 10 nF coupling, about 0.65 ms period
+* Two-transistor astable multivibrator, 10 nF coupling, about 0.68 ms period (1.47 kHz)
 * suite50: class=short category=timer
-* Collectors swing rail to saturation; start state forced with .ic and uic.
+* Collectors swing rail to saturation; all capacitors start at 0 V (uic) and a 40 us base current kick picks the first side.
 Vcc vcc 0 5
 Rc1 vcc c1 1k
 Rc2 vcc c2 1k
@@ -12,8 +12,9 @@ Q1 c1 b1 0 QN
 Q2 c2 b2 0 QN
 Rl c2 o 4.7k
 Rlo o 0 100k
-.ic V(c1)=0.1 V(c2)=5 V(b1)=0.7 V(b2)=0 V(o)=4.8
-.tran 1u 1.4m uic
+Ik 0 b1 PULSE(0 100u 5u 5u 5u 40u)
+.ic V(c1)=0 V(c2)=0 V(b1)=0 V(b2)=0
+.tran 0.5u 1.0m 0 0.5u uic
 .model QN NPN(IS=1e-14 BF=150 BR=2 CJE=2p CJC=1p TF=0.3n TR=10n)
 .model DS D(IS=1e-14 CJO=1p TT=1n)
 .end

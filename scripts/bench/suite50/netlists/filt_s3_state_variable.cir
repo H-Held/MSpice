@@ -25,5 +25,5 @@ X2 0 n2 bp opamp
 R8 bp n3 10k
 C3 n3 lp 15.9n
 X3 0 n3 lp opamp
-.tran 10u 8m
+.tran 10u 8m 0 10u
 .end

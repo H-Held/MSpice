@@ -31,13 +31,13 @@ Q11 vee cb eo2 qq
 Ro1 eo1 out 10
 Ro2 eo2 out 10
  .ends opa
-Vcc vcc 0 15
-Vee 0 vee 15
+Vcc vcc 0 pwl(0 0 20u 15)
+Vee 0 vee pwl(0 0 20u 15)
 Vin src 0 sin(0 3 5k)
 Rs src in 1k
 Cin in 0 100p
 X1 in out out vcc vee opa
 Rl out 0 10k
 Cl out 0 220p
-.tran 0.8u 200u
+.tran 0.8u 200u 0 0.8u
 .end

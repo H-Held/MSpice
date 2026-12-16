@@ -48,5 +48,5 @@ RW5 s5 s5w 150
 CW5 s5w 0 30f
 CL1 s5w 0 60f
 RL1 s5w 0 10Meg
-.tran 20p 12n
+.tran 20p 12n 0 20p
 .end

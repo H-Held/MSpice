@@ -84,3 +84,4 @@
 | 153 | Test helper `closed_port()`: port can go to a parallel test | done | 2026-12-16 | dev | [SUMMARY](153-test-closed-port-reused/SUMMARY.md) |
 | 149 | Co-simulation: no dead time when a running PWM changes to 0 % or 100 % | done | 2026-12-16 | dev | [SUMMARY](149-cosim-pwm-dead-time-on-change/SUMMARY.md) |
 | 155 | Cleanup after 154, 151, 091, 153, 149 | done | 2026-12-16 | dev | [SUMMARY](155-cleanup/SUMMARY.md) |
+| 157 | Co-simulation: inputs and outputs in the last window | done | 2026-12-16 | dev | [SUMMARY](157-cosim-inputs-in-last-window/SUMMARY.md) |

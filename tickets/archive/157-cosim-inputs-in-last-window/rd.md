@@ -1,10 +1,10 @@
 # 157 - Co-simulation: inputs and outputs in the last window
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (end of the time loop)
 - Task: SIL-01
 - Requested by: cleanup LoHuWiKa#155
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/157-cosim-inputs-in-last-window
 - Merge into: dev

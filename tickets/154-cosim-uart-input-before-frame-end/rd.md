@@ -1,10 +1,10 @@
 # 154 - Co-simulation: UART input byte decoded before the frame is complete
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (time of an input that is known only after its frame)
 - Task: SIL-01
 - Requested by: cleanup LoHuWiKa#152
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/154-cosim-uart-input-before-frame-end
 - Merge into: dev

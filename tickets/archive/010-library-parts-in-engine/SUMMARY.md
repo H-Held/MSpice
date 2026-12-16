@@ -31,6 +31,7 @@
 | Command | Result (summary line) |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` | on `e86e3db` (dev `9341b3d` merged): 123 test binaries, 1466 passed, 0 failed, 13 ignored. Later changes: only tickets, decisions, op-amp description |
+| same command on `b42981c` (dev `49ac5be` with 146 merged), 2026-12-16 | 123 test binaries, 1476 passed, 0 failed, 13 ignored |
 | `library-test library` | 34 passed, 0 failed, 8 parts skipped, 0 parts without test; exit 0 |
 | `lohuwika-libcheck check --deny-warnings library/` | checked 35 files: 0 errors, 0 warnings |
 | `cargo fmt --check`, `cargo deny check` | ok |

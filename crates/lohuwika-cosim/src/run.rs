@@ -32,7 +32,9 @@ use lohuwika_core::sim::circuit::{
 
 use crate::config::{Config, Mode, PinConfig};
 use crate::error::CosimError;
-use crate::pins::{pulses_segment, pwm_segments, uart_segment, Detector, PwmRun, RxByte, UartRx};
+use crate::pins::{
+    frame_ps, pulses_segment, pwm_segments, uart_segment, Detector, PwmRun, RxByte, UartRx,
+};
 use crate::protocol::{Incoming, Uart};
 use crate::session::Session;
 
@@ -156,8 +158,13 @@ fn last_level(events: &[InEvent]) -> bool {
 
 /// Half a UART frame of pin `cfg` in ps: two bytes closer than that are the same frame.
 fn half_frame(cfg: &PinConfig) -> u64 {
-    let baud = cfg.uart_baud.unwrap_or(1).max(1);
-    cfg.uart_format.frame_bits() * 500_000_000_000 / baud
+    frame_ps(cfg.uart_format, cfg.uart_baud.unwrap_or(1)) / 2
+}
+
+/// Whether the endpoint has the byte of frame `f`: its start is not after the last byte of
+/// `applied`. Value and start can have changed since.
+fn has_byte(applied: &[InEvent], f: &InEvent, cfg: &PinConfig) -> bool {
+    applied.last().is_some_and(|a| f.t <= a.t + half_frame(cfg))
 }
 
 /// Add the notice `<head> <rest>`, unless one with the same `head` is there.
@@ -615,10 +622,7 @@ impl Loop<'_, '_> {
             let waits = |(&k, applied): (&usize, &Vec<InEvent>)| {
                 let cfg = ep.pins[self.owner[k].1].cfg;
                 let new = &self.inputs[k].events[self.settled[k]..];
-                let is_late = |f: &InEvent| {
-                    let got = applied.last().is_some_and(|a| f.t <= a.t + half_frame(cfg));
-                    f.t < ep.s.t_acc && !got
-                };
+                let is_late = |f: &InEvent| f.t < ep.s.t_acc && !has_byte(applied, f, cfg);
                 cfg.uart_baud.is_some()
                     && (new.iter().any(is_late) || several && !self.inputs[k].dropped.is_empty())
             };
@@ -771,10 +775,8 @@ impl Loop<'_, '_> {
             let events = &self.inputs[k].events;
             let applied = &self.eps[ei].applied[slot];
             let first = if cfg.uart_baud.is_some() {
-                // One byte per frame, also when its value or start has changed since.
-                applied.last().map_or(0, |a| {
-                    events.partition_point(|f| f.t <= a.t + half_frame(cfg))
-                })
+                // One byte per frame.
+                events.partition_point(|f| has_byte(applied, f, cfg))
             } else {
                 // Resync after a difference that no restore fixed.
                 if !same_start(applied, events) {

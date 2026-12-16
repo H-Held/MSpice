@@ -83,3 +83,4 @@
 | 091 | Layout `field`: zone outlines on `F&B.Cu`/`*.Cu`, areas in `results.areas` | done | 2026-12-16 | dev | [SUMMARY](091-field-zones-and-pads/SUMMARY.md) |
 | 153 | Test helper `closed_port()`: port can go to a parallel test | done | 2026-12-16 | dev | [SUMMARY](153-test-closed-port-reused/SUMMARY.md) |
 | 149 | Co-simulation: no dead time when a running PWM changes to 0 % or 100 % | done | 2026-12-16 | dev | [SUMMARY](149-cosim-pwm-dead-time-on-change/SUMMARY.md) |
+| 155 | Cleanup after 154, 151, 091, 153, 149 | done | 2026-12-16 | dev | [SUMMARY](155-cleanup/SUMMARY.md) |

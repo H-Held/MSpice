@@ -339,14 +339,10 @@ fn c07_uart_output_becomes_edges() {
 /// PWL voltage that looks like `byte` sent at 115200 baud 8N1 from `t0`, idle high.
 fn uart_pwl(byte: u8, t0: f64) -> String {
     let bit = 1.0 / 115_200.0;
-    let mut levels = vec![false];
-    for k in 0..8 {
-        levels.push(byte >> k & 1 == 1);
-    }
-    levels.push(true);
+    let levels = frame(byte, None, &[1]).into_iter().map(|l| l == 1);
     let mut pts = vec![(0.0, 3.3)];
     let mut last = true;
-    for (k, &l) in levels.iter().enumerate() {
+    for (k, l) in levels.enumerate() {
         if l != last {
             let t = t0 + k as f64 * bit;
             pts.push((t, if last { 3.3 } else { 0.0 }));
@@ -939,15 +935,25 @@ fn pwm_dead_time_between_the_limits_and_too_long() {
 }
 
 /// Change of a complementary `pwm` (period 100 us, 50 %) at `t` to `high_ps`; dead time
-/// `dead_ps`. Time of the first rise of `rises` and the last fall of `falls` at or after `t`.
-fn pwm_change(t: u64, high_ps: u64, dead_ps: u64, falls: &str, rises: &str) -> (f64, f64) {
+/// `dead_ps`, `between` the outputs before `t`. Time of the first rise of `rises` and the last fall of `falls` at or after `t`.
+fn pwm_change(
+    t: u64,
+    high_ps: u64,
+    dead_ps: u64,
+    between: &[Value],
+    falls: &str,
+    rises: &str,
+) -> (f64, f64) {
     let pwm = |t: u64, high_ps: u64| {
         json!({"type": "pwm", "t": t, "channel": "t1", "pin": "LED", "pin_n": "TX",
                "period_ps": 100_000_000, "high_ps": high_ps, "dead_ps": dead_ps,
                "polarity": "high"})
     };
+    let mut outputs = vec![pwm(100_000_000, 50_000_000)];
+    outputs.extend_from_slice(between);
+    outputs.push(pwm(t, high_ps));
     let fake = Fake::start(Script {
-        outputs: vec![pwm(100_000_000, 50_000_000), pwm(t, high_ps)],
+        outputs,
         ..Script::default()
     });
     let mut s = Scratch::new();
@@ -977,13 +983,25 @@ fn pwm_change_to_a_limit_keeps_the_dead_time() {
         (330_000_000, 0, "v(p)", "v(n)"),
     ] {
         for dead_ps in [5_000_000, 0] {
-            let (off, on) = pwm_change(t, high_ps, dead_ps, falls, rises);
+            let (off, on) = pwm_change(t, high_ps, dead_ps, &[], falls, rises);
             let (off, gap) = (off - t as f64 / 1e12, on - off);
             assert!((0.0..1e-7).contains(&off), "{high_ps} {dead_ps}: off {off}");
             let want = dead_ps as f64 / 1e12;
             assert!((gap - want).abs() < 1e-7, "{high_ps} {dead_ps}: gap {gap}");
         }
     }
+}
+
+// LoHuWiKa#155 F5 (negative): an `edge` on one of the pins ends the running pair, the next
+// `pwm` does not wait.
+#[test]
+fn pwm_after_an_edge_does_not_wait() {
+    let between = [edge(330_000_000, "LED", 0)];
+    let (off, on) = pwm_change(331_000_000, 0, 5_000_000, &between, "v(p)", "v(n)");
+    assert!(
+        (on - off).abs() < 1e-7 && (on - 331e-6).abs() < 1e-7,
+        "{off} {on}"
+    );
 }
 
 /// [`run`] as a process of its own with a time limit: a run that hangs is killed and fails
@@ -1773,6 +1791,24 @@ fn t154_c1_c2_c3_c6_bit_by_bit_byte_arrives_once() {
         assert!(uart[0].contains("\"value\":[65]"), "{what}{uart:?}");
         assert!(!r.err.contains("dropped"), "{what}");
         assert!(!(cp && r.err.contains("(no checkpoint)")), "{what}");
+    });
+}
+
+// LoHuWiKa#155 F6: reason of a late byte. A reader that has run ahead of the sender is late
+// for want of a checkpoint; an endpoint that sends the byte itself is not.
+#[test]
+fn t154_reason_of_a_late_byte() {
+    let outs = bit_edges(&frame(65, None, &[1]), FRAME);
+    every_reader(BITBANG, "8N1", &outs, |what, cp, r, _, _| {
+        let reason = if !cp && what.starts_with("reader first") {
+            "it lies before the time the endpoint has run to (no checkpoint)"
+        } else if cp || what.starts_with("one endpoint") {
+            "an output event came inside its UART frame"
+        } else {
+            return;
+        };
+        assert_eq!(r.err.matches("input sent late").count(), 1, "{what}");
+        assert!(r.err.contains(reason), "{what}");
     });
 }
 

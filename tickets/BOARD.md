@@ -7,8 +7,7 @@ counts.
 |---|---|---|---|---|---|---|
 | 003 | [Find and add missing positive or negative tests](003-test-pairs/rd.md) | ready | medium | - | dev | none (002 done) |
 | 008 | [Several CPU cores inside one simulation, automatic or chosen by the user](008-threads-in-one-run/rd.md) | ready | expert | - | dev | 006: own sparse LU on `dev` |
-| 010 | [Engine instantiates library parts and runs their reference tests](010-library-parts-in-engine/rd.md) | in-progress | expert | DennisPockrandt | dev | none |
-| 011 | [Loads, state machines and noise sources in the engine](011-loads-state-machines-noise/rd.md) | blocked | expert | - | dev | 010 |
+| 011 | [Loads, state machines and noise sources in the engine](011-loads-state-machines-noise/rd.md) | ready | expert | - | dev | none (010 done) |
 | 012 | [Stimulus modes for driving quantities and measurement files](012-stimulus-modes-measurements/rd.md) | blocked | hard | - | dev | 011 |
 | 013 | [Fit unknown part parameters to measurements (`lohuwika fit`)](013-parameter-fit/rd.md) | blocked | expert | - | dev | 012 |
 | 014 | [Motors: DC, AC (symmetric and asymmetric), stepper](014-motors-dc-ac-stepper/rd.md) | blocked | hard | - | dev | 011, 012 |
@@ -67,12 +66,12 @@ counts.
 | 090 | [Layout `dc`: via inside a pad joins the layers](090-dc-via-in-pad/rd.md) | ready | medium | - | dev | none |
 | 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | draft | easy | - | dev | Henry: decision R2 |
 | 093 | [Action: report name of a netlist without extension in a dotted directory](093-action-report-name/rd.md) | ready | easy | - | dev | none |
-| 098 | [20-bit power monitor with I²C (compatible INA228), full simulation](098-ina228-power-monitor-i2c/rd.md) | blocked | expert | - | dev | 010, 011 |
+| 098 | [20-bit power monitor with I²C (compatible INA228), full simulation](098-ina228-power-monitor-i2c/rd.md) | blocked | expert | - | dev | 011 |
 | 099 | [20-bit power monitor with SPI (compatible INA229)](099-ina229-power-monitor-spi/rd.md) | blocked | hard | - | dev | 098 |
 | 101 | [Decoupling: manufacturer reference layout, per-pin assignment, DC-DC hot loop](101-decoupling-reference-layout/rd.md) | blocked | hard | - | dev | 034 |
 | 102 | [Decoupling: apply the manufacturer reference layout automatically](102-decoupling-apply-reference/rd.md) | blocked | hard | - | dev | 101, 022 |
 | 105 | [Conducted emissions: LISN, receiver detectors, limit lines](105-conducted-emissions/rd.md) | blocked | hard | - | dev | 060 |
-| 106 | [Supply current follows the firmware: MCU power states, current peaks, tests](106-firmware-power-model/rd.md) | blocked | expert | - | dev | 010, 057 (done), 097 (done) |
+| 106 | [Supply current follows the firmware: MCU power states, current peaks, tests](106-firmware-power-model/rd.md) | ready | expert | - | dev | 010 (done), 057 (done), 097 (done) |
 | 108 | [Autorouter: differential pairs, length matching, priorities, post-processing](108-autorouter-extensions/rd.md) | blocked | expert | - | dev | 107 |
 | 110 | [Layout check: stray field of inductors into nearby traces](110-layout-inductor-stray-field/rd.md) | blocked | expert | - | dev | 109 |
 | 111 | [More calculators: wire cross-section, shunt, inductor ripple, decoupling](111-calc-wire-shunt/rd.md) | blocked | medium | - | dev | 069 |
@@ -81,8 +80,8 @@ counts.
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 148 | [Co-simulation: checkpoints per endpoint, also for `adc` pins](148-cosim-checkpoint-per-endpoint/rd.md) | in-progress | hard | DennisPockrandt | dev | none |
 | 149 | [Co-simulation: no dead time when a running PWM changes to 0 % or 100 %](149-cosim-pwm-dead-time-on-change/rd.md) | ready | medium | - | dev | none |
-| 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | blocked | hard | - | dev | 010 (with option A) |
-| 151 | [`lohuwika run` prints the warnings of the engine](151-run-prints-engine-warnings/rd.md) | blocked | easy | - | dev | 010 (`lib.rs`) |
+| 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | ready | hard | - | dev | none (010 done) |
+| 151 | [`lohuwika run` prints the warnings of the engine](151-run-prints-engine-warnings/rd.md) | ready | easy | - | dev | none (010 done) |
 | 152 | [Cleanup after 058, 145, 144, 147, 146](152-cleanup/rd.md) | ready | medium | - | dev | none |
 
 ## Releases
@@ -109,7 +108,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 - 008: own sparse LU of 006 on `dev` since 2026-12-08.
 - 007 and 006 merged 2026-12-08 (own sparse LU on `dev`).
 - 003
-- 010: library parts in the engine. Start of the part chain 011 to 017.
+- 011, 106, 150, 151: 010 (library parts in the engine) merged 2026-12-16. 011 starts the part chain 012 to 017.
 - 018: pattern detection. Start of 019 and the cache chain.
 - 020 merged 2026-12-11: `lohuwika --version --json`, `check_compat`. 021 ready; eda#006, studio#007 can use it.
 - 033, 035: layout tools on top of 032 (merged 2026-12-09).
@@ -141,10 +140,10 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 ## Waiting (and why)
 
 - 112: needs 063. 113: needs 112. 114: needs 021 and 101 (Henry, 2026-12-11).
-- 098: needs 010 and 011. 099: needs 098. 101: needs 034. 102: needs 101 and
-  022. 105: needs 060. 106: needs 010 (parts in the engine; 057 and 097 done). 108: needs 107. 110: needs 109.
+- 098: needs 011. 099: needs 098. 101: needs 034. 102: needs 101 and
+  022. 105: needs 060. 108: needs 107. 110: needs 109.
   111: needs 069 (all Henry, 2026-12-11).
-- 011: needs 010. 012: needs 011. 013: needs 012.
+- 012: needs 011. 013: needs 012.
 - 014, 015, 016: need 011 and 012. 017: needs 014 and 016.
 - 019: needs 018.
 - 022, 023, 024: need 021.
@@ -177,8 +176,7 @@ None.
 
 ## Open decisions
 
-- [010: capacitor `esr_step` value](../decisions/open/2026-12-15-010-capacitor-esr-test-value.md): blocks the merge of 010.
-- [010: op-amp limits before its pole](../decisions/open/2026-12-15-010-opamp-limit-before-pole.md)
+None.
 
 ## Test changes
 
@@ -198,3 +196,4 @@ Entries stay after archiving.
 - 138: TC-138-1, CLI version test pre-release rule, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
 - 142: TC-142-1, report test c1 expects `report_version` "1.1". Row in `docs/TEST_CHANGES.md`.
 - 058: TC-058-1, `examples_run` runs a folder with `cosim.toml` up to E1020 (no endpoint there), see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)
+- 010: TC-010-1, reference test `esr_step` of `generic_capacitor` uses 100 uF, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)

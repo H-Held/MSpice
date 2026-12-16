@@ -1,22 +1,22 @@
 # 010 - Engine instantiates library parts and runs their reference tests
 
-- Status: in-progress
+- Status: done
 - Difficulty: expert (new engine layer: flattening, features, hierarchical names, test runner; every later part ticket depends on it)
 - Task: LIB-01
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/010-library-parts-in-engine
 - Merge into: dev
 - Needs: none
 - Related: LoHuWiKa#011 (loads, state machines), LoHuWiKa#012 (stimulus modes); all of 011-017 build on this
-- Decision: none
+- Decision: [esr_step value](../../../decisions/closed/2026-12-15-010-capacitor-esr-test-value.md), [op-amp model](../../../decisions/closed/2026-12-15-010-opamp-limit-before-pole.md)
 - Version impact: Y
 
 ## Goal
 
 `library/parts` is only data. The engine cannot use a part yet
-([SPEC.md](../../library/SPEC.md) section 16 is informative only). After this
+([SPEC.md](../../../library/SPEC.md) section 16 is informative only). After this
 ticket a netlist can instantiate every part of model kind `primitive`,
 `subcircuit` and `behavioral`, and `[[tests]]` of the parts run as tests.
 Motors, batteries, panels (011-017) need this.

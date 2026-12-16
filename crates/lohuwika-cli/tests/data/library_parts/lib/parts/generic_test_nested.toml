@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_test_nested"
+name = "generic_test_nested"
+version = "0.1.0"
+category = "test"
+description = "Two dividers made of a library part, one part in another (R4)."
+author = "The LoHuWiKa Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+
+[part.source]
+kind = "estimate"
+title = "Made for a test"
+
+[[pins]]
+name = "a"
+role = "analog"
+
+[[pins]]
+name = "b"
+role = "analog"
+
+[[parameters]]
+name = "total"
+type = "real"
+unit = "Ohm"
+default = "2 kOhm"
+min = "1 Ohm"
+
+[model]
+kind = "subcircuit"
+internal_nodes = ["m"]
+
+[[model.elements]]
+name = "U1"
+part = "generic_test_nested_half"
+nodes = { p = "a", n = "m" }
+params = { r = "{total / 2}" }
+
+[[model.elements]]
+name = "U2"
+part = "generic_test_nested_half"
+nodes = { p = "m", n = "b" }
+params = { r = "{total / 2}" }

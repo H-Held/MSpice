@@ -37,7 +37,7 @@ fn cpp_min(a: f64, b: f64) -> f64 {
 }
 
 /// Step and Newton control of `.tran` (also for `.op` alone).
-fn step_control(s: &mut Settings, adaptive: bool) {
+pub(crate) fn step_control(s: &mut Settings, adaptive: bool) {
     s.adaptive = adaptive;
     if adaptive {
         // SPICE-like step and Newton control (see Settings): one solve per step with a

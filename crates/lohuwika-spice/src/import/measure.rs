@@ -220,15 +220,18 @@ impl Importer<'_> {
 
     /// Find every signal of the measurements in the circuit (E1000 when unknown).
     pub(super) fn resolve_measurements(&mut self) -> Result<()> {
-        let nodes = self.sim.circuit.node_names().to_vec();
-        let currents = self.sim.circuit.current_names();
+        let mut measures = std::mem::take(&mut self.sim.measures);
+        let circuit = &self.sim.circuit;
+        let nodes = circuit.node_names();
+        let currents = circuit.current_names();
         let node = |net: &str| -> Option<usize> {
+            // A net shorted inside a library part is another name of a node (LoHuWiKa#010).
+            let net = circuit.canonical(net);
             if net == "0" || net.eq_ignore_ascii_case("gnd") {
                 return Some(0);
             }
             nodes.iter().position(|n| n == net)
         };
-        let mut measures = std::mem::take(&mut self.sim.measures);
         for m in &mut measures {
             for sig in m.spec.signals_mut() {
                 let probe = if sig.volts {

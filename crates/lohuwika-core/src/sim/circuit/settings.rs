@@ -203,6 +203,10 @@ pub struct BjtParams {
     pub tf: f64,
     /// Reverse transit time TR in seconds.
     pub tr: f64,
+    /// Forward Early voltage VAF in volts, 0: no Early effect (LoHuWiKa#010).
+    pub vaf: f64,
+    /// Reverse Early voltage VAR in volts, 0: no Early effect (LoHuWiKa#010).
+    pub var: f64,
 }
 
 impl Default for BjtParams {
@@ -221,6 +225,8 @@ impl Default for BjtParams {
             fc: 0.5,
             tf: 0.0,
             tr: 0.0,
+            vaf: 0.0,
+            var: 0.0,
         }
     }
 }

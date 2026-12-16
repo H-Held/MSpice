@@ -11,6 +11,8 @@ pub struct SourceLoc {
     pub file: String,
     /// 1-based physical line of the first part of the logical line.
     pub line: usize,
+    /// 1-based column (characters) where the logical line starts in that physical line.
+    pub col: usize,
 }
 
 /// Logical line after joining continuations and removing comments.
@@ -130,6 +132,7 @@ pub(crate) fn logical_lines(
                 loc: SourceLoc {
                     file: file.to_owned(),
                     line: k + 1,
+                    col: start_col(raw, cont),
                 },
                 text: String::new(),
                 orig: cont.to_owned(),
@@ -143,6 +146,7 @@ pub(crate) fn logical_lines(
             loc: SourceLoc {
                 file: file.to_owned(),
                 line: k + 1,
+                col: start_col(raw, body),
             },
             text: String::new(),
             orig: body.to_owned(),
@@ -152,6 +156,12 @@ pub(crate) fn logical_lines(
         l.text = lower(&l.orig);
     }
     out
+}
+
+/// 1-based column of `part`, a slice of the physical line `raw`.
+fn start_col(raw: &str, part: &str) -> usize {
+    let offset = (part.as_ptr() as usize).saturating_sub(raw.as_ptr() as usize);
+    raw.get(..offset).map_or(1, |s| s.chars().count() + 1)
 }
 
 /// Path argument of `.include` or `.lib` from the original text (quotes removed) and the

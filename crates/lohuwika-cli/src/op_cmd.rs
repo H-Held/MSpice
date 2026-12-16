@@ -8,6 +8,7 @@ use std::io::{BufWriter, Write};
 
 use lohuwika_core::sim::circuit::{OpOutcome, OperatingPoint};
 use lohuwika_spice::import::Simulation;
+use lohuwika_spice::parts::PartView;
 
 use crate::csv::push_g10;
 use crate::RunOutcome;
@@ -16,13 +17,22 @@ use crate::RunOutcome;
 pub(crate) const NOT_CONVERGED: &str = "E1040";
 
 /// CSV `name,value,unit`: `v(<net>)` in V and the voltage source currents in A, sorted
-/// by name; numbers as in the transient CSV (10 significant digits).
-pub(crate) fn csv(op: &OperatingPoint) -> String {
-    let mut rows: Vec<(String, f64, &str)> = op
+/// by name, with library parts also their signals; numbers as in the transient CSV (10 significant digits).
+pub(crate) fn csv(op: &OperatingPoint, parts: Option<&PartView>) -> String {
+    let (shown, signals) = match parts {
+        Some(view) => view.operating_point(op),
+        None => (op.clone(), Vec::new()),
+    };
+    let mut rows: Vec<(String, f64, &str)> = shown
         .voltages
         .iter()
         .map(|(n, v)| (format!("v({n})"), *v, "V"))
-        .chain(op.currents.iter().map(|(n, a)| (n.clone(), *a, "A")))
+        .chain(shown.currents.iter().map(|(n, a)| (n.clone(), *a, "A")))
+        .chain(
+            signals
+                .iter()
+                .map(|(n, v, unit)| (n.clone(), *v, unit.as_str())),
+        )
         .collect();
     rows.sort_by(|a, b| a.0.cmp(&b.0));
     let mut text = String::from("name,value,unit\n");

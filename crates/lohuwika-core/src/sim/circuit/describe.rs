@@ -184,6 +184,12 @@ pub(crate) fn describe_json(c: &Circuit) -> String {
                 if p.s != 0.02585 {
                     params.push(("vt", p.s));
                 }
+                if p.r != 0.0 {
+                    params.push(("vaf", 1.0 / p.r));
+                }
+                if p.t != 0.0 {
+                    params.push(("var", 1.0 / p.t));
+                }
             }
             Kind::Sw => {
                 ty = "SW";

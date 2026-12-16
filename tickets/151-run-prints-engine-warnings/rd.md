@@ -1,6 +1,6 @@
 # 151 - `lohuwika run` prints the warnings of the engine
 
-- Status: blocked
+- Status: ready
 - Difficulty: easy (one output, several commands)
 - Task: none
 - Requested by: Henry (2026-12-15, decision 143)
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/151-run-prints-engine-warnings
 - Merge into: dev
-- Needs: 010 on `dev` (same place in `lohuwika-cli/src/lib.rs`)
+- Needs: none (010 done)
 - Related: 143 (finding K4)
 - Decision: decisions/closed/2026-12-15-143-run-prints-engine-warnings.md (closed: A)
 - Version impact: Y

@@ -1282,6 +1282,47 @@ impl Circuit {
         Ok(())
     }
 
+    /// Linear controlled source (SPICE E, G) from `a` to `b`: a voltage or a current of
+    /// `gain * (v(plus) - v(minus))`.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::{Circuit, OpOutcome, Settings, Waveform};
+    /// let mut c = Circuit::new();
+    /// c.voltage("in", "0", Waveform { high: 0.5, ..Waveform::default() }, "").unwrap();
+    /// c.controlled_source(true, ["out", "0"], ["in", "0"], 3.0).unwrap();
+    /// c.resistor("out", "0", 1e3).unwrap();
+    /// let OpOutcome::Converged(op) = c.operating_point(&Settings::default()).unwrap() else {
+    ///     panic!("linear circuit");
+    /// };
+    /// assert!((op.voltages[1].1 - 1.5).abs() < 1e-9);
+    /// ```
+    ///
+    /// # Errors
+    /// Equal nets of a voltage source, or invalid control names.
+    pub fn controlled_source(
+        &mut self,
+        voltage: bool,
+        [a, b]: [&str; 2],
+        controls: [&str; 2],
+        gain: f64,
+    ) -> Result<()> {
+        let f: Behaviour = Box::new(move |v: &[f64]| gain * (v[0] - v[1]));
+        let gradient: BehaviourGrad = Box::new(move |v: &[f64], g: &mut [f64]| {
+            g[0] = gain;
+            g[1] = -gain;
+            gain * (v[0] - v[1])
+        });
+        if voltage {
+            self.behavioural_voltage(a, b, &controls, f, Some(gradient))?;
+        } else {
+            self.behavioural_current_grad(a, b, &controls, f, Some(gradient), "")?;
+        }
+        if let Some(d) = self.devices.last_mut() {
+            d.gain = Some(gain);
+        }
+        Ok(())
+    }
+
     /// Store the `long double` reference evaluation of `expr` on the device added last.
     fn attach_reference<E: Expression + Clone>(&mut self, expr: E) {
         if let Some(d) = self.devices.last_mut() {

@@ -12,6 +12,7 @@ use crate::sim::circuit::transient::{
 };
 use crate::sim::circuit::SimResult;
 use crate::sim::linear_solver::{LinearBackend, LinearSolver};
+use crate::sim::sparse_lu::PIVOT_MIN;
 
 /// Newton iterations per step of the operating point.
 const OP_NEWTON_MAX: usize = 200;
@@ -115,7 +116,8 @@ impl<'a> Sim<'a> {
         }
     }
 
-    /// The solution in the memory satisfies every equation, relative to the size of its row.
+    /// The solution in the memory satisfies every equation, relative to the size of its row,
+    /// and no coefficient is so large that the general solver calls the matrix singular.
     fn exact(&mut self) -> bool {
         let m = &self.c.memory;
         let x = &m[self.c.at[3]..];
@@ -126,10 +128,16 @@ impl<'a> Sim<'a> {
             let row = &mut rows[r as usize];
             *row = (row.0 + v, row.1 + v.abs());
         }
+        let mut largest = 0.0_f64;
         for &(r, c, v, s) in &self.c.matrix {
-            let v = v * m[s as usize] * x[c as usize];
+            let a = v * m[s as usize];
+            largest = max(largest, a.abs());
+            let v = a * x[c as usize];
             let row = &mut rows[r as usize];
             *row = (row.0 - v, row.1 + v.abs());
+        }
+        if largest >= 1.0 / PIVOT_MIN {
+            return false;
         }
         // NaN counts as missed.
         rows.iter()

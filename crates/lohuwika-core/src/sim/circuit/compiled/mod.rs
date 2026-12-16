@@ -130,36 +130,6 @@ fn random(state: &mut u64) -> f64 {
     (*state >> 11) as f64 / (1_u64 << 53) as f64
 }
 
-/// Gradient and offset of a behavioural source if it is linear in its controls: checked at
-/// four random points from 1 mV to 1 kV.
-fn linear_source(d: &Device) -> Option<(Vec<f64>, f64)> {
-    let f = d.fn_.as_ref()?;
-    if d.terms.iter().any(|t| matches!(t, Term::Time)) {
-        return None;
-    }
-    let n = d.terms.len();
-    let f0 = f(&vec![0.0; n]);
-    let g: Vec<f64> = (0..n)
-        .map(|k| {
-            let mut v = vec![0.0; n];
-            v[k] = 1.0;
-            f(&v) - f0
-        })
-        .collect();
-    let mut rng = 0x2545_f491_4f6c_dd1d_u64;
-    for scale in [1e-3, 0.3, 20.0, 1e3] {
-        let v: Vec<f64> = (0..n).map(|_| (random(&mut rng) - 0.5) * scale).collect();
-        let part = || v.iter().zip(&g).map(|(a, b)| a * b);
-        let want = f0 + part().sum::<f64>();
-        let size = f0.abs() + part().map(f64::abs).sum::<f64>();
-        let e = (f(&v) - want).abs();
-        if e.is_nan() || e > 1e-12 * size + 1e-300 {
-            return None;
-        }
-    }
-    Some((g, f0))
-}
-
 /// Settings and circuit features only [`super::transient`] knows.
 fn unsupported(c: &Circuit, cfg: &Settings) -> Option<&'static str> {
     let valid = cfg.stop > 0.0 && cfg.max_step > 0.0 && cfg.abs_tol > 0.0 && cfg.rel_tol > 0.0;
@@ -207,9 +177,8 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
         return no("empty circuit");
     }
     let nq = c.junctions.len();
-    let linear: Vec<_> = c.devices.iter().map(linear_source).collect();
     let is_formula = |d: &Device| matches!(d.kind(), Kind::Bi | Kind::Bv);
-    let formula = |k: &usize| is_formula(&c.devices[*k]) && linear[*k].is_none();
+    let formula = |k: &usize| is_formula(&c.devices[*k]) && c.devices[*k].gain.is_none();
     let nonlinear_sources: Vec<usize> = (0..c.devices.len()).filter(formula).collect();
     let nb = nonlinear_sources.len();
     let controls = nonlinear_sources.iter().map(|&k| c.devices[k].terms.len());
@@ -368,14 +337,8 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                 let controls: Vec<_> = d.terms.iter().map(column).collect();
                 let voltage = d.kind() == Kind::Bv;
                 // Derivative by each control: a number, or a symbol of the Newton iteration.
-                let slopes: Vec<(Slot, f64)> = if let Some((g, f0)) = &linear[pi] {
-                    constants.push((slot, *f0));
-                    if voltage {
-                        st.rhs(br[pi], s, 1.0);
-                    } else {
-                        st.inject(d.a, d.b, s, -1.0);
-                    }
-                    g.iter().map(|&g| (0, g)).collect()
+                let slopes: Vec<(Slot, f64)> = if let Some(gain) = d.gain {
+                    vec![(0, gain), (0, -gain)]
                 } else {
                     let (g, j) = (next_g, ne + nm + nq + formulas.len());
                     next_g += controls.len();

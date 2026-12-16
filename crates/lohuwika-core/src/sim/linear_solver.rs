@@ -148,17 +148,18 @@ pub struct LinearSolver {
 struct SparseState {
     lu: Option<SparseLu>,
     mask: Vec<bool>,
+    /// Stamped positions of `mask`, ascending; empty if not given.
+    at: Vec<usize>,
     active: bool,
     analyses: u32,
     fallbacks: u32,
 }
 
-/// Whether [`LinearBackend::Auto`] picks [`SparseLu`] for this pattern.
-fn sparse_pays_off(n: usize, stamped: &[bool]) -> bool {
+/// Whether [`LinearBackend::Auto`] picks [`SparseLu`] for `count` stamped entries.
+fn sparse_pays_off(n: usize, count: usize) -> bool {
     if n < SPARSE_N_MIN {
         return false;
     }
-    let count = stamped.iter().filter(|&&s| s).count();
     count as f64 <= SPARSE_DENSITY_MAX * (n * n) as f64
 }
 
@@ -234,7 +235,12 @@ impl LinearSolver {
         if n == 0 || matrix.len() != n * n || stamped.len() != matrix.len() {
             return invalid("invalid MNA matrix dimensions");
         }
-        if !all_finite(matrix) {
+        let finite = match nonzero {
+            // Every other entry is `+0.0`: no scan of the whole matrix.
+            Some(at) => at.iter().fold(true, |ok, &i| ok & matrix[i].is_finite()),
+            None => all_finite(matrix),
+        };
+        if !finite {
             return Err(Error::Solver("MNA has NaN or infinite coefficients".into()));
         }
         // Forget the old matrix first: a throwing factorization must never leave `matches`
@@ -245,11 +251,15 @@ impl LinearSolver {
         self.sparse.active = false;
         let use_sparse = match backend {
             LinearBackend::Klu => true,
-            LinearBackend::Auto => sparse_pays_off(n, stamped),
+            LinearBackend::Auto => {
+                let count =
+                    nonzero.map_or_else(|| stamped.iter().filter(|&&s| s).count(), <[usize]>::len);
+                sparse_pays_off(n, count)
+            }
             _ => false,
         };
         if use_sparse {
-            if self.sparse_factor(matrix, n, stamped) {
+            if self.sparse_factor(matrix, n, stamped, nonzero) {
                 self.sparse.active = true;
                 self.capture_original(matrix, nonzero);
                 self.has_original = true;
@@ -374,9 +384,20 @@ impl LinearSolver {
 
     /// Try [`SparseLu`]: refactor with the known pivot order, else a new analysis.
     /// `false` means: use dense LU.
-    fn sparse_factor(&mut self, matrix: &[f64], n: usize, stamped: &[bool]) -> bool {
+    fn sparse_factor(
+        &mut self,
+        matrix: &[f64],
+        n: usize,
+        stamped: &[bool],
+        nonzero: Option<&[usize]>,
+    ) -> bool {
         let sp = &mut self.sparse;
-        if sp.lu.is_none() || sp.mask != stamped {
+        // `nonzero` lists the stamped positions: comparing it costs O(nnz), the mask n * n.
+        let same = match nonzero {
+            Some(at) if !sp.at.is_empty() => sp.mask.len() == stamped.len() && sp.at == at,
+            _ => sp.mask == stamped,
+        };
+        if sp.lu.is_none() || !same {
             match SparseLu::new(n, stamped) {
                 Ok(lu) => sp.lu = Some(lu),
                 Err(_) => {
@@ -386,6 +407,8 @@ impl LinearSolver {
             }
             sp.mask.clear();
             sp.mask.extend_from_slice(stamped);
+            sp.at.clear();
+            sp.at.extend_from_slice(nonzero.unwrap_or_default());
         }
         let Some(lu) = sp.lu.as_mut() else {
             return false;
@@ -594,6 +617,7 @@ impl LinearSolver {
             + b(&p.residual[..])
             + s.lu.as_ref().map_or(0, SparseLu::heap_bytes)
             + b(&s.mask[..])
+            + b(&s.at[..])
     }
 }
 

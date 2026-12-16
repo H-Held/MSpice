@@ -5,16 +5,6 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ## [Unreleased]
 
-### Added
-
-- Transient runs of the CLI compile the circuit to machine code (x86-64; other
-  systems use the same plan as a table). No compiler needed. Circuits with
-  parts outside the fast path run on the general solver; `--timing` names the
-  reason. (Y)
-- `lohuwika run --format bin` and `lohuwika convert`: binary result file, see
-  [docs/api/table-file.md](docs/api/table-file.md). `--threads` limits the
-  cores. The output file is written after the run. (Y)
-
 ### Changed
 
 - `generic_opamp` limits its output after the dominant pole, not before it: right
@@ -188,6 +178,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Transient runs of the CLI compile the circuit to machine code (x86-64; other
+  systems use the same plan as a table). No compiler needed. Circuits with
+  parts outside the fast path run on the general solver; `--timing` names the
+  reason. (Y)
+- `lohuwika run --format bin` and `lohuwika convert`: binary result file, see
+  [docs/api/table-file.md](docs/api/table-file.md). `--threads` limits the
+  cores. The output file is written after the run. (Y)
 - Library parts in netlists: `lohuwika run --library <dir>` with cards
   `X1 out 0 generic_capacitor capacitance=10u +esr`; parts of kind `primitive`,
   `subcircuit` and `behavioral`, parts in parts, features, signals as columns

@@ -91,6 +91,15 @@ A variant whose import or simulation fails counts as
 `breaks: no convergence` with its error code (E1013 for a failed simulation,
 the import code otherwise, as in [report.md](report.md)); the run continues.
 
+Standard error: each [warning of the engine](transient.md#warnings) as
+`<run>: warning: <text>`, in the order of the table; also for a run that fails later.
+`<run>` is `base` for the baseline, else part and fault as in the table:
+
+```text
+base: warning: Operating point not found; transient starts from 0 V.
+R1 open: warning: Operating point not found; transient starts from 0 V.
+```
+
 ## Exit codes
 
 | Code | Meaning |

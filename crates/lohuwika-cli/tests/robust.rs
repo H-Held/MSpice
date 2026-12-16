@@ -529,3 +529,55 @@ fn rc_example_runs() {
     assert_eq!(r.code, 0, "{}", r.err);
     assert!(r.out.contains("robust: 4 faults, "), "{}", r.out);
 }
+
+/// No operating point: B1 turns off when its output is high. B2 has no real value when x
+/// rises above 6 V.
+const NO_OP: &str = "* no operating point
+B1 b 0 V=v(c)>0.5 ? 0 : 1
+R1 b c 1k
+C1 c 0 1u
+V1 in 0 10
+R2 in x 10k
+R3 x 0 10k
+C2 x 0 1n
+B2 out 0 V=sqrt(6-v(x))
+R4 out 0 1k
+.tran 1u 100u
+.meas tran vx avg v(x) from=50u
+.check vx min=4.5 max=5.5
+.end
+";
+
+/// LoHuWiKa#159 C1: one warning per run, in the order of the table, for any `--threads`.
+#[test]
+fn t159_c1_warnings_name_the_run() {
+    let mut s = Scratch::new();
+    let warning = "warning: Operating point not found; transient starts from 0 V.";
+    let want =
+        |runs: &[&str]| -> String { runs.iter().map(|r| format!("{r}: {warning}\n")).collect() };
+    for threads in ["1", "8"] {
+        let args = ["--parts", "R2,R4", "--threads", threads];
+        let r = robust(&mut s, NO_OP, &args);
+        let runs = ["base", "R2 open", "R2 short", "R4 open", "R4 short"];
+        assert_eq!((r.code, r.err), (0, want(&runs)));
+        // The short of R2 fails after its warning.
+        let short = rows(&r.out).into_iter().find(|(n, _)| n == "R2 short");
+        let text = short.expect("row").1;
+        assert!(text.starts_with("breaks: no convergence (E1013"), "{text}");
+    }
+    let args = ["--parts", "R4", "--faults", "drift", "--drift", "5"];
+    let r = robust(&mut s, NO_OP, &args);
+    assert_eq!(r.err, want(&["base", "R4 drift +5%", "R4 drift -5%"]));
+    // A baseline that fails its check: warning first, then the error.
+    let r = robust(&mut s, &NO_OP.replace("max=5.5", "max=4.6"), &[]);
+    let rest = r.err.strip_prefix(&want(&["base"])).expect("warning");
+    assert_eq!(r.code, 1);
+    assert!(rest.contains("error E1311"), "{rest}");
+}
+
+/// LoHuWiKa#159 C2, C3: no warning, nothing on standard error.
+#[test]
+fn t159_c3_no_warning_is_silent() {
+    let r = robust(&mut Scratch::new(), DIVIDER, &[]);
+    assert_eq!((r.code, r.err.as_str()), (0, ""));
+}

@@ -193,6 +193,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `lohuwika robust` prints the warnings of the engine per run on standard error, for example
+  `R1 open: warning: ...`; table, report and exit code unchanged (LoHuWiKa#159). (Y)
 - `lohuwika run` (also with `--cosim`) and `lohuwika test` print the warnings of the
   engine on standard error as `warning: <text>`: coarse fixed step, transient
   started from 0 V without an operating point. Exit code and CSV unchanged.

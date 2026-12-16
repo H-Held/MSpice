@@ -80,9 +80,7 @@ pub fn pwm_segments(p: &Pwm) -> (DriveSegment, Option<DriveSegment>) {
         if high > dead {
             items.push((on, high - dead));
         }
-        if period > high {
-            items.push((off, period - high));
-        }
+        items.push((off, period - high));
         DriveSegment::pattern(p.t, items, true, off)
     };
     let comp = p.pin_n.as_ref().map(|_| {

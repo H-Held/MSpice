@@ -64,7 +64,7 @@ counts.
 | 088 | [Trace record of the CLI matches what the command did](088-trace-cli-record-fields/rd.md) | ready | easy | - | dev | none |
 | 089 | [Layout `--compare`: unchanged is `same`; all lists compared and cut](089-layout-compare-precision-lists/rd.md) | ready | medium | - | dev | none |
 | 090 | [Layout `dc`: via inside a pad joins the layers](090-dc-via-in-pad/rd.md) | ready | medium | - | dev | none |
-| 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | draft | easy | - | dev | Henry: decision R2 |
+| 091 | [Layout `field`: zone outlines on `F&B.Cu`; area ports in `results.pads`](091-field-zones-and-pads/rd.md) | ready | easy | - | dev | none |
 | 093 | [Action: report name of a netlist without extension in a dotted directory](093-action-report-name/rd.md) | ready | easy | - | dev | none |
 | 098 | [20-bit power monitor with I²C (compatible INA228), full simulation](098-ina228-power-monitor-i2c/rd.md) | blocked | expert | - | dev | 011 |
 | 099 | [20-bit power monitor with SPI (compatible INA229)](099-ina229-power-monitor-spi/rd.md) | blocked | hard | - | dev | 098 |
@@ -176,7 +176,7 @@ None.
 
 ## Open decisions
 
-- [091: areas in `results.pads`](../decisions/open/2026-12-16-091-areas-in-pads.md): blocks 091 only.
+None.
 
 ## Test changes
 

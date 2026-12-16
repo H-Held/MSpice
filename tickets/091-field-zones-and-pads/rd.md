@@ -1,6 +1,6 @@
 # 091 - Layout `field`: zone outlines on `F&B.Cu`/`*.Cu` in the viewer; area ports in `results.pads`
 
-- Status: draft
+- Status: ready
 - Difficulty: easy (layer list, filter) plus one decision
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket": bug found by 084)
@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none
 - Related: 084 (findings F2, F3), 046
-- Decision: Henry: areas in `pads` or separate (R2)
+- Decision: [areas in their own list](../../decisions/closed/2026-12-16-091-areas-in-pads.md) (R2)
 - Version impact: Y
 
 ## Goal
@@ -46,3 +46,4 @@ Two gaps of `crates/lohuwika-layout/src/field/mod.rs`, found in cleanup 084:
 ## Decisions and assumptions
 
 - 2026-12-09: found by review in 084. Item 2 needs Henry's choice: (A) areas out of `pads` into `results.areas` (proposed), (B) keep areas in `pads` and fix the doc.
+- 2026-12-16: Henry: A, areas in `results.areas`.

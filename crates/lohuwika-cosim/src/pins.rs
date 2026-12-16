@@ -105,14 +105,10 @@ fn last_at(segs: &[DriveSegment], level: bool, t: u64) -> Option<u64> {
             continue;
         }
         let period: u64 = s.items.iter().map(|i| i.1).sum();
-        if period == 0 {
-            if s.idle == level {
-                return Some(end);
-            }
-        } else {
-            // Start of the period that runs just before `end`, then the one before it.
-            let run = end - s.start_ps;
-            let first = s.start_ps + (run - 1) / period * period;
+        // Periods completed before the one that runs just before `end`; none when constant.
+        if let Some(periods) = (end - s.start_ps - 1).checked_div(period) {
+            // Start of the running period, then the one before it.
+            let first = s.start_ps + periods * period;
             for from in [Some(first), first.checked_sub(period)] {
                 let Some(mut a) = from.filter(|&f| f >= s.start_ps) else {
                     continue;
@@ -128,6 +124,8 @@ fn last_at(segs: &[DriveSegment], level: bool, t: u64) -> Option<u64> {
                     return last;
                 }
             }
+        } else if s.idle == level {
+            return Some(end);
         }
         end = s.start_ps;
     }

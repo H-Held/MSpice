@@ -16,7 +16,7 @@ use lohuwika_spice::netlist::{load_spice_file, FlatNetlist, FlattenOptions, Read
 use serde_json::{json, Value};
 
 use crate::report::{self, usage_code};
-use crate::{usage_error, EXIT_INPUT, EXIT_OK};
+use crate::{print_warnings, usage_error, EXIT_INPUT, EXIT_OK};
 
 /// Version of the JSON format.
 const ROBUST_VERSION: &str = "1.0";
@@ -38,6 +38,8 @@ struct RunResult {
     outcomes: Vec<Outcome>,
     /// Import or simulation error: code and message (the variant did not converge).
     error: Option<(String, String)>,
+    /// Engine warnings, one per line, also of a failed run (LoHuWiKa#159).
+    warning: String,
 }
 
 impl RunResult {
@@ -150,10 +152,7 @@ fn parse(args: &[String], err: &mut dyn Write) -> Result<Options, i32> {
 
 /// Import and simulate `net`; measurements, or the error that stopped the run.
 fn simulate(net: &FlatNetlist) -> RunResult {
-    let failed = |code: String, message: String| RunResult {
-        outcomes: Vec::new(),
-        error: Some((code, message)),
-    };
+    let mut warning = String::new();
     let sim = match build_simulation(net, &ImportOptions::default()) {
         Ok(s) => s,
         Err(e) => {
@@ -161,18 +160,24 @@ fn simulate(net: &FlatNetlist) -> RunResult {
                 (report::INPUT.to_owned(), e.to_string()),
                 report::diagnostic,
             );
-            return failed(code, message);
+            return RunResult {
+                outcomes: Vec::new(),
+                error: Some((code, message)),
+                warning,
+            };
         }
     };
-    match sim.circuit.run(&sim.settings) {
-        Ok(result) => RunResult {
-            outcomes: evaluate(&sim.measures, &result),
-            error: None,
-        },
-        Err(e) => failed(
-            report::RUN.to_owned(),
-            format!("simulation failed: {}", e.message()),
-        ),
+    let (outcomes, error) = match sim.circuit.run_with_warning(&sim.settings, &mut warning) {
+        Ok(result) => (evaluate(&sim.measures, &result), None),
+        Err(e) => {
+            let message = format!("simulation failed: {}", e.message());
+            (Vec::new(), Some((report::RUN.to_owned(), message)))
+        }
+    };
+    RunResult {
+        outcomes,
+        error,
+        warning,
     }
 }
 
@@ -202,6 +207,15 @@ fn run_variants(net: &FlatNetlist, faults: &[Fault], threads: usize) -> Vec<RunR
                 .expect("every variant ran")
         })
         .collect()
+}
+
+/// Name of a fault in the table: `open`, `drift +20%`.
+fn fault_name(f: &Fault) -> String {
+    if f.detail.is_empty() {
+        f.kind.as_str().to_owned()
+    } else {
+        format!("{} {}", f.kind.as_str(), f.detail)
+    }
 }
 
 /// Rows `cells` aligned in columns, separated by ` | `.
@@ -342,6 +356,7 @@ pub(crate) fn robust_command(args: &[String], out: &mut dyn Write, err: &mut dyn
     }
     drop(sim);
     let base = simulate(&net);
+    print_warnings(err, "base: ", &base.warning);
     if let Some((code, message)) = &base.error {
         let _ = writeln!(err, "{netlist}: error {code}: baseline run: {message}");
         return EXIT_INPUT;
@@ -356,18 +371,16 @@ pub(crate) fn robust_command(args: &[String], out: &mut dyn Write, err: &mut dyn
 
     let faults = fault::faults(&net, &parts, &o.kinds, o.drift / 100.0);
     let results = run_variants(&net, &faults, o.threads);
+    for (f, r) in faults.iter().zip(&results) {
+        print_warnings(err, &format!("{} {}: ", f.part, fault_name(f)), &r.warning);
+    }
 
     let mut rows = vec![
         vec!["part".to_owned(), "fault".to_owned(), "result".to_owned()],
         vec!["-".to_owned(), "baseline".to_owned(), base.text()],
     ];
     for (f, r) in faults.iter().zip(&results) {
-        let fault = if f.detail.is_empty() {
-            f.kind.as_str().to_owned()
-        } else {
-            format!("{} {}", f.kind.as_str(), f.detail)
-        };
-        rows.push(vec![f.part.clone(), fault, r.text()]);
+        rows.push(vec![f.part.clone(), fault_name(f), r.text()]);
     }
     table(&rows, out);
     let _ = writeln!(out);

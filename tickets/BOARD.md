@@ -79,7 +79,6 @@ counts.
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | ready | hard | - | dev | none (010 done) |
 | 156 | [Co-simulation: endpoint that answers a late UART byte](156-cosim-late-uart-byte-answered/rd.md) | ready | hard | - | dev | none |
-| 159 | [`lohuwika robust` prints the warnings of the engine](159-robust-prints-engine-warnings/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 160 | [Transient: PWM into an inductive LED line stops with a step collapse](160-pwm-inductive-load-step-collapse/rd.md) | ready | expert | - | dev | none |
 | 161 | [Faster CSV and general solver, same bytes](161-fast-output-and-solver-base/rd.md) | ready | hard | - | dev | none |
 | 162 | [Compiled solver: netlist to machine code, always on](162-compiled-solver/rd.md) | blocked | expert | - | dev | 161 |

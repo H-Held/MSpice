@@ -505,10 +505,10 @@ mod tests {
     // 10 to 50, `pin_n` from 60 to 100.
     #[test]
     fn pwm_change_to_a_limit_waits_for_the_dead_time() {
-        let half = PwmRun::next(&at(1000, pwm(100, 50, 10, true)), None).unwrap();
+        let half = PwmRun::next(&at(1000, pwm(100, 50, 10, true)), None).expect("pin_n is set");
         let next = |t, high, dead| {
             let p = at(t, pwm(100, high, dead, true));
-            PwmRun::next(&p, Some(&half)).unwrap().segs
+            PwmRun::next(&p, Some(&half)).expect("pin_n is set").segs
         };
         let wait = |t, from| {
             vec![
@@ -529,11 +529,13 @@ mod tests {
         assert_eq!(next(1153, 0, 30), [now(1153, false), wait(1153, 1180)]);
         assert_eq!(next(1153, 0, 2), [now(1153, false), now(1153, true)]);
         // First message: no pin was active.
-        let first = PwmRun::next(&at(1000, pwm(100, 100, 10, true)), None).unwrap();
+        let first = PwmRun::next(&at(1000, pwm(100, 100, 10, true)), None).expect("pin_n is set");
         assert_eq!(first.segs, [now(1000, true), now(1000, false)]);
         // Again inside the wait: back to 0 % and the end of `pin` at 1130 still counts.
-        let zero = PwmRun::next(&at(1130, pwm(100, 0, 10, true)), Some(&half)).unwrap();
-        let again = PwmRun::next(&at(1134, pwm(100, 0, 10, true)), Some(&zero)).unwrap();
+        let zero =
+            PwmRun::next(&at(1130, pwm(100, 0, 10, true)), Some(&half)).expect("pin_n is set");
+        let again =
+            PwmRun::next(&at(1134, pwm(100, 0, 10, true)), Some(&zero)).expect("pin_n is set");
         assert_eq!(again.segs, [now(1134, false), wait(1134, 1140)]);
         // Without `pin_n` there is nothing to wait for.
         let mut p = pwm(100, 100, 10, true);
@@ -573,7 +575,7 @@ mod tests {
         let mut last: [Option<u64>; 2] = [None; 2];
         for (k, &(high, dead)) in msgs.iter().enumerate() {
             let p = at(times[k], pwm(period, high, dead, active));
-            let next = PwmRun::next(&p, run.as_ref()).unwrap();
+            let next = PwmRun::next(&p, run.as_ref()).expect("pin_n is set");
             let end = times.get(k + 1).copied().unwrap_or(times[k] + 3 * period);
             for t in times[k]..end {
                 let on = [0, 1].map(|i| level_of(&next.segs[i], t) == Some(active));

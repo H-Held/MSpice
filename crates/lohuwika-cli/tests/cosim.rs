@@ -1947,19 +1947,14 @@ fn t157_c2_c3_input_at_the_stop_time() {
     let long = BITBANG.replace(".tran 1u 300u", ".tran 20u 300u 0 150u");
     let byte = json!({"type": "uart", "t": 200_000_000_u64, "pin": "LED", "baud": 115_200,
                       "format": "8N1", "data": [65]});
-    for (cir, pin, outputs, t) in [
-        (
-            BITBANG,
-            level,
-            vec![edge(299_500_000, "LED", 1)],
-            "0.000299500",
-        ),
-        (
-            &long,
-            uart_pin("8N1"),
-            vec![edge(1_000_000, "LED", 1), byte],
-            "0.000200000",
-        ),
+    // A whole pulse counts as one lost input too; it arrives as two edges.
+    let pulse = vec![edge(299_200_000, "LED", 1), edge(299_500_000, "LED", 0)];
+    let one = vec![edge(299_500_000, "LED", 1)];
+    let uart = vec![edge(1_000_000, "LED", 1), byte];
+    for (cir, pin, outputs, t, inputs) in [
+        (BITBANG, &level, one, "0.0002995", 1),
+        (BITBANG, &level, pulse, "0.0002992", 2),
+        (&long, &uart_pin("8N1"), uart, "0.00020000", 1),
     ] {
         for cp in [true, false] {
             let reader = part("a", cp, pin.clone());
@@ -1974,7 +1969,8 @@ fn t157_c2_c3_input_at_the_stop_time() {
                 let (r, _, recs) = run_parts(cir, &order);
                 let what = format!("{t} {cp} {reader_first}: {}", r.err);
                 let lost = !cp && reader_first;
-                assert_eq!(recs["a"].applied.len(), usize::from(!lost), "{what}");
+                let want = if lost { 0 } else { inputs };
+                assert_eq!(recs["a"].applied.len(), want, "{what}");
                 let lines = r.err.lines().filter(|l| l.contains(" lost: "));
                 let lines: Vec<&str> = lines.collect();
                 assert_eq!(lines.len(), usize::from(lost), "{what}");

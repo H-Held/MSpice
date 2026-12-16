@@ -82,9 +82,11 @@ A net is found by its exact name, else by a unique case-insensitive match.
   the CSV is the same. `pwm` with `dead_ps`: the turn-on edges of `pin` and
   `pin_n` are delayed by the dead time, the turn-off edges are not. At
   `high_ps` 0 and `high_ps` = `period_ps` both pins are constant, without
-  dead time. `uart`: start bit, data bits LSB first,
-  parity, stop bits, idle high after the frame; bit time
-  `floor(1e12 / baud)` ps.
+  dead time. A new `pwm` on the same two pins keeps it too: a pin that turns on
+  waits until `dead_ps` (of the new message) after the other one turned off.
+  Any other output on one of the pins in between ends this. `uart`: start
+  bit, data bits LSB first, parity, stop bits, idle high after the frame; bit
+  time `floor(1e12 / baud)` ps.
 - `in`: the engine finds threshold crossings with hysteresis (rising above
   `threshold_high`, falling below `threshold_low`) and sends `edge` at the
   crossing time, interpolated linearly between two samples (error at most

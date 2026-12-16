@@ -62,6 +62,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `lohuwika run --cosim`: a running `pwm` with `pin_n` that changes to 0 % or 100 %
+  keeps the dead time. Before, one pin turned off and the other on at the same
+  time (LoHuWiKa#149). (Z)
 - `lohuwika layout field --view`: a zone on `F&B.Cu` or `*.Cu` has its outline on
   every one of its layers; before it had none (LoHuWiKa#091). (Z)
 - `lohuwika run --cosim`: a pin with `uart_baud` gives one byte per frame, with the

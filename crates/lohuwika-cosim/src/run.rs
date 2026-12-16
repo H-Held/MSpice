@@ -32,7 +32,7 @@ use lohuwika_core::sim::circuit::{
 
 use crate::config::{Config, Mode, PinConfig};
 use crate::error::CosimError;
-use crate::pins::{pulses_segment, pwm_segments, uart_segment, Detector, RxByte, UartRx};
+use crate::pins::{pulses_segment, pwm_segments, uart_segment, Detector, PwmRun, RxByte, UartRx};
 use crate::protocol::{Incoming, Uart};
 use crate::session::Session;
 
@@ -269,6 +269,8 @@ struct Loop<'c, 'w> {
     window_log: Vec<(u64, String)>,
     /// Number of events per input at the start of the window: no early stop changes them.
     settled: Vec<usize>,
+    /// Running `pwm` with `pin_n`: drivers of `pin` and `pin_n`.
+    pwm: Vec<([usize; 2], PwmRun)>,
     stop: f64,
     stop_ps: u64,
     window: f64,
@@ -318,6 +320,7 @@ fn run_loop<'c>(
         notices: Vec::new(),
         window_log: Vec::new(),
         settled: Vec::new(),
+        pwm: Vec::new(),
         stop: settings.stop,
         stop_ps: ps_ceil(settings.stop),
         window: settings.max_step,
@@ -826,6 +829,7 @@ impl Loop<'_, '_> {
                 .and_then(|p| p.driver)
         };
         let mut segs: Vec<(usize, DriveSegment)> = Vec::new();
+        let mut pair = None;
         match m {
             Incoming::Edge { t, pin, level } => {
                 if let Some(d) = driver(&self.eps[ei].pins, pin) {
@@ -834,14 +838,19 @@ impl Loop<'_, '_> {
                 self.log_event(&ep, pin, *t, "edge", u8::from(*level).into());
             }
             Incoming::Pwm(p) => {
-                let (main, comp) = pwm_segments(p);
-                if let Some(d) = driver(&self.eps[ei].pins, &p.pin) {
-                    segs.push((d, main));
-                }
-                if let (Some(n), Some(c)) = (&p.pin_n, comp) {
-                    if let Some(d) = driver(&self.eps[ei].pins, n) {
-                        segs.push((d, c));
+                let main = driver(&self.eps[ei].pins, &p.pin);
+                let comp = p.pin_n.as_ref();
+                let comp = comp.and_then(|n| driver(&self.eps[ei].pins, n));
+                if let (Some(m), Some(c)) = (main, comp) {
+                    let before = self.pwm.iter().find(|r| r.0 == [m, c]).map(|r| &r.1);
+                    if let Some(run) = PwmRun::next(p, before) {
+                        for (d, list) in [m, c].into_iter().zip(&run.segs) {
+                            segs.extend(list.iter().map(|s| (d, s.clone())));
+                        }
+                        pair = Some(([m, c], run));
                     }
+                } else if let Some(d) = main {
+                    segs.push((d, pwm_segments(p).0));
                 }
                 let mut v = serde_json::json!({
                     "channel": p.channel,
@@ -882,6 +891,10 @@ impl Loop<'_, '_> {
             }
             _ => {}
         }
+        // Any other output on one of its pins ends a running `pwm` pair.
+        self.pwm
+            .retain(|(pins, _)| !segs.iter().any(|(d, _)| pins.contains(d)));
+        self.pwm.extend(pair);
         for (d, seg) in segs {
             self.tr.drive(d, seg).map_err(|e| sim_error(&e))?;
         }

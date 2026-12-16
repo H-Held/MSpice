@@ -1,10 +1,10 @@
 # 149 - Co-simulation: no dead time when a running PWM changes to 0 % or 100 %
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (needs the previous levels of both pins)
 - Task: SIL-01
 - Requested by: LoHuWiKa#145
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/149-cosim-pwm-dead-time-on-change
 - Merge into: dev

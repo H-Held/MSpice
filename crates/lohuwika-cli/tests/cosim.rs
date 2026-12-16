@@ -938,6 +938,54 @@ fn pwm_dead_time_between_the_limits_and_too_long() {
     );
 }
 
+/// Change of a complementary `pwm` (period 100 us, 50 %) at `t` to `high_ps`; dead time
+/// `dead_ps`. Time of the first rise of `rises` and the last fall of `falls` at or after `t`.
+fn pwm_change(t: u64, high_ps: u64, dead_ps: u64, falls: &str, rises: &str) -> (f64, f64) {
+    let pwm = |t: u64, high_ps: u64| {
+        json!({"type": "pwm", "t": t, "channel": "t1", "pin": "LED", "pin_n": "TX",
+               "period_ps": 100_000_000, "high_ps": high_ps, "dead_ps": dead_ps,
+               "polarity": "high"})
+    };
+    let fake = Fake::start(Script {
+        outputs: vec![pwm(100_000_000, 50_000_000), pwm(t, high_ps)],
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let cir = "* half bridge\nR1 p 0 1k\nR2 n 0 1k\n.tran 1u 1m\n.end\n";
+    let pins = format!("{}{}", out_pin("LED", "p"), out_pin("TX", "n"));
+    let r = run(&mut s, cir, &endpoint("u1", &fake.address(), &pins), &[]);
+    fake.finish();
+    assert_eq!((r.code, r.err.as_str()), (0, ""));
+    let table = table(&r.out);
+    let time = table.col("time");
+    let from = t as f64 / 1e12 - 1e-12;
+    // First sample from `t` on with the pin above (`high`) or below half the level.
+    let first = |col: &str, high: bool| {
+        let mut at = time.iter().zip(table.col(col));
+        let hit = at.find(|(&s, &v)| s > from && (v > 1.6) == high);
+        *hit.unwrap().0
+    };
+    (first(falls, false), first(rises, true))
+}
+
+// LoHuWiKa#149 C1, C2, and C5 (negative: dead time 0): 50 % to 100 % while `pin_n` is on, to
+// 0 % while `pin` is on.
+#[test]
+fn pwm_change_to_a_limit_keeps_the_dead_time() {
+    for (t, high_ps, falls, rises) in [
+        (380_000_000, 100_000_000, "v(n)", "v(p)"),
+        (330_000_000, 0, "v(p)", "v(n)"),
+    ] {
+        for dead_ps in [5_000_000, 0] {
+            let (off, on) = pwm_change(t, high_ps, dead_ps, falls, rises);
+            let (off, gap) = (off - t as f64 / 1e12, on - off);
+            assert!((0.0..1e-7).contains(&off), "{high_ps} {dead_ps}: off {off}");
+            let want = dead_ps as f64 / 1e12;
+            assert!((gap - want).abs() < 1e-7, "{high_ps} {dead_ps}: gap {gap}");
+        }
+    }
+}
+
 /// [`run`] as a process of its own with a time limit: a run that hangs is killed and fails
 /// the test (LoHuWiKa#144).
 fn run_limited(s: &mut Scratch, cir: &str, toml: &str, extra: &[&str]) -> Run {

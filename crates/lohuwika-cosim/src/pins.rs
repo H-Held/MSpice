@@ -96,6 +96,84 @@ pub fn pwm_segments(p: &Pwm) -> (DriveSegment, Option<DriveSegment>) {
     (main, comp)
 }
 
+/// Last time up to `t` at which a pin with the segments `segs` was at `level`: `t` when it
+/// is there just before `t`, else the end of that time.
+fn last_at(segs: &[DriveSegment], level: bool, t: u64) -> Option<u64> {
+    let mut end = t;
+    for s in segs.iter().rev() {
+        if s.start_ps >= end {
+            continue;
+        }
+        let period: u64 = s.items.iter().map(|i| i.1).sum();
+        // Periods completed before the one that runs just before `end`; none when constant.
+        if let Some(periods) = (end - s.start_ps - 1).checked_div(period) {
+            // Start of the running period, then the one before it.
+            let first = s.start_ps + periods * period;
+            for from in [Some(first), first.checked_sub(period)] {
+                let Some(mut a) = from.filter(|&f| f >= s.start_ps) else {
+                    continue;
+                };
+                let mut last = None;
+                for &(l, d) in &s.items {
+                    if l == level && a < end {
+                        last = Some((a + d).min(end));
+                    }
+                    a += d;
+                }
+                if last.is_some() {
+                    return last;
+                }
+            }
+        } else if s.idle == level {
+            return Some(end);
+        }
+        end = s.start_ps;
+    }
+    None
+}
+
+/// Running `pwm` of a pin pair: what the next one needs to keep the dead time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PwmRun {
+    /// Segments of `pin` and `pin_n`.
+    pub segs: [Vec<DriveSegment>; 2],
+    /// Level of an active pin.
+    active: bool,
+    /// Last time each pin was active before `segs`.
+    off: [Option<u64>; 2],
+}
+
+impl PwmRun {
+    /// Segments of `p`, a message with `pin_n`, after `before` on the same two pins
+    /// (LoHuWiKa#149). A pin that turns on does so at least `dead_ps` after the other one
+    /// turned off. A pattern starts with the dead time anyway; only a constant active level
+    /// has to wait. `None` without `pin_n`.
+    #[must_use]
+    pub fn next(p: &Pwm, before: Option<&PwmRun>) -> Option<Self> {
+        let (main, comp) = pwm_segments(p);
+        let off = before.map_or([None; 2], |b| {
+            [0, 1].map(|k| last_at(&b.segs[k], b.active, p.t).or(b.off[k]))
+        });
+        let mut segs = [vec![main], vec![comp?]];
+        for (k, seg) in segs.iter_mut().enumerate() {
+            let constant_on = seg[0].items.is_empty() && seg[0].idle == p.active_high;
+            let on_already = off[k] == Some(p.t);
+            let from = off[1 - k].map_or(p.t, |t| t + p.dead_ps);
+            if constant_on && !on_already && from > p.t {
+                *seg = vec![
+                    DriveSegment::level(p.t, !p.active_high),
+                    DriveSegment::level(from, p.active_high),
+                ];
+            }
+        }
+        Some(Self {
+            segs,
+            active: p.active_high,
+            off,
+        })
+    }
+}
+
 /// `pulses` output.
 #[must_use]
 pub fn pulses_segment(p: &Pulses) -> DriveSegment {
@@ -408,6 +486,111 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Level of a pin with the segments `segs` during the picosecond from `t`.
+    fn level_of(segs: &[DriveSegment], t: u64) -> Option<bool> {
+        let s = segs.iter().rev().find(|s| s.start_ps <= t)?;
+        Some(level_in(s, t - s.start_ps))
+    }
+
+    fn at(t: u64, p: Pwm) -> Pwm {
+        Pwm { t, ..p }
+    }
+
+    // LoHuWiKa#149 C1, C2, C4 and the edge cases. Period 100, dead time 10: `pin` is on from
+    // 10 to 50, `pin_n` from 60 to 100.
+    #[test]
+    fn pwm_change_to_a_limit_waits_for_the_dead_time() {
+        let half = PwmRun::next(&at(1000, pwm(100, 50, 10, true)), None).expect("pin_n is set");
+        let next = |t, high, dead| {
+            let p = at(t, pwm(100, high, dead, true));
+            PwmRun::next(&p, Some(&half)).expect("pin_n is set").segs
+        };
+        let wait = |t, from| {
+            vec![
+                DriveSegment::level(t, false),
+                DriveSegment::level(from, true),
+            ]
+        };
+        let now = |t, level| vec![DriveSegment::level(t, level)];
+        // C1: `pin_n` is on at 1180; C2: `pin` is on at 1130.
+        assert_eq!(next(1180, 100, 10), [wait(1180, 1190), now(1180, false)]);
+        assert_eq!(next(1130, 0, 10), [now(1130, false), wait(1130, 1140)]);
+        // C4: the pin is on already, also with a longer dead time.
+        assert_eq!(next(1130, 100, 10), [now(1130, true), now(1130, false)]);
+        assert_eq!(next(1112, 100, 50), [now(1112, true), now(1112, false)]);
+        assert_eq!(next(1180, 0, 10), [now(1180, false), now(1180, true)]);
+        // Inside the dead time from 1150 to 1160: only the rest of it; the new one counts.
+        assert_eq!(next(1153, 0, 10), [now(1153, false), wait(1153, 1160)]);
+        assert_eq!(next(1153, 0, 30), [now(1153, false), wait(1153, 1180)]);
+        assert_eq!(next(1153, 0, 2), [now(1153, false), now(1153, true)]);
+        // First message: no pin was active.
+        let first = PwmRun::next(&at(1000, pwm(100, 100, 10, true)), None).expect("pin_n is set");
+        assert_eq!(first.segs, [now(1000, true), now(1000, false)]);
+        // Again inside the wait: back to 0 % and the end of `pin` at 1130 still counts.
+        let zero =
+            PwmRun::next(&at(1130, pwm(100, 0, 10, true)), Some(&half)).expect("pin_n is set");
+        let again =
+            PwmRun::next(&at(1134, pwm(100, 0, 10, true)), Some(&zero)).expect("pin_n is set");
+        assert_eq!(again.segs, [now(1134, false), wait(1134, 1140)]);
+        // Without `pin_n` there is nothing to wait for.
+        let mut p = pwm(100, 100, 10, true);
+        p.pin_n = None;
+        assert_eq!(PwmRun::next(&p, Some(&half)), None);
+    }
+
+    // LoHuWiKa#149 C3: three messages, every duty and dead time, at every ps: never both
+    // active, and at least the dead time of the last message between the turn-off of one pin
+    // and the turn-on of the other.
+    #[test]
+    fn pwm_changes_keep_the_dead_time() {
+        const PERIOD: u64 = 6;
+        let all: Vec<(u64, u64)> = (0..=PERIOD)
+            .flat_map(|high| (0..=PERIOD / 2).map(move |dead| (high, dead)))
+            .collect();
+        for active in [true, false] {
+            for &a in &all {
+                for &b in &all {
+                    // The second change comes at once, soon, or after a full period.
+                    for &c in &[(0, b.1), (PERIOD, b.1), (3, b.1), (0, 3), (PERIOD, 3)] {
+                        for t1 in 0..=2 * PERIOD {
+                            for gap in [0, 1, 2, 3, PERIOD + 1] {
+                                check_changes(PERIOD, active, [a, b, c], [0, t1, t1 + gap]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn check_changes(period: u64, active: bool, msgs: [(u64, u64); 3], times: [u64; 3]) {
+        let what = || format!("{msgs:?} {times:?} {active}");
+        let mut run: Option<PwmRun> = None;
+        // Last active pin and the end of its active time; pins active in the ps before.
+        let mut last: [Option<u64>; 2] = [None; 2];
+        for (k, &(high, dead)) in msgs.iter().enumerate() {
+            let p = at(times[k], pwm(period, high, dead, active));
+            let next = PwmRun::next(&p, run.as_ref()).expect("pin_n is set");
+            let end = times.get(k + 1).copied().unwrap_or(times[k] + 3 * period);
+            for t in times[k]..end {
+                let on = [0, 1].map(|i| level_of(&next.segs[i], t) == Some(active));
+                assert!(!(on[0] && on[1]), "both active at {t}: {}", what());
+                for i in 0..2 {
+                    if on[i] && last[i] != Some(t) {
+                        let gap = last[1 - i].map_or(u64::MAX, |off| t - off);
+                        assert!(gap >= dead, "pin {i} at {t}, gap {gap}: {}", what());
+                    }
+                }
+                for i in 0..2 {
+                    if on[i] {
+                        last[i] = Some(t + 1);
+                    }
+                }
+            }
+            run = Some(next);
         }
     }
 

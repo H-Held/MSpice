@@ -79,7 +79,6 @@ counts.
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 149 | [Co-simulation: no dead time when a running PWM changes to 0 % or 100 %](149-cosim-pwm-dead-time-on-change/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | ready | hard | - | dev | none (010 done) |
-| 153 | [Test helper `closed_port()`: port can go to a parallel test](153-test-closed-port-reused/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 
 ## Releases
 

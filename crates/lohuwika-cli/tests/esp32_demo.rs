@@ -246,7 +246,8 @@ fn assert_led_check_failed(d: &Demo) {
 // C4: no endpoint on the address. The README names the line for its port.
 #[test]
 fn c04_without_endpoint_is_e1020() {
-    let address = format!("tcp:127.0.0.1:{}", closed_port());
+    let closed = closed_port();
+    let address = format!("tcp:127.0.0.1:{}", closed.port);
     let d = run_demo(&example("circuit.cir"), &address, "esp32s3");
     assert_eq!(d.run.code, 1);
     assert_eq!(d.run.out, "", "no CSV");
@@ -312,7 +313,8 @@ fn c07_without_the_rc_no_button() {
         .unwrap()
         .to_owned();
     let cir = edit(&cir, &format!("{tbtn}\n"), "");
-    let address = format!("tcp:127.0.0.1:{}", closed_port());
+    let closed = closed_port();
+    let address = format!("tcp:127.0.0.1:{}", closed.port);
     let d = run_demo(&cir, &address, "esp32s3");
     assert_eq!(d.run.code, 1);
     assert_eq!(

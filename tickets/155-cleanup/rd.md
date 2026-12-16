@@ -1,10 +1,10 @@
 # 155 - Cleanup after 154, 151, 091, 153, 149
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (review and refactor of 5 tickets, behaviour must stay the same)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket")
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/155-cleanup
 - Merge into: dev

@@ -78,7 +78,7 @@ counts.
 | 113 | [Live analysis while placing: layout checks and Monte Carlo rerun on every board change](113-live-placement-analysis/rd.md) | blocked | expert | - | dev | 112 |
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | ready | hard | - | dev | none (010 done) |
-| 155 | [Cleanup after 154, 151, 091, 153, 149](155-cleanup/rd.md) | ready | medium | - | dev | none |
+| 155 | [Cleanup after 154, 151, 091, 153, 149](155-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 
 ## Releases
 

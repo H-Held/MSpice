@@ -19,6 +19,10 @@
 //! 5. Set the output events as drive segments. Without checkpoint an input found before
 //!    the time an endpoint has run to goes out late at `t_acc`, and a `sample` answer after
 //!    `t_e` stays as it is (notices).
+//!
+//! UART input (LoHuWiKa#154): a byte has the time of its start bit, but an output event
+//! inside the frame can still change it. With checkpoint step 4 takes the byte back. Without,
+//! a byte that is late anyway goes out only when the engine run with its whole frame is kept.
 
 use std::io::Write;
 
@@ -37,6 +41,10 @@ type PinNode = (usize, Option<usize>);
 /// Notices of a run and the first error of its events sink.
 type Reports = (Vec<String>, Option<std::io::Error>);
 
+/// Inputs sent before a grant: (index in `Ep::inputs`, event), and the late ones as in
+/// [`Stop::late`].
+type Sent = (Vec<(usize, InEvent)>, Vec<(usize, u64)>);
+
 /// Tries of one window that follow an ever earlier stop; after them the window shrinks.
 const MAX_TRIES: usize = 16;
 
@@ -46,6 +54,8 @@ struct Stop {
     events: Vec<Incoming>,
     /// Answers to `sample`: time, pin index, volts.
     samples: Vec<(u64, usize, f64)>,
+    /// Inputs sent late: pin index, time sent.
+    late: Vec<(usize, u64)>,
 }
 
 /// Result of [`run`].
@@ -86,6 +96,8 @@ struct InPin {
     det: Detector,
     rx: Option<UartRx>,
     events: Vec<InEvent>,
+    /// Start times (seconds) of the UART frames dropped in the open window.
+    dropped: Vec<f64>,
 }
 
 /// One pin of one endpoint, resolved against the circuit.
@@ -140,6 +152,12 @@ fn last_level(events: &[InEvent]) -> bool {
             Payload::Byte(_) => None,
         })
         .unwrap_or(false)
+}
+
+/// Half a UART frame of pin `cfg` in ps: two bytes closer than that are the same frame.
+fn half_frame(cfg: &PinConfig) -> u64 {
+    let baud = cfg.uart_baud.unwrap_or(1).max(1);
+    cfg.uart_format.frame_bits() * 500_000_000_000 / baud
 }
 
 /// Add the notice `<head> <rest>`, unless one with the same `head` is there.
@@ -249,6 +267,8 @@ struct Loop<'c, 'w> {
     notices: Vec<String>,
     /// Event lines of the open window `(t, line)`.
     window_log: Vec<(u64, String)>,
+    /// Number of events per input at the start of the window: no early stop changes them.
+    settled: Vec<usize>,
     stop: f64,
     stop_ps: u64,
     window: f64,
@@ -280,6 +300,7 @@ fn run_loop<'c>(
                     det: Detector::new(p.cfg.threshold_low, p.cfg.threshold_high),
                     rx: None,
                     events: Vec::new(),
+                    dropped: Vec::new(),
                 });
                 owner.push((ei, pi));
                 ep.applied.push(Vec::new());
@@ -296,6 +317,7 @@ fn run_loop<'c>(
         events_error: None,
         notices: Vec::new(),
         window_log: Vec::new(),
+        settled: Vec::new(),
         stop: settings.stop,
         stop_ps: ps_ceil(settings.stop),
         window: settings.max_step,
@@ -349,18 +371,7 @@ impl Loop<'_, '_> {
                                 t: ps_round(f64::from_bits(t)),
                                 p: Payload::Byte(byte),
                             }),
-                            RxByte::Bad(t) => {
-                                let pin = &self.eps[ei].pins[pi].cfg.pin;
-                                let text = format!(
-                                    "cosim: {}.{}: UART frame at {} s dropped (stop bit or parity wrong)",
-                                    self.eps[ei].s.name,
-                                    pin,
-                                    f64::from_bits(t)
-                                );
-                                if !self.notices.contains(&text) {
-                                    self.notices.push(text);
-                                }
-                            }
+                            RxByte::Bad(t) => inp.dropped.push(f64::from_bits(t)),
                         }
                     }
                 }
@@ -469,6 +480,7 @@ impl Loop<'_, '_> {
         let saved = self.snapshot()?;
         let saved_inputs = self.inputs.clone();
         let saved_next = self.next_sample;
+        self.settled = self.inputs.iter().map(|i| i.events.len()).collect();
         let saved_applied: Vec<Vec<Vec<InEvent>>> =
             self.eps.iter().map(|e| e.applied.clone()).collect();
         // 1. Speculate.
@@ -488,6 +500,10 @@ impl Loop<'_, '_> {
         let mut until = ps_ceil(reached).min(self.stop_ps);
         if reached >= self.stop || reached <= now {
             until = self.stop_ps;
+            // A late byte of this window goes out in the next one: leave 1 ps for it.
+            if self.waiting_byte() {
+                until -= 1;
+            }
         }
         // 2./3. Inputs and advance per endpoint.
         let mut checkpoints: Vec<Option<u64>> = vec![None; self.eps.len()];
@@ -536,6 +552,7 @@ impl Loop<'_, '_> {
                             at,
                             events: Vec::new(),
                             samples: Vec::new(),
+                            late: Vec::new(),
                         }
                     };
                     next = next.min(again.at.max(at));
@@ -553,7 +570,8 @@ impl Loop<'_, '_> {
             }
             self.late_samples(te, &stops);
         }
-        // Commit: apply the output events, log every event of the window in time order.
+        // Commit: notices, output events, log of every event of the window in time order.
+        self.input_notices(&stops);
         for (ei, stop) in stops.into_iter().enumerate() {
             for m in stop.into_iter().flat_map(|s| s.events) {
                 self.apply_output(ei, &m)?;
@@ -583,6 +601,76 @@ impl Loop<'_, '_> {
             && stop.samples.iter().all(|&(t, pin, volts)| {
                 Self::volts_at(samples, ep.pins[pin].node, t).to_bits() == volts.to_bits()
             })
+    }
+
+    /// Whether an endpoint without checkpoint has to wait for a UART byte before its last ps:
+    /// the byte is late and found in this window, or an output event of another endpoint can
+    /// still make a byte of a wrong frame.
+    fn waiting_byte(&self) -> bool {
+        let several = self.eps.len() > 1;
+        self.eps.iter().any(|ep| {
+            let waits = |(&k, applied): (&usize, &Vec<InEvent>)| {
+                let cfg = ep.pins[self.owner[k].1].cfg;
+                let new = &self.inputs[k].events[self.settled[k]..];
+                let is_late = |f: &InEvent| {
+                    let got = applied.last().is_some_and(|a| f.t <= a.t + half_frame(cfg));
+                    f.t < ep.s.t_acc && !got
+                };
+                cfg.uart_baud.is_some()
+                    && (new.iter().any(is_late) || several && !self.inputs[k].dropped.is_empty())
+            };
+            !ep.checkpoint
+                && ep.s.t_acc < self.stop_ps
+                && ep.inputs.iter().zip(&ep.applied).any(waits)
+        })
+    }
+
+    /// Notices of the kept engine run for the inputs of this window: UART frames dropped,
+    /// inputs sent late, UART bytes that no checkpoint took back.
+    fn input_notices(&mut self, stops: &[Option<Stop>]) {
+        for (inp, &(ei, pi)) in self.inputs.iter_mut().zip(&self.owner) {
+            let name = format!("{}.{}", self.eps[ei].s.name, self.eps[ei].pins[pi].cfg.pin);
+            for t in inp.dropped.drain(..) {
+                self.notices.push(format!(
+                    "cosim: {name}: UART frame at {t} s dropped (stop bit or parity wrong)"
+                ));
+            }
+        }
+        for (ep, stop) in self.eps.iter().zip(stops) {
+            for &(pin, t) in stop.iter().flat_map(|s| &s.late) {
+                let cfg = ep.pins[pin].cfg;
+                let head = format!("cosim: {}.{}: input sent late", ep.s.name, cfg.pin);
+                // One endpoint is late only by its own output events, also with checkpoint.
+                let own = ep.checkpoint || self.eps.len() == 1;
+                let why = if own && cfg.uart_baud.is_some() {
+                    "an output event came inside its UART frame"
+                } else {
+                    "it lies before the time the endpoint has run to (no checkpoint)"
+                };
+                notice_once(
+                    &mut self.notices,
+                    &head,
+                    &format!("at {} s: {why}", ps_to_s(t)),
+                );
+            }
+            for (&k, applied) in ep.inputs.iter().zip(&ep.applied) {
+                let cfg = ep.pins[self.owner[k].1].cfg;
+                if cfg.uart_baud.is_none() {
+                    continue;
+                }
+                for f in &self.inputs[k].events[self.settled[k]..] {
+                    let same = |a: &&InEvent| a.t.abs_diff(f.t) <= half_frame(cfg);
+                    if applied.iter().rev().find(same).is_some_and(|a| a.p != f.p) {
+                        let head = format!(
+                            "cosim: {}.{}: UART byte sent before an output event changed its frame",
+                            ep.s.name, cfg.pin
+                        );
+                        let rest = format!("at {} s (no checkpoint)", ps_to_s(f.t));
+                        notice_once(&mut self.notices, &head, &rest);
+                    }
+                }
+            }
+        }
     }
 
     /// Notices for `sample` answers after `te` that no checkpoint took back, when the level of
@@ -641,7 +729,7 @@ impl Loop<'_, '_> {
 
     /// Inputs and `advance` of endpoint `ei` up to `grant`.
     fn grant(&mut self, ei: usize, grant: u64) -> Result<Stop, CosimError> {
-        self.send_inputs(ei, grant)?;
+        let (sent, late) = self.send_inputs(ei, grant)?;
         let samples = samples(&self.tr);
         let Ep { s, pins, .. } = &mut self.eps[ei];
         let mut answers = Vec::new();
@@ -653,42 +741,64 @@ impl Loop<'_, '_> {
             v
         };
         let stop = s.advance(grant, &mut volts)?;
-        self.settle_inputs(ei, stop.at);
+        // Inputs after the stop were discarded by the endpoint (DRAFT section 7) and are
+        // sent again.
+        for (slot, f) in sent.into_iter().filter(|(_, f)| f.t <= stop.at) {
+            self.eps[ei].applied[slot].push(f);
+        }
         Ok(Stop {
             at: stop.at,
             events: stop.events,
             samples: answers,
+            late,
         })
     }
 
     /// Send the input events of endpoint `ei` up to `until` that it has not got. Events
-    /// before its `t_acc` go out at `t_acc` (late, notice); a level it already has is
-    /// corrected first.
-    fn send_inputs(&mut self, ei: usize, until: u64) -> Result<(), CosimError> {
+    /// before its `t_acc` go out at `t_acc` (late); a level it already has is corrected
+    /// first. Returns the events sent, with the index of their input, and the late ones.
+    fn send_inputs(&mut self, ei: usize, until: u64) -> Result<Sent, CosimError> {
         let t_acc = self.eps[ei].s.t_acc;
+        let mut sent = Vec::new();
+        let mut late = Vec::new();
         for slot in 0..self.eps[ei].inputs.len() {
             let k = self.eps[ei].inputs[slot];
-            let cfg = self.eps[ei].pins[self.owner[k].1].cfg;
+            let pi = self.owner[k].1;
+            let cfg = self.eps[ei].pins[pi].cfg;
             let events = &self.inputs[k].events;
-            // Resync after a difference that no restore fixed.
             let applied = &self.eps[ei].applied[slot];
-            if !same_start(applied, events) {
-                let have = last_level(applied);
-                let keep: Vec<InEvent> = events.iter().copied().filter(|f| f.t <= t_acc).collect();
-                let want = last_level(&keep);
-                if cfg.uart_baud.is_none() && have != want {
-                    self.eps[ei].s.input_edge(t_acc, &cfg.pin, want)?;
-                    self.late(ei, &cfg.pin, t_acc);
+            let first = if cfg.uart_baud.is_some() {
+                // One byte per frame, also when its value or start has changed since.
+                applied.last().map_or(0, |a| {
+                    events.partition_point(|f| f.t <= a.t + half_frame(cfg))
+                })
+            } else {
+                // Resync after a difference that no restore fixed.
+                if !same_start(applied, events) {
+                    let have = last_level(applied);
+                    let keep: Vec<InEvent> =
+                        events.iter().copied().filter(|f| f.t <= t_acc).collect();
+                    let want = last_level(&keep);
+                    if have != want {
+                        self.eps[ei].s.input_edge(t_acc, &cfg.pin, want)?;
+                        late.push((pi, t_acc));
+                    }
+                    self.eps[ei].applied[slot] = keep;
                 }
-                self.eps[ei].applied[slot] = keep;
-            }
-            for i in self.eps[ei].applied[slot].len()..self.inputs[k].events.len() {
+                self.eps[ei].applied[slot].len()
+            };
+            for i in first..self.inputs[k].events.len() {
                 let f = self.inputs[k].events[i];
-                if f.t > until {
+                // A late byte that an early stop can still change waits for the next window.
+                let open = cfg.uart_baud.is_some()
+                    && !self.eps[ei].checkpoint
+                    && f.t < t_acc
+                    && i >= self.settled[k];
+                if f.t > until || open {
                     break;
                 }
                 if f.t < t_acc {
-                    self.late(ei, &cfg.pin, t_acc);
+                    late.push((pi, t_acc));
                 }
                 let t = f.t.max(t_acc);
                 match f.p {
@@ -701,31 +811,10 @@ impl Loop<'_, '_> {
                         data: vec![b],
                     })?,
                 }
+                sent.push((slot, f));
             }
         }
-        Ok(())
-    }
-
-    fn late(&mut self, ei: usize, pin: &str, t: u64) {
-        let head = format!("cosim: {}.{}: input sent late", self.eps[ei].s.name, pin);
-        let rest = format!(
-            "at {} s: it lies before the time the endpoint has run to (no checkpoint)",
-            ps_to_s(t)
-        );
-        notice_once(&mut self.notices, &head, &rest);
-    }
-
-    /// After `stopped {at}`: the inputs sent with `t <= at` are applied, later ones were
-    /// discarded by the endpoint (DRAFT section 7) and are sent again.
-    fn settle_inputs(&mut self, ei: usize, at: u64) {
-        let Ep {
-            inputs, applied, ..
-        } = &mut self.eps[ei];
-        for (&k, got) in inputs.iter().zip(applied) {
-            let new = self.inputs[k].events.iter().skip(got.len());
-            let new: Vec<InEvent> = new.take_while(|f| f.t <= at).copied().collect();
-            got.extend(new);
-        }
+        Ok((sent, late))
     }
 
     /// Set an output event of endpoint `ei` as drive segment and log it.

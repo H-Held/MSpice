@@ -1632,6 +1632,197 @@ mod linux {
     }
 }
 
+/// Net `drv` driven by an `out` pin, pulled low.
+const BITBANG: &str = "* bitbang\nR1 drv 0 1k\n.tran 1u 300u\n.end\n";
+/// Start of the first frame of LoHuWiKa#154.
+const FRAME: u64 = 50_000_000;
+
+/// Line levels of one UART frame, LSB first; `parity` and `stops` follow the data bits.
+fn frame(byte: u8, parity: Option<u8>, stops: &[u8]) -> Vec<u8> {
+    let mut levels = vec![0];
+    levels.extend((0..8).map(|k| byte >> k & 1));
+    levels.extend(parity);
+    levels.extend(stops);
+    levels
+}
+
+/// LED high from 1 us, then `levels` bit by bit from `t0` at 115200 baud, then high.
+fn bit_edges(levels: &[u8], t0: u64) -> Vec<Value> {
+    let mut outs = vec![edge(1_000_000, "LED", 1)];
+    let mut last = 1;
+    for (k, &l) in levels.iter().chain(&[1]).enumerate() {
+        if l != last {
+            let t = t0 + k as u64 * 1_000_000_000_000 / 115_200;
+            outs.push(edge(t, "LED", l));
+            last = l;
+        }
+    }
+    outs
+}
+
+fn uart_pin(format: &str) -> String {
+    let extra = format!("uart_baud = 115200\nuart_format = \"{format}\"\n");
+    in_pin("IN", "drv", 1.0, 2.0, &extra)
+}
+
+/// Bytes the endpoint keeps.
+fn kept_bytes(rec: &Record) -> Vec<u64> {
+    let uart = rec.applied.iter().filter(|m| m["type"] == "uart");
+    uart.flat_map(|m| m["data"].as_array().unwrap())
+        .map(|b| b.as_u64().unwrap())
+        .collect()
+}
+
+/// `outputs` on LED, read by IN on the same net: as one endpoint, and as two endpoints in
+/// both orders, each with and without `checkpoint`. `check` gets the name of the case,
+/// `checkpoint`, the run, the events and the record of the reader.
+fn every_reader(
+    cir: &str,
+    format: &str,
+    outputs: &[Value],
+    check: impl Fn(&str, bool, &Run, &str, &Record),
+) {
+    for cp in [true, false] {
+        let mut one = part("a", cp, out_pin("LED", "drv") + &uart_pin(format));
+        one.1.outputs = outputs.to_vec();
+        let reader = part("a", cp, uart_pin(format));
+        let mut sender = part("b", cp, out_pin("LED", "drv"));
+        sender.1.outputs = outputs.to_vec();
+        let cases: [(&str, Vec<&Part>); 3] = [
+            ("one endpoint", vec![&one]),
+            ("reader first", vec![&reader, &sender]),
+            ("sender first", vec![&sender, &reader]),
+        ];
+        for (name, parts) in cases {
+            let (r, events, recs) = run_parts(cir, &parts);
+            let what = format!("{name}, checkpoint {cp}\n{}", r.err);
+            check(&what, cp, &r, &events, &recs["a"]);
+        }
+    }
+}
+
+// LoHuWiKa#154 C1, C2, C3, C6: a byte sent bit by bit arrives once, with its value. The
+// engine runs that a later edge of the frame took back leave no notice.
+#[test]
+fn t154_c1_c2_c3_c6_bit_by_bit_byte_arrives_once() {
+    let outs = bit_edges(&frame(65, None, &[1]), FRAME);
+    every_reader(BITBANG, "8N1", &outs, |what, cp, r, events, a| {
+        assert_eq!(kept_bytes(a), [65], "{what}");
+        let uart: Vec<&str> = events.lines().filter(|l| l.contains("\"uart\"")).collect();
+        assert_eq!(uart.len(), 1, "{what}{uart:?}");
+        assert!(uart[0].contains("\"value\":[65]"), "{what}{uart:?}");
+        assert!(!r.err.contains("dropped"), "{what}");
+        assert!(!(cp && r.err.contains("(no checkpoint)")), "{what}");
+    });
+}
+
+// LoHuWiKa#154 C4: stop bit low in the run that is kept: no byte, one notice.
+#[test]
+fn t154_c4_wrong_stop_bit_is_one_notice() {
+    let outs = bit_edges(&frame(65, None, &[0]), FRAME);
+    every_reader(BITBANG, "8N1", &outs, |what, _, r, _, a| {
+        assert_eq!(kept_bytes(a), [0_u64; 0], "{what}");
+        assert_eq!(r.err.matches("dropped").count(), 1, "{what}");
+    });
+}
+
+// LoHuWiKa#154 C5: one `uart` message: the byte goes out at its start bit, no notice.
+#[test]
+fn t154_c5_uart_message_is_on_time() {
+    let mut outs = vec![edge(1_000_000, "LED", 1)];
+    outs.push(json!({"type": "uart", "t": FRAME, "pin": "LED", "baud": 115_200, "format": "8N1", "data": [65]}));
+    every_reader(BITBANG, "8N1", &outs, |what, cp, r, _, a| {
+        assert_eq!(kept_bytes(a), [65], "{what}");
+        // Without `checkpoint` a reader that has run ahead gets it late.
+        if cp || !what.starts_with("reader first") {
+            let t = a.applied[0]["t"].as_u64().unwrap();
+            assert!(t.abs_diff(FRAME) < 10_000, "{what}{t}");
+            assert_eq!(r.err, "", "{what}");
+        }
+    });
+}
+
+// LoHuWiKa#154 R1: frames without a pause, every format.
+#[test]
+fn t154_frames_without_a_pause() {
+    let frames: [(&str, fn(u8) -> Vec<u8>); 4] = [
+        ("8N1", |b| frame(b, None, &[1])),
+        ("8E1", |b| frame(b, Some(b.count_ones() as u8 % 2), &[1])),
+        ("8O1", |b| {
+            frame(b, Some(1 - b.count_ones() as u8 % 2), &[1])
+        }),
+        ("8N2", |b| frame(b, None, &[1, 1])),
+    ];
+    for (format, levels) in frames {
+        let bits: Vec<u8> = [65, 170].into_iter().flat_map(levels).collect();
+        every_reader(
+            BITBANG,
+            format,
+            &bit_edges(&bits, FRAME),
+            |what, _, r, _, a| {
+                assert_eq!(kept_bytes(a), [65, 170], "{format} {what}");
+                assert!(!r.err.contains("dropped"), "{format} {what}");
+            },
+        );
+    }
+}
+
+// LoHuWiKa#154 R1: the frame is complete only in the last window, and one that is still
+// open at the stop time gives nothing.
+#[test]
+fn t154_frame_at_the_stop_time() {
+    let outs = bit_edges(&frame(65, None, &[1]), FRAME);
+    // The stop bit is sampled at 132.47 us.
+    for (stop, want) in [("133u", vec![65]), ("132u", vec![])] {
+        let cir = BITBANG.replace("300u", stop);
+        every_reader(&cir, "8N1", &outs, |what, _, r, _, a| {
+            assert_eq!(kept_bytes(a), want, "{stop} {what}");
+            assert!(!r.err.contains("dropped"), "{stop} {what}");
+        });
+    }
+}
+
+// LoHuWiKa#154 R3: output events on another net inside the frame: the byte stays.
+#[test]
+fn t154_events_on_another_net() {
+    let cir = uart_pwl(0x41, 50e-6).replace(".tran", "R2 drv 0 1k\n.tran");
+    let outs: Vec<Value> = (0..8)
+        .map(|k| edge(55_000_000 + k * 9_000_000, "LED", 1 - k as u8 % 2))
+        .collect();
+    for cp in [true, false] {
+        let pin = uart_pin("8N1").replace("\"drv\"", "\"rx\"");
+        let mut a = part("a", cp, out_pin("LED", "drv") + &pin);
+        a.1.outputs = outs.clone();
+        let (r, _, recs) = run_parts(&cir, &[&a]);
+        assert_eq!(kept_bytes(&recs["a"]), [65], "{cp} {}", r.err);
+        assert!(!r.err.contains("dropped"), "{cp} {}", r.err);
+        assert!(!(cp && r.err.contains("(no checkpoint)")), "{}", r.err);
+    }
+}
+
+// LoHuWiKa#154 R1: an edge changes a `uart` message inside its frame. With `checkpoint`
+// the byte of the final run counts; without it the first one stays, with a notice.
+#[test]
+fn t154_edge_inside_a_uart_message() {
+    let mut outs = vec![edge(1_000_000, "LED", 1)];
+    outs.push(json!({"type": "uart", "t": FRAME, "pin": "LED", "baud": 115_200, "format": "8N1", "data": [65]}));
+    // High after the sample of data bit 3 (39.06 us): bits 4 to 7 read 1.
+    outs.push(edge(FRAME + 40_000_000, "LED", 1));
+    for cp in [true, false] {
+        let mut a = part("a", cp, out_pin("LED", "drv") + &uart_pin("8N1"));
+        a.1.outputs = outs.clone();
+        let (r, _, recs) = run_parts(BITBANG, &[&a]);
+        let notice = "a.IN: UART byte sent before an output event changed its frame";
+        assert_eq!(
+            kept_bytes(&recs["a"]),
+            [if cp { 0xF1 } else { 65 }],
+            "{}",
+            r.err
+        );
+        assert_eq!(r.err.matches(notice).count(), usize::from(!cp), "{}", r.err);
+    }
+}
+
 // C21, C22 (R9): links of docs/api/cosim.md resolve; a broken link is found.
 #[test]
 fn c21_c22_cosim_doc_links() {

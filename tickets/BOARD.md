@@ -79,6 +79,10 @@ counts.
 | 114 | [MCP tool: create a new part (library, symbol, footprint, manufacturer reference layout)](114-mcp-create-part/rd.md) | blocked | hard | - | dev | 021, 101 |
 | 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | ready | hard | - | dev | none (010 done) |
 | 155 | [Cleanup after 154, 151, 091, 153, 149](155-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 156 | [Co-simulation: endpoint that answers a late UART byte](156-cosim-late-uart-byte-answered/rd.md) | ready | hard | - | dev | none |
+| 157 | [Co-simulation: inputs and outputs in the last window](157-cosim-inputs-in-last-window/rd.md) | ready | medium | - | dev | none |
+| 158 | [Co-simulation: dead time when polarity or pin order of a PWM changes](158-cosim-pwm-polarity-and-swap/rd.md) | ready | medium | - | dev | none |
+| 159 | [`lohuwika robust` prints the warnings of the engine](159-robust-prints-engine-warnings/rd.md) | ready | easy | - | dev | none |
 
 ## Releases
 

@@ -177,6 +177,8 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
     stream
         .set_read_timeout(Some(Duration::from_secs(20)))
         .unwrap();
+    // Event and `stopped` are two writes: without this each early stop waits about 40 ms.
+    stream.set_nodelay(true).unwrap();
     let mut w = stream.try_clone().unwrap();
     let mut r = BufReader::new(stream);
     let mut t_acc = 0_u64;

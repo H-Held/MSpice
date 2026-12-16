@@ -77,3 +77,4 @@
 | 146 | Co-simulation events file: report write errors, `dead_ps` as documented | done | 2026-12-16 | dev | [SUMMARY](146-cosim-events-file-errors/SUMMARY.md) |
 | 010 | Engine instantiates library parts and runs their reference tests | done | 2026-12-16 | dev | [SUMMARY](010-library-parts-in-engine/SUMMARY.md) |
 | 148 | Co-simulation: checkpoints per endpoint, also for `adc` pins | done | 2026-12-16 | dev | [SUMMARY](148-cosim-checkpoint-per-endpoint/SUMMARY.md) |
+| 152 | Cleanup after 058, 145, 144, 147, 146 | done | 2026-12-16 | dev | [SUMMARY](152-cleanup/SUMMARY.md) |

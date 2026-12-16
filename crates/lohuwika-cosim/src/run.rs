@@ -9,13 +9,16 @@
 //!    [`Transient::advance_past`] to `T + max step` (no breakpoint), longer while a UART
 //!    frame on an input pin is open. `until` = time reached, rounded up to ps.
 //! 2. Input events from the new samples (threshold crossings, UART bytes).
-//! 3. Per endpoint: `checkpoint` (only with input pins and capability `checkpoint`),
-//!    inputs in `[t_acc, until]`, `advance`. An early stop at `t_e` shrinks `until` for
-//!    the endpoints after it.
-//! 4. Early stop: restore `S`, land on `t_e`, set the output events as drive segments.
-//! 5. An input re-derived after the restore can lie before the time an endpoint has run
-//!    to. With `checkpoint`: `restore` the endpoints and redo the window once, landing on
-//!    `t_e`. Else the input goes out late at `t_acc` (notice).
+//! 3. Per endpoint: `checkpoint` (capability agreed, and an `in` or `adc` pin or a second
+//!    endpoint), inputs in `[t_acc, until]`, `advance`. An early stop at `t_e` shrinks
+//!    `until` for the endpoints after it.
+//! 4. Early stop: restore `S`, land on `t_e`. An endpoint with checkpoint that ran past
+//!    `t_e`, or that got other inputs or `sample` answers than this engine run gives:
+//!    `restore` and run to `t_e` again. If one now stops earlier, again with that `t_e`.
+//!    So the order of the endpoints does not change the result.
+//! 5. Set the output events as drive segments. Without checkpoint an input found before
+//!    the time an endpoint has run to goes out late at `t_acc`, and a `sample` answer after
+//!    `t_e` stays as it is (notices).
 
 use std::io::Write;
 
@@ -33,6 +36,17 @@ use crate::session::Session;
 type PinNode = (usize, Option<usize>);
 /// Notices of a run and the first error of its events sink.
 type Reports = (Vec<String>, Option<std::io::Error>);
+
+/// Tries of one window that follow an ever earlier stop; after them the window shrinks.
+const MAX_TRIES: usize = 16;
+
+/// How an endpoint ended its grant.
+struct Stop {
+    at: u64,
+    events: Vec<Incoming>,
+    /// Answers to `sample`: time, pin index, volts.
+    samples: Vec<(u64, usize, f64)>,
+}
 
 /// Result of [`run`].
 #[derive(Debug)]
@@ -90,6 +104,8 @@ struct Ep<'c> {
     inputs: Vec<usize>,
     /// Inputs the endpoint has applied, per entry of `inputs`.
     applied: Vec<Vec<InEvent>>,
+    /// Gets a `checkpoint` in every window.
+    checkpoint: bool,
 }
 
 fn ps_ceil(t: f64) -> u64 {
@@ -246,7 +262,10 @@ fn run_loop<'c>(
     let mut inputs = Vec::new();
     let mut owner = Vec::new();
     let mut eps = eps;
+    let several = eps.len() > 1;
     for (ei, ep) in eps.iter_mut().enumerate() {
+        let reads = ep.pins.iter().any(|p| p.cfg.mode != Mode::Out);
+        ep.checkpoint = ep.s.agreed("checkpoint") && (several || reads);
         for (pi, p) in ep.pins.iter().enumerate() {
             if p.cfg.mode == Mode::In {
                 ep.inputs.push(inputs.len());
@@ -407,7 +426,7 @@ impl Loop<'_, '_> {
             if done && now >= self.stop {
                 return Ok(());
             }
-            self.window_step(now, None)?;
+            self.window_step(now)?;
             // No step left although `now < stop`: the engine is at its end (`run_past`).
             if done && self.tr.time().unwrap_or(0.0) <= now {
                 return Ok(());
@@ -438,19 +457,14 @@ impl Loop<'_, '_> {
         self.tr.advance_to(t).map_err(|e| sim_error(&e))
     }
 
-    /// One window from circuit time `now`. `land`: redo of a window, land on this time
-    /// first (the early stop of the first try).
-    fn window_step(&mut self, now: f64, land: Option<u64>) -> Result<(), CosimError> {
+    /// One window from circuit time `now`.
+    fn window_step(&mut self, now: f64) -> Result<(), CosimError> {
         let saved = self.snapshot()?;
         let saved_inputs = self.inputs.clone();
         let saved_next = self.next_sample;
         let saved_applied: Vec<Vec<Vec<InEvent>>> =
             self.eps.iter().map(|e| e.applied.clone()).collect();
         // 1. Speculate.
-        if let Some(te) = land {
-            self.land(te)?;
-            self.read_samples();
-        }
         let mut reached = self.run_past(now, now + self.window)?;
         self.read_samples();
         while let Some(end) = self.open_frames() {
@@ -469,81 +483,122 @@ impl Loop<'_, '_> {
             until = self.stop_ps;
         }
         // 2./3. Inputs and advance per endpoint.
-        let use_checkpoint = land.is_none()
-            && !self.inputs.is_empty()
-            && self.eps.iter().all(|e| e.s.agreed("checkpoint"));
         let mut checkpoints: Vec<Option<u64>> = vec![None; self.eps.len()];
-        let mut stops: Vec<Option<(u64, Vec<Incoming>)>> = vec![None; self.eps.len()];
+        let mut stops: Vec<Option<Stop>> = Vec::new();
         let mut earliest: Option<u64> = None;
-        for ei in 0..self.eps.len() {
+        for (ei, checkpoint) in checkpoints.iter_mut().enumerate() {
             let grant = earliest.unwrap_or(until);
             if self.eps[ei].s.t_acc >= grant {
+                stops.push(None);
                 continue;
             }
-            if use_checkpoint {
-                checkpoints[ei] = Some(self.eps[ei].s.checkpoint(0)?);
+            if self.eps[ei].checkpoint {
+                *checkpoint = Some(self.eps[ei].s.checkpoint(0)?);
             }
             let stop = self.grant(ei, grant)?;
-            if stop.0 < grant || !stop.1.is_empty() {
-                earliest = Some(stop.0);
+            if stop.at < grant || !stop.events.is_empty() {
+                earliest = Some(stop.at);
             }
-            stops[ei] = Some(stop);
+            stops.push(Some(stop));
         }
-        // Lockstep: an endpoint that ran past the earliest early stop goes back to its
-        // checkpoint and runs to that stop again (it had no event before it).
+        // 4. Early stop: the engine run that is kept ends at t_e. Every endpoint with a
+        // checkpoint ends there too, with the inputs and `sample` answers of this run.
         if let Some(mut te) = earliest {
-            for _ in 0..4 * self.eps.len() {
-                let Some(ej) = (0..self.eps.len()).find(|&j| {
-                    checkpoints[j].is_some() && stops[j].as_ref().is_some_and(|s| s.0 > te)
-                }) else {
-                    break;
-                };
-                let at = checkpoints[ej].unwrap_or(0);
-                self.restore_endpoint(ej, at, &saved_applied[ej])?;
-                let stop = if at < te {
-                    self.grant(ej, te)?
-                } else {
-                    (at, Vec::new())
-                };
-                if stop.0 < te {
-                    te = stop.0;
+            for tries in 1.. {
+                if ps_to_s(te).min(self.stop) < self.tr.time().unwrap_or(0.0) {
+                    self.tr.restore(&saved).map_err(|e| sim_error(&e))?;
+                    self.inputs.clone_from(&saved_inputs);
+                    self.next_sample = saved_next;
                 }
-                stops[ej] = Some(stop);
-            }
-            earliest = Some(te);
-        }
-        // 4. Early stop: back to the snapshot, land on t_e.
-        if let Some(te) = earliest {
-            if ps_to_s(te).min(self.stop) < self.tr.time().unwrap_or(0.0) {
-                self.tr.restore(&saved).map_err(|e| sim_error(&e))?;
-                self.inputs = saved_inputs.clone();
-                self.next_sample = saved_next;
-            }
-            self.land(te)?;
-            self.read_samples();
-            // 5. Inputs before the time an endpoint has run to.
-            if use_checkpoint && self.inputs_behind() {
-                for (ei, cp) in checkpoints.iter().enumerate() {
-                    if let Some(at) = cp {
-                        self.restore_endpoint(ei, *at, &saved_applied[ei])?;
+                self.land(te)?;
+                self.read_samples();
+                let mut next = te;
+                for (ei, stop) in stops.iter_mut().enumerate() {
+                    let (Some(at), Some(s)) = (checkpoints[ei], stop.as_ref()) else {
+                        continue;
+                    };
+                    // At the checkpoint itself there is no time to grant.
+                    if s.at <= te && (at >= te || self.matches(ei, s, &saved_applied[ei])) {
+                        continue;
                     }
+                    self.restore_endpoint(ei, at, &saved_applied[ei])?;
+                    let again = if at < next {
+                        self.grant(ei, next)?
+                    } else {
+                        Stop {
+                            at,
+                            events: Vec::new(),
+                            samples: Vec::new(),
+                        }
+                    };
+                    next = next.min(again.at.max(at));
+                    *stop = Some(again);
                 }
-                self.tr.restore(&saved).map_err(|e| sim_error(&e))?;
-                self.inputs = saved_inputs;
-                self.next_sample = saved_next;
-                return self.window_step(now, Some(te));
+                if next == te {
+                    break;
+                }
+                te = next;
+                if tries >= MAX_TRIES {
+                    // An endpoint that does not repeat itself: shorter window, at least 1 ps.
+                    let start = checkpoints.iter().flatten().min().copied().unwrap_or(te);
+                    te = te.min((start + te.saturating_sub(start) / 2).max(start + 1));
+                }
             }
+            self.late_samples(te, &stops);
         }
         // Commit: apply the output events, log every event of the window in time order.
-        for (ei, st) in stops.into_iter().enumerate() {
-            let Some((_, evs)) = st else { continue };
-            for m in evs {
+        for (ei, stop) in stops.into_iter().enumerate() {
+            for m in stop.into_iter().flat_map(|s| s.events) {
                 self.apply_output(ei, &m)?;
             }
         }
         self.log_inputs(&saved_applied);
         self.flush_log();
         Ok(())
+    }
+
+    /// Whether the inputs and `sample` answers endpoint `ei` got in this window up to `stop`
+    /// are those of the engine run up to there. `before`: its applied inputs at the start of
+    /// the window.
+    fn matches(&self, ei: usize, stop: &Stop, before: &[Vec<InEvent>]) -> bool {
+        let ep = &self.eps[ei];
+        let inputs = ep.inputs.iter().zip(&ep.applied).zip(before);
+        let same_inputs = inputs.into_iter().all(|((&k, applied), before)| {
+            let events = &self.inputs[k].events;
+            let new = before.len().min(applied.len());
+            // An input exactly at an own event can still go out at the new `t_acc`.
+            let missing = |f: &InEvent| f.t < stop.at || f.t == stop.at && stop.events.is_empty();
+            events.get(new..applied.len()) == Some(&applied[new..])
+                && !events[applied.len()..].iter().any(missing)
+        });
+        let samples = samples(&self.tr);
+        same_inputs
+            && stop.samples.iter().all(|&(t, pin, volts)| {
+                Self::volts_at(samples, ep.pins[pin].node, t).to_bits() == volts.to_bits()
+            })
+    }
+
+    /// Notices for `sample` answers after `te` that no checkpoint took back, when the level of
+    /// a pin changes at `te`.
+    fn late_samples(&mut self, te: u64, stops: &[Option<Stop>]) {
+        let mut all = stops.iter().flatten();
+        if !all.any(|s| s.at == te && !s.events.is_empty()) {
+            return;
+        }
+        for (ep, stop) in self.eps.iter().zip(stops) {
+            for &(t, pin, _) in stop.iter().flat_map(|s| &s.samples) {
+                let head = format!(
+                    "cosim: {}.{}: sample answered before",
+                    ep.s.name, ep.pins[pin].cfg.pin
+                );
+                if t > te && !self.notices.iter().any(|n| n.starts_with(&head)) {
+                    self.notices.push(format!(
+                        "{head} an output event at {} s (no checkpoint)",
+                        ps_to_s(te)
+                    ));
+                }
+            }
+        }
     }
 
     /// Endpoint `ei` back to its checkpoint at `at`, with the inputs `applied` then.
@@ -579,29 +634,25 @@ impl Loop<'_, '_> {
         }
     }
 
-    /// Inputs and `advance` of endpoint `ei` up to `grant`; returns `(at, output events)`.
-    fn grant(&mut self, ei: usize, grant: u64) -> Result<(u64, Vec<Incoming>), CosimError> {
+    /// Inputs and `advance` of endpoint `ei` up to `grant`.
+    fn grant(&mut self, ei: usize, grant: u64) -> Result<Stop, CosimError> {
         self.send_inputs(ei, grant)?;
         let samples = samples(&self.tr);
         let Ep { s, pins, .. } = &mut self.eps[ei];
+        let mut answers = Vec::new();
         let mut volts = |t: u64, pin: &str| -> f64 {
-            let node = pins.iter().find(|p| p.cfg.pin == pin).map_or(0, |p| p.node);
-            Self::volts_at(samples, node, t)
+            // The session has checked the pin.
+            let k = pins.iter().position(|p| p.cfg.pin == pin).unwrap_or(0);
+            let v = Self::volts_at(samples, pins[k].node, t);
+            answers.push((t, k, v));
+            v
         };
         let stop = s.advance(grant, &mut volts)?;
         self.settle_inputs(ei, stop.at);
-        Ok((stop.at, stop.events))
-    }
-
-    /// Whether an input event that the endpoints have not got lies before their `t_acc`,
-    /// or one they got is gone.
-    fn inputs_behind(&self) -> bool {
-        self.eps.iter().any(|ep| {
-            ep.inputs.iter().zip(&ep.applied).any(|(&k, applied)| {
-                let events = &self.inputs[k].events;
-                !same_start(applied, events)
-                    || events[applied.len()..].iter().any(|f| f.t < ep.s.t_acc)
-            })
+        Ok(Stop {
+            at: stop.at,
+            events: stop.events,
+            samples: answers,
         })
     }
 
@@ -801,6 +852,7 @@ pub fn run(
                 .collect(),
             inputs: Vec::new(),
             applied: Vec::new(),
+            checkpoint: false,
         })
         .collect();
     let (tr, eps, (notices, events_error), r) = run_loop(circuit, settings, eps, events);

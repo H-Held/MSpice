@@ -53,6 +53,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `lohuwika run --cosim`: `checkpoint` per endpoint, also with `adc` pins and
+  with several endpoints. An endpoint that ran past the output event of another
+  one goes back, so its `sample` answers and inputs come from the final engine
+  run, and the order in the file does not change them. Before, `sample` could
+  give the voltage of a discarded run without a notice. Endpoint without
+  `checkpoint`: new notice `cosim: <endpoint>.<pin>: sample answered before an
+  output event at <t> s (no checkpoint)` (LoHuWiKa#148). (Z)
 - `lohuwika run --cosim --events`: a failed write or flush of the events file is
   E1027 `cannot write events file <file>: <reason>`, exit 1, no CSV. Before,
   the events were lost with exit 0. `dead_ps` of a `pwm` event is in the file

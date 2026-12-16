@@ -3,8 +3,11 @@
 //! Time loop of a compiled circuit: the predictor branch of the general transient, the step
 //! doubling of its first points and the operating point, with the same rules and constants.
 
+#![allow(unsafe_code)] // memory shared with the other cores, see `team`
+
 use super::lu::{ITER, PREP, STEP};
-use super::{Compiled, Formula, Stop, CA, GOP};
+use super::team::{Frame, Job, Part, Places, Team};
+use super::{Check, Compiled, Formula, Stop, CA, GOP};
 use crate::error::Error;
 use crate::sim::circuit::device::NEWTON_STEP_LIMIT;
 use crate::sim::circuit::transient::{
@@ -72,8 +75,133 @@ struct State {
     on: Vec<bool>,
 }
 
-pub(super) struct Sim<'a> {
+type Work<'a> = dyn Fn(Job, &mut Part, &Frame) + Sync + 'a;
+
+/// The other cores, seen from the leader.
+struct Crew<'a> {
+    team: &'a Team,
+    own: &'a mut Part,
+    work: &'a Work<'a>,
+    middle: [Option<super::code::Program>; 4],
+    /// Programs large enough to be shared.
+    shared: [bool; 4],
+}
+
+impl Crew<'_> {
+    fn all(&mut self, job: Job, frame: Frame, meanwhile: impl FnOnce()) {
+        self.team.all(job, frame, self.own, self.work, meanwhile);
+    }
+}
+
+/// Job inputs that stay the same for a whole time step.
+fn frame(c: &mut Compiled<'_>, x: &[f64], ca: f64, trap: f64) -> Frame {
+    Frame {
+        memory: c.memory.as_mut_ptr(),
+        length: c.memory.len(),
+        x: x.as_ptr(),
+        x_len: x.len(),
+        ca,
+        trap,
+        q0: std::ptr::null(),
+        iq0: std::ptr::null(),
+        q: std::ptr::null_mut(),
+        iq: std::ptr::null_mut(),
+    }
+}
+
+fn run_program(c: &mut Compiled<'_>, crew: &mut Option<Crew<'_>>, level: usize) {
+    match crew {
+        Some(crew) if crew.shared[level] => {
+            let f = frame(c, &[], 0.0, 0.0);
+            crew.all(Job::First(level), f, || {});
+            if let Some(p) = &crew.middle[level] {
+                p.run(&mut c.memory);
+            }
+            let f = frame(c, &[], 0.0, 0.0);
+            crew.all(Job::Last(level), f, || {});
+        }
+        _ => c.programs[level].run(&mut c.memory),
+    }
+}
+
+/// Run `c`, on several cores if it was planned for them.
+pub(super) fn run(
+    mut c: Compiled<'_>,
+    result: &mut SimResult,
+    rows: &mut Rows<'_>,
+) -> Result<(), Stop> {
+    let Some(plan) = c.team.take() else {
+        return Sim::new(c).run(result, rows);
+    };
+    let mut parts = plan.parts;
+    let (ne, nm, _) = c.devices.counts();
+    let at = Places {
+        g: c.at[1],
+        j: c.at[2],
+        x: c.at[3],
+        n: c.n,
+        ne,
+        nm,
+    };
+    let team = Team::new(parts.len());
+    let check = c.check.clone();
+    let exact = move |rows: std::ops::Range<usize>, f: &Frame| {
+        // SAFETY: nobody writes the memory while residuals are computed.
+        let m = unsafe { std::slice::from_raw_parts(f.memory, f.length) };
+        residual_holds(&check, rows, m)
+    };
+    let work = |job: Job, p: &mut Part, f: &Frame| team.work(job, p, f, &at, &exact);
+    let shared = [false, plan.pays[PREP], plan.pays[STEP], true];
+    team.run(&mut parts, &work, |own| {
+        let mut sim = Sim::new(c);
+        sim.crew = Some(Crew {
+            team: &team,
+            own,
+            work: &work,
+            middle: plan.middle,
+            shared,
+        });
+        sim.run(result, rows)
+    })
+}
+
+/// Rows `rows` of the equations hold at the solution in the memory `m`, relative to the size
+/// of each row, and no coefficient is so large that the general solver calls the matrix
+/// singular.
+fn residual_holds(c: &Check, rows: std::ops::Range<usize>, m: &[f64]) -> bool {
+    let x = &m[c.x..];
+    let (mut i, mut k) = match rows.start {
+        0 => (0, 0),
+        r => (c.rows[r - 1].0 as usize, c.rows[r - 1].1 as usize),
+    };
+    let mut largest = 0.0_f64;
+    let mut missed = false;
+    for &(matrix, rhs) in &c.rows[rows] {
+        let (matrix, rhs) = (matrix as usize, rhs as usize);
+        let (mut sum, mut size) = (0.0, 1e-30);
+        for &(v, s, _) in &c.rhs[k..rhs] {
+            let v = v * m[s as usize];
+            sum += v;
+            size += v.abs();
+        }
+        for &(v, s, col) in &c.matrix[i..matrix] {
+            let a = v * m[s as usize];
+            largest = max(largest, a.abs());
+            let v = a * x[col as usize];
+            sum -= v;
+            size += v.abs();
+        }
+        (i, k) = (matrix, rhs);
+        // NaN counts as missed.
+        let holds = sum.abs() <= RESIDUAL_MAX * size;
+        missed |= !holds;
+    }
+    !missed && largest < 1.0 / PIVOT_MIN
+}
+
+struct Sim<'a> {
     c: Compiled<'a>,
+    crew: Option<Crew<'a>>,
     /// Newton start and solution, ground first.
     guess: Vec<f64>,
     solved: Vec<f64>,
@@ -108,7 +236,13 @@ fn min(a: f64, b: f64) -> f64 {
 }
 
 /// Derivatives and companion current of a behavioural source at `x` (ground first).
-fn linearise(f: &Formula<'_>, x: &[f64], t: f64, memory: &mut [f64], scratch: &mut Scratch) {
+fn linearise(
+    f: &Formula<'_>,
+    x: &[f64],
+    t: f64,
+    mut put: impl FnMut(usize, f64),
+    scratch: &mut Scratch,
+) {
     scratch.values.clear();
     let value = |c: &Option<usize>| c.map_or(t, |k| x[k]);
     scratch.values.extend(f.controls.iter().map(value));
@@ -122,15 +256,16 @@ fn linearise(f: &Formula<'_>, x: &[f64], t: f64, memory: &mut [f64], scratch: &m
             continue;
         }
         let g = partial(scratch, gradient.is_some(), k, function, f0);
-        memory[f.g + k] = g;
+        put(f.g + k, g);
         total += g * scratch.values[k];
     }
-    memory[f.j] = total - f0;
+    put(f.j, total - f0);
 }
 
 impl<'a> Sim<'a> {
-    pub(super) fn new(c: Compiled<'a>) -> Self {
+    fn new(c: Compiled<'a>) -> Self {
         Self {
+            crew: None,
             guess: vec![0.0; c.n + 1],
             solved: vec![0.0; c.n + 1],
             prepared: None,
@@ -146,36 +281,14 @@ impl<'a> Sim<'a> {
         }
     }
 
-    /// The solution in the memory satisfies every equation, relative to the size of its row,
-    /// and no coefficient is so large that the general solver calls the matrix singular.
-    fn exact(&self) -> bool {
-        let c = &self.c;
-        let m = &c.memory;
-        let x = &m[c.at[3]..];
-        let (mut i, mut k) = (0, 0);
-        let mut largest = 0.0_f64;
-        let mut missed = false;
-        for &(matrix, rhs) in &c.rows {
-            let (matrix, rhs) = (matrix as usize, rhs as usize);
-            let (mut sum, mut size) = (0.0, 1e-30);
-            for &(v, s, _) in &c.rhs[k..rhs] {
-                let v = v * m[s as usize];
-                sum += v;
-                size += v.abs();
-            }
-            for &(v, s, col) in &c.matrix[i..matrix] {
-                let a = v * m[s as usize];
-                largest = max(largest, a.abs());
-                let v = a * x[col as usize];
-                sum -= v;
-                size += v.abs();
-            }
-            (i, k) = (matrix, rhs);
-            // NaN counts as missed.
-            let holds = sum.abs() <= RESIDUAL_MAX * size;
-            missed |= !holds;
+    /// The solution in the memory satisfies every equation.
+    fn exact(&mut self) -> bool {
+        if let Some(crew) = &mut self.crew {
+            let f = frame(&mut self.c, &[], 0.0, 0.0);
+            crew.all(Job::Exact, f, || {});
+            return crew.team.exact();
         }
-        !missed && largest < 1.0 / PIVOT_MIN
+        residual_holds(&self.c.check, 0..self.c.n, &self.c.memory)
     }
 
     /// Solve the current system again with a pivot search (the fixed order did not hold).
@@ -185,10 +298,10 @@ impl<'a> Sim<'a> {
         let mut values = Vec::with_capacity(self.c.positions.len());
         let mut x = vec![0.0; n];
         let (mut i, mut k) = (0, 0);
-        for (x, &(matrix, rhs)) in x.iter_mut().zip(&self.c.rows) {
+        for (x, &(matrix, rhs)) in x.iter_mut().zip(&self.c.check.rows) {
             let (matrix, rhs) = (matrix as usize, rhs as usize);
             let mut last = None;
-            for &(v, s, col) in &self.c.matrix[i..matrix] {
+            for &(v, s, col) in &self.c.check.matrix[i..matrix] {
                 if last != Some(col) {
                     values.push(0.0);
                     last = Some(col);
@@ -197,7 +310,7 @@ impl<'a> Sim<'a> {
                     *sum += v * m[s as usize];
                 }
             }
-            *x = self.c.rhs[k..rhs]
+            *x = self.c.check.rhs[k..rhs]
                 .iter()
                 .map(|r| r.0 * m[r.1 as usize])
                 .sum();
@@ -251,7 +364,7 @@ impl<'a> Sim<'a> {
             for cap in &c.caps {
                 c.memory[cap.g] = factor * cap.farads / h;
             }
-            c.programs[PREP].run(&mut c.memory);
+            run_program(c, &mut self.crew, PREP);
             self.prepared = Some((ca, frozen));
             self.prepared_on.copy_from_slice(&input.on);
             self.unchecked = true;
@@ -268,7 +381,7 @@ impl<'a> Sim<'a> {
         for s in &c.sources {
             c.memory[s.slot] = s.wave.at(t);
         }
-        c.programs[STEP].run(&mut c.memory);
+        run_program(c, &mut self.crew, STEP);
     }
 
     /// One implicit step from `input` over `h`. `frozen`: operating point at t = 0. `false`:
@@ -303,13 +416,33 @@ impl<'a> Sim<'a> {
         for it in 0..limit {
             self.iterations += 1;
             let c = &mut self.c;
-            let (g, j) = c.memory[at_g..at_j + c.currents].split_at_mut(at_j - at_g);
             let (q, iq) = (&input.charge, &input.charge_current);
-            c.devices.linearise(&self.guess, g, j, ca, trap, q, iq);
-            for f in &c.formulas {
-                linearise(f, &self.guess, t, &mut c.memory, &mut self.scratch);
+            if let Some(crew) = &mut self.crew {
+                let mut f = frame(c, &self.guess, ca, trap);
+                (f.q0, f.iq0) = (q.as_ptr(), iq.as_ptr());
+                let (formulas, guess, scratch) = (&c.formulas, &self.guess, &mut self.scratch);
+                crew.all(Job::Devices, f, || {
+                    for s in formulas {
+                        // SAFETY: the slots of a formula belong to it alone and lie in the
+                        // memory.
+                        let put = |at: usize, v: f64| unsafe { *f.memory.add(at) = v };
+                        linearise(s, guess, t, put, scratch);
+                    }
+                });
+                if let Some(p) = &crew.middle[ITER] {
+                    p.run(&mut c.memory);
+                }
+                let f = frame(c, &self.guess, ca, trap);
+                crew.all(Job::Solved, f, || {});
+            } else {
+                let (g, j) = c.memory[at_g..at_j + c.currents].split_at_mut(at_j - at_g);
+                c.devices.linearise(&self.guess, g, j, ca, trap, q, iq);
+                for f in &c.formulas {
+                    let memory = &mut c.memory;
+                    linearise(f, &self.guess, t, |at, v| memory[at] = v, &mut self.scratch);
+                }
+                c.programs[ITER].run(&mut c.memory);
             }
-            c.programs[ITER].run(&mut c.memory);
             // The operating point sweeps the step size over 15 decades: check every solution.
             // Far below the usual step size the first one, else the accepted one.
             if !self.solution_holds(frozen || (it == 0 && self.unchecked && tiny)) {
@@ -344,7 +477,16 @@ impl<'a> Sim<'a> {
 
     /// Scale the whole update so that no PN junction moves more than the limit.
     fn damp(&mut self) {
-        let biggest = self.c.devices.largest_move(&self.solved);
+        let biggest = match &mut self.crew {
+            Some(crew) => {
+                if self.unstable {
+                    let f = frame(&mut self.c, &[], 0.0, 0.0);
+                    crew.all(Job::Moved, f, || {});
+                }
+                crew.team.largest_move()
+            }
+            None => self.c.devices.largest_move(&self.solved),
+        };
         if biggest > NEWTON_STEP_LIMIT {
             let f = NEWTON_STEP_LIMIT / biggest;
             for (s, &g) in self.solved.iter_mut().zip(&self.guess) {
@@ -398,6 +540,14 @@ impl<'a> Sim<'a> {
             *i = c.memory[cap.g] * (v - v0) - trap * i0;
         }
         if c.charges > 0 {
+            if let Some(crew) = &mut self.crew {
+                let mut f = frame(c, &out.x, ca, trap);
+                (f.q0, f.iq0) = (input.charge.as_ptr(), input.charge_current.as_ptr());
+                f.q = out.charge.as_mut_ptr();
+                f.iq = out.charge_current.as_mut_ptr();
+                crew.all(Job::Charges, f, || {});
+                return true;
+            }
             c.devices.charge(&out.x);
             out.charge.copy_from_slice(&c.devices.charges.q);
             for k in 0..c.charges {

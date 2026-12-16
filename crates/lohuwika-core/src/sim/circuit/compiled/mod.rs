@@ -20,6 +20,8 @@ mod code;
 mod devices;
 mod lu;
 mod run;
+mod split;
+mod team;
 
 use super::device::{Device, Kind, Term, GMIN};
 use super::settings::{LteMethod, Method, Settings};
@@ -30,6 +32,7 @@ use code::{Program, Slot};
 use devices::Devices;
 use lu::{Level, Stamps, CONST, ITER, PREP, SAMPLES, STEP};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Why a compiled run gave no result.
@@ -97,6 +100,15 @@ type Summand = (f64, Slot, u32);
 /// One row of the equations: ends of its summands in `matrix` and `rhs`.
 type RowEnds = (u32, u32);
 
+/// The equations, for the residual.
+struct Check {
+    matrix: Vec<Summand>,
+    rhs: Vec<Summand>,
+    rows: Vec<RowEnds>,
+    /// Slot of unknown 0.
+    x: usize,
+}
+
 /// A circuit ready to run.
 struct Compiled<'a> {
     circuit: &'a Circuit,
@@ -122,9 +134,8 @@ struct Compiled<'a> {
     initial: Vec<f64>,
     /// Unknown of every probed current.
     probes: Vec<usize>,
-    matrix: Vec<Summand>,
-    rhs: Vec<Summand>,
-    rows: Vec<RowEnds>,
+    check: Arc<Check>,
+    team: Option<team::Plan>,
     /// `row * n + column` of the matrix entries, ascending.
     positions: Vec<usize>,
 }
@@ -446,6 +457,30 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
         return no("structurally singular matrix");
     };
     let native = !env("LOHUWIKA_CODE", "table");
+    let mut plan = plan;
+    let cores = std::env::var("LOHUWIKA_CORES");
+    let cores: usize = cores.ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+    let team = if cores > 1 && native && devices.in_order() {
+        let mut total = 0;
+        let ends: Vec<usize> = (0..n)
+            .map(|r| {
+                let entries = st.a.range((r, 0)..(r + 1, 0));
+                total += entries.map(|e| e.1.len()).sum::<usize>();
+                total
+            })
+            .collect();
+        let base = at_x + n;
+        team::plan(
+            &mut plan.code,
+            &mut plan.memory,
+            base,
+            &devices,
+            &ends,
+            cores,
+        )
+    } else {
+        None
+    };
     let size = plan.memory.len();
     let program = |k: usize| {
         Program::new(&plan.code[k], size, native).ok_or(Stop::Unsupported("program too large"))
@@ -496,9 +531,13 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
         lte,
         initial,
         probes,
-        matrix,
-        rhs,
-        rows,
+        check: Arc::new(Check {
+            matrix,
+            rhs,
+            rows,
+            x: at_x,
+        }),
+        team,
         positions,
     })
 }
@@ -520,6 +559,6 @@ pub(super) fn run(
         ..SimResult::default()
     };
     let plan = begin.elapsed();
-    run::Sim::new(compiled).run(&mut result, rows)?;
+    run::run(compiled, &mut result, rows)?;
     Ok((result, plan))
 }

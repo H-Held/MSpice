@@ -50,6 +50,8 @@ struct Capacitor {
     a: usize,
     b: usize,
     farads: f64,
+    /// Conductance of the companion model in the memory.
+    g: usize,
     slot: usize,
 }
 
@@ -163,7 +165,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let nodes = c.names.len() - 1;
     let mut br = vec![0_usize; c.devices.len()]; // unknown + 1
     let mut n = nodes;
-    let (mut ne, mut nm, mut nsw) = (0, 0, 0);
+    let (mut ne, mut nm, mut nsw, mut nc) = (0, 0, 0, 0);
     for (p, d) in c.devices.iter().enumerate() {
         match d.kind() {
             Kind::L | Kind::V | Kind::Bv => {
@@ -174,6 +176,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
             Kind::Npn | Kind::Pnp => ne += 2,
             Kind::Nmos | Kind::Pmos => nm += 1,
             Kind::Sw => nsw += 1,
+            Kind::C => nc += 1,
             _ => {}
         }
     }
@@ -188,10 +191,11 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let controls = nonlinear_sources.iter().map(|&k| c.devices[k].terms.len());
     let ng = ne + 2 * nm + nq + controls.sum::<usize>();
     let nj = ne + nm + nq + nb;
-    // Symbols: 1, ca, gop, switches, one step value per device, conductances, companion
+    // Symbols: 1, ca, gop, switches, capacitor conductances, one step value per device, conductances, companion
     // currents, ground, unknowns.
     let at_sw = 3;
-    let at_s = at_sw + nsw;
+    let at_c = at_sw + nsw;
+    let at_s = at_c + nc;
     let at_g = at_s + c.devices.len();
     let at_j = at_g + ng;
     let at_x = at_j + nj + 1;
@@ -216,7 +220,8 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
         match d.kind() {
             Kind::R => st.conduct(d.a, d.b, 0, 1.0 / d.v),
             Kind::C => {
-                st.conduct(d.a, d.b, CA, d.v);
+                let g = at_c + caps.len();
+                st.conduct(d.a, d.b, g as Slot, 1.0);
                 st.inject(d.a, d.b, s, 1.0);
                 lte[d.a] = 1.0;
                 lte[d.b] = 1.0;
@@ -224,6 +229,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                     a: d.a,
                     b: d.b,
                     farads: d.v,
+                    g,
                     slot,
                 });
             }
@@ -419,7 +425,8 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
             0 => 1.0,
             1 => ca[k],
             2 => 1e-12,
-            i if i < at_s => switches[i - at_sw].siemens[k % 2],
+            i if i < at_c => switches[i - at_sw].siemens[k % 2],
+            i if i < at_s => ca[k] * caps[i - at_c].farads,
             _ => lohuwika_math::exp(-9.0 * std::f64::consts::LN_10 * random(&mut rng)),
         })
     };

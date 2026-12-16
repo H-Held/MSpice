@@ -238,13 +238,18 @@ impl<'a> Sim<'a> {
     }
 
     /// Factors for `ca` and the switches of `input`, then everything fixed for this step.
-    fn prepare(&mut self, input: &State, ca: f64, trap: f64, t: f64, frozen: bool) {
+    fn prepare(&mut self, input: &State, h: f64, ca: f64, trap: f64, t: f64, frozen: bool) {
         let c = &mut self.c;
         if self.prepared != Some((ca, frozen)) || self.prepared_on != input.on {
             c.memory[CA as usize] = ca;
             c.memory[GOP as usize] = if frozen { 1e-12 } else { 0.0 };
             for (k, (s, &on)) in c.switches.iter().zip(&input.on).enumerate() {
                 c.memory[c.at[0] + k] = s.siemens[usize::from(on)];
+            }
+            // Operations in the order of the general solver: the same last digits.
+            let factor = if trap > 0.0 { 2.0 } else { 1.0 };
+            for cap in &c.caps {
+                c.memory[cap.g] = factor * cap.farads / h;
             }
             c.programs[PREP].run(&mut c.memory);
             self.prepared = Some((ca, frozen));
@@ -254,7 +259,7 @@ impl<'a> Sim<'a> {
         }
         for (cap, &i) in c.caps.iter().zip(&input.cap_current) {
             let v = input.x[cap.a] - input.x[cap.b];
-            c.memory[cap.slot] = ca * cap.farads * v + trap * i;
+            c.memory[cap.slot] = c.memory[cap.g] * v + trap * i;
         }
         for l in &c.inductors {
             let flux: f64 = l.flux.iter().map(|&(l, i)| l * input.x[i]).sum();
@@ -278,7 +283,7 @@ impl<'a> Sim<'a> {
         };
         let t = if frozen { 0.0 } else { input.t + h };
         self.start(input, h, !euler && input.h > 0.0 && !frozen);
-        self.prepare(input, ca, trap, t, frozen);
+        self.prepare(input, h, ca, trap, t, frozen);
         let n = self.c.n;
         let [_, at_g, at_j, at_x] = self.c.at;
         if !self.c.nonlinear {
@@ -390,7 +395,7 @@ impl<'a> Sim<'a> {
         for (cap, (i, &i0)) in c.caps.iter().zip(currents) {
             let v = out.x[cap.a] - out.x[cap.b];
             let v0 = input.x[cap.a] - input.x[cap.b];
-            *i = ca * cap.farads * (v - v0) - trap * i0;
+            *i = c.memory[cap.g] * (v - v0) - trap * i0;
         }
         if c.charges > 0 {
             c.devices.charge(&out.x);

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+# Copyright 2026 The LoHuWiKa Authors
+# Own workspace: the benchmark tool is no part of the product. Standard library only.
+[package]
+name = "suite50"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]

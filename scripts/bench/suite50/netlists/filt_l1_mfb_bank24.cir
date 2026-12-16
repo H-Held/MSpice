@@ -1,0 +1,194 @@
+* 24-channel MFB band-pass filter bank with mixer feedback
+* suite50: class=long category=filt
+* 24 multiple-feedback band-pass channels (250 Hz to 4.7 kHz, Q 6) on a buffered input bus.
+* Channel outputs are summed by an inverting mixer whose output feeds back into the bus.
+* generic opamp: gain 1e5, GBW 1 MHz, Rout 50
+.subckt opamp p n o
+Rd p n 10Meg
+E1 a 0 p n 1e5
+R1 a b 1k
+C1 b 0 15.9u
+E2 c 0 b 0 1
+Ro c o 50
+Rl o 0 1Meg
+.ENDS
+V1 s0 0 SIN(0 0.3 300)
+V2 s1 s0 SIN(0 0.2 1.1k)
+V3 s2 s1 SIN(0 0.2 2.9k)
+V4 s3 s2 SIN(0 0.15 6.3k)
+Rin s3 bus0 1k
+Xb bus0 bus bus opamp
+Rc01 bus c0a 1.9099e+05
+Rc02 c0a 0 5456.7
+Cc01 c0a c0n 1e-08
+Cc02 c0a o0 1e-08
+Rc03 c0n o0 7.6394e+05
+Xc0 0 c0n o0 opamp
+Rm0 o0 mix 10000
+Rc11 bus c1a 1.6753e+05
+Rc12 c1a 0 4786.6
+Cc11 c1a c1n 1e-08
+Cc12 c1a o1 1e-08
+Rc13 c1n o1 6.7013e+05
+Xc1 0 c1n o1 opamp
+Rm1 o1 mix 11500
+Rc21 bus c2a 1.4696e+05
+Rc22 c2a 0 4198.8
+Cc21 c2a c2n 1e-08
+Cc22 c2a o2 1e-08
+Rc23 c2n o2 5.8783e+05
+Xc2 0 c2n o2 opamp
+Rm2 o2 mix 13000
+Rc31 bus c3a 1.2891e+05
+Rc32 c3a 0 3683.1
+Cc31 c3a c3n 1e-08
+Cc32 c3a o3 1e-08
+Rc33 c3n o3 5.1564e+05
+Xc3 0 c3n o3 opamp
+Rm3 o3 mix 14500
+Rc41 bus c4a 1.1308e+05
+Rc42 c4a 0 3230.8
+Cc41 c4a c4n 1e-08
+Cc42 c4a o4 1e-08
+Rc43 c4n o4 4.5232e+05
+Xc4 0 c4n o4 opamp
+Rm4 o4 mix 16000
+Rc51 bus c5a 99192
+Rc52 c5a 0 2834.1
+Cc51 c5a c5n 1e-08
+Cc52 c5a o5 1e-08
+Rc53 c5n o5 3.9677e+05
+Xc5 0 c5n o5 opamp
+Rm5 o5 mix 17500
+Rc61 bus c6a 87011
+Rc62 c6a 0 2486
+Cc61 c6a c6n 1e-08
+Cc62 c6a o6 1e-08
+Rc63 c6n o6 3.4804e+05
+Xc6 0 c6n o6 opamp
+Rm6 o6 mix 19000
+Rc71 bus c7a 76325
+Rc72 c7a 0 2180.7
+Cc71 c7a c7n 1e-08
+Cc72 c7a o7 1e-08
+Rc73 c7n o7 3.053e+05
+Xc7 0 c7n o7 opamp
+Rm7 o7 mix 20500
+Rc81 bus c8a 66952
+Rc82 c8a 0 1912.9
+Cc81 c8a c8n 1e-08
+Cc82 c8a o8 1e-08
+Rc83 c8n o8 2.6781e+05
+Xc8 0 c8n o8 opamp
+Rm8 o8 mix 22000
+Rc91 bus c9a 58730
+Rc92 c9a 0 1678
+Cc91 c9a c9n 1e-08
+Cc92 c9a o9 1e-08
+Rc93 c9n o9 2.3492e+05
+Xc9 0 c9n o9 opamp
+Rm9 o9 mix 23500
+Rc101 bus c10a 51517
+Rc102 c10a 0 1471.9
+Cc101 c10a c10n 1e-08
+Cc102 c10a o10 1e-08
+Rc103 c10n o10 2.0607e+05
+Xc10 0 c10n o10 opamp
+Rm10 o10 mix 25000
+Rc111 bus c11a 45191
+Rc112 c11a 0 1291.2
+Cc111 c11a c11n 1e-08
+Cc112 c11a o11 1e-08
+Rc113 c11n o11 1.8076e+05
+Xc11 0 c11n o11 opamp
+Rm11 o11 mix 26500
+Rc121 bus c12a 39641
+Rc122 c12a 0 1132.6
+Cc121 c12a c12n 1e-08
+Cc122 c12a o12 1e-08
+Rc123 c12n o12 1.5856e+05
+Xc12 0 c12n o12 opamp
+Rm12 o12 mix 28000
+Rc131 bus c13a 34773
+Rc132 c13a 0 993.51
+Cc131 c13a c13n 1e-08
+Cc132 c13a o13 1e-08
+Rc133 c13n o13 1.3909e+05
+Xc13 0 c13n o13 opamp
+Rm13 o13 mix 29500
+Rc141 bus c14a 30502
+Rc142 c14a 0 871.5
+Cc141 c14a c14n 1e-08
+Cc142 c14a o14 1e-08
+Rc143 c14n o14 1.2201e+05
+Xc14 0 c14n o14 opamp
+Rm14 o14 mix 31000
+Rc151 bus c15a 26756
+Rc152 c15a 0 764.47
+Cc151 c15a c15n 1e-08
+Cc152 c15a o15 1e-08
+Rc153 c15n o15 1.0703e+05
+Xc15 0 c15n o15 opamp
+Rm15 o15 mix 32500
+Rc161 bus c16a 23471
+Rc162 c16a 0 670.59
+Cc161 c16a c16n 1e-08
+Cc162 c16a o16 1e-08
+Rc163 c16n o16 93882
+Xc16 0 c16n o16 opamp
+Rm16 o16 mix 34000
+Rc171 bus c17a 20588
+Rc172 c17a 0 588.23
+Cc171 c17a c17n 1e-08
+Cc172 c17a o17 1e-08
+Rc173 c17n o17 82353
+Xc17 0 c17n o17 opamp
+Rm17 o17 mix 35500
+Rc181 bus c18a 18060
+Rc182 c18a 0 516
+Cc181 c18a c18n 1e-08
+Cc182 c18a o18 1e-08
+Rc183 c18n o18 72239
+Xc18 0 c18n o18 opamp
+Rm18 o18 mix 37000
+Rc191 bus c19a 15842
+Rc192 c19a 0 452.63
+Cc191 c19a c19n 1e-08
+Cc192 c19a o19 1e-08
+Rc193 c19n o19 63368
+Xc19 0 c19n o19 opamp
+Rm19 o19 mix 38500
+Rc201 bus c20a 13896
+Rc202 c20a 0 397.04
+Cc201 c20a c20n 1e-08
+Cc202 c20a o20 1e-08
+Rc203 c20n o20 55586
+Xc20 0 c20n o20 opamp
+Rm20 o20 mix 40000
+Rc211 bus c21a 12190
+Rc212 c21a 0 348.28
+Cc211 c21a c21n 1e-08
+Cc212 c21a o21 1e-08
+Rc213 c21n o21 48760
+Xc21 0 c21n o21 opamp
+Rm21 o21 mix 41500
+Rc221 bus c22a 10693
+Rc222 c22a 0 305.51
+Cc221 c22a c22n 1e-08
+Cc222 c22a o22 1e-08
+Rc223 c22n o22 42772
+Xc22 0 c22n o22 opamp
+Rm22 o22 mix 43000
+Rc231 bus c23a 9379.7
+Rc232 c23a 0 267.99
+Cc231 c23a c23n 1e-08
+Cc232 c23a o23 1e-08
+Rc233 c23n o23 37519
+Xc23 0 c23n o23 opamp
+Rm23 o23 mix 44500
+Rmf mix mo 10k
+Xm 0 mix mo opamp
+Rfb mo bus0 220k
+Rmo mo 0 100k
+.tran 1u 30m
+.end

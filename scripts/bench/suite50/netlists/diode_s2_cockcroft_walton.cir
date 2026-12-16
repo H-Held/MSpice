@@ -1,0 +1,30 @@
+* 3-stage Cockcroft-Walton voltage multiplier
+* suite50: class=short category=diode
+* Villard diode-capacitor cascade driven by a 5 kHz 5 V source through 20 ohm: coupling caps to the source, storage caps to ground, high-value load.
+Vin in 0 SIN(0 5 5k)
+Rsrc in ac 20
+Rac ac 0 1meg
+Rn0 n0 0 1meg
+Dz 0 n0 DS
+D1 n0 n1 DS
+Cs1 ac n1 1u
+Rn1 n1 0 2meg
+D2 n1 n2 DS
+Cu1 n2 0 1u
+Rn2 n2 0 3meg
+D3 n2 n3 DS
+Cs2 ac n3 1u
+Rn3 n3 0 4meg
+D4 n3 n4 DS
+Cu2 n4 0 1u
+Rn4 n4 0 2meg
+D5 n4 n5 DS
+Cs3 ac n5 1u
+Rn5 n5 0 3meg
+D6 n5 n6 DS
+Cu3 n6 0 1u
+Rn6 n6 0 4meg
+RL n6 0 200k
+.model DS D(IS=2e-9 N=1.8 RS=0.5 CJO=15p VJ=0.7 M=0.4 TT=8n BV=100 IBV=1e-4)
+.tran 1u 0.7m
+.end

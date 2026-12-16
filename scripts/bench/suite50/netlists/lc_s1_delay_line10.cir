@@ -1,0 +1,38 @@
+* LC delay line 10 sections
+* suite50: class=short category=lc
+* 10-section lumped delay line (100n/40p, Z0 50 ohm) driven by a pulse through 50 ohm, matched load.
+Vs in 0 PULSE(0 1 0.2u 50n 50n 2u 6u)
+Rs in n0 50
+L1 n0 n1 100n
+C1 n1 0 40p
+Rg1 n1 0 1Meg
+L2 n1 n2 100n
+C2 n2 0 40p
+Rg2 n2 0 1Meg
+L3 n2 n3 100n
+C3 n3 0 40p
+Rg3 n3 0 1Meg
+L4 n3 n4 100n
+C4 n4 0 40p
+Rg4 n4 0 1Meg
+L5 n4 n5 100n
+C5 n5 0 40p
+Rg5 n5 0 1Meg
+L6 n5 n6 100n
+C6 n6 0 40p
+Rg6 n6 0 1Meg
+L7 n6 n7 100n
+C7 n7 0 40p
+Rg7 n7 0 1Meg
+L8 n7 n8 100n
+C8 n8 0 40p
+Rg8 n8 0 1Meg
+L9 n8 n9 100n
+C9 n9 0 40p
+Rg9 n9 0 1Meg
+L10 n9 n10 100n
+C10 n10 0 40p
+Rg10 n10 0 1Meg
+Rl n10 0 50
+.tran 10n 1.5u
+.end

@@ -1,0 +1,18 @@
+* BJT astable multivibrator with output buffer, period about 14 us
+* suite50: class=short category=osc
+* Two cross-coupled NPN stages with unequal timing parts, 5 V supply ramped in 1 us, emitter follower buffer on one collector.
+V1 vcc 0 PULSE(0 5 0 1u 1n 1 2)
+Rc1 vcc c1 1k
+Rc2 vcc c2 1k
+Rb1 vcc b1 10k
+Rb2 vcc b2 12k
+C1 c1 b2 1n
+C2 c2 b1 1.5n
+Q1 c1 b1 0 npnq
+Q2 c2 b2 0 npnq
+Q3 vcc c2 o npnq
+Ro o 0 4.7k
+Cl o 0 20p
+.model npnq NPN(IS=1e-15 BF=120 CJE=4p CJC=3p TF=5n TR=20n RB=300 RC=10 RE=2)
+.tran 10n 13u
+.end

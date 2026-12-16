@@ -1,0 +1,22 @@
+* 9th-order LC lowpass
+* suite50: class=short category=lc
+* Ladder LC lowpass (C-L-C-L-C-L-C-L-C) driven by a square wave through 50 ohm, terminated in 50 ohm.
+Vs in 0 PULSE(-1 1 0 1u 1u 3u 7u)
+Rs in a 50
+C1 a 0 3.3n
+L1 a b 4.7u
+C2 b 0 8.2n
+L2 b c 6.8u
+C3 c 0 8.2n
+L3 c d 6.8u
+C4 d 0 8.2n
+L4 d e 4.7u
+C5 e 0 3.3n
+Rd0 a 0 1Meg
+Rd1 b 0 1Meg
+Rd2 c 0 1Meg
+Rd3 d 0 1Meg
+Rd4 e 0 1Meg
+Rl e 0 50
+.tran 10n 6u
+.end

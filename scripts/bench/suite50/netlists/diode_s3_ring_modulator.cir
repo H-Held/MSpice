@@ -1,0 +1,23 @@
+* Four-diode ring modulator
+* suite50: class=short category=diode
+* Diode ring: 5 kHz antiphase carrier on two corners, 400 Hz antiphase signal on the other two, outputs summed into a load.
+Vc1 c1 0 SIN(0 2 5k)
+Vc2 c2 0 SIN(0 -2 5k)
+Vs1 s1 0 SIN(0 0.3 400)
+Vs2 s2 0 SIN(0 -0.3 400)
+Rc1 c1 n1 100
+Rc2 c2 n3 100
+Rs1 s1 n2 100
+Rs2 s2 n4 100
+D1 n1 n2 DF
+D2 n2 n3 DF
+D3 n3 n4 DF
+D4 n4 n1 DF
+Ro1 n2 o 1k
+Ro2 n4 o 1k
+RL o 0 10k
+Rg1 n1 0 1meg
+Rg3 n3 0 1meg
+.model DF D(IS=5e-14 N=1.05 RS=0.05 CJO=60p VJ=0.6 M=0.45 TT=20n BV=300 IBV=1e-4)
+.tran 2u 1m
+.end

@@ -1,0 +1,28 @@
+* Sallen-Key band-pass 1 kHz Q 4, two tones
+* suite50: class=short category=filt
+* Single-opamp Sallen-Key band-pass at 1 kHz (Q 4), driven by 1 kHz and 2.7 kHz tones.
+* Opamp is a generic E-source model with a 1 MHz GBW pole.
+* generic opamp: gain 1e5, GBW 1 MHz, Rout 50
+.subckt opamp p n o
+Rd p n 10Meg
+E1 a 0 p n 1e5
+R1 a b 1k
+C1 b 0 15.9u
+E2 c 0 b 0 1
+Ro c o 50
+Rl o 0 1Meg
+.ENDS
+V1 in 0 SIN(0 0.5 1k)
+V2 in2 in SIN(0 0.2 2.7k)
+Ra1 in2 ax 15915.5
+Ca1 ax ay 1e-08
+Ra2 ay 0 15915.5
+Ca2 ax 0 1e-08
+Ra3 ax out 31831
+Xa ay an out opamp
+Raa an 0 10k
+Rab out an 17500
+Rload out 0 10k
+Cload out 0 1n
+.tran 4u 6m
+.end

@@ -1,0 +1,553 @@
+* Eight-stage TG flip-flop shift register behind a buffered RC clock tree
+* suite50: class=long category=cmos
+* Data pulse shifts through eight master-slave flip-flops; clock from a two-branch buffered tree with RC wires, local inverted clocks and loaded outputs.
+VDD vdd 0 3.3
+.model nm nmos (level=1 kp=110u vto=0.7 lambda=0.03)
+.model pm pmos (level=1 kp=45u vto=-0.7 lambda=0.04)
+VCK sck 0 pulse(0 3.3 0.5n 100p 100p 1.5n 3n)
+RS1 sck ctree0 200
+MP1 ctree1 ctree0 vdd vdd pm w=8.0u l=0.5u
+CG1 ctree0 0 16f
+CD1 ctree1 0 9.6f
+MN1 ctree1 ctree0 0 0 nm w=4.0u l=0.5u
+CG2 ctree0 0 8f
+CD2 ctree1 0 4.8f
+RW1 ctree1 ctree1w 100
+CW1 ctree1w 0 40f
+MP2 cka ctree1w vdd vdd pm w=16.0u l=0.5u
+CG3 ctree1w 0 32f
+CD3 cka 0 19.2f
+MN2 cka ctree1w 0 0 nm w=8.0u l=0.5u
+CG4 ctree1w 0 16f
+CD4 cka 0 9.6f
+RW2 cka ckroot 80
+CW2 ckroot 0 60f
+MP3 cb0x ckroot vdd vdd pm w=12.0u l=0.5u
+CG5 ckroot 0 24f
+CD5 cb0x 0 14.4f
+MN3 cb0x ckroot 0 0 nm w=6.0u l=0.5u
+CG6 ckroot 0 12f
+CD6 cb0x 0 7.2f
+MP4 ckg0 cb0x vdd vdd pm w=20.0u l=0.5u
+CG7 cb0x 0 40f
+CD7 ckg0 0 24f
+MN4 ckg0 cb0x 0 0 nm w=10.0u l=0.5u
+CG8 cb0x 0 20f
+CD8 ckg0 0 12f
+RW3 ckg0 ckg0w 120
+CW3 ckg0w 0 50f
+MP5 cb1x ckroot vdd vdd pm w=12.0u l=0.5u
+CG9 ckroot 0 24f
+CD9 cb1x 0 14.4f
+MN5 cb1x ckroot 0 0 nm w=6.0u l=0.5u
+CG10 ckroot 0 12f
+CD10 cb1x 0 7.2f
+MP6 ckg1 cb1x vdd vdd pm w=20.0u l=0.5u
+CG11 cb1x 0 40f
+CD11 ckg1 0 24f
+MN6 ckg1 cb1x 0 0 nm w=10.0u l=0.5u
+CG12 cb1x 0 20f
+CD12 ckg1 0 12f
+RW4 ckg1 ckg1w 180
+CW4 ckg1w 0 50f
+VD sd 0 pulse(0 3.3 2.2n 100p 100p 7n 20n)
+RS2 sd din 300
+MP7 ckn0 ckg0w vdd vdd pm w=3.0u l=0.5u
+CG13 ckg0w 0 6f
+CD13 ckn0 0 3.6f
+MN7 ckn0 ckg0w 0 0 nm w=1.5u l=0.5u
+CG14 ckg0w 0 3f
+CD14 ckn0 0 1.8f
+RW5 ckg0w ckl0 60
+CW5 ckl0 0 15f
+RW6 ckn0 cknl0 60
+CW6 cknl0 0 10f
+MN8 din cknl0 f0m f0m nm w=2.0u l=0.5u
+CG15 cknl0 0 4f
+CD15 din 0 2.4f
+MP8 din ckl0 f0m f0m pm w=4.0u l=0.5u
+CG16 ckl0 0 8f
+CD16 din 0 4.8f
+MP9 f0mb f0m vdd vdd pm w=4.0u l=0.5u
+CG17 f0m 0 8f
+CD17 f0mb 0 4.8f
+MN9 f0mb f0m 0 0 nm w=2.0u l=0.5u
+CG18 f0m 0 4f
+CD18 f0mb 0 2.4f
+MP10 f0mf f0mb vdd vdd pm w=4.0u l=0.5u
+CG19 f0mb 0 8f
+CD19 f0mf 0 4.8f
+MN10 f0mf f0mb 0 0 nm w=2.0u l=0.5u
+CG20 f0mb 0 4f
+CD20 f0mf 0 2.4f
+MN11 f0mf ckl0 f0m f0m nm w=2.0u l=0.5u
+CG21 ckl0 0 4f
+CD21 f0mf 0 2.4f
+MP11 f0mf cknl0 f0m f0m pm w=4.0u l=0.5u
+CG22 cknl0 0 8f
+CD22 f0mf 0 4.8f
+MN12 f0mb ckl0 qb0 qb0 nm w=2.0u l=0.5u
+CG23 ckl0 0 4f
+CD23 f0mb 0 2.4f
+MP12 f0mb cknl0 qb0 qb0 pm w=4.0u l=0.5u
+CG24 cknl0 0 8f
+CD24 f0mb 0 4.8f
+MP13 q0 qb0 vdd vdd pm w=4.0u l=0.5u
+CG25 qb0 0 8f
+CD25 q0 0 4.8f
+MN13 q0 qb0 0 0 nm w=2.0u l=0.5u
+CG26 qb0 0 4f
+CD26 q0 0 2.4f
+MP14 f0sf q0 vdd vdd pm w=4.0u l=0.5u
+CG27 q0 0 8f
+CD27 f0sf 0 4.8f
+MN14 f0sf q0 0 0 nm w=2.0u l=0.5u
+CG28 q0 0 4f
+CD28 f0sf 0 2.4f
+MN15 f0sf cknl0 qb0 qb0 nm w=2.0u l=0.5u
+CG29 cknl0 0 4f
+CD29 f0sf 0 2.4f
+MP15 f0sf ckl0 qb0 qb0 pm w=4.0u l=0.5u
+CG30 ckl0 0 8f
+CD30 f0sf 0 4.8f
+RW7 q0 q0w 300
+CW7 q0w 0 25f
+CL1 q0w 0 35f
+RL1 q0w 0 20Meg
+MP16 ckn1 ckg0w vdd vdd pm w=3.0u l=0.5u
+CG31 ckg0w 0 6f
+CD31 ckn1 0 3.6f
+MN16 ckn1 ckg0w 0 0 nm w=1.5u l=0.5u
+CG32 ckg0w 0 3f
+CD32 ckn1 0 1.8f
+RW8 ckg0w ckl1 60
+CW8 ckl1 0 15f
+RW9 ckn1 cknl1 60
+CW9 cknl1 0 10f
+MN17 q0w cknl1 f1m f1m nm w=2.0u l=0.5u
+CG33 cknl1 0 4f
+CD33 q0w 0 2.4f
+MP17 q0w ckl1 f1m f1m pm w=4.0u l=0.5u
+CG34 ckl1 0 8f
+CD34 q0w 0 4.8f
+MP18 f1mb f1m vdd vdd pm w=4.0u l=0.5u
+CG35 f1m 0 8f
+CD35 f1mb 0 4.8f
+MN18 f1mb f1m 0 0 nm w=2.0u l=0.5u
+CG36 f1m 0 4f
+CD36 f1mb 0 2.4f
+MP19 f1mf f1mb vdd vdd pm w=4.0u l=0.5u
+CG37 f1mb 0 8f
+CD37 f1mf 0 4.8f
+MN19 f1mf f1mb 0 0 nm w=2.0u l=0.5u
+CG38 f1mb 0 4f
+CD38 f1mf 0 2.4f
+MN20 f1mf ckl1 f1m f1m nm w=2.0u l=0.5u
+CG39 ckl1 0 4f
+CD39 f1mf 0 2.4f
+MP20 f1mf cknl1 f1m f1m pm w=4.0u l=0.5u
+CG40 cknl1 0 8f
+CD40 f1mf 0 4.8f
+MN21 f1mb ckl1 qb1 qb1 nm w=2.0u l=0.5u
+CG41 ckl1 0 4f
+CD41 f1mb 0 2.4f
+MP21 f1mb cknl1 qb1 qb1 pm w=4.0u l=0.5u
+CG42 cknl1 0 8f
+CD42 f1mb 0 4.8f
+MP22 q1 qb1 vdd vdd pm w=4.0u l=0.5u
+CG43 qb1 0 8f
+CD43 q1 0 4.8f
+MN22 q1 qb1 0 0 nm w=2.0u l=0.5u
+CG44 qb1 0 4f
+CD44 q1 0 2.4f
+MP23 f1sf q1 vdd vdd pm w=4.0u l=0.5u
+CG45 q1 0 8f
+CD45 f1sf 0 4.8f
+MN23 f1sf q1 0 0 nm w=2.0u l=0.5u
+CG46 q1 0 4f
+CD46 f1sf 0 2.4f
+MN24 f1sf cknl1 qb1 qb1 nm w=2.0u l=0.5u
+CG47 cknl1 0 4f
+CD47 f1sf 0 2.4f
+MP24 f1sf ckl1 qb1 qb1 pm w=4.0u l=0.5u
+CG48 ckl1 0 8f
+CD48 f1sf 0 4.8f
+RW10 q1 q1w 300
+CW10 q1w 0 25f
+CL2 q1w 0 40f
+RL2 q1w 0 20Meg
+MP25 ckn2 ckg0w vdd vdd pm w=3.0u l=0.5u
+CG49 ckg0w 0 6f
+CD49 ckn2 0 3.6f
+MN25 ckn2 ckg0w 0 0 nm w=1.5u l=0.5u
+CG50 ckg0w 0 3f
+CD50 ckn2 0 1.8f
+RW11 ckg0w ckl2 60
+CW11 ckl2 0 15f
+RW12 ckn2 cknl2 60
+CW12 cknl2 0 10f
+MN26 q1w cknl2 f2m f2m nm w=2.0u l=0.5u
+CG51 cknl2 0 4f
+CD51 q1w 0 2.4f
+MP26 q1w ckl2 f2m f2m pm w=4.0u l=0.5u
+CG52 ckl2 0 8f
+CD52 q1w 0 4.8f
+MP27 f2mb f2m vdd vdd pm w=4.0u l=0.5u
+CG53 f2m 0 8f
+CD53 f2mb 0 4.8f
+MN27 f2mb f2m 0 0 nm w=2.0u l=0.5u
+CG54 f2m 0 4f
+CD54 f2mb 0 2.4f
+MP28 f2mf f2mb vdd vdd pm w=4.0u l=0.5u
+CG55 f2mb 0 8f
+CD55 f2mf 0 4.8f
+MN28 f2mf f2mb 0 0 nm w=2.0u l=0.5u
+CG56 f2mb 0 4f
+CD56 f2mf 0 2.4f
+MN29 f2mf ckl2 f2m f2m nm w=2.0u l=0.5u
+CG57 ckl2 0 4f
+CD57 f2mf 0 2.4f
+MP29 f2mf cknl2 f2m f2m pm w=4.0u l=0.5u
+CG58 cknl2 0 8f
+CD58 f2mf 0 4.8f
+MN30 f2mb ckl2 qb2 qb2 nm w=2.0u l=0.5u
+CG59 ckl2 0 4f
+CD59 f2mb 0 2.4f
+MP30 f2mb cknl2 qb2 qb2 pm w=4.0u l=0.5u
+CG60 cknl2 0 8f
+CD60 f2mb 0 4.8f
+MP31 q2 qb2 vdd vdd pm w=4.0u l=0.5u
+CG61 qb2 0 8f
+CD61 q2 0 4.8f
+MN31 q2 qb2 0 0 nm w=2.0u l=0.5u
+CG62 qb2 0 4f
+CD62 q2 0 2.4f
+MP32 f2sf q2 vdd vdd pm w=4.0u l=0.5u
+CG63 q2 0 8f
+CD63 f2sf 0 4.8f
+MN32 f2sf q2 0 0 nm w=2.0u l=0.5u
+CG64 q2 0 4f
+CD64 f2sf 0 2.4f
+MN33 f2sf cknl2 qb2 qb2 nm w=2.0u l=0.5u
+CG65 cknl2 0 4f
+CD65 f2sf 0 2.4f
+MP33 f2sf ckl2 qb2 qb2 pm w=4.0u l=0.5u
+CG66 ckl2 0 8f
+CD66 f2sf 0 4.8f
+RW13 q2 q2w 300
+CW13 q2w 0 25f
+CL3 q2w 0 45f
+RL3 q2w 0 20Meg
+MP34 ckn3 ckg0w vdd vdd pm w=3.0u l=0.5u
+CG67 ckg0w 0 6f
+CD67 ckn3 0 3.6f
+MN34 ckn3 ckg0w 0 0 nm w=1.5u l=0.5u
+CG68 ckg0w 0 3f
+CD68 ckn3 0 1.8f
+RW14 ckg0w ckl3 60
+CW14 ckl3 0 15f
+RW15 ckn3 cknl3 60
+CW15 cknl3 0 10f
+MN35 q2w cknl3 f3m f3m nm w=2.0u l=0.5u
+CG69 cknl3 0 4f
+CD69 q2w 0 2.4f
+MP35 q2w ckl3 f3m f3m pm w=4.0u l=0.5u
+CG70 ckl3 0 8f
+CD70 q2w 0 4.8f
+MP36 f3mb f3m vdd vdd pm w=4.0u l=0.5u
+CG71 f3m 0 8f
+CD71 f3mb 0 4.8f
+MN36 f3mb f3m 0 0 nm w=2.0u l=0.5u
+CG72 f3m 0 4f
+CD72 f3mb 0 2.4f
+MP37 f3mf f3mb vdd vdd pm w=4.0u l=0.5u
+CG73 f3mb 0 8f
+CD73 f3mf 0 4.8f
+MN37 f3mf f3mb 0 0 nm w=2.0u l=0.5u
+CG74 f3mb 0 4f
+CD74 f3mf 0 2.4f
+MN38 f3mf ckl3 f3m f3m nm w=2.0u l=0.5u
+CG75 ckl3 0 4f
+CD75 f3mf 0 2.4f
+MP38 f3mf cknl3 f3m f3m pm w=4.0u l=0.5u
+CG76 cknl3 0 8f
+CD76 f3mf 0 4.8f
+MN39 f3mb ckl3 qb3 qb3 nm w=2.0u l=0.5u
+CG77 ckl3 0 4f
+CD77 f3mb 0 2.4f
+MP39 f3mb cknl3 qb3 qb3 pm w=4.0u l=0.5u
+CG78 cknl3 0 8f
+CD78 f3mb 0 4.8f
+MP40 q3 qb3 vdd vdd pm w=4.0u l=0.5u
+CG79 qb3 0 8f
+CD79 q3 0 4.8f
+MN40 q3 qb3 0 0 nm w=2.0u l=0.5u
+CG80 qb3 0 4f
+CD80 q3 0 2.4f
+MP41 f3sf q3 vdd vdd pm w=4.0u l=0.5u
+CG81 q3 0 8f
+CD81 f3sf 0 4.8f
+MN41 f3sf q3 0 0 nm w=2.0u l=0.5u
+CG82 q3 0 4f
+CD82 f3sf 0 2.4f
+MN42 f3sf cknl3 qb3 qb3 nm w=2.0u l=0.5u
+CG83 cknl3 0 4f
+CD83 f3sf 0 2.4f
+MP42 f3sf ckl3 qb3 qb3 pm w=4.0u l=0.5u
+CG84 ckl3 0 8f
+CD84 f3sf 0 4.8f
+RW16 q3 q3w 300
+CW16 q3w 0 25f
+CL4 q3w 0 50f
+RL4 q3w 0 20Meg
+MP43 ckn4 ckg1w vdd vdd pm w=3.0u l=0.5u
+CG85 ckg1w 0 6f
+CD85 ckn4 0 3.6f
+MN43 ckn4 ckg1w 0 0 nm w=1.5u l=0.5u
+CG86 ckg1w 0 3f
+CD86 ckn4 0 1.8f
+RW17 ckg1w ckl4 60
+CW17 ckl4 0 15f
+RW18 ckn4 cknl4 60
+CW18 cknl4 0 10f
+MN44 q3w cknl4 f4m f4m nm w=2.0u l=0.5u
+CG87 cknl4 0 4f
+CD87 q3w 0 2.4f
+MP44 q3w ckl4 f4m f4m pm w=4.0u l=0.5u
+CG88 ckl4 0 8f
+CD88 q3w 0 4.8f
+MP45 f4mb f4m vdd vdd pm w=4.0u l=0.5u
+CG89 f4m 0 8f
+CD89 f4mb 0 4.8f
+MN45 f4mb f4m 0 0 nm w=2.0u l=0.5u
+CG90 f4m 0 4f
+CD90 f4mb 0 2.4f
+MP46 f4mf f4mb vdd vdd pm w=4.0u l=0.5u
+CG91 f4mb 0 8f
+CD91 f4mf 0 4.8f
+MN46 f4mf f4mb 0 0 nm w=2.0u l=0.5u
+CG92 f4mb 0 4f
+CD92 f4mf 0 2.4f
+MN47 f4mf ckl4 f4m f4m nm w=2.0u l=0.5u
+CG93 ckl4 0 4f
+CD93 f4mf 0 2.4f
+MP47 f4mf cknl4 f4m f4m pm w=4.0u l=0.5u
+CG94 cknl4 0 8f
+CD94 f4mf 0 4.8f
+MN48 f4mb ckl4 qb4 qb4 nm w=2.0u l=0.5u
+CG95 ckl4 0 4f
+CD95 f4mb 0 2.4f
+MP48 f4mb cknl4 qb4 qb4 pm w=4.0u l=0.5u
+CG96 cknl4 0 8f
+CD96 f4mb 0 4.8f
+MP49 q4 qb4 vdd vdd pm w=4.0u l=0.5u
+CG97 qb4 0 8f
+CD97 q4 0 4.8f
+MN49 q4 qb4 0 0 nm w=2.0u l=0.5u
+CG98 qb4 0 4f
+CD98 q4 0 2.4f
+MP50 f4sf q4 vdd vdd pm w=4.0u l=0.5u
+CG99 q4 0 8f
+CD99 f4sf 0 4.8f
+MN50 f4sf q4 0 0 nm w=2.0u l=0.5u
+CG100 q4 0 4f
+CD100 f4sf 0 2.4f
+MN51 f4sf cknl4 qb4 qb4 nm w=2.0u l=0.5u
+CG101 cknl4 0 4f
+CD101 f4sf 0 2.4f
+MP51 f4sf ckl4 qb4 qb4 pm w=4.0u l=0.5u
+CG102 ckl4 0 8f
+CD102 f4sf 0 4.8f
+RW19 q4 q4w 300
+CW19 q4w 0 25f
+CL5 q4w 0 55f
+RL5 q4w 0 20Meg
+MP52 ckn5 ckg1w vdd vdd pm w=3.0u l=0.5u
+CG103 ckg1w 0 6f
+CD103 ckn5 0 3.6f
+MN52 ckn5 ckg1w 0 0 nm w=1.5u l=0.5u
+CG104 ckg1w 0 3f
+CD104 ckn5 0 1.8f
+RW20 ckg1w ckl5 60
+CW20 ckl5 0 15f
+RW21 ckn5 cknl5 60
+CW21 cknl5 0 10f
+MN53 q4w cknl5 f5m f5m nm w=2.0u l=0.5u
+CG105 cknl5 0 4f
+CD105 q4w 0 2.4f
+MP53 q4w ckl5 f5m f5m pm w=4.0u l=0.5u
+CG106 ckl5 0 8f
+CD106 q4w 0 4.8f
+MP54 f5mb f5m vdd vdd pm w=4.0u l=0.5u
+CG107 f5m 0 8f
+CD107 f5mb 0 4.8f
+MN54 f5mb f5m 0 0 nm w=2.0u l=0.5u
+CG108 f5m 0 4f
+CD108 f5mb 0 2.4f
+MP55 f5mf f5mb vdd vdd pm w=4.0u l=0.5u
+CG109 f5mb 0 8f
+CD109 f5mf 0 4.8f
+MN55 f5mf f5mb 0 0 nm w=2.0u l=0.5u
+CG110 f5mb 0 4f
+CD110 f5mf 0 2.4f
+MN56 f5mf ckl5 f5m f5m nm w=2.0u l=0.5u
+CG111 ckl5 0 4f
+CD111 f5mf 0 2.4f
+MP56 f5mf cknl5 f5m f5m pm w=4.0u l=0.5u
+CG112 cknl5 0 8f
+CD112 f5mf 0 4.8f
+MN57 f5mb ckl5 qb5 qb5 nm w=2.0u l=0.5u
+CG113 ckl5 0 4f
+CD113 f5mb 0 2.4f
+MP57 f5mb cknl5 qb5 qb5 pm w=4.0u l=0.5u
+CG114 cknl5 0 8f
+CD114 f5mb 0 4.8f
+MP58 q5 qb5 vdd vdd pm w=4.0u l=0.5u
+CG115 qb5 0 8f
+CD115 q5 0 4.8f
+MN58 q5 qb5 0 0 nm w=2.0u l=0.5u
+CG116 qb5 0 4f
+CD116 q5 0 2.4f
+MP59 f5sf q5 vdd vdd pm w=4.0u l=0.5u
+CG117 q5 0 8f
+CD117 f5sf 0 4.8f
+MN59 f5sf q5 0 0 nm w=2.0u l=0.5u
+CG118 q5 0 4f
+CD118 f5sf 0 2.4f
+MN60 f5sf cknl5 qb5 qb5 nm w=2.0u l=0.5u
+CG119 cknl5 0 4f
+CD119 f5sf 0 2.4f
+MP60 f5sf ckl5 qb5 qb5 pm w=4.0u l=0.5u
+CG120 ckl5 0 8f
+CD120 f5sf 0 4.8f
+RW22 q5 q5w 300
+CW22 q5w 0 25f
+CL6 q5w 0 60f
+RL6 q5w 0 20Meg
+MP61 ckn6 ckg1w vdd vdd pm w=3.0u l=0.5u
+CG121 ckg1w 0 6f
+CD121 ckn6 0 3.6f
+MN61 ckn6 ckg1w 0 0 nm w=1.5u l=0.5u
+CG122 ckg1w 0 3f
+CD122 ckn6 0 1.8f
+RW23 ckg1w ckl6 60
+CW23 ckl6 0 15f
+RW24 ckn6 cknl6 60
+CW24 cknl6 0 10f
+MN62 q5w cknl6 f6m f6m nm w=2.0u l=0.5u
+CG123 cknl6 0 4f
+CD123 q5w 0 2.4f
+MP62 q5w ckl6 f6m f6m pm w=4.0u l=0.5u
+CG124 ckl6 0 8f
+CD124 q5w 0 4.8f
+MP63 f6mb f6m vdd vdd pm w=4.0u l=0.5u
+CG125 f6m 0 8f
+CD125 f6mb 0 4.8f
+MN63 f6mb f6m 0 0 nm w=2.0u l=0.5u
+CG126 f6m 0 4f
+CD126 f6mb 0 2.4f
+MP64 f6mf f6mb vdd vdd pm w=4.0u l=0.5u
+CG127 f6mb 0 8f
+CD127 f6mf 0 4.8f
+MN64 f6mf f6mb 0 0 nm w=2.0u l=0.5u
+CG128 f6mb 0 4f
+CD128 f6mf 0 2.4f
+MN65 f6mf ckl6 f6m f6m nm w=2.0u l=0.5u
+CG129 ckl6 0 4f
+CD129 f6mf 0 2.4f
+MP65 f6mf cknl6 f6m f6m pm w=4.0u l=0.5u
+CG130 cknl6 0 8f
+CD130 f6mf 0 4.8f
+MN66 f6mb ckl6 qb6 qb6 nm w=2.0u l=0.5u
+CG131 ckl6 0 4f
+CD131 f6mb 0 2.4f
+MP66 f6mb cknl6 qb6 qb6 pm w=4.0u l=0.5u
+CG132 cknl6 0 8f
+CD132 f6mb 0 4.8f
+MP67 q6 qb6 vdd vdd pm w=4.0u l=0.5u
+CG133 qb6 0 8f
+CD133 q6 0 4.8f
+MN67 q6 qb6 0 0 nm w=2.0u l=0.5u
+CG134 qb6 0 4f
+CD134 q6 0 2.4f
+MP68 f6sf q6 vdd vdd pm w=4.0u l=0.5u
+CG135 q6 0 8f
+CD135 f6sf 0 4.8f
+MN68 f6sf q6 0 0 nm w=2.0u l=0.5u
+CG136 q6 0 4f
+CD136 f6sf 0 2.4f
+MN69 f6sf cknl6 qb6 qb6 nm w=2.0u l=0.5u
+CG137 cknl6 0 4f
+CD137 f6sf 0 2.4f
+MP69 f6sf ckl6 qb6 qb6 pm w=4.0u l=0.5u
+CG138 ckl6 0 8f
+CD138 f6sf 0 4.8f
+RW25 q6 q6w 300
+CW25 q6w 0 25f
+CL7 q6w 0 65f
+RL7 q6w 0 20Meg
+MP70 ckn7 ckg1w vdd vdd pm w=3.0u l=0.5u
+CG139 ckg1w 0 6f
+CD139 ckn7 0 3.6f
+MN70 ckn7 ckg1w 0 0 nm w=1.5u l=0.5u
+CG140 ckg1w 0 3f
+CD140 ckn7 0 1.8f
+RW26 ckg1w ckl7 60
+CW26 ckl7 0 15f
+RW27 ckn7 cknl7 60
+CW27 cknl7 0 10f
+MN71 q6w cknl7 f7m f7m nm w=2.0u l=0.5u
+CG141 cknl7 0 4f
+CD141 q6w 0 2.4f
+MP71 q6w ckl7 f7m f7m pm w=4.0u l=0.5u
+CG142 ckl7 0 8f
+CD142 q6w 0 4.8f
+MP72 f7mb f7m vdd vdd pm w=4.0u l=0.5u
+CG143 f7m 0 8f
+CD143 f7mb 0 4.8f
+MN72 f7mb f7m 0 0 nm w=2.0u l=0.5u
+CG144 f7m 0 4f
+CD144 f7mb 0 2.4f
+MP73 f7mf f7mb vdd vdd pm w=4.0u l=0.5u
+CG145 f7mb 0 8f
+CD145 f7mf 0 4.8f
+MN73 f7mf f7mb 0 0 nm w=2.0u l=0.5u
+CG146 f7mb 0 4f
+CD146 f7mf 0 2.4f
+MN74 f7mf ckl7 f7m f7m nm w=2.0u l=0.5u
+CG147 ckl7 0 4f
+CD147 f7mf 0 2.4f
+MP74 f7mf cknl7 f7m f7m pm w=4.0u l=0.5u
+CG148 cknl7 0 8f
+CD148 f7mf 0 4.8f
+MN75 f7mb ckl7 qb7 qb7 nm w=2.0u l=0.5u
+CG149 ckl7 0 4f
+CD149 f7mb 0 2.4f
+MP75 f7mb cknl7 qb7 qb7 pm w=4.0u l=0.5u
+CG150 cknl7 0 8f
+CD150 f7mb 0 4.8f
+MP76 q7 qb7 vdd vdd pm w=4.0u l=0.5u
+CG151 qb7 0 8f
+CD151 q7 0 4.8f
+MN76 q7 qb7 0 0 nm w=2.0u l=0.5u
+CG152 qb7 0 4f
+CD152 q7 0 2.4f
+MP77 f7sf q7 vdd vdd pm w=4.0u l=0.5u
+CG153 q7 0 8f
+CD153 f7sf 0 4.8f
+MN77 f7sf q7 0 0 nm w=2.0u l=0.5u
+CG154 q7 0 4f
+CD154 f7sf 0 2.4f
+MN78 f7sf cknl7 qb7 qb7 nm w=2.0u l=0.5u
+CG155 cknl7 0 4f
+CD155 f7sf 0 2.4f
+MP78 f7sf ckl7 qb7 qb7 pm w=4.0u l=0.5u
+CG156 ckl7 0 8f
+CD156 f7sf 0 4.8f
+RW28 q7 q7w 300
+CW28 q7w 0 25f
+CL8 q7w 0 70f
+RL8 q7w 0 20Meg
+.ic v(qb0)=3.3 v(q0)=0 v(f0sf)=3.3 v(f0m)=0 v(f0mb)=3.3 v(f0mf)=0 v(qb1)=3.3 v(q1)=0 v(f1sf)=3.3 v(f1m)=0 v(f1mb)=3.3 v(f1mf)=0 v(qb2)=3.3 v(q2)=0 v(f2sf)=3.3 v(f2m)=0 v(f2mb)=3.3 v(f2mf)=0 v(qb3)=3.3 v(q3)=0 v(f3sf)=3.3 v(f3m)=0 v(f3mb)=3.3 v(f3mf)=0 v(qb4)=3.3 v(q4)=0 v(f4sf)=3.3 v(f4m)=0 v(f4mb)=3.3 v(f4mf)=0 v(qb5)=3.3 v(q5)=0 v(f5sf)=3.3 v(f5m)=0 v(f5mb)=3.3 v(f5mf)=0 v(qb6)=3.3 v(q6)=0 v(f6sf)=3.3 v(f6m)=0 v(f6mb)=3.3 v(f6mf)=0 v(qb7)=3.3 v(q7)=0 v(f7sf)=3.3 v(f7m)=0 v(f7mb)=3.3 v(f7mf)=0
+.tran 5p 110n
+.end

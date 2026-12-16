@@ -1,0 +1,24 @@
+* Three capacitively coupled parallel LC resonators driven near 1 MHz, with diode envelope detector
+* suite50: class=short category=osc
+* Sine source feeds a 3-pole bandpass chain (L 10u, C 2.5n each, 330p input and 100p coupling); a diode peak detector reads the last pole.
+Vs in 0 SIN(0 5 1.005meg)
+Rs in n1 50
+Cc1 n1 a 330p
+La a 0 10u
+Ca a 0 2.5n
+Ra a 0 2k
+Cc2 a b 100p
+Lb b 0 10u
+Cb b 0 2.5n
+Rb b 0 2k
+Cc3 b c 100p
+Lc c 0 10u
+Cc c 0 2.5n
+Rc c 0 2k
+Rn1 n1 0 1meg
+Dd c d dm
+Cd d 0 2n
+Rd d 0 20k
+.model dm D(IS=1e-9 N=1.5 CJO=2p RS=5)
+.tran 4n 6u
+.end

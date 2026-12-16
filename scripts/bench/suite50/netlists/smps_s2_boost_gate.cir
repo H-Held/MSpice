@@ -1,0 +1,29 @@
+* Boost converter with gate drive network and load step
+* suite50: class=short category=smps
+* 5 V to 12 V boost, 400 kHz, 58 % duty, NMOS switch, pulse gate drive with gate resistor and device capacitances, snubber, load step at 9 us.
+Vin in 0 5
+Vpwm gd 0 PULSE(0 5 0 30n 30n 1.40u 2.5u)
+Rgd gd g 8
+Rgp g 0 100k
+Cgs g 0 300p
+Cgd g sw 40p
+Cds sw 0 100p
+M1 sw g 0 0 NM W=1 L=1
+L1 in sw 10u
+Rl1 sw 0 1Meg
+D1 sw out DSCH
+Rsn sw sn 20
+Csn sn 0 1n
+Resr out co2 30m
+Co1 co2 0 22u
+Co3 out 0 22u
+Rl out 0 24
+Rstep out ld 12
+Sld ld 0 stp 0 SWL
+Vstp stp 0 PULSE(0 5 9u 200n 200n 5u 1m)
+.model SWL SW(Ron=0.1 Roff=1Meg Vt=2.5 Vh=0.5)
+.model NM NMOS(Level=1 Kp=5 Vto=2.5 Lambda=0.01)
+.model DSCH D(Is=1e-8 N=1.05 Rs=30m Cjo=100p Tt=5n)
+.ic V(out)=11 V(co2)=11 V(co2)=11
+.tran 40n 17u 0 40n uic
+.end

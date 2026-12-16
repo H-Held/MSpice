@@ -1,0 +1,85 @@
+* Static CMOS NAND2, NOR2, NAND3 and NOR2 logic cluster
+* suite50: class=short category=cmos
+* Three pulsed inputs feed NAND2, NOR2, NAND3, an output inverter with wire RC and a second NOR stage.
+VDD vdd 0 3.3
+.model nm nmos (level=1 kp=110u vto=0.7 lambda=0.03)
+.model pm pmos (level=1 kp=45u vto=-0.7 lambda=0.04)
+VA sa 0 pulse(0 3.3 1n 100p 100p 3n 6n)
+VB sb 0 pulse(0 3.3 2n 100p 100p 5n 10n)
+VC sc 0 pulse(0 3.3 1.5n 100p 100p 2n 7n)
+RS1 sa a 300
+RS2 sb b 300
+RS3 sc c 300
+MP1 n1 a vdd vdd pm w=4.0u l=0.5u
+CG1 a 0 8f
+CD1 n1 0 4.8f
+MP2 n1 b vdd vdd pm w=4.0u l=0.5u
+CG2 b 0 8f
+CD2 n1 0 4.8f
+MN1 n1 a n1_x0 n1_x0 nm w=4.0u l=0.5u
+CG3 a 0 8f
+CD3 n1 0 4.8f
+MN2 n1_x0 b 0 0 nm w=4.0u l=0.5u
+CG4 b 0 8f
+CD4 n1_x0 0 4.8f
+MP3 n2_y0 b vdd vdd pm w=16.0u l=0.5u
+CG5 b 0 32f
+CD5 n2_y0 0 19.2f
+MP4 n2 c n2_y0 n2_y0 pm w=16.0u l=0.5u
+CG6 c 0 32f
+CD6 n2 0 19.2f
+MN3 n2 b 0 0 nm w=2.0u l=0.5u
+CG7 b 0 4f
+CD7 n2 0 2.4f
+MN4 n2 c 0 0 nm w=2.0u l=0.5u
+CG8 c 0 4f
+CD8 n2 0 2.4f
+MP5 an a vdd vdd pm w=4.0u l=0.5u
+CG9 a 0 8f
+CD9 an 0 4.8f
+MN5 an a 0 0 nm w=2.0u l=0.5u
+CG10 a 0 4f
+CD10 an 0 2.4f
+MP6 n3 n1 vdd vdd pm w=4.0u l=0.5u
+CG11 n1 0 8f
+CD11 n3 0 4.8f
+MP7 n3 n2 vdd vdd pm w=4.0u l=0.5u
+CG12 n2 0 8f
+CD12 n3 0 4.8f
+MP8 n3 an vdd vdd pm w=4.0u l=0.5u
+CG13 an 0 8f
+CD13 n3 0 4.8f
+MN6 n3 n1 n3_x0 n3_x0 nm w=6.0u l=0.5u
+CG14 n1 0 12f
+CD14 n3 0 7.2f
+MN7 n3_x0 n2 n3_x1 n3_x1 nm w=6.0u l=0.5u
+CG15 n2 0 12f
+CD15 n3_x0 0 7.2f
+MN8 n3_x1 an 0 0 nm w=6.0u l=0.5u
+CG16 an 0 12f
+CD16 n3_x1 0 7.2f
+MP9 q n3 vdd vdd pm w=6.0u l=0.5u
+CG17 n3 0 12f
+CD17 q 0 7.2f
+MN9 q n3 0 0 nm w=3.0u l=0.5u
+CG18 n3 0 6f
+CD18 q 0 3.6f
+RW1 q qw 300
+CW1 qw 0 20f
+CL1 qw 0 80f
+MP10 n4_y0 n1 vdd vdd pm w=16.0u l=0.5u
+CG19 n1 0 32f
+CD19 n4_y0 0 19.2f
+MP11 n4 qw n4_y0 n4_y0 pm w=16.0u l=0.5u
+CG20 qw 0 32f
+CD20 n4 0 19.2f
+MN10 n4 n1 0 0 nm w=2.0u l=0.5u
+CG21 n1 0 4f
+CD21 n4 0 2.4f
+MN11 n4 qw 0 0 nm w=2.0u l=0.5u
+CG22 qw 0 4f
+CD22 n4 0 2.4f
+CL2 n4 0 30f
+CL3 an 0 20f
+.tran 25p 10n
+.end

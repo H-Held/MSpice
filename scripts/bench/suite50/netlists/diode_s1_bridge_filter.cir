@@ -1,0 +1,18 @@
+* Centre-tap bridge rectifier with RC filter
+* suite50: class=short category=diode
+* Two antiphase 1 kHz sources feed a four-diode bridge, a 22 uF reservoir and a 330 ohm load, with series resistance and junction capacitance.
+V1 in 0 SIN(0 20 1k)
+Vb inb 0 SIN(0 -20 1k)
+Rs1 in a 5
+Rs2 inb b 5
+D1 a p DF
+D2 b p DF
+D3 m a DF
+D4 m b DF
+Rm m 0 0.1
+C1 p m 22u
+RL p m 330
+Rb1 p 0 2meg
+.model DF D(IS=5e-14 N=1.05 RS=0.05 CJO=60p VJ=0.6 M=0.45 TT=20n BV=300 IBV=1e-4)
+.tran 3u 1.5m
+.end

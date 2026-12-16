@@ -1,0 +1,27 @@
+* Small power distribution network
+* suite50: class=short category=lc
+* VRM, bulk, mid and die capacitors with ESR/ESL; pulsed die load current excites the anti-resonances.
+Vvrm vrm 0 DC 1.0
+Rvrm vrm n1 5m
+Lvrm n1 n2 10n
+Cb1 n2 b1 100u
+Rb1 b1 0 10m
+Cb2 n2 b2 10u
+Rb2 b2 b2x 5m
+Lb2 b2x 0 2n
+Rpk n2 n3 5m
+Lpk n3 n4 1n
+Cm1 n4 m1 1u
+Rm1 m1 m1x 10m
+Lm1 m1x 0 1n
+Cm2 n4 m2 220n
+Rm2 m2 m2x 15m
+Lm2 m2x 0 1n
+Rdie n4 dd 2m
+Cd dd dg 100n
+Rd dg 0 5m
+Iload dd 0 PULSE(0.5 3 0.5u 40n 40n 1u 3u)
+Rleak dd 0 1k
+Rleak2 n3 0 100k
+.tran 2n 3u
+.end

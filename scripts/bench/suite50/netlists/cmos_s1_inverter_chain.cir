@@ -1,0 +1,52 @@
+* Five-stage tapered CMOS inverter chain with wire RC
+* suite50: class=short category=cmos
+* Five level-1 inverters, each 1.6x wider than the last, wire R and C between stages, 60 fF load.
+VDD vdd 0 3.3
+.model nm nmos (level=1 kp=110u vto=0.7 lambda=0.03)
+.model pm pmos (level=1 kp=45u vto=-0.7 lambda=0.04)
+VIN src 0 pulse(0 3.3 1n 100p 100p 3n 8n)
+RS1 src in 300
+MP1 s1 in vdd vdd pm w=4.0u l=0.5u
+CG1 in 0 8f
+CD1 s1 0 4.8f
+MN1 s1 in 0 0 nm w=2.0u l=0.5u
+CG2 in 0 4f
+CD2 s1 0 2.4f
+RW1 s1 s1w 150
+CW1 s1w 0 10f
+MP2 s2 s1w vdd vdd pm w=6.4u l=0.5u
+CG3 s1w 0 12.8f
+CD3 s2 0 7.68f
+MN2 s2 s1w 0 0 nm w=3.2u l=0.5u
+CG4 s1w 0 6.4f
+CD4 s2 0 3.84f
+RW2 s2 s2w 150
+CW2 s2w 0 15f
+MP3 s3 s2w vdd vdd pm w=10.240000000000002u l=0.5u
+CG5 s2w 0 20.5f
+CD5 s3 0 12.3f
+MN3 s3 s2w 0 0 nm w=5.120000000000001u l=0.5u
+CG6 s2w 0 10.2f
+CD6 s3 0 6.14f
+RW3 s3 s3w 150
+CW3 s3w 0 20f
+MP4 s4 s3w vdd vdd pm w=16.384000000000004u l=0.5u
+CG7 s3w 0 32.8f
+CD7 s4 0 19.7f
+MN4 s4 s3w 0 0 nm w=8.192000000000002u l=0.5u
+CG8 s3w 0 16.4f
+CD8 s4 0 9.83f
+RW4 s4 s4w 150
+CW4 s4w 0 25f
+MP5 s5 s4w vdd vdd pm w=26.214400000000005u l=0.5u
+CG9 s4w 0 52.4f
+CD9 s5 0 31.5f
+MN5 s5 s4w 0 0 nm w=13.107200000000002u l=0.5u
+CG10 s4w 0 26.2f
+CD10 s5 0 15.7f
+RW5 s5 s5w 150
+CW5 s5w 0 30f
+CL1 s5w 0 60f
+RL1 s5w 0 10Meg
+.tran 20p 12n
+.end

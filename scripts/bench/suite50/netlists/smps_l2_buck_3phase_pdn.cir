@@ -1,0 +1,377 @@
+* 3-phase buck feeding a distributed power delivery ladder
+* suite50: class=long category=smps
+* 12 V to 5 V, 3 phases at 400 kHz, diode freewheel, input capacitor bank, output bank, then a 50-section R-L-C ladder
+* with decoupling per section and pulsed current loads along the ladder, plus a load step. Fixed PWM.
+Vin in 0 12
+Cfi2 in fb2 22u
+Rfb2 fb2 0 4m
+Cfi1 in fb1 47u
+Rfb1 fb1 0 6m
+Cfi3 in fb3 22u
+Rfb3 fb3 0 4m
+Cfi4 in fb4 4.7u
+Rfb4 fb4 0 8m
+Vgh0 gh0 0 PULSE(0 5 0 2n 2n 1.075e-06 2.5e-06)
+Rgh0 gh0 g0 4
+Cgs0 g0 0 400p
+Shi0 in sw0 g0 0 SWH
+Dlo0 0 sw0 DBODY
+Lp0 sw0 lx0 4.61e-07
+Rdcr0 lx0 out 0.00196
+Rsn0 sw0 sn0 3
+Csn0 sn0 0 1.5n
+Cps0 sw0 0 1n
+Vgh1 gh1 0 PULSE(0 5 8.333e-07 2n 2n 1.075e-06 2.5e-06)
+Rgh1 gh1 g1 4
+Cgs1 g1 0 400p
+Shi1 in sw1 g1 0 SWH
+Dlo1 0 sw1 DBODY
+Lp1 sw1 lx1 4.7e-07
+Rdcr1 lx1 out 0.00208
+Rsn1 sw1 sn1 3
+Csn1 sn1 0 1.5n
+Cps1 sw1 0 1n
+Vgh2 gh2 0 PULSE(0 5 1.667e-06 2n 2n 1.075e-06 2.5e-06)
+Rgh2 gh2 g2 4
+Cgs2 g2 0 400p
+Shi2 in sw2 g2 0 SWH
+Dlo2 0 sw2 DBODY
+Lp2 sw2 lx2 4.79e-07
+Rdcr2 lx2 out 0.00204
+Rsn2 sw2 sn2 3
+Csn2 sn2 0 1.5n
+Cps2 sw2 0 1n
+Ro0 out ob0 0.003
+Co0 ob0 0 2.2e-05
+Ro1 out ob1 0.0034
+Co1 ob1 0 2.42e-05
+Ro2 out ob2 0.0038
+Co2 ob2 0 2.64e-05
+Ro3 out ob3 0.003
+Co3 ob3 0 2.86e-05
+Ro4 out ob4 0.0034
+Co4 ob4 0 2.2e-05
+Ro5 out ob5 0.0038
+Co5 ob5 0 2.42e-05
+Rout out 0 100k
+Rpd0 out m0 0.35m
+Lpd0 m0 q0 25p
+Rdc0 q0 d0 3m
+Cdc0 d0 0 4.7e-06
+Cdd0 q0 0 4.7e-07
+Rpd1 q0 m1 0.35m
+Lpd1 m1 q1 25p
+Rdc1 q1 d1 3m
+Cdc1 d1 0 4.94e-06
+Cdd1 q1 0 4.7e-07
+Rpd2 q1 m2 0.35m
+Lpd2 m2 q2 25p
+Rdc2 q2 d2 3m
+Cdc2 d2 0 5.17e-06
+Cdd2 q2 0 4.7e-07
+Rpd3 q2 m3 0.35m
+Lpd3 m3 q3 25p
+Rdc3 q3 d3 3m
+Cdc3 d3 0 5.4e-06
+Cdd3 q3 0 4.7e-07
+Rlp3 q3 lq3 3.75
+Mlp3 lq3 gq3 0 0 NML W=1 L=1
+Rgq3 vl3 gq3 50
+Cgq3 gq3 0 100p
+Vl3 vl3 0 PULSE(0 5 3.6e-06 20n 20n 9e-07 2.5e-06)
+Rpd4 q3 m4 0.35m
+Lpd4 m4 q4 25p
+Rdc4 q4 d4 3m
+Cdc4 d4 0 5.64e-06
+Cdd4 q4 0 4.7e-07
+Rpd5 q4 m5 0.35m
+Lpd5 m5 q5 25p
+Rdc5 q5 d5 3m
+Cdc5 d5 0 4.7e-06
+Cdd5 q5 0 4.7e-07
+Rpd6 q5 m6 0.35m
+Lpd6 m6 q6 25p
+Rdc6 q6 d6 3m
+Cdc6 d6 0 4.94e-06
+Cdd6 q6 0 4.7e-07
+Rpd7 q6 m7 0.35m
+Lpd7 m7 q7 25p
+Rdc7 q7 d7 3m
+Cdc7 d7 0 5.17e-06
+Cdd7 q7 0 4.7e-07
+Rlp7 q7 lq7 3.75
+Mlp7 lq7 gq7 0 0 NML W=1 L=1
+Rgq7 vl7 gq7 50
+Cgq7 gq7 0 100p
+Vl7 vl7 0 PULSE(0 5 4.4e-06 20n 20n 9.5e-07 2.75e-06)
+Rpd8 q7 m8 0.35m
+Lpd8 m8 q8 25p
+Rdc8 q8 d8 3m
+Cdc8 d8 0 5.4e-06
+Cdd8 q8 0 4.7e-07
+Rpd9 q8 m9 0.35m
+Lpd9 m9 q9 25p
+Rdc9 q9 d9 3m
+Cdc9 d9 0 5.64e-06
+Cdd9 q9 0 4.7e-07
+Rpd10 q9 m10 0.35m
+Lpd10 m10 q10 25p
+Rdc10 q10 d10 3m
+Cdc10 d10 0 4.7e-06
+Cdd10 q10 0 4.7e-07
+Rpd11 q10 m11 0.35m
+Lpd11 m11 q11 25p
+Rdc11 q11 d11 3m
+Cdc11 d11 0 4.94e-06
+Cdd11 q11 0 4.7e-07
+Rlp11 q11 lq11 3.75
+Mlp11 lq11 gq11 0 0 NML W=1 L=1
+Rgq11 vl11 gq11 50
+Cgq11 gq11 0 100p
+Vl11 vl11 0 PULSE(0 5 5.2e-06 20n 20n 1e-06 3e-06)
+Rpd12 q11 m12 0.35m
+Lpd12 m12 q12 25p
+Rdc12 q12 d12 3m
+Cdc12 d12 0 5.17e-06
+Cdd12 q12 0 4.7e-07
+Rpd13 q12 m13 0.35m
+Lpd13 m13 q13 25p
+Rdc13 q13 d13 3m
+Cdc13 d13 0 5.4e-06
+Cdd13 q13 0 4.7e-07
+Rpd14 q13 m14 0.35m
+Lpd14 m14 q14 25p
+Rdc14 q14 d14 3m
+Cdc14 d14 0 5.64e-06
+Cdd14 q14 0 4.7e-07
+Rpd15 q14 m15 0.35m
+Lpd15 m15 q15 25p
+Rdc15 q15 d15 3m
+Cdc15 d15 0 4.7e-06
+Cdd15 q15 0 4.7e-07
+Rlp15 q15 lq15 3.75
+Mlp15 lq15 gq15 0 0 NML W=1 L=1
+Rgq15 vl15 gq15 50
+Cgq15 gq15 0 100p
+Vl15 vl15 0 PULSE(0 5 6e-06 20n 20n 9e-07 2.5e-06)
+Rpd16 q15 m16 0.35m
+Lpd16 m16 q16 25p
+Rdc16 q16 d16 3m
+Cdc16 d16 0 4.94e-06
+Cdd16 q16 0 4.7e-07
+Rpd17 q16 m17 0.35m
+Lpd17 m17 q17 25p
+Rdc17 q17 d17 3m
+Cdc17 d17 0 5.17e-06
+Cdd17 q17 0 4.7e-07
+Rpd18 q17 m18 0.35m
+Lpd18 m18 q18 25p
+Rdc18 q18 d18 3m
+Cdc18 d18 0 5.4e-06
+Cdd18 q18 0 4.7e-07
+Rpd19 q18 m19 0.35m
+Lpd19 m19 q19 25p
+Rdc19 q19 d19 3m
+Cdc19 d19 0 5.64e-06
+Cdd19 q19 0 4.7e-07
+Rlp19 q19 lq19 3.75
+Mlp19 lq19 gq19 0 0 NML W=1 L=1
+Rgq19 vl19 gq19 50
+Cgq19 gq19 0 100p
+Vl19 vl19 0 PULSE(0 5 6.8e-06 20n 20n 9.5e-07 2.75e-06)
+Rpd20 q19 m20 0.35m
+Lpd20 m20 q20 25p
+Rdc20 q20 d20 3m
+Cdc20 d20 0 4.7e-06
+Cdd20 q20 0 4.7e-07
+Rpd21 q20 m21 0.35m
+Lpd21 m21 q21 25p
+Rdc21 q21 d21 3m
+Cdc21 d21 0 4.94e-06
+Cdd21 q21 0 4.7e-07
+Rpd22 q21 m22 0.35m
+Lpd22 m22 q22 25p
+Rdc22 q22 d22 3m
+Cdc22 d22 0 5.17e-06
+Cdd22 q22 0 4.7e-07
+Rpd23 q22 m23 0.35m
+Lpd23 m23 q23 25p
+Rdc23 q23 d23 3m
+Cdc23 d23 0 5.4e-06
+Cdd23 q23 0 4.7e-07
+Rlp23 q23 lq23 3.75
+Mlp23 lq23 gq23 0 0 NML W=1 L=1
+Rgq23 vl23 gq23 50
+Cgq23 gq23 0 100p
+Vl23 vl23 0 PULSE(0 5 7.6e-06 20n 20n 1e-06 3e-06)
+Rpd24 q23 m24 0.35m
+Lpd24 m24 q24 25p
+Rdc24 q24 d24 3m
+Cdc24 d24 0 5.64e-06
+Cdd24 q24 0 4.7e-07
+Rpd25 q24 m25 0.35m
+Lpd25 m25 q25 25p
+Rdc25 q25 d25 3m
+Cdc25 d25 0 4.7e-06
+Cdd25 q25 0 4.7e-07
+Rpd26 q25 m26 0.35m
+Lpd26 m26 q26 25p
+Rdc26 q26 d26 3m
+Cdc26 d26 0 4.94e-06
+Cdd26 q26 0 4.7e-07
+Rpd27 q26 m27 0.35m
+Lpd27 m27 q27 25p
+Rdc27 q27 d27 3m
+Cdc27 d27 0 5.17e-06
+Cdd27 q27 0 4.7e-07
+Rlp27 q27 lq27 3.75
+Mlp27 lq27 gq27 0 0 NML W=1 L=1
+Rgq27 vl27 gq27 50
+Cgq27 gq27 0 100p
+Vl27 vl27 0 PULSE(0 5 8.4e-06 20n 20n 9e-07 2.5e-06)
+Rpd28 q27 m28 0.35m
+Lpd28 m28 q28 25p
+Rdc28 q28 d28 3m
+Cdc28 d28 0 5.4e-06
+Cdd28 q28 0 4.7e-07
+Rpd29 q28 m29 0.35m
+Lpd29 m29 q29 25p
+Rdc29 q29 d29 3m
+Cdc29 d29 0 5.64e-06
+Cdd29 q29 0 4.7e-07
+Rpd30 q29 m30 0.35m
+Lpd30 m30 q30 25p
+Rdc30 q30 d30 3m
+Cdc30 d30 0 4.7e-06
+Cdd30 q30 0 4.7e-07
+Rpd31 q30 m31 0.35m
+Lpd31 m31 q31 25p
+Rdc31 q31 d31 3m
+Cdc31 d31 0 4.94e-06
+Cdd31 q31 0 4.7e-07
+Rlp31 q31 lq31 3.75
+Mlp31 lq31 gq31 0 0 NML W=1 L=1
+Rgq31 vl31 gq31 50
+Cgq31 gq31 0 100p
+Vl31 vl31 0 PULSE(0 5 9.2e-06 20n 20n 9.5e-07 2.75e-06)
+Rpd32 q31 m32 0.35m
+Lpd32 m32 q32 25p
+Rdc32 q32 d32 3m
+Cdc32 d32 0 5.17e-06
+Cdd32 q32 0 4.7e-07
+Rpd33 q32 m33 0.35m
+Lpd33 m33 q33 25p
+Rdc33 q33 d33 3m
+Cdc33 d33 0 5.4e-06
+Cdd33 q33 0 4.7e-07
+Rpd34 q33 m34 0.35m
+Lpd34 m34 q34 25p
+Rdc34 q34 d34 3m
+Cdc34 d34 0 5.64e-06
+Cdd34 q34 0 4.7e-07
+Rpd35 q34 m35 0.35m
+Lpd35 m35 q35 25p
+Rdc35 q35 d35 3m
+Cdc35 d35 0 4.7e-06
+Cdd35 q35 0 4.7e-07
+Rlp35 q35 lq35 3.75
+Mlp35 lq35 gq35 0 0 NML W=1 L=1
+Rgq35 vl35 gq35 50
+Cgq35 gq35 0 100p
+Vl35 vl35 0 PULSE(0 5 1e-05 20n 20n 1e-06 3e-06)
+Rpd36 q35 m36 0.35m
+Lpd36 m36 q36 25p
+Rdc36 q36 d36 3m
+Cdc36 d36 0 4.94e-06
+Cdd36 q36 0 4.7e-07
+Rpd37 q36 m37 0.35m
+Lpd37 m37 q37 25p
+Rdc37 q37 d37 3m
+Cdc37 d37 0 5.17e-06
+Cdd37 q37 0 4.7e-07
+Rpd38 q37 m38 0.35m
+Lpd38 m38 q38 25p
+Rdc38 q38 d38 3m
+Cdc38 d38 0 5.4e-06
+Cdd38 q38 0 4.7e-07
+Rpd39 q38 m39 0.35m
+Lpd39 m39 q39 25p
+Rdc39 q39 d39 3m
+Cdc39 d39 0 5.64e-06
+Cdd39 q39 0 4.7e-07
+Rlp39 q39 lq39 3.75
+Mlp39 lq39 gq39 0 0 NML W=1 L=1
+Rgq39 vl39 gq39 50
+Cgq39 gq39 0 100p
+Vl39 vl39 0 PULSE(0 5 1.08e-05 20n 20n 9e-07 2.5e-06)
+Rpd40 q39 m40 0.35m
+Lpd40 m40 q40 25p
+Rdc40 q40 d40 3m
+Cdc40 d40 0 4.7e-06
+Cdd40 q40 0 4.7e-07
+Rpd41 q40 m41 0.35m
+Lpd41 m41 q41 25p
+Rdc41 q41 d41 3m
+Cdc41 d41 0 4.94e-06
+Cdd41 q41 0 4.7e-07
+Rpd42 q41 m42 0.35m
+Lpd42 m42 q42 25p
+Rdc42 q42 d42 3m
+Cdc42 d42 0 5.17e-06
+Cdd42 q42 0 4.7e-07
+Rpd43 q42 m43 0.35m
+Lpd43 m43 q43 25p
+Rdc43 q43 d43 3m
+Cdc43 d43 0 5.4e-06
+Cdd43 q43 0 4.7e-07
+Rlp43 q43 lq43 3.75
+Mlp43 lq43 gq43 0 0 NML W=1 L=1
+Rgq43 vl43 gq43 50
+Cgq43 gq43 0 100p
+Vl43 vl43 0 PULSE(0 5 1.16e-05 20n 20n 9.5e-07 2.75e-06)
+Rpd44 q43 m44 0.35m
+Lpd44 m44 q44 25p
+Rdc44 q44 d44 3m
+Cdc44 d44 0 5.64e-06
+Cdd44 q44 0 4.7e-07
+Rpd45 q44 m45 0.35m
+Lpd45 m45 q45 25p
+Rdc45 q45 d45 3m
+Cdc45 d45 0 4.7e-06
+Cdd45 q45 0 4.7e-07
+Rpd46 q45 m46 0.35m
+Lpd46 m46 q46 25p
+Rdc46 q46 d46 3m
+Cdc46 d46 0 4.94e-06
+Cdd46 q46 0 4.7e-07
+Rpd47 q46 m47 0.35m
+Lpd47 m47 q47 25p
+Rdc47 q47 d47 3m
+Cdc47 d47 0 5.17e-06
+Cdd47 q47 0 4.7e-07
+Rlp47 q47 lq47 3.75
+Mlp47 lq47 gq47 0 0 NML W=1 L=1
+Rgq47 vl47 gq47 50
+Cgq47 gq47 0 100p
+Vl47 vl47 0 PULSE(0 5 1.24e-05 20n 20n 1e-06 3e-06)
+Rpd48 q47 m48 0.35m
+Lpd48 m48 q48 25p
+Rdc48 q48 d48 3m
+Cdc48 d48 0 5.4e-06
+Cdd48 q48 0 4.7e-07
+Rpd49 q48 m49 0.35m
+Lpd49 m49 q49 25p
+Rdc49 q49 d49 3m
+Cdc49 d49 0 5.64e-06
+Cdd49 q49 0 4.7e-07
+Rload q49 0 1.2
+Rst q49 ld 0.06
+Sst ld 0 stp 0 SWL
+Vstp stp 0 PULSE(0 5 1.35e-05 1u 1u 6e-06 6e-05)
+.model SWH SW(Ron=40m Roff=1Meg Vt=2.5 Vh=0.5)
+.model SWL SW(Ron=30m Roff=1Meg Vt=2.5 Vh=0.5)
+.model NML NMOS(Level=1 Kp=0.5 Vto=2.5 Lambda=0.01)
+.model DBODY D(Is=1e-7 N=1.05 Rs=15m Cjo=300p Tt=15n)
+.ic V(out)=5 V(ob0)=5 V(ob1)=5 V(ob2)=5 V(ob3)=5 V(ob4)=5 V(ob5)=5 V(m0)=5 V(q0)=5 V(d0)=5 V(m1)=5 V(q1)=5 V(d1)=5 V(m2)=5 V(q2)=5 V(d2)=5 V(m3)=5 V(q3)=5 V(d3)=5 V(m4)=5 V(q4)=5 V(d4)=5 V(m5)=5 V(q5)=5 V(d5)=5 V(m6)=5 V(q6)=5 V(d6)=5 V(m7)=5 V(q7)=5 V(d7)=5 V(m8)=5 V(q8)=5 V(d8)=5 V(m9)=5 V(q9)=5 V(d9)=5 V(m10)=5 V(q10)=5 V(d10)=5 V(m11)=5 V(q11)=5 V(d11)=5 V(m12)=5 V(q12)=5 V(d12)=5 V(m13)=5 V(q13)=5 V(d13)=5 V(m14)=5 V(q14)=5 V(d14)=5 V(m15)=5 V(q15)=5 V(d15)=5 V(m16)=5 V(q16)=5 V(d16)=5 V(m17)=5 V(q17)=5 V(d17)=5 V(m18)=5 V(q18)=5 V(d18)=5 V(m19)=5 V(q19)=5 V(d19)=5 V(m20)=5 V(q20)=5 V(d20)=5 V(m21)=5 V(q21)=5 V(d21)=5 V(m22)=5 V(q22)=5 V(d22)=5 V(m23)=5 V(q23)=5 V(d23)=5 V(m24)=5 V(q24)=5 V(d24)=5 V(m25)=5 V(q25)=5 V(d25)=5 V(m26)=5 V(q26)=5 V(d26)=5 V(m27)=5 V(q27)=5 V(d27)=5 V(m28)=5 V(q28)=5 V(d28)=5 V(m29)=5 V(q29)=5 V(d29)=5 V(m30)=5 V(q30)=5 V(d30)=5 V(m31)=5 V(q31)=5 V(d31)=5 V(m32)=5 V(q32)=5 V(d32)=5 V(m33)=5 V(q33)=5 V(d33)=5 V(m34)=5 V(q34)=5 V(d34)=5 V(m35)=5 V(q35)=5 V(d35)=5 V(m36)=5 V(q36)=5 V(d36)=5 V(m37)=5 V(q37)=5 V(d37)=5 V(m38)=5 V(q38)=5 V(d38)=5 V(m39)=5 V(q39)=5 V(d39)=5 V(m40)=5 V(q40)=5 V(d40)=5 V(m41)=5 V(q41)=5 V(d41)=5 V(m42)=5 V(q42)=5 V(d42)=5 V(m43)=5 V(q43)=5 V(d43)=5 V(m44)=5 V(q44)=5 V(d44)=5 V(m45)=5 V(q45)=5 V(d45)=5 V(m46)=5 V(q46)=5 V(d46)=5 V(m47)=5 V(q47)=5 V(d47)=5 V(m48)=5 V(q48)=5 V(d48)=5 V(m49)=5 V(q49)=5 V(d49)=5
+.tran 5e-09 3e-05 0 5e-09 uic
+.end

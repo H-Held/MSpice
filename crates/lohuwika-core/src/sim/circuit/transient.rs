@@ -306,7 +306,7 @@ impl Mna<'_> {
 }
 
 /// Newton-iteration sensitivity of a behavioural expression: value and per-control gradient.
-fn eval_with_gradient(
+pub(super) fn eval_with_gradient(
     values: &mut [f64],
     function: &dyn Fn(&[f64]) -> f64,
     gradient: Option<&BehaviourGrad>,
@@ -323,7 +323,7 @@ fn eval_with_gradient(
 
 /// Partial derivative of `function` by terminal `k` at `scratch.values` (value `f0`): the
 /// exact gradient if present, else a forward difference with step `1e-6 * max(1, |v_k|)`.
-fn partial(
+pub(super) fn partial(
     scratch: &mut Scratch,
     exact: bool,
     k: usize,
@@ -344,7 +344,7 @@ fn partial(
 
 /// Function of a behavioural source (`Bi`, `Bv`); 0 if none is set (not reached: the
 /// builders always set one).
-fn behaviour(d: &Device) -> &dyn Fn(&[f64]) -> f64 {
+pub(super) fn behaviour(d: &Device) -> &dyn Fn(&[f64]) -> f64 {
     fn zero(_: &[f64]) -> f64 {
         0.0
     }
@@ -391,9 +391,9 @@ fn nlcurrent(
 
 /// Scratch buffers reused across devices and iterations.
 #[derive(Default)]
-struct Scratch {
-    values: Vec<f64>,
-    grad: Vec<f64>,
+pub(super) struct Scratch {
+    pub(super) values: Vec<f64>,
+    pub(super) grad: Vec<f64>,
 }
 
 /// Newton buffers of [`Engine::step`], reused across steps.
@@ -984,6 +984,9 @@ struct Setup<'a> {
     lte_floor: Vec<f64>,
 }
 
+/// Warning of a transient that starts without its operating point.
+pub(super) const NO_OPERATING_POINT: &str = "Operating point not found; transient starts from 0 V.";
+
 /// Validate the settings and build the engine and the start state of a run.
 fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
     if !(cfg.stop > 0.0 && cfg.max_step > 0.0 && cfg.abs_tol > 0.0 && cfg.rel_tol > 0.0) {
@@ -1178,6 +1181,18 @@ fn find_operating_point(
     state.restart = true;
     result.operating_point = true;
     Ok(Ok(()))
+}
+
+/// Unknowns of the DC operating point every transient starts from, `None` if not found.
+pub(super) fn start_solution(circuit: &Circuit, cfg: &Settings) -> Result<Option<Vec<f64>>> {
+    let Setup {
+        mut engine,
+        mut state,
+        mut result,
+        ..
+    } = setup(circuit, cfg)?;
+    let found = find_operating_point(&mut engine, &mut state, &mut result)?;
+    Ok(found.is_ok().then_some(state.x))
 }
 
 /// The pseudo-transient steps of [`find_operating_point`] from `op` to the solution in `op`.
@@ -1414,8 +1429,8 @@ pub(super) struct Run<'a> {
 
 /// Samples handed out row by row instead of being kept (see [`Circuit::run_rows`]).
 pub(super) struct Rows<'a> {
-    sink: &'a mut dyn FnMut(&[f64]),
-    row: Vec<f64>,
+    pub(super) sink: &'a mut dyn FnMut(&[f64]),
+    pub(super) row: Vec<f64>,
 }
 
 /// Copy of everything a [`Run`] needs to continue from one point (LoHuWiKa#029). Scratch
@@ -1511,7 +1526,7 @@ impl<'a> Run<'a> {
         if cfg.operating_point
             && find_operating_point(&mut engine, &mut state, &mut result)?.is_err()
         {
-            result.warning = "Operating point not found; transient starts from 0 V.".into();
+            result.warning = NO_OPERATING_POINT.into();
         }
         record(circuit, &branch, &state, &mut result, rows.as_mut());
         Ok(Self {

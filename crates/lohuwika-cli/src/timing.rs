@@ -12,18 +12,21 @@ use std::io::Write;
 use std::time::Duration;
 
 /// Phase times of one run.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Timing {
     /// Netlist and include files: disk to memory.
     pub read: Duration,
     /// Lexer, flattening and import into a circuit.
     pub parse: Duration,
-    /// Solver plan (none in this engine: part of `solve`).
+    /// Turning the netlist into machine code.
     pub plan: Duration,
     /// Operating point and time loop.
     pub solve: Duration,
-    /// CSV formatting and writing.
+    /// Formatting and writing.
     pub output: Duration,
+    /// Backend of the run and why it is not the compiled one.
+    pub solver: String,
+    pub fallback: Option<&'static str>,
     /// Counters of the run.
     pub unknowns: usize,
     pub samples: usize,
@@ -46,6 +49,8 @@ impl Timing {
             "compute_s": compute.as_secs_f64(),
             "total_s": total.as_secs_f64(),
             "peak_rss_bytes": peak_rss_bytes(),
+            "solver": self.solver,
+            "fallback": self.fallback,
             "unknowns": self.unknowns,
             "samples": self.samples,
             "accepted": self.accepted,

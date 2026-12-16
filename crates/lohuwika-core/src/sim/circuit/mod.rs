@@ -24,12 +24,14 @@
 //! assert!((v - 5.0 * (1.0 - (-1.0_f64).exp())).abs() < 0.03);
 //! ```
 
+mod compiled;
 pub mod describe;
 pub mod device;
 pub mod drive;
 pub mod interference;
 pub mod settings;
 pub mod stepwise;
+pub mod table;
 pub mod transient;
 pub mod waveform;
 
@@ -48,6 +50,7 @@ pub use settings::{
     BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings, MIN_DEFAULT_STEPS,
 };
 pub use stepwise::{Snapshot, Transient};
+pub use table::Table;
 pub use waveform::{WavePoint, Waveform};
 
 /// Largest control count that gets an exact dual-number gradient; larger expressions keep
@@ -1352,6 +1355,9 @@ impl Circuit {
     /// Invalid settings, an empty circuit, singular matrices, Newton failure at the minimum
     /// step, or a violated voltage-source constraint (ill-conditioned matrix).
     pub fn run(&self, settings: &Settings) -> Result<SimResult> {
+        if settings.compiled {
+            return Ok(self.run_table(settings)?.into_samples());
+        }
         transient::run(self, settings)
     }
 
@@ -1394,7 +1400,41 @@ impl Circuit {
     /// assert_eq!(rows.last().unwrap()[..], [last.time, last.volts[1], last.volts[2], last.amps[0]]);
     /// ```
     pub fn run_rows(&self, settings: &Settings, sink: &mut dyn FnMut(&[f64])) -> Result<SimResult> {
+        if settings.compiled {
+            let table = self.run_table(settings)?;
+            table.rows().for_each(sink);
+            return Ok(table.result);
+        }
         transient::run_rows(self, settings, sink)
+    }
+
+    /// [`run`](Self::run) with the samples in one flat [`Table`] in memory: the fast way to
+    /// get them, and the only one that uses [`Settings::compiled`] directly.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::{Circuit, LteMethod, Settings, Waveform};
+    /// let mut c = Circuit::new();
+    /// c.voltage("in", "0", Waveform { high: 1.0, ..Waveform::default() }, "").unwrap();
+    /// c.resistor("in", "out", 1e3).unwrap();
+    /// c.capacitor("out", "0", 1e-6).unwrap();
+    /// let s = Settings {
+    ///     stop: 1e-3,
+    ///     adaptive: true,
+    ///     lte_method: LteMethod::Predictor,
+    ///     predict_guess: true,
+    ///     compiled: true,
+    ///     ..Settings::default()
+    /// };
+    /// let table = c.run_table(&s).unwrap();
+    /// assert_eq!(table.fallback, None);
+    /// let last = table.rows().last().unwrap();
+    /// assert!((last[2] - (1.0 - (-1.0_f64).exp())).abs() < 1e-3);
+    /// ```
+    ///
+    /// # Errors
+    /// As [`run`](Self::run).
+    pub fn run_table(&self, settings: &Settings) -> Result<Table> {
+        table::run(self, settings)
     }
 
     /// DC operating point with the same code and values as the start of [`Circuit::run`]

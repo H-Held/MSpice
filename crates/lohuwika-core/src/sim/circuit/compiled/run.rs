@@ -1,0 +1,645 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The LoHuWiKa Authors
+//! Time loop of a compiled circuit: the predictor branch of the general transient, the step
+//! doubling of its first points and the operating point, with the same rules and constants.
+
+use super::lu::{ITER, PREP, STEP};
+use super::{Compiled, Formula, Stop, CA, GOP};
+use crate::error::Error;
+use crate::sim::circuit::device::NEWTON_STEP_LIMIT;
+use crate::sim::circuit::transient::{
+    behaviour, eval_with_gradient, partial, start_solution, Rows, Scratch, NO_OPERATING_POINT,
+};
+use crate::sim::circuit::SimResult;
+use crate::sim::linear_solver::{LinearBackend, LinearSolver};
+
+/// Newton iterations per step of the operating point.
+const OP_NEWTON_MAX: usize = 200;
+/// Largest residual of a row, relative to the sum of its summands. Above it the solution is
+/// computed again with a pivot search.
+const RESIDUAL_MAX: f64 = 1e-9;
+
+/// One time point; vectors of unknowns have ground at 0.
+#[derive(Clone)]
+struct State {
+    t: f64,
+    /// The last two step sizes.
+    h: f64,
+    h2: f64,
+    steps: u64,
+    smooth: u32,
+    restart: bool,
+    x: Vec<f64>,
+    x2: Vec<f64>,
+    x3: Vec<f64>,
+    cap_current: Vec<f64>,
+    charge: Vec<f64>,
+    charge_current: Vec<f64>,
+    on: Vec<bool>,
+}
+
+pub(super) struct Sim<'a> {
+    c: Compiled<'a>,
+    /// Newton start and solution, ground first.
+    guess: Vec<f64>,
+    solved: Vec<f64>,
+    /// `2/h` or `1/h` and operating point, then the switches, the factors belong to.
+    prepared: Option<(f64, bool)>,
+    prepared_on: Vec<bool>,
+    /// The factors have not been checked yet.
+    unchecked: bool,
+    /// The fixed pivot order does not hold for these factors.
+    unstable: bool,
+    pivoting: LinearSolver,
+    scratch: Scratch,
+    /// Next event per source, valid while the time is before it.
+    events: Vec<f64>,
+    iterations: u32,
+    pivoted: u32,
+    row_sums: Vec<(f64, f64)>,
+}
+
+fn max(a: f64, b: f64) -> f64 {
+    if b > a {
+        b
+    } else {
+        a
+    }
+}
+
+fn min(a: f64, b: f64) -> f64 {
+    if b < a {
+        b
+    } else {
+        a
+    }
+}
+
+/// Derivatives and companion current of a behavioural source at `x` (ground first).
+fn linearise(f: &Formula<'_>, x: &[f64], t: f64, memory: &mut [f64], scratch: &mut Scratch) {
+    scratch.values.clear();
+    let value = |c: &Option<usize>| c.map_or(t, |k| x[k]);
+    scratch.values.extend(f.controls.iter().map(value));
+    let function = behaviour(f.device);
+    let gradient = f.device.fg.as_ref();
+    let f0 = eval_with_gradient(&mut scratch.values, function, gradient, &mut scratch.grad);
+    let mut total = 0.0;
+    for (k, control) in f.controls.iter().enumerate() {
+        // Ground and time have no column.
+        if control.unwrap_or(0) == 0 {
+            continue;
+        }
+        let g = partial(scratch, gradient.is_some(), k, function, f0);
+        memory[f.g + k] = g;
+        total += g * scratch.values[k];
+    }
+    memory[f.j] = total - f0;
+}
+
+impl<'a> Sim<'a> {
+    pub(super) fn new(c: Compiled<'a>) -> Self {
+        Self {
+            guess: vec![0.0; c.n + 1],
+            solved: vec![0.0; c.n + 1],
+            prepared: None,
+            prepared_on: vec![false; c.switches.len()],
+            unchecked: true,
+            unstable: false,
+            scratch: Scratch::default(),
+            pivoting: LinearSolver::new(),
+            events: vec![f64::NEG_INFINITY; c.sources.len()],
+            iterations: 0,
+            pivoted: 0,
+            row_sums: vec![(0.0, 0.0); c.n],
+            c,
+        }
+    }
+
+    /// The solution in the memory satisfies every equation, relative to the size of its row.
+    fn exact(&mut self) -> bool {
+        let m = &self.c.memory;
+        let x = &m[self.c.at[3]..];
+        let rows = &mut self.row_sums;
+        rows.fill((0.0, 0.0));
+        for &(r, _, v, s) in &self.c.rhs {
+            let v = v * m[s as usize];
+            let row = &mut rows[r as usize];
+            *row = (row.0 + v, row.1 + v.abs());
+        }
+        for &(r, c, v, s) in &self.c.matrix {
+            let v = v * m[s as usize] * x[c as usize];
+            let row = &mut rows[r as usize];
+            *row = (row.0 - v, row.1 + v.abs());
+        }
+        // NaN counts as missed.
+        rows.iter()
+            .all(|&(r, size)| r.abs() <= RESIDUAL_MAX * (size + 1e-30))
+    }
+
+    /// Solve the current system again with a pivot search (the fixed order did not hold).
+    fn solve_with_pivoting(&mut self) -> bool {
+        self.pivoted += 1;
+        let (n, m) = (self.c.n, &mut self.c.memory);
+        let mut values = Vec::with_capacity(self.c.positions.len());
+        let mut last = usize::MAX;
+        for &(r, c, v, s) in &self.c.matrix {
+            let at = r as usize * n + c as usize;
+            if at != last {
+                values.push(0.0);
+                last = at;
+            }
+            if let Some(sum) = values.last_mut() {
+                *sum += v * m[s as usize];
+            }
+        }
+        let mut x = vec![0.0; n];
+        for &(r, _, v, s) in &self.c.rhs {
+            x[r as usize] += v * m[s as usize];
+        }
+        let at = &self.c.positions;
+        let factored = self
+            .pivoting
+            .factor_entries(&values, at, n, LinearBackend::Auto);
+        if factored.is_err() || self.pivoting.solve_in_place(&mut x).is_err() {
+            return false;
+        }
+        let at = self.c.at[3];
+        m[at..at + n].copy_from_slice(&x);
+        x.iter().all(|v| v.is_finite())
+    }
+
+    /// Make the solution in the memory hold: with `check` verify it, and solve again with a
+    /// pivot search when the fixed order is not good enough. `false`: no solution.
+    fn solution_holds(&mut self, check: bool) -> bool {
+        if check && !self.unstable {
+            self.unstable = !self.exact();
+            self.unchecked = false;
+        }
+        !self.unstable || self.solve_with_pivoting()
+    }
+
+    /// Extrapolated or last solution as Newton start.
+    fn start(&mut self, input: &State, h: f64, extrapolate: bool) {
+        if extrapolate {
+            let f = h / input.h;
+            for ((g, &x), &x2) in self.guess.iter_mut().zip(&input.x).zip(&input.x2) {
+                *g = x + f * (x - x2);
+            }
+        } else {
+            self.guess.copy_from_slice(&input.x);
+        }
+    }
+
+    /// Factors for `ca` and the switches of `input`, then everything fixed for this step.
+    fn prepare(&mut self, input: &State, ca: f64, trap: f64, t: f64, frozen: bool) {
+        let c = &mut self.c;
+        if self.prepared != Some((ca, frozen)) || self.prepared_on != input.on {
+            c.memory[CA as usize] = ca;
+            c.memory[GOP as usize] = if frozen { 1e-12 } else { 0.0 };
+            for (k, (s, &on)) in c.switches.iter().zip(&input.on).enumerate() {
+                c.memory[c.at[0] + k] = s.siemens[usize::from(on)];
+            }
+            c.programs[PREP].run(&mut c.memory);
+            self.prepared = Some((ca, frozen));
+            self.prepared_on.copy_from_slice(&input.on);
+            self.unchecked = true;
+            self.unstable = false;
+        }
+        for (cap, &i) in c.caps.iter().zip(&input.cap_current) {
+            let v = input.x[cap.a] - input.x[cap.b];
+            c.memory[cap.slot] = ca * cap.farads * v + trap * i;
+        }
+        for l in &c.inductors {
+            let flux: f64 = l.flux.iter().map(|&(l, i)| l * input.x[i]).sum();
+            c.memory[l.slot] = -ca * flux - trap * (input.x[l.a] - input.x[l.b]);
+        }
+        for s in &c.sources {
+            c.memory[s.slot] = s.wave.at(t);
+        }
+        c.programs[STEP].run(&mut c.memory);
+    }
+
+    /// One implicit step from `input` over `h`. `frozen`: operating point at t = 0. `false`:
+    /// not converged, `out` holds no valid state.
+    fn step(&mut self, input: &State, h: f64, out: &mut State, frozen: bool) -> bool {
+        // Backward Euler at the start and after an event.
+        let euler = input.steps == 0 || input.restart;
+        let (ca, trap) = if euler {
+            (1.0 / h, 0.0)
+        } else {
+            (2.0 / h, 1.0)
+        };
+        let t = if frozen { 0.0 } else { input.t + h };
+        self.start(input, h, !euler && input.h > 0.0 && !frozen);
+        self.prepare(input, ca, trap, t, frozen);
+        let n = self.c.n;
+        let [_, at_g, at_j, at_x] = self.c.at;
+        if !self.c.nonlinear {
+            self.iterations += 1;
+            if !self.solution_holds(self.unchecked) {
+                return false;
+            }
+            self.guess[1..].copy_from_slice(&self.c.memory[at_x..at_x + n]);
+            return self.accept(input, h, ca, trap, out);
+        }
+        let limit = if frozen {
+            OP_NEWTON_MAX
+        } else {
+            self.c.cfg.newton_max.max(2) as usize
+        };
+        let tiny = h < self.c.cfg.max_step * 1e-3;
+        for it in 0..limit {
+            self.iterations += 1;
+            let c = &mut self.c;
+            let (g, j) = c.memory[at_g..at_j + c.currents].split_at_mut(at_j - at_g);
+            let (q, iq) = (&input.charge, &input.charge_current);
+            c.devices.linearise(&self.guess, g, j, ca, trap, q, iq);
+            for f in &c.formulas {
+                linearise(f, &self.guess, t, &mut c.memory, &mut self.scratch);
+            }
+            c.programs[ITER].run(&mut c.memory);
+            // The operating point sweeps the step size over 15 decades: check every solution.
+            // Far below the usual step size the first one, else the accepted one.
+            if !self.solution_holds(frozen || (it == 0 && self.unchecked && tiny)) {
+                return false;
+            }
+            let mut done = self.update(it);
+            // Every accepted solution satisfies its equations.
+            if done && !frozen && !self.unstable {
+                if !self.solution_holds(true) {
+                    return false;
+                }
+                if self.unstable {
+                    done = self.update(it);
+                }
+            }
+            std::mem::swap(&mut self.guess, &mut self.solved);
+            if done {
+                return self.accept(input, h, ca, trap, out);
+            }
+        }
+        false
+    }
+
+    /// Damped solution of iteration `it` into `solved`; `true` if converged. As ngspice
+    /// `NIiter`, the first iteration never counts.
+    fn update(&mut self, it: usize) -> bool {
+        let at = self.c.at[3];
+        self.solved[1..].copy_from_slice(&self.c.memory[at..at + self.c.n]);
+        self.damp();
+        it > 0 && self.converged()
+    }
+
+    /// Scale the whole update so that no PN junction moves more than the limit.
+    fn damp(&mut self) {
+        let e = &self.c.devices.junctions;
+        let (x0, x1) = (&self.guess, &self.solved);
+        let mut biggest = 0.0_f64;
+        for ((&a, &k), &knee) in e.a.iter().zip(&e.k).zip(&e.knee) {
+            let before = x0[a as usize] - x0[k as usize];
+            let after = x1[a as usize] - x1[k as usize];
+            // Into and out of forward conduction, and the same for the breakdown branch.
+            let forward = max(before, after) > 0.4;
+            let back = max(-before, -after) - knee > 0.4;
+            let moved = if forward | back {
+                (after - before).abs()
+            } else {
+                0.0
+            };
+            biggest = max(biggest, moved);
+        }
+        if biggest > NEWTON_STEP_LIMIT {
+            let f = NEWTON_STEP_LIMIT / biggest;
+            for (s, &g) in self.solved.iter_mut().zip(&self.guess) {
+                *s = g + f * (*s - g);
+            }
+        }
+    }
+
+    /// Every unknown moved by less than its tolerance.
+    fn converged(&self) -> bool {
+        let (abs, rel) = (self.c.cfg.abs_tol, self.c.cfg.rel_tol);
+        let mut missed = 0_u64;
+        for (&g, &s) in self.guess[1..].iter().zip(&self.solved[1..]) {
+            let within = (s - g).abs() < abs + rel * max(g.abs(), s.abs());
+            missed |= u64::from(!within);
+        }
+        missed == 0
+    }
+
+    /// Take the solution in `guess` as the point after `input`.
+    fn accept(&mut self, input: &State, h: f64, ca: f64, trap: f64, out: &mut State) -> bool {
+        let c = &mut self.c;
+        out.t = input.t + h;
+        out.h = h;
+        out.h2 = input.h;
+        out.steps = input.steps + 1;
+        out.restart = false;
+        out.smooth = if trap > 0.0 {
+            (input.smooth + 1).min(3)
+        } else {
+            2
+        };
+        out.x3.copy_from_slice(&input.x2);
+        out.x2.copy_from_slice(&input.x);
+        std::mem::swap(&mut out.x, &mut self.guess);
+        out.x[0] = 0.0;
+        out.on.copy_from_slice(&input.on);
+        for s in &c.sources {
+            if let Some((a, b)) = s.check {
+                let (want, got) = (c.memory[s.slot], out.x[a] - out.x[b]);
+                let limit = c.cfg.abs_tol + c.cfg.rel_tol * max(1.0, want.abs());
+                if (got - want).abs() > limit || got.is_nan() {
+                    return false;
+                }
+            }
+        }
+        let currents = out.cap_current.iter_mut().zip(&input.cap_current);
+        for (cap, (i, &i0)) in c.caps.iter().zip(currents) {
+            let v = out.x[cap.a] - out.x[cap.b];
+            let v0 = input.x[cap.a] - input.x[cap.b];
+            *i = ca * cap.farads * (v - v0) - trap * i0;
+        }
+        if c.charges > 0 {
+            c.devices.charge(&out.x);
+            out.charge.copy_from_slice(&c.devices.charges.q);
+            for k in 0..c.charges {
+                out.charge_current[k] =
+                    ca * (out.charge[k] - input.charge[k]) - trap * input.charge_current[k];
+            }
+        }
+        true
+    }
+
+    /// Pseudo-transient continuation at t = 0.
+    fn operating_point(&mut self, state: &mut State, next: &mut State) -> bool {
+        let mut op = state.clone();
+        let mut hk = 1e-9_f64;
+        while hk <= 1e6 * 1.0001 {
+            op.restart = true;
+            op.steps = 0;
+            if !self.step(&op, hk, next, true) {
+                return false;
+            }
+            std::mem::swap(&mut op, next);
+            op.t = 0.0;
+            hk *= 10f64.sqrt();
+        }
+        state.x.copy_from_slice(&op.x);
+        state.x2.copy_from_slice(&op.x);
+        state.charge.copy_from_slice(&op.charge);
+        state.restart = true;
+        true
+    }
+
+    /// Switches after the accepted point `s`.
+    fn settle(&self, s: &mut State, result: &mut SimResult) {
+        for (sw, on) in self.c.switches.iter().zip(&mut s.on) {
+            let v = s.x[sw.p] - s.x[sw.m];
+            let next = if *on {
+                v >= sw.threshold - sw.hysteresis
+            } else {
+                v > sw.threshold + sw.hysteresis
+            };
+            if next != *on {
+                *on = next;
+                s.restart = true;
+                result.switch_events += 1;
+            }
+        }
+    }
+
+    /// Earliest interpolated switching time in the step, infinity if none.
+    fn crossing(&self, before: &State, after: &State) -> f64 {
+        let mut first = f64::INFINITY;
+        for (sw, &on) in self.c.switches.iter().zip(&after.on) {
+            let v0 = before.x[sw.p] - before.x[sw.m];
+            let v1 = after.x[sw.p] - after.x[sw.m];
+            let level = if on {
+                sw.threshold - sw.hysteresis
+            } else {
+                sw.threshold + sw.hysteresis
+            };
+            let toggles = if on { v1 < level } else { v1 > level };
+            if toggles && v1 != v0 {
+                let f = ((level - v0) / (v1 - v0)).clamp(0.0, 1.0);
+                first = min(first, before.t + f * (after.t - before.t));
+            }
+        }
+        first
+    }
+
+    fn record(&self, s: &State, rows: &mut Rows<'_>) {
+        rows.row.clear();
+        rows.row.push(s.t);
+        rows.row.extend_from_slice(&s.x[1..=self.c.nodes]);
+        rows.row.extend(self.c.probes.iter().map(|&p| s.x[p]));
+        (rows.sink)(&rows.row);
+    }
+
+    /// Largest scaled difference to the quadratic extrapolation over the last three points.
+    fn predictor_ratio(&self, s: &State, next: &State, dt: f64) -> f64 {
+        let (h1, h2) = (s.h, s.h2);
+        let l0 = (dt + h1) * (dt + h1 + h2) / (h1 * (h1 + h2));
+        let l1 = -dt * (dt + h1 + h2) / (h1 * h2);
+        let l2 = dt * (dt + h1) / (h2 * (h1 + h2));
+        let trap = dt * dt * dt / 12.0;
+        let scale = trap / (trap + dt * (dt + h1) * (dt + h1 + h2) / 6.0);
+        let cfg = self.c.cfg;
+        let len = self.c.n + 1;
+        let (y, a) = (&next.x[..len], &s.x[..len]);
+        let (b, c) = (&s.x2[..len], &s.x3[..len]);
+        let worst = self.largest(|i| {
+            let xp = l0 * a[i] + l1 * b[i] + l2 * c[i];
+            (y[i] - xp).abs() / (cfg.abs_tol + cfg.rel_tol * y[i].abs())
+        });
+        worst * scale / cfg.trtol
+    }
+
+    /// Largest `value(i)` over the unknowns of the local error estimate.
+    #[inline(always)]
+    fn largest(&self, value: impl Fn(usize) -> f64) -> f64 {
+        let lte = &self.c.lte;
+        // Four independent maxima: the compiler can use SIMD registers.
+        let mut top = [0.0_f64; 4];
+        let whole = lte.len() / 4 * 4;
+        for k in (0..whole).step_by(4) {
+            for (j, t) in top.iter_mut().enumerate() {
+                *t = max(*t, value(k + j + 1) * lte[k + j]);
+            }
+        }
+        for (k, &weight) in lte.iter().enumerate().skip(whole) {
+            top[0] = max(top[0], value(k + 1) * weight);
+        }
+        top.into_iter().fold(0.0, max)
+    }
+
+    pub(super) fn run(mut self, result: &mut SimResult, rows: &mut Rows<'_>) -> Result<(), Stop> {
+        let outcome = self.time_loop(result, rows);
+        result.newton_iterations = self.iterations;
+        result.plan_builds = 1;
+        result.plan_fallbacks = self.pivoted;
+        outcome
+    }
+
+    #[allow(clippy::too_many_lines)] // the same loop as `Run::advance`
+    fn time_loop(&mut self, result: &mut SimResult, rows: &mut Rows<'_>) -> Result<(), Stop> {
+        let cfg = self.c.cfg;
+        let (stop, max_step) = (cfg.stop, cfg.max_step);
+        let newton_cut = cfg.newton_cut.max(1.5);
+        let failed = || Err(Stop::Unsupported("Newton iteration failed"));
+        self.c.devices.charge(&self.c.initial);
+        let x = self.c.initial.clone();
+        let mut s = State {
+            t: 0.0,
+            h: 0.0,
+            h2: 0.0,
+            steps: 0,
+            smooth: 0,
+            restart: false,
+            x2: x.clone(),
+            x3: x.clone(),
+            x,
+            cap_current: vec![0.0; self.c.caps.len()],
+            charge: self.c.devices.charges.q.clone(),
+            charge_current: vec![0.0; self.c.charges],
+            on: self.c.switches.iter().map(|s| s.initial).collect(),
+        };
+        let mut next = s.clone();
+        let mut half = s.clone();
+        let mut half2 = s.clone();
+        if cfg.operating_point {
+            let mut found = self.operating_point(&mut s, &mut next);
+            if !found {
+                // The general solver searches with other pivots and derivatives.
+                let general = start_solution(self.c.circuit, cfg).map_err(Stop::Failed)?;
+                if let Some(x) = &general {
+                    s.x[1..].copy_from_slice(x);
+                    s.x2[1..].copy_from_slice(x);
+                    self.c.devices.charge(&s.x);
+                    s.charge.copy_from_slice(&self.c.devices.charges.q);
+                    s.restart = true;
+                }
+                found = general.is_some();
+            }
+            result.operating_point = found;
+            if !found {
+                result.warning = NO_OPERATING_POINT.into();
+            }
+        }
+        self.record(&s, rows);
+        let mut h = max_step;
+        let mut count = 0_u64;
+        let max_steps = cfg.step_limit();
+        while s.t < stop - 1e-14 {
+            count += 1;
+            if count > max_steps {
+                return Err(Stop::Failed(Error::Solver(format!(
+                    "maximum step count {max_steps} exceeded at t = {:.6e} s; raise it with --max-steps",
+                    s.t
+                ))));
+            }
+            let events_before = result.switch_events;
+            let mut limit = stop - s.t;
+            let mut wave_step = f64::INFINITY;
+            for (src, event) in self.c.sources.iter().zip(&mut self.events) {
+                // The next event stays the same until the time comes close to it.
+                if src.wave.special.is_some() {
+                    *event = src.wave.next_event(s.t);
+                    wave_step = min(wave_step, src.wave.step_limit(s.t));
+                } else if s.t + 1e-12 * max(1.0, s.t) >= *event {
+                    *event = src.wave.next_event(s.t);
+                }
+                limit = min(limit, *event - s.t);
+            }
+            let mut dt = min(min(h, limit), wave_step);
+            if s.restart && s.steps > 0 {
+                dt = min(dt, max(0.1 * h, max_step * 1e-6));
+            }
+            let hits_event = limit < h && limit < stop - s.t;
+            if dt <= 0.0 {
+                return failed();
+            }
+            if !s.restart && s.smooth >= 3 && s.h > 0.0 && s.h2 > 0.0 {
+                if !self.step(&s, dt, &mut next, false) {
+                    if dt < max_step * 1e-6 {
+                        return failed();
+                    }
+                    h = dt / newton_cut;
+                    result.rejected += 1;
+                    continue;
+                }
+                let ratio = self.predictor_ratio(&s, &next, dt);
+                if ratio > 1.0 && dt > max_step * 1e-6 {
+                    result.rejected += 1;
+                    h = dt * (0.9 / lohuwika_math::cbrt(ratio)).clamp(0.2, 0.8);
+                    continue;
+                }
+                let tsw = self.crossing(&s, &next);
+                if tsw < next.t && next.t - tsw > 1e-3 * dt && tsw - s.t > max_step * 1e-6 {
+                    h = (tsw - s.t) * (1.0 + 1e-6);
+                    continue;
+                }
+                std::mem::swap(&mut s, &mut next);
+                s.restart = hits_event;
+                h = if ratio > 1.0 {
+                    min(max_step, 2.0 * dt)
+                } else {
+                    let f = 0.9 / lohuwika_math::cbrt(max(ratio, 1e-6));
+                    min(max_step, dt * f.clamp(0.2, 2.0))
+                };
+            } else {
+                let solved = self.step(&s, dt, &mut next, false)
+                    && self.step(&s, dt / 2.0, &mut half, false)
+                    && self.step(&half, dt / 2.0, &mut half2, false);
+                if !solved {
+                    if dt < max_step * 1e-6 {
+                        return failed();
+                    }
+                    h = dt / newton_cut;
+                    result.rejected += 1;
+                    continue;
+                }
+                let worst = self.largest(|i| {
+                    let (a, b) = (next.x[i], half2.x[i]);
+                    (a - b).abs() / (cfg.abs_tol + cfg.rel_tol * max(a.abs(), b.abs()))
+                }) / cfg.trtol;
+                if worst > 1.0 && dt > max_step * 1e-6 {
+                    result.rejected += 1;
+                    h = dt * (0.85 / worst.sqrt()).clamp(0.2, 0.8);
+                    continue;
+                }
+                let tsw = self.crossing(&s, &half2);
+                if tsw < half2.t && half2.t - tsw > 1e-3 * dt && tsw - s.t > max_step * 1e-6 {
+                    h = (tsw - s.t) * (1.0 + 1e-6);
+                    continue;
+                }
+                std::mem::swap(&mut s, &mut half2);
+                s.restart = hits_event;
+                h = if worst > 1.0 {
+                    min(max_step, 2.0 * dt)
+                } else {
+                    let f = 0.85 / max(worst, 1e-6).sqrt();
+                    min(max_step, dt * f.clamp(0.6, 2.0))
+                };
+            }
+            self.settle(&mut s, result);
+            result.accepted += 1;
+            self.record(&s, rows);
+            if result.switch_events != events_before && s.t < stop - 1e-14 {
+                // Right-hand limit of the algebraic nodes after a switch event.
+                let tiny = max(1e-15, 1e-9 * max_step);
+                s.restart = true;
+                if self.step(&s, tiny, &mut next, false) {
+                    next.restart = true;
+                    std::mem::swap(&mut s, &mut next);
+                    result.accepted += 1;
+                    self.record(&s, rows);
+                } else {
+                    result.post_switch_skipped += 1;
+                }
+            }
+        }
+        Ok(())
+    }
+}

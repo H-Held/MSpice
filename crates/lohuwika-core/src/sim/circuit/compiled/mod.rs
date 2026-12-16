@@ -1,0 +1,546 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The LoHuWiKa Authors
+//! Compiled transient: the netlist is turned into machine code before the run.
+//!
+//! 1. [`build`]: every matrix entry is written as a sum of symbols; [`lu`] picks one pivot
+//!    order and lists all operations of factorization and solution, each in the earliest
+//!    program it can run in (once, per step size, per step, per Newton iteration).
+//! 2. [`code`] encodes these programs as x86-64 machine code; other systems run the same list
+//!    as a table, with the same bits.
+//! 3. [`run`]: step control, Newton iteration and tolerances of [`super::transient`] for the
+//!    settings of `lohuwika run`, with exact device derivatives ([`devices`]).
+//!
+//! A circuit or setting this module does not know, and a run it cannot finish, go to
+//! [`super::transient`] ([`Stop::Unsupported`]). Nothing is left out or simplified.
+//!
+//! Environment, for tests and measurements: `LOHUWIKA_CODE=table` runs the programs as
+//! tables, `LOHUWIKA_SIMD=base` the device loops without AVX2. Neither changes a bit.
+
+mod code;
+mod devices;
+mod lu;
+mod run;
+
+use super::device::{Device, Kind, Term, GMIN};
+use super::settings::{LteMethod, Method, Settings};
+use super::transient::Rows;
+use super::{Circuit, SimResult, Waveform};
+use crate::error::Error;
+use code::{Program, Slot};
+use devices::Devices;
+use lu::{Level, Stamps, CONST, ITER, PREP, SAMPLES, STEP};
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+/// Why a compiled run gave no result.
+#[derive(Debug)]
+pub(super) enum Stop {
+    /// Not possible here: use [`super::transient`].
+    Unsupported(&'static str),
+    /// An error of the run itself.
+    Failed(Error),
+}
+
+/// `2/h` or `1/h`.
+const CA: Slot = 1;
+/// Conductance to ground at every node, operating point only.
+const GOP: Slot = 2;
+
+struct Capacitor {
+    a: usize,
+    b: usize,
+    farads: f64,
+    slot: usize,
+}
+
+struct Inductor {
+    a: usize,
+    b: usize,
+    slot: usize,
+    /// Own and mutual inductance with the unknown of each current (+ 1).
+    flux: Vec<(f64, usize)>,
+}
+
+struct Switch {
+    p: usize,
+    m: usize,
+    /// Conductance when off and on.
+    siemens: [f64; 2],
+    threshold: f64,
+    hysteresis: f64,
+    initial: bool,
+}
+
+/// Source waveform and the slot of its value.
+struct Source<'a> {
+    wave: &'a Waveform,
+    slot: usize,
+    /// Terminals of a voltage source, for the check of the solution.
+    check: Option<(usize, usize)>,
+}
+
+/// Nonlinear behavioural source.
+struct Formula<'a> {
+    device: &'a Device,
+    /// Unknown + 1 per control: 0 for ground, `None` for the time.
+    controls: Vec<Option<usize>>,
+    /// First derivative and companion current in the memory.
+    g: usize,
+    j: usize,
+}
+
+/// One matrix or right-hand side summand for the residual: row, column, coefficient, slot.
+type Summand = (u32, u32, f64, Slot);
+
+/// A circuit ready to run.
+struct Compiled<'a> {
+    circuit: &'a Circuit,
+    cfg: &'a Settings,
+    n: usize,
+    nodes: usize,
+    nonlinear: bool,
+    programs: [Program; 4],
+    memory: Vec<f64>,
+    /// First slots: switches, conductances, companion currents, unknown 0.
+    at: [usize; 4],
+    currents: usize,
+    caps: Vec<Capacitor>,
+    inductors: Vec<Inductor>,
+    switches: Vec<Switch>,
+    sources: Vec<Source<'a>>,
+    formulas: Vec<Formula<'a>>,
+    devices: Devices,
+    charges: usize,
+    /// 1 for unknowns of the local error estimate, else 0 (without ground).
+    lte: Vec<f64>,
+    /// Start values, ground first.
+    initial: Vec<f64>,
+    /// Unknown of every probed current.
+    probes: Vec<usize>,
+    matrix: Vec<Summand>,
+    rhs: Vec<Summand>,
+    /// `row * n + column` of the matrix entries, ascending.
+    positions: Vec<usize>,
+}
+
+fn random(state: &mut u64) -> f64 {
+    *state ^= *state << 13;
+    *state ^= *state >> 7;
+    *state ^= *state << 17;
+    (*state >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+/// Gradient and offset of a behavioural source if it is linear in its controls: checked at
+/// four random points from 1 mV to 1 kV.
+fn linear_source(d: &Device) -> Option<(Vec<f64>, f64)> {
+    let f = d.fn_.as_ref()?;
+    if d.terms.iter().any(|t| matches!(t, Term::Time)) {
+        return None;
+    }
+    let n = d.terms.len();
+    let f0 = f(&vec![0.0; n]);
+    let g: Vec<f64> = (0..n)
+        .map(|k| {
+            let mut v = vec![0.0; n];
+            v[k] = 1.0;
+            f(&v) - f0
+        })
+        .collect();
+    let mut rng = 0x2545_f491_4f6c_dd1d_u64;
+    for scale in [1e-3, 0.3, 20.0, 1e3] {
+        let v: Vec<f64> = (0..n).map(|_| (random(&mut rng) - 0.5) * scale).collect();
+        let part = || v.iter().zip(&g).map(|(a, b)| a * b);
+        let want = f0 + part().sum::<f64>();
+        let size = f0.abs() + part().map(f64::abs).sum::<f64>();
+        let e = (f(&v) - want).abs();
+        if e.is_nan() || e > 1e-12 * size + 1e-300 {
+            return None;
+        }
+    }
+    Some((g, f0))
+}
+
+/// Settings and circuit features only [`super::transient`] knows.
+fn unsupported(c: &Circuit, cfg: &Settings) -> Option<&'static str> {
+    let valid = cfg.stop > 0.0 && cfg.max_step > 0.0 && cfg.abs_tol > 0.0 && cfg.rel_tol > 0.0;
+    let checks = [
+        (!valid, "invalid settings"),
+        (!cfg.adaptive, "fixed step"),
+        (cfg.method != Method::Trapezoid, "integration method"),
+        (cfg.lte_method != LteMethod::Predictor, "step doubling"),
+        (!cfg.predict_guess, "no extrapolated start"),
+        (cfg.reuse_jacobian || cfg.lte_chgtol > 0.0, "solver option"),
+        (!cfg.steplog.is_empty(), "step log"),
+        (!c.breakpoints.is_empty(), "breakpoints"),
+        (!c.drivers.is_empty(), "pin drivers"),
+        (c.op_retry, "operating point retries"),
+    ];
+    checks.iter().find(|c| c.0).map(|c| c.1)
+}
+
+/// Compile `c` for `cfg`.
+#[allow(clippy::too_many_lines)] // one match over all device kinds
+fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
+    let no = |why| Err(Stop::Unsupported(why));
+    if let Some(why) = unsupported(c, cfg) {
+        return no(why);
+    }
+    let env = |name: &str, value: &str| std::env::var(name).is_ok_and(|v| v == value);
+    let nodes = c.names.len() - 1;
+    let mut br = vec![0_usize; c.devices.len()]; // unknown + 1
+    let mut n = nodes;
+    let (mut ne, mut nm, mut nsw) = (0, 0, 0);
+    for (p, d) in c.devices.iter().enumerate() {
+        match d.kind() {
+            Kind::L | Kind::V | Kind::Bv => {
+                n += 1;
+                br[p] = n;
+            }
+            Kind::D => ne += 1,
+            Kind::Npn | Kind::Pnp => ne += 2,
+            Kind::Nmos | Kind::Pmos => nm += 1,
+            Kind::Sw => nsw += 1,
+            _ => {}
+        }
+    }
+    if n == 0 {
+        return no("empty circuit");
+    }
+    let nq = c.junctions.len();
+    let linear: Vec<_> = c.devices.iter().map(linear_source).collect();
+    let is_formula = |d: &Device| matches!(d.kind(), Kind::Bi | Kind::Bv);
+    let formula = |k: &usize| is_formula(&c.devices[*k]) && linear[*k].is_none();
+    let nonlinear_sources: Vec<usize> = (0..c.devices.len()).filter(formula).collect();
+    let nb = nonlinear_sources.len();
+    let controls = nonlinear_sources.iter().map(|&k| c.devices[k].terms.len());
+    let ng = ne + 2 * nm + nq + controls.sum::<usize>();
+    let nj = ne + nm + nq + nb;
+    // Symbols: 1, ca, gop, switches, one step value per device, conductances, companion
+    // currents, ground, unknowns.
+    let at_sw = 3;
+    let at_s = at_sw + nsw;
+    let at_g = at_s + c.devices.len();
+    let at_j = at_g + ng;
+    let at_x = at_j + nj + 1;
+    let g_of = |k: usize| (at_g + k) as Slot;
+    let j_of = |k: usize| (at_j + k) as Slot;
+
+    let mut st = Stamps::default();
+    let mut devices = Devices::new(!env("LOHUWIKA_SIMD", "base"));
+    let (mut caps, mut inductors, mut switches) = (vec![], vec![], vec![]);
+    let mut sources: Vec<Source> = vec![];
+    let mut constants: Vec<(usize, f64)> = vec![];
+    let mut junction_of: BTreeMap<(usize, &str), usize> = BTreeMap::new();
+    let mut lte = vec![0.0; n + 1];
+    let mut formulas: Vec<Formula> = vec![];
+    let mut next_g = ne + 2 * nm + nq;
+    for (pi, d) in c.devices.iter().enumerate() {
+        let slot = at_s + pi;
+        let s = slot as Slot;
+        if d.drive.is_some() || d.settles {
+            return no("driven source or settling switch");
+        }
+        match d.kind() {
+            Kind::R => st.conduct(d.a, d.b, 0, 1.0 / d.v),
+            Kind::C => {
+                st.conduct(d.a, d.b, CA, d.v);
+                st.inject(d.a, d.b, s, 1.0);
+                lte[d.a] = 1.0;
+                lte[d.b] = 1.0;
+                caps.push(Capacitor {
+                    a: d.a,
+                    b: d.b,
+                    farads: d.v,
+                    slot,
+                });
+            }
+            Kind::L => {
+                if d.curve.is_some() {
+                    return no("saturating inductor");
+                }
+                st.branch(d.a, d.b, br[pi]);
+                st.mat(br[pi], br[pi], CA, -d.v);
+                st.rhs(br[pi], s, 1.0);
+                lte[br[pi]] = 1.0;
+                let mut flux = vec![(d.v, br[pi])];
+                for cp in &c.couplings {
+                    for (me, other) in [(cp.l1, cp.l2), (cp.l2, cp.l1)] {
+                        if me == pi {
+                            st.mat(br[pi], br[other], CA, -cp.m);
+                            flux.push((cp.m, br[other]));
+                        }
+                    }
+                }
+                inductors.push(Inductor {
+                    a: d.a,
+                    b: d.b,
+                    slot,
+                    flux,
+                });
+            }
+            Kind::V => {
+                st.branch(d.a, d.b, br[pi]);
+                st.rhs(br[pi], s, 1.0);
+                sources.push(Source {
+                    wave: &d.wave,
+                    slot,
+                    check: Some((d.a, d.b)),
+                });
+            }
+            Kind::I => {
+                st.inject(d.a, d.b, s, -1.0);
+                if d.shaped {
+                    sources.push(Source {
+                        wave: &d.wave,
+                        slot,
+                        check: None,
+                    });
+                } else {
+                    constants.push((slot, d.v));
+                }
+            }
+            Kind::D => {
+                let k = devices.junctions.push(d.a, d.b, [d.v, d.p, d.r, d.s]);
+                junction_of.insert((pi, ""), k);
+                st.conduct(d.a, d.b, g_of(k), 1.0);
+                st.conduct(d.a, d.b, 0, GMIN);
+                st.inject(d.a, d.b, j_of(k), 1.0);
+            }
+            Kind::Nmos | Kind::Pmos => {
+                let sign = if d.kind() == Kind::Nmos { 1.0 } else { -1.0 };
+                let k = devices
+                    .mosfets
+                    .push([d.a, d.c, d.b], [d.v, sign * d.p, d.q, sign]);
+                let (gds, gm) = (g_of(ne + k), g_of(ne + nm + k));
+                st.conduct(d.a, d.b, gds, 1.0);
+                st.conduct(d.a, d.b, 0, GMIN);
+                for (r, s) in [(d.a, 1.0), (d.b, -1.0)] {
+                    st.mat(r, d.c, gm, s);
+                    st.mat(r, d.b, gm, -s);
+                }
+                st.inject(d.a, d.b, j_of(ne + k), 1.0);
+            }
+            Kind::Npn | Kind::Pnp => {
+                if d.r != 0.0 || d.t != 0.0 {
+                    return no("Early effect");
+                }
+                let npn = d.kind() == Kind::Npn;
+                let sign = if npn { 1.0 } else { -1.0 };
+                let mut k = [0; 2];
+                for (k, (role, other)) in k.iter_mut().zip([("be", d.b), ("bc", d.a)]) {
+                    let (p, m) = if npn { (d.c, other) } else { (other, d.c) };
+                    *k = devices.junctions.push(p, m, [d.v, d.s, 0.0, 1.0]);
+                    junction_of.insert((pi, role), *k);
+                }
+                // ic = icc - iec (1 + 1/BR), ib = icc/BF + iec/BR, both to the emitter.
+                let shares = [(d.a, 1.0, -(1.0 + 1.0 / d.q)), (d.c, 1.0 / d.p, 1.0 / d.q)];
+                for (from, f, r) in shares {
+                    for (row, s) in [(from, 1.0), (d.b, -1.0)] {
+                        st.mat(row, d.c, g_of(k[0]), s * f);
+                        st.mat(row, d.b, g_of(k[0]), -s * f);
+                        st.mat(row, d.c, g_of(k[1]), s * r);
+                        st.mat(row, d.a, g_of(k[1]), -s * r);
+                    }
+                    st.inject(from, d.b, j_of(k[0]), sign * f);
+                    st.inject(from, d.b, j_of(k[1]), sign * r);
+                }
+                for (p, m) in [(d.c, d.b), (d.a, d.b), (d.c, d.a)] {
+                    st.conduct(p, m, 0, GMIN);
+                }
+            }
+            Kind::Sw => {
+                st.conduct(d.a, d.b, (at_sw + switches.len()) as Slot, 1.0);
+                switches.push(Switch {
+                    p: d.c,
+                    m: d.d,
+                    siemens: [1.0 / d.p, 1.0 / d.v],
+                    threshold: d.q,
+                    hysteresis: d.r,
+                    initial: d.initial,
+                });
+            }
+            Kind::Bi | Kind::Bv => {
+                let column = |t: &Term| match *t {
+                    Term::Node(k) => Some(k),
+                    Term::Current(dev) => Some(br[dev]),
+                    Term::Time => None,
+                };
+                let controls: Vec<_> = d.terms.iter().map(column).collect();
+                let voltage = d.kind() == Kind::Bv;
+                // Derivative by each control: a number, or a symbol of the Newton iteration.
+                let slopes: Vec<(Slot, f64)> = if let Some((g, f0)) = &linear[pi] {
+                    constants.push((slot, *f0));
+                    if voltage {
+                        st.rhs(br[pi], s, 1.0);
+                    } else {
+                        st.inject(d.a, d.b, s, -1.0);
+                    }
+                    g.iter().map(|&g| (0, g)).collect()
+                } else {
+                    let (g, j) = (next_g, ne + nm + nq + formulas.len());
+                    next_g += controls.len();
+                    if voltage {
+                        st.rhs(br[pi], j_of(j), -1.0);
+                    } else {
+                        st.inject(d.a, d.b, j_of(j), 1.0);
+                    }
+                    formulas.push(Formula {
+                        device: d,
+                        controls: controls.clone(),
+                        g: at_g + g,
+                        j: at_j + j,
+                    });
+                    (0..controls.len()).map(|k| (g_of(g + k), 1.0)).collect()
+                };
+                if voltage {
+                    st.branch(d.a, d.b, br[pi]);
+                } else {
+                    st.conduct(d.a, d.b, 0, GMIN);
+                }
+                for (col, (s, g)) in controls.into_iter().zip(slopes) {
+                    let col = col.unwrap_or(0);
+                    if voltage {
+                        st.mat(br[pi], col, s, -g);
+                    } else {
+                        st.mat(d.a, col, s, g);
+                        st.mat(d.b, col, s, -g);
+                    }
+                }
+            }
+            Kind::Drv | Kind::Led => return no("gate driver or LED strand"),
+        }
+    }
+    for k in (1..=nodes).filter(|k| !c.meter_nodes.contains(k)) {
+        st.mat(k, k, GOP, 1.0);
+    }
+    for (k, j) in c.junctions.iter().enumerate() {
+        let Some(&owner) = junction_of.get(&(j.part, j.role)) else {
+            return no("charge without junction");
+        };
+        devices.charges.push(j, owner);
+        st.conduct(j.a, j.b, g_of(ne + 2 * nm + k), 1.0);
+        st.inject(j.a, j.b, j_of(ne + nm + k), 1.0);
+        lte[j.a] = 1.0;
+        lte[j.b] = 1.0;
+    }
+    let mut probes = vec![];
+    for (p, d) in c.devices.iter().enumerate() {
+        if !d.probe.is_empty() {
+            if br[p] == 0 {
+                return no("current probe without branch");
+            }
+            probes.push(br[p]);
+        }
+    }
+
+    let nonlinear = ne + nm + nb > 0;
+    let level = |s: Slot| -> Level {
+        match s as usize {
+            0 => CONST,
+            s if s < at_s => PREP,
+            s if s < at_g => STEP,
+            _ => ITER,
+        }
+    };
+    // Values a pivot must hold for: step sizes from the operating point to the step after a
+    // switch event, conductances over the whole range.
+    let s0 = 2.0 / cfg.max_step;
+    let ca = [1e-6, 1e2, s0, s0, 1e4 * s0, 1e9 * s0];
+    let sample = |s: Slot| -> [f64; SAMPLES] {
+        let mut rng = 0x9e37_79b9_7f4a_7c15_u64.wrapping_mul(u64::from(s) + 1);
+        std::array::from_fn(|k| match s as usize {
+            0 => 1.0,
+            1 => ca[k],
+            2 => 1e-12,
+            i if i < at_s => switches[i - at_sw].siemens[k % 2],
+            _ => lohuwika_math::exp(-9.0 * std::f64::consts::LN_10 * random(&mut rng)),
+        })
+    };
+    let mut memory = vec![0.0; at_x + n];
+    memory[0] = 1.0;
+    for (slot, v) in constants {
+        memory[slot] = v;
+    }
+    let newton = |s: Slot| level(s) == ITER;
+    let weights: &[usize] = if nonlinear { &[0, 1 << 20] } else { &[0] };
+    let plan = weights
+        .iter()
+        .filter_map(|&w| lu::order(&st, n, &sample, &newton, w))
+        .map(|o| lu::plan(&st, &o, memory.clone(), &level, at_x as Slot, nonlinear))
+        .min_by_key(|p| 4 * p.ops(ITER) + 2 * p.ops(STEP) + p.ops(PREP));
+    let Some(plan) = plan else {
+        return no("structurally singular matrix");
+    };
+    let native = !env("LOHUWIKA_CODE", "table");
+    let size = plan.memory.len();
+    let program = |k: usize| {
+        Program::new(&plan.code[k], size, native).ok_or(Stop::Unsupported("program too large"))
+    };
+    let programs = [
+        program(CONST)?,
+        program(PREP)?,
+        program(STEP)?,
+        program(ITER)?,
+    ];
+
+    let (mut matrix, mut rhs) = (vec![], vec![]);
+    for (&(r, col), terms) in &st.a {
+        matrix.extend(terms.iter().map(|(&s, &v)| (r as u32, col as u32, v, s)));
+    }
+    for (&r, terms) in &st.b {
+        rhs.extend(terms.iter().map(|(&s, &v)| (r as u32, 0, v, s)));
+    }
+    let mut initial = vec![0.0; n + 1];
+    for (&k, &v) in &c.initial {
+        initial[k] = v;
+    }
+    lte.remove(0);
+    let positions = st.a.keys().map(|&(r, c)| r * n + c).collect();
+    let mut memory = plan.memory;
+    programs[CONST].run(&mut memory);
+    Ok(Compiled {
+        circuit: c,
+        cfg,
+        n,
+        nodes,
+        nonlinear,
+        programs,
+        memory,
+        at: [at_sw, at_g, at_j, at_x],
+        currents: nj,
+        caps,
+        inductors,
+        switches,
+        sources,
+        formulas,
+        devices,
+        charges: nq,
+        lte,
+        initial,
+        probes,
+        matrix,
+        rhs,
+        positions,
+    })
+}
+
+/// Compile and run; also gives the time of the compilation. The rows go to `rows` as from [`super::transient::run_rows`]; after
+/// [`Stop::Unsupported`] they are part of an unfinished run and must be dropped.
+pub(super) fn run(
+    c: &Circuit,
+    cfg: &Settings,
+    rows: &mut Rows<'_>,
+) -> Result<(SimResult, Duration), Stop> {
+    let begin = Instant::now();
+    let compiled = build(c, cfg)?;
+    let native = compiled.programs[ITER].is_native();
+    let mut result = SimResult {
+        nodes: c.names.clone(),
+        currents: c.current_names(),
+        backend: if native { "machine code" } else { "table" }.into(),
+        ..SimResult::default()
+    };
+    let plan = begin.elapsed();
+    run::Sim::new(compiled).run(&mut result, rows)?;
+    Ok((result, plan))
+}

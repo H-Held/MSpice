@@ -147,10 +147,12 @@ impl PwmRun {
     /// Segments of `p`, a message with `pin_n`, after `before` on the same two pins
     /// (LoHuWiKa#149). A pin that turns on does so at least `dead_ps` after the other one
     /// turned off. A pattern starts with the dead time anyway; only a constant active level
-    /// has to wait. `None` without `pin_n`.
+    /// has to wait. After a change of the polarity nothing waits: "turned off" is another level
+    /// then (LoHuWiKa#158). `None` without `pin_n`.
     #[must_use]
     pub fn next(p: &Pwm, before: Option<&PwmRun>) -> Option<Self> {
         let (main, comp) = pwm_segments(p);
+        let before = before.filter(|b| b.active == p.active_high);
         let off = before.map_or([None; 2], |b| {
             [0, 1].map(|k| last_at(&b.segs[k], b.active, p.t).or(b.off[k]))
         });
@@ -171,6 +173,17 @@ impl PwmRun {
             active: p.active_high,
             off,
         })
+    }
+
+    /// The same run with the roles of the two pins exchanged.
+    #[must_use]
+    pub fn swapped(&self) -> Self {
+        let [main, comp] = self.segs.clone();
+        Self {
+            segs: [comp, main],
+            active: self.active,
+            off: [self.off[1], self.off[0]],
+        }
     }
 }
 
@@ -539,6 +552,32 @@ mod tests {
         let mut p = pwm(100, 100, 10, true);
         p.pin_n = None;
         assert_eq!(PwmRun::next(&p, Some(&half)), None);
+    }
+
+    // LoHuWiKa#158 C1, C2: another polarity does not wait; with the pins exchanged the dead
+    // time counts from the other pin, also inside a wait.
+    #[test]
+    fn pwm_polarity_and_exchanged_pins() {
+        let now = |t, level| vec![DriveSegment::level(t, level)];
+        let next = |p, before: &PwmRun| PwmRun::next(&p, Some(before)).expect("pin_n is set");
+        for active in [true, false] {
+            // 0 % and 100 % of the other polarity are the same levels.
+            let zero = PwmRun::next(&at(1000, pwm(100, 0, 10, active)), None).expect("pin_n");
+            let got = next(at(1130, pwm(100, 100, 10, !active)), &zero);
+            assert_eq!(got.segs, [now(1130, !active), now(1130, active)]);
+        }
+        // A is on from 10 to 50, B from 60 to 100. Then B is `pin`: 100 % turns it on.
+        let half = PwmRun::next(&at(1000, pwm(100, 50, 10, true)), None).expect("pin_n");
+        let wait = vec![
+            DriveSegment::level(1130, false),
+            DriveSegment::level(1140, true),
+        ];
+        let got = next(at(1130, pwm(100, 100, 10, true)), &half.swapped());
+        assert_eq!(got.segs, [wait, now(1130, false)]);
+        // Back inside that wait: A was on last, so it turns on at once.
+        let back = next(at(1134, pwm(100, 100, 10, true)), &got.swapped());
+        assert_eq!(back.segs, [now(1134, true), now(1134, false)]);
+        assert_eq!(half.swapped().swapped(), half);
     }
 
     // LoHuWiKa#149 C3: three messages, every duty and dead time, at every ps: never both

@@ -84,7 +84,8 @@ A net is found by its exact name, else by a unique case-insensitive match.
   `high_ps` 0 and `high_ps` = `period_ps` both pins are constant, without
   dead time. A new `pwm` on the same two pins keeps it too: a pin that turns on
   waits until `dead_ps` (of the new message) after the other one turned off.
-  Any other output on one of the pins in between ends this. `uart`: start
+  `pin` and `pin_n` may be exchanged. Another `polarity` sets the new levels at
+  once. Any other output on one of the pins in between ends this. `uart`: start
   bit, data bits LSB first, parity, stop bits, idle high after the frame; bit
   time `floor(1e12 / baud)` ps.
 - `in`: the engine finds threshold crossings with hysteresis (rising above

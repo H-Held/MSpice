@@ -85,3 +85,4 @@
 | 149 | Co-simulation: no dead time when a running PWM changes to 0 % or 100 % | done | 2026-12-16 | dev | [SUMMARY](149-cosim-pwm-dead-time-on-change/SUMMARY.md) |
 | 155 | Cleanup after 154, 151, 091, 153, 149 | done | 2026-12-16 | dev | [SUMMARY](155-cleanup/SUMMARY.md) |
 | 157 | Co-simulation: inputs and outputs in the last window | done | 2026-12-16 | dev | [SUMMARY](157-cosim-inputs-in-last-window/SUMMARY.md) |
+| 158 | Co-simulation: dead time when polarity or pin order of a PWM changes | done | 2026-12-16 | dev | [SUMMARY](158-cosim-pwm-polarity-and-swap/SUMMARY.md) |

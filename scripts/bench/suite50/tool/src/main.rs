@@ -285,11 +285,23 @@ fn one_case(baseline: &Path, netlist: &Path, data: &Path, out_dir: &Path) -> Res
     Ok(problems.is_empty())
 }
 
+/// Error the CSV cannot show: ten digits, relative to the amplitude of the signal.
+const RESOLUTION: f64 = 1e-9;
+
 /// `accuracy <baseline> <engine> <netlist>...`: error of both against the reference run. Per
 /// signal the error of the engine may be 5 % above that of the baseline, nRMS at most 1e-3.
+/// With `--same-times <old>` the old formulas are evaluated on the time points of the engine
+/// (`run --at-times` of the check branch): a step that only lies elsewhere is then no error.
+/// An error below [`RESOLUTION`] is below the ten digits of the CSV and counts as none.
 fn accuracy(args: &[String]) -> Result<bool, String> {
-    let [baseline, engine, netlists @ ..] = args else {
-        return Err("usage: suite50 accuracy <baseline> <engine> <netlist>...".into());
+    let [baseline, engine, rest @ ..] = args else {
+        return Err(
+            "usage: suite50 accuracy <baseline> <engine> [--same-times <old>] <netlist>...".into(),
+        );
+    };
+    let (old, netlists) = match rest {
+        [flag, old, rest @ ..] if flag == "--same-times" => (Some(old), rest),
+        _ => (None, rest),
     };
     let data = data_dir()?;
     let dir = data.join("accuracy");
@@ -300,13 +312,32 @@ fn accuracy(args: &[String]) -> Result<bool, String> {
         let name = stem(netlist);
         let reference = reference(Path::new(baseline), netlist, &data)?;
         let mut errors = Vec::new();
-        for (engine, tag) in [(baseline, "base"), (engine, "new")] {
+        let table = dir.join(format!("{name}.bin"));
+        let at = table.to_string_lossy().into_owned();
+        let runs = match old {
+            Some(old) => {
+                run_engine(Path::new(engine), netlist, &table, &["--format", "bin"])?;
+                [
+                    (old, "base", vec!["--at-times", &at]),
+                    (engine, "new", vec![]),
+                ]
+            }
+            None => [(baseline, "base", vec![]), (engine, "new", vec![])],
+        };
+        for (engine, tag, extra) in runs {
             let out = dir.join(format!("{name}.{tag}.csv"));
-            run_engine(Path::new(engine), netlist, &out, &[])?;
+            run_engine(Path::new(engine), netlist, &out, &extra)?;
             errors.push(compare::compare(&out, &reference)?);
             let _ = std::fs::remove_file(&out);
         }
-        let ratio = |new: f64, old: f64| if new <= old { 0.0 } else { new / old };
+        let _ = std::fs::remove_file(&table);
+        let ratio = |new: f64, old: f64| {
+            if new <= old.max(RESOLUTION) {
+                0.0
+            } else {
+                new / old
+            }
+        };
         let (mut bad, mut worst) = (0, (0.0, String::new()));
         for (old, new) in errors[0].iter().zip(&errors[1]) {
             let r = ratio(new.nrms, old.nrms).max(ratio(new.peak, old.peak));

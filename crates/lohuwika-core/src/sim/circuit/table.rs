@@ -3,6 +3,7 @@
 //! Samples of a transient as one flat table in memory.
 
 use super::compiled::{self, Stop};
+use super::spill::{free_ram, Buffer, FilePages};
 use super::transient::{self, Rows};
 use super::{Circuit, Sample, Settings, SimResult};
 use crate::error::Result;
@@ -10,6 +11,10 @@ use std::time::Duration;
 
 /// Values per block, about 1 MiB: the table grows without copying.
 const BLOCK_VALUES: usize = 1 << 17;
+/// Values per block in a temporary file, about 256 MiB.
+const FILE_VALUES: usize = 1 << 25;
+/// The free RAM is asked for after this many blocks.
+const ASK_EVERY: usize = 64;
 
 /// Result of [`Circuit::run_table`]: rows `time, node voltages without ground, probed
 /// currents`.
@@ -22,21 +27,35 @@ pub struct Table {
     /// Why the general solver did the run although [`Settings::compiled`] was set.
     pub fallback: Option<&'static str>,
     columns: usize,
-    blocks: Vec<Vec<f64>>,
+    blocks: Vec<Buffer>,
+    /// The RAM is used up: new blocks go to temporary files.
+    to_file: bool,
 }
 
 impl Table {
     fn push(&mut self, row: &[f64]) {
         self.columns = row.len();
-        match self.blocks.last_mut() {
-            Some(b) if b.len() + row.len() <= b.capacity() => b.extend_from_slice(row),
-            _ => {
-                let whole = (BLOCK_VALUES / row.len().max(1)).max(1) * row.len();
-                let mut b = Vec::with_capacity(whole);
-                b.extend_from_slice(row);
-                self.blocks.push(b);
+        if !self.blocks.last_mut().is_some_and(|b| b.push(row)) {
+            let mut b = self.new_block(row.len().max(1));
+            b.push(row);
+            self.blocks.push(b);
+        }
+    }
+
+    /// RAM as long as enough is free, then pages of a temporary file. Without space on the
+    /// disk it stays RAM.
+    fn new_block(&mut self, columns: usize) -> Buffer {
+        if !self.to_file && self.blocks.len() % ASK_EVERY == ASK_EVERY - 1 {
+            let need = (ASK_EVERY * BLOCK_VALUES * 8) as u64;
+            self.to_file = free_ram().is_some_and(|free| free < need);
+        }
+        let values = |most: usize| (most / columns).max(1) * columns;
+        if self.to_file {
+            if let Some(pages) = FilePages::new(values(FILE_VALUES)) {
+                return Buffer::File(pages);
             }
         }
+        Buffer::Ram(Vec::with_capacity(values(BLOCK_VALUES)))
     }
 
     /// Values per row.
@@ -48,7 +67,7 @@ impl Table {
     /// Number of rows.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.blocks.iter().map(Vec::len).sum::<usize>() / self.columns.max(1)
+        self.blocks.iter().map(|b| b.len()).sum::<usize>() / self.columns.max(1)
     }
 
     /// No rows.
@@ -65,7 +84,7 @@ impl Table {
 
     /// Consecutive whole rows in pieces, in time order.
     pub fn blocks(&self) -> impl Iterator<Item = &[f64]> {
-        self.blocks.iter().map(Vec::as_slice)
+        self.blocks.iter().map(|b| &**b)
     }
 
     /// The table of a finished run.
@@ -129,4 +148,25 @@ pub(super) fn run(c: &Circuit, cfg: &Settings) -> Result<Table> {
     table.result = transient::run_rows(c, cfg, &mut |row| table.push(row))?;
     table.fallback = fallback;
     Ok(table)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The same rows from RAM and from temporary files, also across their border.
+    #[test]
+    fn rows_do_not_depend_on_where_they_are_kept() {
+        let row = |k: usize| [k as f64, k as f64 * 0.5, -1.0 / (k as f64 + 1.0)];
+        let mut table = Table::default();
+        for k in 0..100_000 {
+            table.to_file = k >= 50_000;
+            table.push(&row(k));
+        }
+        let files = table.blocks.iter().filter(|b| matches!(b, Buffer::File(_)));
+        let possible = cfg!(any(windows, target_os = "linux"));
+        assert_eq!(files.count(), usize::from(possible));
+        assert_eq!(table.len(), 100_000);
+        assert!(table.rows().enumerate().all(|(k, r)| r == row(k)));
+    }
 }

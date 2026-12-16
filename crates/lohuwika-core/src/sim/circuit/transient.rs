@@ -166,12 +166,105 @@ impl Controls<'_> {
     }
 }
 
+/// No slot: position of the matrix never stamped.
+const NO_SLOT: u32 = u32::MAX;
+
+/// The MNA matrix as a list of its stamped entries.
+///
+/// Devices stamp in the same order in every iteration: `order` remembers the position and
+/// the slot of each stamp, so a repeated stamp needs no search.
+#[derive(Debug, Default)]
+struct Matrix {
+    n: usize,
+    /// Row-major positions ever stamped; ascending after [`sort`](Self::sort).
+    at: Vec<usize>,
+    /// Value per position.
+    value: Vec<f64>,
+    /// Slot of every position of the `n x n` matrix.
+    slot: Vec<u32>,
+    sorted: bool,
+    order: Vec<(usize, u32)>,
+    next: usize,
+}
+
+impl Matrix {
+    /// Zero matrix with the given ascending stamped positions.
+    fn new(n: usize, at: Vec<usize>) -> Self {
+        let mut m = Self {
+            n,
+            value: vec![0.0; at.len()],
+            at,
+            slot: vec![NO_SLOT; n * n],
+            ..Self::default()
+        };
+        m.sort();
+        m
+    }
+
+    /// Zero all entries for the next iteration.
+    fn clear(&mut self) {
+        self.value.fill(0.0);
+        self.next = 0;
+    }
+
+    #[inline]
+    fn add(&mut self, position: usize, v: f64) {
+        let slot = match self.order.get(self.next) {
+            Some(&(p, slot)) if p == position => slot,
+            _ => self.find(position),
+        };
+        self.next += 1;
+        self.value[slot as usize] += v;
+    }
+
+    /// Slot of a stamp that differs from the remembered order; remembers it.
+    #[cold]
+    fn find(&mut self, position: usize) -> u32 {
+        let mut slot = self.slot[position];
+        if slot == NO_SLOT {
+            // At most n * n entries; a matrix of 2^32 entries would not fit the memory.
+            slot = self.at.len() as u32;
+            self.slot[position] = slot;
+            self.at.push(position);
+            self.value.push(0.0);
+            self.sorted = false;
+        }
+        if let Some(entry) = self.order.get_mut(self.next) {
+            *entry = (position, slot);
+        } else {
+            self.order.push((position, slot));
+        }
+        slot
+    }
+
+    /// Bring the entries into ascending order after new positions.
+    fn sort(&mut self) {
+        if self.sorted {
+            return;
+        }
+        let mut entries: Vec<(usize, f64)> = self
+            .at
+            .iter()
+            .copied()
+            .zip(self.value.iter().copied())
+            .collect();
+        entries.sort_unstable_by_key(|e| e.0);
+        for (slot, (entry, (at, value))) in (0_u32..).zip(
+            entries
+                .iter()
+                .zip(self.at.iter_mut().zip(self.value.iter_mut())),
+        ) {
+            (*at, *value) = *entry;
+            self.slot[entry.0] = slot;
+        }
+        self.order.clear();
+        self.sorted = true;
+    }
+}
+
 /// The MNA matrix and right-hand side of one Newton iteration.
 struct Mna<'a> {
-    n: usize,
-    a: &'a mut [f64],
-    stamped: &'a mut [bool],
-    touched: &'a mut Vec<usize>,
+    a: &'a mut Matrix,
     rhs: &'a mut [f64],
 }
 
@@ -179,12 +272,7 @@ impl Mna<'_> {
     /// Add a coefficient, ignoring ground rows and columns.
     fn mat(&mut self, r: isize, c: isize, val: f64) {
         if r >= 0 && c >= 0 {
-            let idx = r as usize * self.n + c as usize;
-            if !self.stamped[idx] {
-                self.stamped[idx] = true;
-                self.touched.push(idx);
-            }
-            self.a[idx] += val;
+            self.a.add(r as usize * self.a.n + c as usize, val);
         }
     }
 
@@ -328,11 +416,7 @@ struct Engine<'a> {
     frozen: Option<f64>,
     cache: LinearSolver,
     reused: u32,
-    mna_a: Vec<f64>,
-    mna_stamped: Vec<bool>,
-    mna_touched: Vec<usize>,
-    /// `mna_touched` ascending, rebuilt only when it grows.
-    mna_nonzero: Vec<usize>,
+    matrix: Matrix,
     steplog: Option<File>,
     scratch: Scratch,
     buffers: StepBuffers,
@@ -424,17 +508,11 @@ impl<'a> Engine<'a> {
         };
         for it in 0..newton_max {
             *iterations += 1;
-            // Only entries ever stamped can be non-zero: clear those (O(nnz) instead of n*n).
-            for &idx in self.mna_touched.iter() {
-                self.mna_a[idx] = 0.0;
-            }
+            self.matrix.clear();
             solved.clear();
             solved.resize(n, 0.0);
             let mut mna = Mna {
-                n,
-                a: &mut self.mna_a,
-                stamped: &mut self.mna_stamped,
-                touched: &mut self.mna_touched,
+                a: &mut self.matrix,
                 rhs: solved,
             };
             for (pi, d) in c.devices.iter().enumerate() {
@@ -502,18 +580,13 @@ impl<'a> Engine<'a> {
                     }
                 }
             }
-            if self.mna_nonzero.len() != self.mna_touched.len() {
-                self.mna_nonzero.clone_from(&self.mna_touched);
-                self.mna_nonzero.sort_unstable();
-            }
+            self.matrix.sort();
             let reuse_lu = self.cfg.reuse_jacobian && !refactor;
             // `solved` holds the right-hand side here; the solve overwrites it.
             if reuse_lu {
                 // Residual form with the old factors: x = guess + LU_old^-1 (rhs - A guess).
-                for (r, row) in solved.iter_mut().zip(self.mna_a.chunks_exact(n)) {
-                    for (&a, &g) in row.iter().zip(guess.iter()) {
-                        *r -= a * g;
-                    }
+                for (&at, &a) in self.matrix.at.iter().zip(&self.matrix.value) {
+                    solved[at / n] -= a * guess[at % n];
                 }
                 self.cache.solve_in_place(solved)?;
                 for i in 0..n {
@@ -521,16 +594,9 @@ impl<'a> Engine<'a> {
                 }
                 lu_reuses += 1;
             } else {
-                if !self.cfg.reuse_matrix
-                    || !self.cache.matches_sparse(&self.mna_a, n, &self.mna_nonzero)
-                {
-                    self.cache.factor_sparse(
-                        &self.mna_a,
-                        n,
-                        &self.mna_stamped,
-                        self.backend,
-                        &self.mna_nonzero,
-                    )?;
+                let Matrix { at, value, .. } = &self.matrix;
+                if !self.cfg.reuse_matrix || !self.cache.matches_entries(value, at, n) {
+                    self.cache.factor_entries(value, at, n, self.backend)?;
                 } else {
                     self.reused += 1;
                 }
@@ -1053,10 +1119,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         frozen: None,
         cache: LinearSolver::new(),
         reused: 0,
-        mna_a: vec![0.0; n * n],
-        mna_stamped: vec![false; n * n],
-        mna_touched: Vec::new(),
-        mna_nonzero: Vec::new(),
+        matrix: Matrix::new(n, Vec::new()),
         steplog,
         scratch: Scratch::default(),
         buffers: StepBuffers::default(),
@@ -1378,9 +1441,8 @@ pub(super) struct RunState {
     /// must give the same bits as in the original run.
     cache: LinearSolver,
     reused: u32,
-    mna_stamped: Vec<bool>,
-    mna_touched: Vec<usize>,
-    mna_nonzero: Vec<usize>,
+    /// Stamped positions of the matrix, ascending.
+    stamped: Vec<usize>,
     lte_hits: Vec<u32>,
     newton_failure: Option<(f64, usize)>,
     drives: Vec<Schedule>,
@@ -1417,9 +1479,7 @@ impl RunState {
                 .map(|n| std::mem::size_of::<String>() + n.len())
                 .sum::<usize>()
             + self.cache.heap_bytes()
-            + bytes(&self.mna_stamped)
-            + bytes(&self.mna_touched)
-            + bytes(&self.mna_nonzero)
+            + bytes(&self.stamped)
             + bytes(&self.lte_hits)
             + bytes(&self.drives)
             + self.drives.iter().map(Schedule::heap_bytes).sum::<usize>()
@@ -1548,9 +1608,7 @@ impl<'a> Run<'a> {
             operating_point: r.operating_point,
             cache: e.cache.clone(),
             reused: e.reused,
-            mna_stamped: e.mna_stamped.clone(),
-            mna_touched: e.mna_touched.clone(),
-            mna_nonzero: e.mna_nonzero.clone(),
+            stamped: e.matrix.at.clone(),
             lte_hits: e.lte_hits.clone(),
             newton_failure: e.newton_failure,
             drives: e.drives.clone(),
@@ -1578,12 +1636,7 @@ impl<'a> Run<'a> {
         let e = &mut self.engine;
         e.cache.clone_from(&s.cache);
         e.reused = s.reused;
-        // Every Newton iteration clears the touched entries before stamping, all others
-        // are zero: a zero matrix is the same start as at capture time.
-        e.mna_a.fill(0.0);
-        e.mna_stamped.clone_from(&s.mna_stamped);
-        e.mna_touched.clone_from(&s.mna_touched);
-        e.mna_nonzero.clone_from(&s.mna_nonzero);
+        e.matrix = Matrix::new(self.n, s.stamped.clone());
         e.lte_hits.clone_from(&s.lte_hits);
         e.newton_failure = s.newton_failure;
         e.drives.clone_from(&s.drives);

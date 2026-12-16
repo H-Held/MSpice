@@ -45,6 +45,9 @@ pub struct SparseLu {
     a_colptr: Vec<usize>,
     a_row: Vec<usize>,
     a_src: Vec<usize>,
+    /// Length of the matrix slice `a_src` points into: `n * n`, or the entries given to
+    /// [`SparseLu::from_entries`].
+    a_len: usize,
     /// Column order: step `k` eliminates column `q[k]`.
     q: Vec<usize>,
     /// Row of the pivot of step `k`, and its inverse (`NONE` while not pivoted).
@@ -128,12 +131,30 @@ impl SparseLu {
             a_colptr,
             a_row,
             a_src,
+            a_len: n * n,
             q,
             x: vec![0.0; n],
             mark: vec![NONE; n],
             z: vec![0.0; n],
             ..Self::default()
         })
+    }
+
+    /// As [`new`](Self::new) for a matrix given by the values at the ascending row-major
+    /// positions `at`: [`analyze`](Self::analyze) and [`refactor`](Self::refactor) then take
+    /// these values instead of the `n x n` matrix.
+    pub(crate) fn from_entries(n: usize, at: &[usize]) -> Result<Self> {
+        let mut stamped = vec![false; n * n];
+        for &i in at {
+            stamped[i] = true;
+        }
+        let mut lu = Self::new(n, &stamped)?;
+        for src in &mut lu.a_src {
+            // Every stamped position is in `at`.
+            *src = at.partition_point(|&i| i < *src);
+        }
+        lu.a_len = at.len();
+        Ok(lu)
     }
 
     /// Dimension.
@@ -155,10 +176,10 @@ impl SparseLu {
     /// [`Error::InvalidArgument`] for a wrong matrix length, [`Error::Solver`]
     /// `MNA singular or ill-conditioned matrix` when a column has no usable pivot.
     pub fn analyze(&mut self, matrix: &[f64]) -> Result<()> {
-        let n = self.n;
-        if matrix.len() != n * n {
+        if matrix.len() != self.a_len {
             return invalid("invalid MNA matrix dimensions");
         }
+        let n = self.n;
         self.ready = false;
         self.analyzed = false;
         self.mark.iter_mut().for_each(|m| *m = NONE);
@@ -310,7 +331,7 @@ impl SparseLu {
     /// then; call [`analyze`](Self::analyze).
     pub fn refactor(&mut self, matrix: &[f64]) -> Result<()> {
         let n = self.n;
-        if matrix.len() != n * n {
+        if matrix.len() != self.a_len {
             return invalid("invalid MNA matrix dimensions");
         }
         if !self.analyzed {

@@ -143,16 +143,55 @@ pub struct LinearSolver {
     sparse: SparseState,
 }
 
+/// Structure of a matrix: full mask, or the ascending positions of its stamped entries.
+#[derive(Clone, Copy)]
+enum Stamps<'a> {
+    Mask(&'a [bool]),
+    Entries(&'a [usize]),
+}
+
 /// State of the [`SparseLu`] backend.
 #[derive(Debug, Clone, Default)]
 struct SparseState {
     lu: Option<SparseLu>,
+    /// Structure `lu` was made for; the one not used is empty.
     mask: Vec<bool>,
-    /// Stamped positions of `mask`, ascending; empty if not given.
     at: Vec<usize>,
     active: bool,
     analyses: u32,
     fallbacks: u32,
+}
+
+impl SparseState {
+    /// Try [`SparseLu`]: refactor with the known pivot order, else a new analysis. `matrix`:
+    /// the full matrix with a mask, the values of the entries otherwise. `false` means: use
+    /// dense LU.
+    fn factor(&mut self, matrix: &[f64], n: usize, stamps: Stamps<'_>) -> bool {
+        let (mask, at): (&[bool], &[usize]) = match stamps {
+            Stamps::Mask(mask) => (mask, &[]),
+            Stamps::Entries(at) => (&[], at),
+        };
+        let same = self.lu.as_ref().is_some_and(|lu| lu.size() == n);
+        if !same || self.at != at || self.mask != mask {
+            let made = match stamps {
+                Stamps::Mask(mask) => SparseLu::new(n, mask),
+                Stamps::Entries(at) => SparseLu::from_entries(n, at),
+            };
+            self.lu = made.ok();
+            self.mask.clear();
+            self.mask.extend_from_slice(mask);
+            self.at.clear();
+            self.at.extend_from_slice(at);
+        }
+        let Some(lu) = self.lu.as_mut() else {
+            return false;
+        };
+        if lu.analyzed() && lu.refactor(matrix).is_ok() {
+            return true;
+        }
+        self.analyses += 1;
+        lu.analyze(matrix).is_ok()
+    }
 }
 
 /// Whether [`LinearBackend::Auto`] picks [`SparseLu`] for `count` stamped entries.
@@ -207,21 +246,73 @@ impl LinearSolver {
         stamped: &[bool],
         backend: LinearBackend,
     ) -> Result<()> {
-        self.factor_impl(matrix, n, stamped, backend, None)
+        self.factor_impl(matrix, n, stamped, backend)
     }
 
-    /// As [`factor`](Self::factor) for a matrix whose entries are `+0.0` everywhere except
-    /// at the ascending positions `nonzero`. Costs `O(nnz)` instead of an `n x n` scan for
-    /// the stored copy.
-    pub(crate) fn factor_sparse(
+    /// As [`factor`](Self::factor) for the matrix with `values` at the ascending positions
+    /// `at` (all stamped) and `+0.0` everywhere else. Costs `O(nnz)` apart from the
+    /// factorization itself.
+    pub(crate) fn factor_entries(
+        &mut self,
+        values: &[f64],
+        at: &[usize],
+        n: usize,
+        backend: LinearBackend,
+    ) -> Result<()> {
+        if n == 0 || values.len() != at.len() || at.last().is_some_and(|&i| i >= n * n) {
+            return invalid("invalid MNA matrix dimensions");
+        }
+        if backend == LinearBackend::Plan {
+            // The plan gathers from the full matrix.
+            let mut matrix = vec![0.0; n * n];
+            let mut stamped = vec![false; n * n];
+            for (&i, &v) in at.iter().zip(values) {
+                matrix[i] = v;
+                stamped[i] = true;
+            }
+            return self.factor_impl(&matrix, n, &stamped, backend);
+        }
+        if !all_finite(values) {
+            return Err(Error::Solver("MNA has NaN or infinite coefficients".into()));
+        }
+        self.has_original = false;
+        self.size = 0;
+        self.plan_active = false;
+        self.sparse.active = false;
+        self.original_index.clear();
+        self.original_index.extend_from_slice(at);
+        self.original_value.clear();
+        self.original_value.extend_from_slice(values);
+        let use_sparse = backend == LinearBackend::Klu
+            || (backend == LinearBackend::Auto && sparse_pays_off(n, at.len()));
+        if use_sparse {
+            if self.sparse.factor(values, n, Stamps::Entries(at)) {
+                self.sparse.active = true;
+                self.has_original = true;
+                self.size = n;
+                return Ok(());
+            }
+            self.sparse.fallbacks += 1;
+        }
+        self.restore_lu(n);
+        self.dense_factor(n)?;
+        self.has_original = true;
+        self.size = n;
+        Ok(())
+    }
+
+    /// [`factor_entries`](Self::factor_entries) from the full matrix.
+    #[cfg(test)]
+    fn factor_sparse(
         &mut self,
         matrix: &[f64],
         n: usize,
-        stamped: &[bool],
+        _stamped: &[bool],
         backend: LinearBackend,
         nonzero: &[usize],
     ) -> Result<()> {
-        self.factor_impl(matrix, n, stamped, backend, Some(nonzero))
+        let values: Vec<f64> = nonzero.iter().map(|&i| matrix[i]).collect();
+        self.factor_entries(&values, nonzero, n, backend)
     }
 
     fn factor_impl(
@@ -230,17 +321,11 @@ impl LinearSolver {
         n: usize,
         stamped: &[bool],
         backend: LinearBackend,
-        nonzero: Option<&[usize]>,
     ) -> Result<()> {
         if n == 0 || matrix.len() != n * n || stamped.len() != matrix.len() {
             return invalid("invalid MNA matrix dimensions");
         }
-        let finite = match nonzero {
-            // Every other entry is `+0.0`: no scan of the whole matrix.
-            Some(at) => at.iter().fold(true, |ok, &i| ok & matrix[i].is_finite()),
-            None => all_finite(matrix),
-        };
-        if !finite {
+        if !all_finite(matrix) {
             return Err(Error::Solver("MNA has NaN or infinite coefficients".into()));
         }
         // Forget the old matrix first: a throwing factorization must never leave `matches`
@@ -251,17 +336,13 @@ impl LinearSolver {
         self.sparse.active = false;
         let use_sparse = match backend {
             LinearBackend::Klu => true,
-            LinearBackend::Auto => {
-                let count =
-                    nonzero.map_or_else(|| stamped.iter().filter(|&&s| s).count(), <[usize]>::len);
-                sparse_pays_off(n, count)
-            }
+            LinearBackend::Auto => sparse_pays_off(n, stamped.iter().filter(|&&s| s).count()),
             _ => false,
         };
         if use_sparse {
-            if self.sparse_factor(matrix, n, stamped, nonzero) {
+            if self.sparse.factor(matrix, n, Stamps::Mask(stamped)) {
                 self.sparse.active = true;
-                self.capture_original(matrix, nonzero);
+                self.capture_original(matrix);
                 self.has_original = true;
                 self.size = n;
                 return Ok(());
@@ -271,14 +352,14 @@ impl LinearSolver {
         if backend == LinearBackend::Plan {
             if self.plan_factor(matrix, n, stamped) {
                 self.plan_active = true;
-                self.capture_original(matrix, nonzero);
+                self.capture_original(matrix);
                 self.has_original = true;
                 self.size = n;
                 return Ok(());
             }
             self.plan.fallbacks += 1;
         }
-        self.capture_original(matrix, nonzero);
+        self.capture_original(matrix);
         self.restore_lu(n);
         self.dense_factor(n)?;
         self.has_original = true;
@@ -306,18 +387,10 @@ impl LinearSolver {
         self.factor(matrix, n, stamped, backend)
     }
 
-    /// Store `matrix` sparsely as the factored matrix: the positions `nonzero` if given
-    /// (every other entry is `+0.0`), else every entry whose bits are not `+0.0`.
-    fn capture_original(&mut self, matrix: &[f64], nonzero: Option<&[usize]>) {
+    /// Store `matrix` sparsely as the factored matrix: every entry whose bits are not `+0.0`.
+    fn capture_original(&mut self, matrix: &[f64]) {
         self.original_index.clear();
         self.original_value.clear();
-        if let Some(nonzero) = nonzero {
-            debug_assert!(nonzero.windows(2).all(|w| w[0] < w[1]));
-            self.original_index.extend_from_slice(nonzero);
-            self.original_value
-                .extend(nonzero.iter().map(|&i| matrix[i]));
-            return;
-        }
         for (i, &v) in matrix.iter().enumerate() {
             if v.to_bits() != 0 {
                 self.original_index.push(i);
@@ -380,44 +453,6 @@ impl LinearSolver {
             }
         }
         Ok(())
-    }
-
-    /// Try [`SparseLu`]: refactor with the known pivot order, else a new analysis.
-    /// `false` means: use dense LU.
-    fn sparse_factor(
-        &mut self,
-        matrix: &[f64],
-        n: usize,
-        stamped: &[bool],
-        nonzero: Option<&[usize]>,
-    ) -> bool {
-        let sp = &mut self.sparse;
-        // `nonzero` lists the stamped positions: comparing it costs O(nnz), the mask n * n.
-        let same = match nonzero {
-            Some(at) if !sp.at.is_empty() => sp.mask.len() == stamped.len() && sp.at == at,
-            _ => sp.mask == stamped,
-        };
-        if sp.lu.is_none() || !same {
-            match SparseLu::new(n, stamped) {
-                Ok(lu) => sp.lu = Some(lu),
-                Err(_) => {
-                    sp.lu = None;
-                    return false;
-                }
-            }
-            sp.mask.clear();
-            sp.mask.extend_from_slice(stamped);
-            sp.at.clear();
-            sp.at.extend_from_slice(nonzero.unwrap_or_default());
-        }
-        let Some(lu) = sp.lu.as_mut() else {
-            return false;
-        };
-        if lu.analyzed() && lu.refactor(matrix).is_ok() {
-            return true;
-        }
-        sp.analyses += 1;
-        lu.analyze(matrix).is_ok()
     }
 
     /// Try the SparsePlan backend (build or rebuild as needed). `false` means: use dense LU.
@@ -545,19 +580,33 @@ impl LinearSolver {
         all_zero(&matrix[start..])
     }
 
-    /// As [`matches`](Self::matches) for a matrix that is `+0.0` outside the ascending
-    /// positions `nonzero`: `O(nnz)` when they are the stored positions.
-    pub(crate) fn matches_sparse(&self, matrix: &[f64], n: usize, nonzero: &[usize]) -> bool {
-        if n != self.size || !self.has_original || matrix.len() != n * n {
+    /// As [`matches`](Self::matches) for the matrix of
+    /// [`factor_entries`](Self::factor_entries).
+    pub(crate) fn matches_entries(&self, values: &[f64], at: &[usize], n: usize) -> bool {
+        if n != self.size || !self.has_original || values.len() != at.len() {
             return false;
         }
-        if nonzero != self.original_index.as_slice() {
-            return self.matches(matrix, n);
+        if at == self.original_index {
+            return values
+                .iter()
+                .zip(&self.original_value)
+                .fold(true, |ok, (a, b)| ok & (a == b));
         }
-        nonzero
-            .iter()
-            .zip(&self.original_value)
-            .fold(true, |ok, (&i, &v)| ok & (matrix[i] == v))
+        let mut matrix = vec![0.0; n * n];
+        for (&i, &v) in at.iter().zip(values) {
+            matrix[i] = v;
+        }
+        self.matches(&matrix, n)
+    }
+
+    /// [`matches_entries`](Self::matches_entries) from the full matrix.
+    #[cfg(test)]
+    fn matches_sparse(&self, matrix: &[f64], n: usize, nonzero: &[usize]) -> bool {
+        if matrix.len() != n * n || n != self.size {
+            return false;
+        }
+        let values: Vec<f64> = nonzero.iter().map(|&i| matrix[i]).collect();
+        self.matches_entries(&values, nonzero, n)
     }
 
     /// [`SparseLu`] analyses: new pattern or bad pivot.

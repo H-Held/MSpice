@@ -103,6 +103,7 @@ fn run_with(
     for n in &outcome.notices {
         let _ = writeln!(err, "lohuwika: notice: {n}");
     }
+    crate::print_warnings(err, "", &outcome.result.warning);
     let lost = outcome
         .events_error
         .map(|e| cannot_write_events(events, &e));

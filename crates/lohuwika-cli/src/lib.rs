@@ -460,6 +460,13 @@ pub(crate) struct Cosim {
     events: String,
 }
 
+/// Print the engine warnings (one per line of `warnings`) as `<prefix>warning: <text>`.
+pub(crate) fn print_warnings(err: &mut dyn Write, prefix: &str, warnings: &str) {
+    for w in warnings.lines() {
+        let _ = writeln!(err, "{prefix}warning: {w}");
+    }
+}
+
 /// Read, import and simulate `netlist`; CSV to `out` or `output`, table to `err`.
 #[allow(clippy::too_many_arguments)]
 fn simulate(
@@ -529,7 +536,12 @@ fn simulate(
     }
 
     let result = if cosim.config.is_empty() {
-        match simulation.circuit.run(&simulation.settings) {
+        let mut warning = String::new();
+        let run = simulation
+            .circuit
+            .run_with_warning(&simulation.settings, &mut warning);
+        print_warnings(err, "", &warning);
+        match run {
             Ok(r) => r,
             Err(e) => {
                 let _ = writeln!(err, "{netlist}: error: simulation failed: {}", e.message());

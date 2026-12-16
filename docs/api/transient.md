@@ -29,6 +29,17 @@ r2_step_limit.cir: error: simulation failed: maximum step count 1000 exceeded at
 
 `<time>`: simulation time of the last accepted step, 7 significant digits.
 
+## Warnings
+
+A doubtful result gives one line per reason on standard error, before any
+simulation error. Exit code and CSV do not change. Same with `--cosim`;
+`lohuwika test` puts `<test name>: ` in front.
+
+| Case | Text |
+|---|---|
+| No operating point found | `warning: Operating point not found; transient starts from 0 V.` |
+| `--fixed-step` with a maximum step above a fifth of the stop time | `warning: Coarse fixed step: fast dynamics may be lost; use adaptive mode or smaller step.` |
+
 ## Fixed steps (`--fixed-step`)
 
 Steps of the `.tran` maximum step instead of the adaptive step control.

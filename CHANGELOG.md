@@ -178,6 +178,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `lohuwika run` (also with `--cosim`) and `lohuwika test` print the warnings of the
+  engine on standard error as `warning: <text>`: coarse fixed step, transient
+  started from 0 V without an operating point. Exit code and CSV unchanged.
+  Library: `Circuit::run_with_warning`; `SimResult::warning` holds all
+  warnings, one per line (LoHuWiKa#151). (Y)
 - Library parts in netlists: `lohuwika run --library <dir>` with cards
   `X1 out 0 generic_capacitor capacitance=10u +esr`; parts of kind `primitive`,
   `subcircuit` and `behavioral`, parts in parts, features, signals as columns

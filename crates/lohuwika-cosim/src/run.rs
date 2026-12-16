@@ -31,6 +31,8 @@ use crate::session::Session;
 
 /// Node of a pin and its driver index (`out` pins).
 type PinNode = (usize, Option<usize>);
+/// Notices of a run and the first error of its events sink.
+type Reports = (Vec<String>, Option<std::io::Error>);
 
 /// Result of [`run`].
 #[derive(Debug)]
@@ -43,6 +45,9 @@ pub struct Outcome {
     pub error: Option<CosimError>,
     /// Notices (late inputs, UART frame errors), one per pin and kind.
     pub notices: Vec<String>,
+    /// First failed write or flush of the events sink; nothing is written after it. The run
+    /// itself goes on to its end.
+    pub events_error: Option<std::io::Error>,
     /// Messages of every session (`>` sent, `<` received), for tests and debugging.
     pub log: Vec<String>,
 }
@@ -217,6 +222,7 @@ struct Loop<'c, 'w> {
     /// Index of the next sample the detectors read.
     next_sample: usize,
     events: Option<&'w mut dyn Write>,
+    events_error: Option<std::io::Error>,
     notices: Vec<String>,
     /// Event lines of the open window `(t, line)`.
     window_log: Vec<(u64, String)>,
@@ -232,15 +238,10 @@ fn run_loop<'c>(
     settings: &'c Settings,
     eps: Vec<Ep<'c>>,
     events: Option<&mut dyn Write>,
-) -> (
-    Transient<'c>,
-    Vec<Ep<'c>>,
-    Vec<String>,
-    Result<(), CosimError>,
-) {
+) -> (Transient<'c>, Vec<Ep<'c>>, Reports, Result<(), CosimError>) {
     let mut tr = Transient::new();
     if let Err(e) = tr.start(circuit, settings) {
-        return (tr, eps, Vec::new(), Err(sim_error(&e)));
+        return (tr, eps, Reports::default(), Err(sim_error(&e)));
     }
     let mut inputs = Vec::new();
     let mut owner = Vec::new();
@@ -266,6 +267,7 @@ fn run_loop<'c>(
         owner,
         next_sample: 0,
         events,
+        events_error: None,
         notices: Vec::new(),
         window_log: Vec::new(),
         stop: settings.stop,
@@ -274,7 +276,9 @@ fn run_loop<'c>(
     };
     lp.start_levels();
     let r = lp.run();
-    (lp.tr, lp.eps, lp.notices, r)
+    // A buffered sink often reports a full disk only here.
+    lp.write_events(|w| w.flush());
+    (lp.tr, lp.eps, (lp.notices, lp.events_error), r)
 }
 
 impl Loop<'_, '_> {
@@ -384,13 +388,16 @@ impl Loop<'_, '_> {
 
     /// Write the events of the committed window, in time order.
     fn flush_log(&mut self) {
-        self.window_log.sort_by_key(|l| l.0);
-        if let Some(w) = self.events.as_mut() {
-            for (_, line) in &self.window_log {
-                let _ = writeln!(w, "{line}");
-            }
+        let mut lines = std::mem::take(&mut self.window_log);
+        lines.sort_by_key(|l| l.0);
+        self.write_events(|w| lines.iter().try_for_each(|(_, line)| writeln!(w, "{line}")));
+    }
+
+    /// Call `f` with the events sink, if there is one without an error so far; keep its error.
+    fn write_events(&mut self, f: impl FnOnce(&mut dyn Write) -> std::io::Result<()>) {
+        if let (Some(w), None) = (self.events.as_mut(), &self.events_error) {
+            self.events_error = f(&mut **w).err();
         }
-        self.window_log.clear();
     }
 
     fn run(&mut self) -> Result<(), CosimError> {
@@ -700,6 +707,8 @@ impl Loop<'_, '_> {
                 });
                 if let Some(n) = &p.pin_n {
                     v["pin_n"] = n.as_str().into();
+                }
+                if p.dead_ps != 0 {
                     v["dead_ps"] = p.dead_ps.into();
                 }
                 self.log_event(&ep, &p.pin, p.t, "pwm", v);
@@ -739,7 +748,8 @@ impl Loop<'_, '_> {
 /// Run a co-simulation: check and connect the pins, open every endpoint, run the time
 /// loop, end every session with `bye`.
 ///
-/// `events`: `--events` sink, one JSON line per pin event.
+/// `events`: `--events` sink, one JSON line per pin event; flushed at the end of the run.
+/// Its errors are in [`Outcome::events_error`].
 #[must_use]
 pub fn run(
     circuit: &mut Circuit,
@@ -753,6 +763,7 @@ pub fn run(
         stopped_at: None,
         error: Some(e),
         notices: Vec::new(),
+        events_error: None,
         log: Vec::new(),
     };
     let resolved = match connect_pins(circuit, cfg) {
@@ -792,7 +803,7 @@ pub fn run(
             applied: Vec::new(),
         })
         .collect();
-    let (tr, eps, notices, r) = run_loop(circuit, settings, eps, events);
+    let (tr, eps, (notices, events_error), r) = run_loop(circuit, settings, eps, events);
     let accepted = eps.iter().map(|e| e.s.t_acc).min().unwrap_or(0);
     let mut log = Vec::new();
     for mut e in eps {
@@ -808,6 +819,7 @@ pub fn run(
                 stopped_at: None,
                 error: None,
                 notices,
+                events_error,
                 log,
             }
         }
@@ -819,6 +831,7 @@ pub fn run(
                 stopped_at: Some(t),
                 error: Some(e),
                 notices,
+                events_error,
                 log,
             }
         }

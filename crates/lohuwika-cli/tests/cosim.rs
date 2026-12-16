@@ -1158,6 +1158,158 @@ fn t144_c5_windows_unchanged() {
     }
 }
 
+/// Edge at 1 us, then one `pulses` message whose line is longer than a write buffer (8 KiB).
+fn long_events() -> Vec<Value> {
+    let items: Vec<Value> = (0..1000).map(|k| json!([(k + 1) % 2, 100_000])).collect();
+    vec![
+        edge(1_000_000, "LED", 1),
+        json!({"type": "pulses", "t": 2_000_000, "channel": "t1", "pin": "LED", "items": items, "idle": 0}),
+    ]
+}
+
+// LoHuWiKa#146 C2 (R1): a writable events file holds every event, also more than one write
+// buffer of them.
+#[test]
+fn t146_c2_all_events_are_in_the_file() {
+    let fake = Fake::start(Script {
+        outputs: long_events(),
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let toml = endpoint("u1", &fake.address(), &out_pin("LED", "pin"));
+    let ev = s.write("ev.jsonl", "");
+    let r = run_limited(&mut s, &rc_tran("1u 300u"), &toml, &["--events", &ev]);
+    let rec = fake.finish();
+    assert_ended("long line", &r, &rec, "0.0003", 300_000_000);
+    let items = vec!["[1,100000],[0,100000]"; 500].join(",");
+    assert_eq!(
+        std::fs::read_to_string(&ev).unwrap(),
+        format!(
+            "{{\"endpoint\":\"u1\",\"kind\":\"edge\",\"pin\":\"LED\",\"t\":1e-6,\"value\":1}}\n\
+             {{\"endpoint\":\"u1\",\"kind\":\"pulses\",\"pin\":\"LED\",\"t\":2e-6,\"value\":{{\"channel\":\"t1\",\"idle\":0,\"items\":[{items}]}}}}\n"
+        )
+    );
+}
+
+/// Events file of a run with one `pwm` message (plus the fields `more`).
+fn pwm_line(more: &Value) -> String {
+    let mut pwm = json!({"type": "pwm", "t": 100_000_000_u64, "channel": "t1", "pin": "LED",
+                         "period_ps": 100_000_000_u64, "high_ps": 50_000_000_u64, "polarity": "high"});
+    for (k, v) in more.as_object().unwrap() {
+        pwm[k] = v.clone();
+    }
+    let fake = Fake::start(Script {
+        outputs: vec![pwm],
+        ..Script::default()
+    });
+    let mut s = Scratch::new();
+    let pins = format!("{}{}", out_pin("LED", "pin"), out_pin("TX", "tx"));
+    let toml = endpoint("u1", &fake.address(), &pins);
+    let cir = rc_tran("1u 300u").replace(".tran", "R2 tx 0 1k\n.tran");
+    let ev = s.write("ev.jsonl", "");
+    let r = run_limited(&mut s, &cir, &toml, &["--events", &ev]);
+    fake.finish();
+    assert_eq!((r.code, r.err.as_str()), (0, ""), "{more}");
+    std::fs::read_to_string(&ev).unwrap()
+}
+
+// LoHuWiKa#146 C3 (R2): `dead_ps` other than 0 is in the events file, with and without `pin_n`.
+#[test]
+fn t146_c3_dead_ps_is_logged() {
+    assert_eq!(
+        pwm_line(&json!({"dead_ps": 10_000_000, "pin_n": "TX"})),
+        "{\"endpoint\":\"u1\",\"kind\":\"pwm\",\"pin\":\"LED\",\"t\":0.0001,\"value\":{\"channel\":\"t1\",\"dead_ps\":10000000,\"high_ps\":50000000,\"period_ps\":100000000,\"pin_n\":\"TX\",\"polarity\":\"high\"}}\n"
+    );
+    assert_eq!(
+        pwm_line(&json!({"dead_ps": 10_000_000})),
+        "{\"endpoint\":\"u1\",\"kind\":\"pwm\",\"pin\":\"LED\",\"t\":0.0001,\"value\":{\"channel\":\"t1\",\"dead_ps\":10000000,\"high_ps\":50000000,\"period_ps\":100000000,\"polarity\":\"high\"}}\n"
+    );
+}
+
+// LoHuWiKa#146 C4 (R2, negative): no `dead_ps` in the events file when it is 0 or not sent.
+#[test]
+fn t146_c4_dead_ps_0_is_not_logged() {
+    for more in [json!({"dead_ps": 0, "pin_n": "TX"}), json!({"pin_n": "TX"})] {
+        assert_eq!(
+            pwm_line(&more),
+            "{\"endpoint\":\"u1\",\"kind\":\"pwm\",\"pin\":\"LED\",\"t\":0.0001,\"value\":{\"channel\":\"t1\",\"high_ps\":50000000,\"period_ps\":100000000,\"pin_n\":\"TX\",\"polarity\":\"high\"}}\n",
+            "{more}"
+        );
+    }
+}
+
+/// `/dev/full` exists only on Linux. The same error path with an injected writer runs on
+/// every system: unit tests of `src/cosim_cmd.rs`.
+#[cfg(target_os = "linux")]
+mod linux {
+    use super::*;
+
+    const NO_SPACE: &str = "lohuwika: error E1027: cannot write events file /dev/full: No space left on device (os error 28)\n";
+
+    /// Run with `--events /dev/full` against `script`.
+    fn run_full(script: Script) -> (Run, Record) {
+        let fake = Fake::start(script);
+        let mut s = Scratch::new();
+        let toml = endpoint("u1", &fake.address(), &out_pin("LED", "pin"));
+        let r = run_limited(
+            &mut s,
+            &rc_tran("1u 300u"),
+            &toml,
+            &["--events", "/dev/full"],
+        );
+        (r, fake.finish())
+    }
+
+    // LoHuWiKa#146 C1 (R1, negative): one short event (fails only at the flush at the end) and
+    // more than one write buffer (fails during the run): one E1027, no CSV, `bye`.
+    #[test]
+    fn t146_c1_full_device() {
+        for outputs in [vec![edge(1_000_000, "LED", 1)], long_events()] {
+            let n = outputs.len();
+            let (r, rec) = run_full(Script {
+                outputs,
+                ..Script::default()
+            });
+            assert_eq!((r.code, r.err.as_str()), (1, NO_SPACE), "{n} events");
+            assert_eq!(r.out, "", "{n} events");
+            assert_eq!(*untils(&rec).last().unwrap(), 300_000_000);
+            assert_eq!(bye_of(&rec), json!({"type": "bye", "reason": "done"}));
+        }
+    }
+
+    // LoHuWiKa#146 (R1, negative): the co-simulation fails too: its error first, its CSV stays.
+    #[test]
+    fn t146_c1_full_device_after_e1023() {
+        let (r, rec) = run_full(Script {
+            outputs: vec![edge(1_000_000, "LED", 1)],
+            bye_at: Some((
+                200_000_000,
+                json!({"type": "bye", "reason": "error", "code": "P0014", "text": "endpoint error: EMU012: crashed"}),
+            )),
+            ..Script::default()
+        });
+        assert_eq!(r.code, 1);
+        assert_eq!(
+            r.err,
+            format!("lohuwika: error E1023: endpoint u1 stopped: P0014 endpoint error: EMU012: crashed\n{NO_SPACE}")
+        );
+        assert!(r
+            .out
+            .lines()
+            .last()
+            .unwrap()
+            .starts_with("# stopped at 0.000199"));
+        assert!(rec.closed);
+    }
+
+    // LoHuWiKa#146 (R3): nothing to write, nothing lost: no error.
+    #[test]
+    fn t146_full_device_without_events() {
+        let (r, rec) = run_full(Script::default());
+        assert_ended("no events", &r, &rec, "0.0003", 300_000_000);
+    }
+}
+
 // C21, C22 (R9): links of docs/api/cosim.md resolve; a broken link is found.
 #[test]
 fn c21_c22_cosim_doc_links() {

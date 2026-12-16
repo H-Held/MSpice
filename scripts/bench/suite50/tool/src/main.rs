@@ -137,16 +137,23 @@ fn reference(baseline: &Path, netlist: &Path, data: &Path) -> Result<PathBuf, St
             netlist.display()
         ));
     }
-    let tight = text.replacen("\n.end", "\n.options reltol=1e-6 abstol=1e-10\n.end", 1);
-    if tight == text {
-        return Err(format!("{}: no .end line", netlist.display()));
-    }
+    let tight = tighten(&text).ok_or_else(|| format!("{}: no .end line", netlist.display()))?;
     let cir = dir.join(format!("{}.cir", stem(netlist)));
     std::fs::write(&cir, tight).map_err(|e| e.to_string())?;
     let part = dir.join(format!("{}.part", stem(netlist)));
     run_engine(baseline, &cir, &part, &["--max-steps", "1000000000"])?;
     std::fs::rename(&part, &csv).map_err(|e| e.to_string())?;
     Ok(csv)
+}
+
+/// The netlist with the tolerances of the reference run before its `.end` line (not `.ends`).
+fn tighten(text: &str) -> Option<String> {
+    let mut lines: Vec<&str> = text.lines().collect();
+    let end = lines
+        .iter()
+        .rposition(|l| l.trim().eq_ignore_ascii_case(".end"))?;
+    lines.insert(end, ".options reltol=1e-6 abstol=1e-10");
+    Some(lines.join("\n") + "\n")
 }
 
 /// LTspice batch run: wall time, or the reason why not.
@@ -291,5 +298,20 @@ fn main() -> std::process::ExitCode {
             eprintln!("suite50: error: {e}");
             std::process::ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tighten;
+
+    #[test]
+    fn options_go_before_end_and_not_into_a_subcircuit() {
+        let got = tighten("t\n.subckt a b\n.ends\n.end\n").unwrap();
+        assert_eq!(
+            got,
+            "t\n.subckt a b\n.ends\n.options reltol=1e-6 abstol=1e-10\n.end\n"
+        );
+        assert_eq!(tighten("t\n.ends\n"), None);
     }
 }

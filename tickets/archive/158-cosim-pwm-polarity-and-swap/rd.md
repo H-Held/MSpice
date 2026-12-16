@@ -1,10 +1,10 @@
 # 158 - Co-simulation: dead time when polarity or pin order of a PWM changes
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (levels instead of roles)
 - Task: SIL-01
 - Requested by: cleanup LoHuWiKa#155
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/158-cosim-pwm-polarity-and-swap
 - Merge into: dev

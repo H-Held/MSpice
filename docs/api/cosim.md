@@ -92,7 +92,8 @@ A net is found by its exact name, else by a unique case-insensitive match.
   at time 0 only when it is high. With `uart_baud`: the engine decodes UART
   frames instead (sampled at the bit middles) and sends each good byte as
   `uart` at the start bit time; a frame with wrong stop bit or parity is
-  dropped with a notice; no `edge` for this pin.
+  dropped with a notice; no `edge` for this pin. An output event inside the
+  frame can make the byte late, see [Timing rules](#timing-rules).
 - `adc`: the endpoint sends `sample {t, pin}`; the engine answers `value`
   with the net voltage at `t` (linear between samples).
 
@@ -122,6 +123,17 @@ seconds (`ps / 1e12`). One window:
    does not change the result. Of several `value` answers for one time, the
    last one after `restore` counts.
 5. The output events are set. The level changes just after `t_e`.
+
+A UART byte is known only at the end of its frame. An output event inside
+the frame (example: an endpoint sends the byte bit by bit with `edge`) ends
+the window, and the byte goes out late: with `checkpoint` at the `t_acc` of
+the window in which the frame ends, without `checkpoint` one window later. An
+endpoint gets one byte per frame, with the value of the final engine run.
+Notice, once per pin:
+`lohuwika: notice: cosim: <endpoint>.<pin>: input sent late at <t> s: an output event came inside its UART frame`.
+Exception: an endpoint without `checkpoint` has the byte already when an
+output event changes the frame. It keeps that byte, with the notice
+`... UART byte sent before an output event changed its frame at <t> s (no checkpoint)`.
 
 An endpoint without `checkpoint` cannot go back. Notices, once per pin:
 

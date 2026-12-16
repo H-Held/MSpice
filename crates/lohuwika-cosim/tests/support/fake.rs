@@ -156,6 +156,7 @@ struct Saved {
     next_out: usize,
     next_sample: usize,
     values: usize,
+    applied: usize,
 }
 
 /// Add an output at its place in time, after the outputs of the same time.
@@ -232,6 +233,7 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
                     next_out,
                     next_sample,
                     values: rec.kept_values.len(),
+                    applied: rec.applied.len(),
                 });
                 send(
                     &mut w,
@@ -251,7 +253,8 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
                 next_out = sv.next_out;
                 next_sample = sv.next_sample;
                 pending.clear();
-                rec.applied.retain(|a| a["t"].as_u64().unwrap() <= t_acc);
+                // Also an input exactly at `t_acc` that came after the checkpoint.
+                rec.applied.truncate(sv.applied);
                 send(
                     &mut w,
                     &json!({"type": "restore", "id": m["id"], "at": t_acc}),

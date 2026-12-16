@@ -79,3 +79,4 @@
 | 148 | Co-simulation: checkpoints per endpoint, also for `adc` pins | done | 2026-12-16 | dev | [SUMMARY](148-cosim-checkpoint-per-endpoint/SUMMARY.md) |
 | 152 | Cleanup after 058, 145, 144, 147, 146 | done | 2026-12-16 | dev | [SUMMARY](152-cleanup/SUMMARY.md) |
 | 151 | `lohuwika run` prints the warnings of the engine | done | 2026-12-16 | dev | [SUMMARY](151-run-prints-engine-warnings/SUMMARY.md) |
+| 154 | Co-simulation: UART input byte decoded before the frame is complete | done | 2026-12-16 | dev | [SUMMARY](154-cosim-uart-input-before-frame-end/SUMMARY.md) |

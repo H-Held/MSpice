@@ -59,6 +59,12 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `lohuwika run --cosim`: a pin with `uart_baud` gives one byte per frame, with the
+  value of the final engine run, also when an output event comes inside the
+  frame (example: byte sent bit by bit with `edge`). Before, an endpoint without
+  `checkpoint` also got wrong bytes. No `UART frame ... dropped` notice from a
+  discarded run, and the notice of a late byte names its reason
+  (LoHuWiKa#154). (Z)
 - `lohuwika run --cosim`: `checkpoint` per endpoint, also with `adc` pins and
   with several endpoints. An endpoint that ran past the output event of another
   one goes back, so its `sample` answers and inputs come from the final engine

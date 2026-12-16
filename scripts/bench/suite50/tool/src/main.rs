@@ -118,6 +118,11 @@ fn stem(netlist: &Path) -> String {
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
 }
 
+/// Tolerances of the reference run, times tighter than the default.
+const REFERENCE_FACTORS: [u32; 2] = [100, 10];
+/// Step limit of a reference run.
+const REFERENCE_STEPS: &str = "5000000";
+
 /// Reference run: the baseline engine with 100 times tighter tolerances. Kept in `ref/`;
 /// made again when the netlist is newer.
 fn reference(baseline: &Path, netlist: &Path, data: &Path) -> Result<PathBuf, String> {
@@ -137,22 +142,38 @@ fn reference(baseline: &Path, netlist: &Path, data: &Path) -> Result<PathBuf, St
             netlist.display()
         ));
     }
-    let tight = tighten(&text).ok_or_else(|| format!("{}: no .end line", netlist.display()))?;
     let cir = dir.join(format!("{}.cir", stem(netlist)));
-    std::fs::write(&cir, tight).map_err(|e| e.to_string())?;
     let part = dir.join(format!("{}.part", stem(netlist)));
-    run_engine(baseline, &cir, &part, &["--max-steps", "1000000000"])?;
-    std::fs::rename(&part, &csv).map_err(|e| e.to_string())?;
-    Ok(csv)
+    let mut failed = String::new();
+    // The baseline keeps all samples in memory. Where its step control ends in rounding noise
+    // the tightest tolerance needs billions of steps: then the next one counts.
+    for factor in REFERENCE_FACTORS {
+        let tight =
+            tighten(&text, factor).ok_or_else(|| format!("{}: no .end line", netlist.display()))?;
+        std::fs::write(&cir, tight).map_err(|e| e.to_string())?;
+        match run_engine(baseline, &cir, &part, &["--max-steps", REFERENCE_STEPS]) {
+            Ok(_) => {
+                if factor != REFERENCE_FACTORS[0] {
+                    eprintln!("{}: reference {factor} times tighter", stem(netlist));
+                }
+                std::fs::rename(&part, &csv).map_err(|e| e.to_string())?;
+                return Ok(csv);
+            }
+            Err(e) => failed = e,
+        }
+    }
+    Err(failed)
 }
 
 /// The netlist with the tolerances of the reference run before its `.end` line (not `.ends`).
-fn tighten(text: &str) -> Option<String> {
+fn tighten(text: &str, factor: u32) -> Option<String> {
     let mut lines: Vec<&str> = text.lines().collect();
     let end = lines
         .iter()
         .rposition(|l| l.trim().eq_ignore_ascii_case(".end"))?;
-    lines.insert(end, ".options reltol=1e-6 abstol=1e-10");
+    let f = f64::from(factor);
+    let options = format!(".options reltol={:e} abstol={:e}", 1e-4 / f, 1e-8 / f);
+    lines.insert(end, &options);
     Some(lines.join("\n") + "\n")
 }
 
@@ -393,11 +414,11 @@ mod tests {
 
     #[test]
     fn options_go_before_end_and_not_into_a_subcircuit() {
-        let got = tighten("t\n.subckt a b\n.ends\n.end\n").unwrap();
+        let got = tighten("t\n.subckt a b\n.ends\n.end\n", 100).unwrap();
         assert_eq!(
             got,
             "t\n.subckt a b\n.ends\n.options reltol=1e-6 abstol=1e-10\n.end\n"
         );
-        assert_eq!(tighten("t\n.ends\n"), None);
+        assert_eq!(tighten("t\n.ends\n", 100), None);
     }
 }

@@ -22,6 +22,9 @@ const FIXED: usize = 24;
 /// Values formatted as one piece, about 200 KiB of text.
 const PIECE_VALUES: usize = 1 << 14;
 
+/// Values that `convert` holds at once, 64 MiB.
+const PART_VALUES: usize = 1 << 23;
+
 /// File format of `run -o`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Format {
@@ -150,43 +153,78 @@ fn format_rows(rows: &[f64], columns: usize, text: &mut Vec<u8>) {
     }
 }
 
-/// Turn a binary table into the CSV `run` would have written.
-///
-/// # Errors
-/// `InvalidData` with a message for a file that is no complete table, else the error of the
-/// reader or writer.
-pub(crate) fn convert(
-    input: &mut dyn Read,
-    threads: Option<usize>,
-    out: &mut dyn Write,
-) -> io::Result<()> {
-    let bad = |text: &str| io::Error::new(io::ErrorKind::InvalidData, text);
-    let mut bytes = Vec::new();
-    input.read_to_end(&mut bytes)?;
-    if bytes.len() < FIXED || &bytes[..8] != MAGIC {
-        return Err(bad("not a LoHuWiKa table file"));
+/// An opened binary table: the head is read and the length of the file fits it.
+pub(crate) struct Stored<R> {
+    input: R,
+    header: String,
+    columns: usize,
+    values: usize,
+}
+
+impl<R: Read> Stored<R> {
+    /// Check the head of a table file of `length` bytes.
+    ///
+    /// # Errors
+    /// `InvalidData` with a message for a file that is no complete table, else the error of the
+    /// reader.
+    pub(crate) fn open(mut input: R, length: u64) -> io::Result<Self> {
+        let bad = |text: &str| io::Error::new(io::ErrorKind::InvalidData, text);
+        let damaged = || bad("table file is damaged or incomplete");
+        let mut fixed = [0; FIXED];
+        if length < FIXED as u64 {
+            return Err(bad("not a LoHuWiKa table file"));
+        }
+        input.read_exact(&mut fixed)?;
+        if &fixed[..8] != MAGIC {
+            return Err(bad("not a LoHuWiKa table file"));
+        }
+        let word = |at: usize, n: usize| {
+            let mut w = [0; 8];
+            w[..n].copy_from_slice(&fixed[at..at + n]);
+            u64::from_le_bytes(w)
+        };
+        let (rows, columns, head) = (word(8, 8), word(16, 4), word(20, 4));
+        let values = rows.checked_mul(columns);
+        let size = values
+            .and_then(|n| n.checked_mul(8))
+            .and_then(|n| n.checked_add(FIXED as u64 + head));
+        if columns == 0 || size != Some(length) {
+            return Err(damaged());
+        }
+        let mut header = vec![0; head as usize];
+        input.read_exact(&mut header)?;
+        let header = String::from_utf8(header).map_err(|_| damaged())?;
+        Ok(Self {
+            input,
+            header,
+            columns: columns as usize,
+            values: values.and_then(|n| n.try_into().ok()).ok_or_else(damaged)?,
+        })
     }
-    let word = |at: usize, n: usize| {
-        let mut w = [0; 8];
-        w[..n].copy_from_slice(&bytes[at..at + n]);
-        usize::try_from(u64::from_le_bytes(w)).unwrap_or(usize::MAX)
-    };
-    let (rows, columns, head) = (word(8, 8), word(16, 4), word(20, 4));
-    let size = rows
-        .checked_mul(columns)
-        .and_then(|n| n.checked_mul(8))
-        .and_then(|n| n.checked_add(FIXED + head));
-    if columns == 0 || size != Some(bytes.len()) {
-        return Err(bad("table file is damaged or incomplete"));
+
+    /// Write the CSV `run` would have written. Holds one part of the table at a time.
+    pub(crate) fn write_csv(
+        mut self,
+        threads: Option<usize>,
+        out: &mut dyn Write,
+    ) -> io::Result<()> {
+        writeln!(out, "{}", self.header.trim_end())?;
+        let part = (PART_VALUES / self.columns).max(1) * self.columns;
+        let mut bytes = Vec::new();
+        let mut rows: Vec<f64> = Vec::new();
+        while self.values > 0 {
+            let n = part.min(self.values);
+            self.values -= n;
+            bytes.resize(8 * n, 0);
+            self.input.read_exact(&mut bytes)?;
+            let value =
+                |b: &[u8]| f64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+            rows.clear();
+            rows.extend(bytes.chunks_exact(8).map(value));
+            write_csv_rows(&[&rows], self.columns, threads, out)?;
+        }
+        out.flush()
     }
-    let text = std::str::from_utf8(&bytes[FIXED..FIXED + head])
-        .map_err(|_| bad("table file is damaged or incomplete"))?;
-    let values: Vec<f64> = bytes[FIXED + head..]
-        .chunks_exact(8)
-        .map(|b| f64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
-        .collect();
-    writeln!(out, "{}", text.trim_end())?;
-    write_csv_rows(&[&values], columns, threads, out)
 }
 
 /// Cores this process may use. `available_parallelism` knows CPU sets and quotas on Linux, but
@@ -330,7 +368,8 @@ mod tests {
         good.extend([0.5_f64, 1.25].iter().flat_map(|v| v.to_le_bytes()));
         let run = |b: &[u8]| {
             let mut out = Vec::new();
-            convert(&mut &b[..], None, &mut out)
+            Stored::open(b, b.len() as u64)
+                .and_then(|t| t.write_csv(None, &mut out))
                 .map(|()| String::from_utf8(out).expect("UTF-8"))
                 .map_err(|e| e.to_string())
         };

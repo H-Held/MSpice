@@ -360,22 +360,35 @@ fn convert_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) ->
     let Some(input) = input else {
         return usage_error(err, "convert needs a table file");
     };
-    let Ok(mut file) = File::open(input) else {
+    let Ok((file, length)) = File::open(input).and_then(|f| {
+        let length = f.metadata()?.len();
+        Ok((f, length))
+    }) else {
         let _ = writeln!(err, "lohuwika: error: cannot read '{input}'");
         return EXIT_INPUT;
     };
-    // Converted in memory first: a damaged table leaves the output file as it was.
-    let mut text = Vec::new();
-    if let Err(e) = table_file::convert(&mut file, threads, &mut text) {
-        let _ = writeln!(err, "{input}: error: {e}");
-        return EXIT_INPUT;
+    let same = |o: &String| {
+        let path = |p: &str| std::fs::canonicalize(p).ok();
+        path(o).is_some() && path(o) == path(input)
+    };
+    if output.is_some_and(same) {
+        return usage_error(err, "the CSV file must not be the table file");
     }
+    // Checked before the output file is touched: a damaged table leaves it as it was.
+    let table = match table_file::Stored::open(file, length) {
+        Ok(t) => t,
+        Err(e) => {
+            let _ = writeln!(err, "{input}: error: {e}");
+            return EXIT_INPUT;
+        }
+    };
     match output {
         None => {
-            let _ = out.write_all(&text);
+            let _ = table.write_csv(threads, out);
         }
         Some(output) => {
-            if std::fs::write(output, &text).is_err() {
+            let written = File::create(output).and_then(|mut f| table.write_csv(threads, &mut f));
+            if written.is_err() {
                 return cannot_write(err, output).code;
             }
         }

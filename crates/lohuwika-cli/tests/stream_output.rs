@@ -123,6 +123,17 @@ fn damaged_table_keeps_the_old_csv() {
         assert_eq!(r.err, format!("{input}: error: {message}\n"));
         assert_eq!(fs::read_to_string(&csv).expect("CSV"), "old");
     }
+    // The table itself as output: refused, not emptied.
+    fs::write(&bin, &whole).expect("table");
+    let r = cli(&["convert", &bin, "-o", &bin]);
+    assert_eq!(
+        (r.code, r.err.lines().next()),
+        (
+            2,
+            Some("lohuwika: error: the CSV file must not be the table file")
+        )
+    );
+    assert!(fs::read(&bin).expect("table") == whole);
     let _ = fs::remove_dir_all(&dir);
 }
 

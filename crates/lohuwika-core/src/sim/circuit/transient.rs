@@ -1634,6 +1634,28 @@ impl<'a> Run<'a> {
             if state.restart && state.steps > 0 {
                 dt = smin(dt, smax(0.1 * *h, cfg.max_step * 1e-6));
             }
+            let given = !cfg.at_times.is_empty();
+            if given {
+                // The sum of the steps can differ from the given time in the last bits.
+                let near = state.t * (1.0 + 1e-15);
+                let k = cfg.at_times.partition_point(|&t| t <= near);
+                let Some(&to) = cfg.at_times.get(k) else {
+                    return Ok(());
+                };
+                dt = to - state.t;
+                // A step that ends at a source event is followed by a restart.
+                if dt > limit * (1.0 + 1e-6) {
+                    return Err(Error::Solver(format!(
+                        "given times pass over a source event at t={}",
+                        format_g(state.t + limit, 12)
+                    )));
+                }
+                *h = if dt >= limit * (1.0 - 1e-6) {
+                    f64::INFINITY
+                } else {
+                    dt
+                };
+            }
             if cfg.method == Method::BDF2 && state.previous_h > 0.0 {
                 dt = smin(dt, BDF2_MAX_RATIO * state.previous_h);
             }
@@ -1654,7 +1676,7 @@ impl<'a> Run<'a> {
                 match engine.step(state, dt, &mut result.newton_iterations, next) {
                     Ok(()) => {}
                     Err(Error::Solver(message)) => {
-                        if dt < cfg.max_step * 1e-6 {
+                        if given || dt < cfg.max_step * 1e-6 {
                             return Err(step_error(&message, state.t, dt));
                         }
                         *h = dt / engine.newton_cut;
@@ -1692,13 +1714,17 @@ impl<'a> Run<'a> {
                         engine.lte_hits[i] += 1;
                     }
                 }
-                if ratio > 1.0 && dt > cfg.max_step * 1e-6 {
+                if !given && ratio > 1.0 && dt > cfg.max_step * 1e-6 {
                     result.rejected += 1;
                     *h = dt * (0.9 / lohuwika_math::cbrt(ratio)).clamp(0.2, 0.8);
                     continue;
                 }
                 let tsw = switch_crossing(c, state, next);
-                if tsw < next.t && next.t - tsw > 1e-3 * dt && tsw - state.t > cfg.max_step * 1e-6 {
+                if !given
+                    && tsw < next.t
+                    && next.t - tsw > 1e-3 * dt
+                    && tsw - state.t > cfg.max_step * 1e-6
+                {
                     *h = (tsw - state.t) * (1.0 + 1e-6);
                     continue;
                 }
@@ -1727,7 +1753,7 @@ impl<'a> Run<'a> {
                 match attempt {
                     Ok(()) => {}
                     Err(Error::Solver(message)) => {
-                        if dt < cfg.max_step * 1e-6 {
+                        if given || dt < cfg.max_step * 1e-6 {
                             return Err(step_error(&message, state.t, dt));
                         }
                         *h = dt / engine.newton_cut;
@@ -1743,13 +1769,16 @@ impl<'a> Run<'a> {
                     worst = smax(worst, (next.x[i] - half2.x[i]).abs() / norm);
                 }
                 worst /= cfg.trtol;
-                if worst > 1.0 && dt > cfg.max_step * 1e-6 {
+                if !given && worst > 1.0 && dt > cfg.max_step * 1e-6 {
                     result.rejected += 1;
                     *h = dt * (0.85 / worst.sqrt()).clamp(0.2, 0.8);
                     continue;
                 }
                 let tsw = switch_crossing(c, state, half2);
-                if tsw < half2.t && half2.t - tsw > 1e-3 * dt && tsw - state.t > cfg.max_step * 1e-6
+                if !given
+                    && tsw < half2.t
+                    && half2.t - tsw > 1e-3 * dt
+                    && tsw - state.t > cfg.max_step * 1e-6
                 {
                     *h = (tsw - state.t) * (1.0 + 1e-6);
                     continue;

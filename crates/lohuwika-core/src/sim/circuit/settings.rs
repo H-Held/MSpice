@@ -78,6 +78,9 @@ pub struct Settings {
     /// Largest number of step attempts of a transient run (LoHuWiKa#118); `None`: the
     /// default of [`Settings::step_limit`].
     pub max_steps: Option<u64>,
+    /// Check of another solver: step exactly to these ascending times, without step control.
+    /// Formulas and Newton iteration stay the same.
+    pub at_times: Vec<f64>,
 }
 
 impl Default for Settings {
@@ -103,6 +106,7 @@ impl Default for Settings {
             lte_chgtol_cmax: f64::INFINITY,
             steplog: String::new(),
             max_steps: None,
+            at_times: Vec::new(),
         }
     }
 }

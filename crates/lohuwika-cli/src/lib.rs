@@ -107,6 +107,8 @@ Options of run:
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --max-steps <n>       stop after n step attempts, n >= 1 (default: the larger of
                         3000000 and 100 * tstop / maximum step)
+  --at-times <table>    step exactly to the times of a binary table (check of another
+                        solver), without step control
   --timing              print phase times and peak memory as one JSON line on standard
                         error (docs/api/timing.md)
   --op-out <file>       also write the DC operating point as CSV (name,value,unit)
@@ -316,6 +318,22 @@ pub(crate) fn usage_error(err: &mut dyn Write, msg: &str) -> i32 {
     EXIT_USAGE
 }
 
+/// First column of a binary table (`LHWKTAB1`, written by `run --format bin` of the compiled
+/// engine): every time with all its bits.
+fn table_times(path: &str) -> std::io::Result<Vec<f64>> {
+    let bytes = std::fs::read(path)?;
+    let word = |at: usize| {
+        let b = bytes.get(at..at + 4).unwrap_or(&[0; 4]);
+        u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize
+    };
+    if !bytes.starts_with(b"LHWKTAB1") || word(16) == 0 {
+        return Err(std::io::Error::other("no table"));
+    }
+    let rows = bytes.get(24 + word(20)..).unwrap_or(&[]);
+    let first = |r: &[u8]| f64::from_le_bytes([r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]]);
+    Ok(rows.chunks_exact(8 * word(16)).map(first).collect())
+}
+
 /// The `run` command.
 fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let mut netlist = String::new();
@@ -324,6 +342,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut opt = ImportOptions::default();
     let mut reports: Vec<(report::Format, String)> = Vec::new();
     let mut max_steps = None;
+    let mut at_times = Vec::new();
     let mut cosim = Cosim::default();
     let mut libraries: Vec<String> = Vec::new();
     let mut show_timing = false;
@@ -378,6 +397,12 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 Some(dir) => libraries.push(dir.clone()),
                 None => return usage_error(err, "option --library needs a directory"),
             }
+        } else if a == "--at-times" {
+            k += 1;
+            at_times = match args.get(k).map(|f| table_times(f)) {
+                Some(Ok(t)) if !t.is_empty() => t,
+                _ => return usage_error(err, "option --at-times needs a table file with rows"),
+            };
         } else if a == "--timing" {
             show_timing = true;
         } else if a == "--fixed-step" {
@@ -419,6 +444,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         &op_out,
         &opt,
         max_steps,
+        at_times,
         &cosim,
         &libraries,
         &mut timing,
@@ -488,6 +514,7 @@ fn simulate(
     op_out: &str,
     opt: &ImportOptions,
     max_steps: Option<u64>,
+    at_times: Vec<f64>,
     cosim: &Cosim,
     libraries: &[String],
     timing: &mut timing::Timing,
@@ -520,6 +547,7 @@ fn simulate(
         Err(failed) => return failed,
     };
     simulation.settings.max_steps = max_steps;
+    simulation.settings.at_times = at_times;
     for w in &simulation.warnings {
         let _ = writeln!(err, "{}", w.format_with("warning"));
     }

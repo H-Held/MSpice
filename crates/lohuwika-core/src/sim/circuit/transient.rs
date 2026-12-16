@@ -1425,6 +1425,14 @@ impl<'a> Run<'a> {
         {
             result.warning = "Operating point not found; transient starts from 0 V.".into();
         }
+        if !cfg.adaptive && cfg.max_step > cfg.stop / 5.0 {
+            if !result.warning.is_empty() {
+                result.warning.push('\n');
+            }
+            result.warning.push_str(
+                "Coarse fixed step: fast dynamics may be lost; use adaptive mode or smaller step.",
+            );
+        }
         record(circuit, &branch, &state, &mut result);
         Ok(Self {
             circuit,
@@ -1897,14 +1905,9 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    /// Warning of a coarse fixed step and the counters of the linear solver.
+    /// Counters of the linear solver.
     pub(super) fn finish(&mut self) {
-        let (cfg, engine, result) = (self.cfg, &self.engine, &mut self.result);
-        if !cfg.adaptive && cfg.max_step > cfg.stop / 5.0 {
-            result.warning =
-                "Coarse fixed step: fast dynamics may be lost; use adaptive mode or smaller step."
-                    .into();
-        }
+        let (engine, result) = (&self.engine, &mut self.result);
         result.matrix_reuses = engine.reused;
         result.sparse_symbolic_analyses = engine.cache.symbolic_analyses();
         result.sparse_fallbacks = engine.cache.sparse_fallbacks();
@@ -1942,9 +1945,11 @@ impl<'a> Run<'a> {
     }
 }
 
-/// Validate and run the transient. Public entry point is `Circuit::run`.
-pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
+/// Validate and run the transient; `warning` gets the warnings also when the run fails.
+/// Public entry points are `Circuit::run` and `Circuit::run_with_warning`.
+pub(crate) fn run(circuit: &Circuit, cfg: &Settings, warning: &mut String) -> Result<SimResult> {
     let mut run = Run::start(circuit, cfg)?;
+    warning.clone_from(&run.result().warning);
     run.advance(cfg.stop)?;
     run.finish();
     run.print_lte_limits();

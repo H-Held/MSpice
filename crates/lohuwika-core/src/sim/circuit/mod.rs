@@ -132,7 +132,7 @@ pub struct SimResult {
     pub plan_fallbacks: u32,
     /// Backend that factored the last matrix: `dense-LU`, `sparse-LU` or `plan`.
     pub backend: String,
-    /// Warning text (empty if none).
+    /// Warnings of the run, one per line (empty if none).
     pub warning: String,
     /// Notices of the run, at most one per device (LoHuWiKa#109: inductor current above the
     /// last `l_vs_current` point).
@@ -1352,7 +1352,16 @@ impl Circuit {
     /// Invalid settings, an empty circuit, singular matrices, Newton failure at the minimum
     /// step, or a violated voltage-source constraint (ill-conditioned matrix).
     pub fn run(&self, settings: &Settings) -> Result<SimResult> {
-        transient::run(self, settings)
+        self.run_with_warning(settings, &mut String::new())
+    }
+
+    /// As [`Circuit::run`]; `warning` gets [`SimResult::warning`] also when the run fails
+    /// after its start.
+    ///
+    /// # Errors
+    /// As [`Circuit::run`].
+    pub fn run_with_warning(&self, settings: &Settings, warning: &mut String) -> Result<SimResult> {
+        transient::run(self, settings, warning)
     }
 
     /// DC operating point with the same code and values as the start of [`Circuit::run`]

@@ -597,7 +597,12 @@ fn run_test(netlist: &Path, spec: &Spec, output: Option<&str>, err: &mut dyn Wri
         return Status::Error(format!("{} {text}", report::INPUT));
     }
     simulation.settings.stop = spec.stop;
-    let result = match simulation.circuit.run(&simulation.settings) {
+    let mut warning = String::new();
+    let run = simulation
+        .circuit
+        .run_with_warning(&simulation.settings, &mut warning);
+    crate::print_warnings(err, &format!("{}: ", spec.name), &warning);
+    let result = match run {
         Ok(r) => r,
         Err(e) => {
             let _ = writeln!(err, "{path}: error: simulation failed: {}", e.message());

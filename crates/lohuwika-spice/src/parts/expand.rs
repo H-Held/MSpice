@@ -230,14 +230,13 @@ impl<'a> Expander<'a> {
             }
         }
 
-        if let Some(power) = &def.power {
-            let net = |pin: &String| scope.nodes[pin].clone();
-            self.plan.power.push(PowerPlan {
-                name: path.clone(),
-                nets: [net(&power.nodes[0]), net(&power.nodes[1])],
-                def: power.clone(),
-            });
-        }
+        self.plan.power.push(PowerPlan {
+            name: path.clone(),
+            supply: def.power.as_ref().map(|power| {
+                let nets = power.nodes.clone().map(|pin| scope.nodes[&pin].clone());
+                (nets, power.clone())
+            }),
+        });
         for e in &model.elements {
             self.element(call, e, on(&e.feature), &scope, depth);
         }

@@ -60,6 +60,28 @@ struct Stop {
     late: Vec<(usize, u64)>,
 }
 
+/// Supply currents that follow the firmware (LoHuWiKa#106).
+pub trait Power {
+    /// The run `tr` has started; `parts`: the parts tied to endpoints.
+    ///
+    /// # Errors
+    /// Text of the error, which ends the run.
+    fn start(&mut self, tr: &mut Transient<'_>, parts: &[(&str, &str)]) -> Result<(), CosimError>;
+
+    /// `power` message for `part` at `t` ps. Returns a notice, if any.
+    ///
+    /// # Errors
+    /// Text of the error, which ends the run.
+    fn change(
+        &mut self,
+        tr: &mut Transient<'_>,
+        part: &str,
+        t: u64,
+        state: (&str, &str),
+        clock_hz: Option<u64>,
+    ) -> Result<Option<String>, CosimError>;
+}
+
 /// Result of [`run`].
 #[derive(Debug)]
 pub struct Outcome {
@@ -261,7 +283,7 @@ pub fn connect_pins(circuit: &mut Circuit, cfg: &Config) -> Result<Vec<Vec<PinNo
 }
 
 /// The run state shared by the window steps.
-struct Loop<'c, 'w> {
+struct Loop<'c, 'w, 'p> {
     tr: Transient<'c>,
     eps: Vec<Ep<'c>>,
     inputs: Vec<InPin>,
@@ -278,6 +300,9 @@ struct Loop<'c, 'w> {
     settled: Vec<usize>,
     /// Running `pwm` with `pin_n`: drivers of `pin` and `pin_n`.
     pwm: Vec<([usize; 2], PwmRun)>,
+    power: Option<&'p mut dyn Power>,
+    /// Part per endpoint.
+    parts: Vec<Option<&'c str>>,
     stop: f64,
     stop_ps: u64,
     window: f64,
@@ -290,10 +315,31 @@ fn run_loop<'c>(
     settings: &'c Settings,
     eps: Vec<Ep<'c>>,
     events: Option<&mut dyn Write>,
+    mut power: Option<&mut dyn Power>,
+    parts: Vec<Option<&'c str>>,
 ) -> (Transient<'c>, Vec<Ep<'c>>, Reports, Result<(), CosimError>) {
     let mut tr = Transient::new();
     if let Err(e) = tr.start(circuit, settings) {
         return (tr, eps, Reports::default(), Err(sim_error(&e)));
+    }
+    let mut notices = Vec::new();
+    if let Some(p) = power.as_mut() {
+        let tied: Vec<(&str, &str)> = eps
+            .iter()
+            .zip(&parts)
+            .filter_map(|(ep, part)| Some((ep.s.name.as_str(), (*part)?)))
+            .collect();
+        if let Err(e) = p.start(&mut tr, &tied) {
+            return (tr, eps, Reports::default(), Err(e));
+        }
+        for (ep, part) in eps.iter().zip(&parts) {
+            if let (Some(part), false) = (part, ep.s.agreed("power")) {
+                notices.push(format!(
+                    "cosim: {}: endpoint sends no power messages; {part} stays in its default power states",
+                    ep.s.name
+                ));
+            }
+        }
     }
     let mut inputs = Vec::new();
     let mut owner = Vec::new();
@@ -324,10 +370,12 @@ fn run_loop<'c>(
         next_sample: 0,
         events,
         events_error: None,
-        notices: Vec::new(),
+        notices,
         window_log: Vec::new(),
         settled: Vec::new(),
         pwm: Vec::new(),
+        power,
+        parts,
         stop: settings.stop,
         stop_ps: ps_ceil(settings.stop),
         window: settings.max_step,
@@ -339,7 +387,7 @@ fn run_loop<'c>(
     (lp.tr, lp.eps, (lp.notices, lp.events_error), r)
 }
 
-impl Loop<'_, '_> {
+impl Loop<'_, '_, '_> {
     /// Start levels of the input pins from the first sample; level 1 is sent at t = 0.
     fn start_levels(&mut self) {
         self.read_samples();
@@ -933,6 +981,23 @@ impl Loop<'_, '_> {
                 }
                 self.log_event(&ep, &u.pin, u.t, "uart", serde_json::json!(u.data));
             }
+            Incoming::Power {
+                t,
+                domain,
+                state,
+                clock_hz,
+            } => {
+                if let (Some(p), Some(part)) = (self.power.as_mut(), self.parts[ei]) {
+                    let pair = (domain.as_str(), state.as_str());
+                    let notice = p.change(&mut self.tr, part, *t, pair, *clock_hz)?;
+                    self.notices.extend(notice);
+                }
+                let mut v = serde_json::json!({ "state": state });
+                if let Some(hz) = clock_hz {
+                    v["clock_hz"] = (*hz).into();
+                }
+                self.log_event(&ep, domain, *t, "power", v);
+            }
             _ => {}
         }
         // Any other output on one of its pins ends a running `pwm` pair.
@@ -958,6 +1023,19 @@ pub fn run(
     cfg: &Config,
     version: &str,
     events: Option<&mut dyn Write>,
+) -> Outcome {
+    run_with_power(circuit, settings, cfg, version, events, None)
+}
+
+/// [`run`] with supply currents that follow the `power` messages.
+#[must_use]
+pub fn run_with_power(
+    circuit: &mut Circuit,
+    settings: &Settings,
+    cfg: &Config,
+    version: &str,
+    events: Option<&mut dyn Write>,
+    power: Option<&mut dyn Power>,
 ) -> Outcome {
     let fail = |e: CosimError| Outcome {
         result: SimResult::default(),
@@ -988,6 +1066,7 @@ pub fn run(
         }
     }
     let circuit: &Circuit = circuit;
+    let parts = cfg.endpoints.iter().map(|e| e.part.as_deref()).collect();
     let eps: Vec<Ep<'_>> = sessions
         .into_iter()
         .zip(&cfg.endpoints)
@@ -1005,7 +1084,8 @@ pub fn run(
             checkpoint: false,
         })
         .collect();
-    let (tr, eps, (notices, events_error), r) = run_loop(circuit, settings, eps, events);
+    let (tr, eps, (notices, events_error), r) =
+        run_loop(circuit, settings, eps, events, power, parts);
     let accepted = eps.iter().map(|e| e.s.t_acc).min().unwrap_or(0);
     let mut log = Vec::new();
     for mut e in eps {

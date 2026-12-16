@@ -9,7 +9,9 @@ use std::io::{BufWriter, Write};
 use lohuwika_core::sim::circuit::SimResult;
 use lohuwika_cosim::config::Config;
 use lohuwika_spice::import::Simulation;
+use lohuwika_spice::parts::power::{PowerEvent, PowerRun};
 
+use crate::power_cmd::Follow;
 use crate::report;
 use crate::RunOutcome;
 
@@ -51,14 +53,16 @@ fn failed(err: &mut dyn Write, netlist: &str, code: &'static str, text: String) 
     Ran::Failed(outcome_of(code, text))
 }
 
-/// Read `config`, run the co-simulation of `sim`, write `events` if given.
+/// Read the config, run the co-simulation of `sim`, write the events file if given. `power`:
+/// power states from a stimulus file.
 pub(crate) fn run(
     netlist: &str,
     sim: &mut Simulation,
-    config: &str,
-    events: &str,
+    cosim: &crate::Cosim,
+    power: &[PowerEvent],
     err: &mut dyn Write,
 ) -> Ran {
+    let (config, events) = (cosim.config.as_str(), cosim.events.as_str());
     let text = match std::fs::read_to_string(config) {
         Ok(t) => t,
         Err(e) => return failed(err, netlist, "E1027", format!("{config}: cannot read: {e}")),
@@ -82,7 +86,7 @@ pub(crate) fn run(
         }
     }
     let sink = sink.as_mut().map(|w| w as &mut dyn Write);
-    run_with(netlist, sim, &cfg, events, sink, err)
+    run_with(netlist, sim, (&cfg, power), events, sink, err)
 }
 
 fn cannot_write_events(events: &str, e: &std::io::Error) -> String {
@@ -93,14 +97,32 @@ fn cannot_write_events(events: &str, e: &std::io::Error) -> String {
 fn run_with(
     netlist: &str,
     sim: &mut Simulation,
-    cfg: &Config,
+    (cfg, power): (&Config, &[PowerEvent]),
     events: &str,
     sink: Option<&mut dyn Write>,
     err: &mut dyn Write,
 ) -> Ran {
     let version = lohuwika_core::version::version();
-    let outcome = lohuwika_cosim::run::run(&mut sim.circuit, &sim.settings, cfg, version, sink);
-    for n in &outcome.notices {
+    let mut follow = Follow {
+        run: PowerRun {
+            parts: &mut sim.power,
+            events: power,
+            notices: Vec::new(),
+        },
+        stop: sim.settings.stop,
+    };
+    let outcome = lohuwika_cosim::run::run_with_power(
+        &mut sim.circuit,
+        &sim.settings,
+        cfg,
+        version,
+        sink,
+        Some(&mut follow),
+    );
+    // Notices of the stimulus file; those of messages are in the outcome too.
+    let from_file = follow.run.notices;
+    let from_file = from_file.iter().filter(|n| !outcome.notices.contains(n));
+    for n in from_file.chain(&outcome.notices) {
         let _ = writeln!(err, "lohuwika: notice: {n}");
     }
     crate::print_warnings(err, "", &outcome.result.warning);
@@ -213,7 +235,14 @@ mod tests {
         ))
         .unwrap();
         let mut err = Vec::new();
-        let ran = run_with("c.cir", &mut sim, &cfg, "ev.jsonl", Some(sink), &mut err);
+        let ran = run_with(
+            "c.cir",
+            &mut sim,
+            (&cfg, &[]),
+            "ev.jsonl",
+            Some(sink),
+            &mut err,
+        );
         (ran, String::from_utf8(err).unwrap(), fake.finish())
     }
 

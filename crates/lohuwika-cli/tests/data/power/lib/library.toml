@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC-BY-4.0
+# Parts for tests/power.rs (LoHuWiKa#106), no real parts.
+format_version = "0.1"
+
+[library]
+name = "power-test"
+version = "0.1.0"
+description = "Parts with supply current per power state, for tests."
+license = "CC-BY-4.0"
+authors = ["The LoHuWiKa Authors"]
+parts = ["parts/*.toml"]

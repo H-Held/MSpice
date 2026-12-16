@@ -768,6 +768,52 @@ gap_position = "center_leg"
 gap_width_mm = 0.3
 ```
 
+### 13.5 Supply current (`[power]`, `[[power_states]]`, `[[peaks]]`)
+
+Optional (LoHuWiKa#106): supply current of a part per power state, and short current peaks.
+The engine adds it to the `[model]`. Use: [docs/api/power.md](../docs/api/power.md).
+
+```toml
+[power]
+nodes = ["vdd", "gnd"]
+
+[[power_states]]
+domain = "cpu"
+state = "active"
+current_a = "10 mA"
+clock_scaling_a_per_mhz = 0.0005
+clock_hz = "80 MHz"
+default = true
+
+[[peaks]]
+domain = "radio"
+state = "tx"
+shape = "burst"
+peak_a = 0.25
+width_s = "100 us"
+repetition_hz = 1000
+count = 4
+```
+
+| Table | Key | Type | Meaning |
+|---|---|---|---|
+| `power` | `nodes` | 2 pin names, required | current flows from the first pin into the part and out of the second [E0040, E0042]. The table is required with one of the others [E0005] |
+| `power_states` | `domain`, `state` | string, required | names of the protocol message `power`, 1 to 32 bytes [E0012]; each pair once [E0013] |
+| | `current_a` | quantity `A`, required | supply current of this domain, not negative [E0033] |
+| | `clock_scaling_a_per_mhz` | number | extra current per MHz of clock, not negative, default 0 |
+| | `clock_hz` | quantity `Hz` | clock while no message gives one, positive |
+| | `default` | boolean | state at the start; at most one per domain [E0013], else the first one listed |
+| | `description` | string | |
+| `peaks` | `domain`, `state` | string | state with these peaks [E0100]; both or none [E0005]. None: always there |
+| | `shape` | string, required | `triangle`; `pulse` (rise and fall 5 % of the width each); `burst` (`count` triangles in the width) [E0007] |
+| | `peak_a` | quantity `A`, required | extra current at the top, positive |
+| | `width_s` | quantity `s`, required | length of one peak or burst, at least 1 ns per triangle, not longer than the time between two [E0033] |
+| | `repetition_hz` | quantity `Hz` | peaks per second, the first one at the start of the state; without: one |
+| | `count` | integer | `burst` only, required there [E0004, E0005]: 1 to 10000 |
+
+Values are facts from the datasheet named in `[part.source]`. A value that is not known stays
+out.
+
 ## 14. Reference tests
 
 Every part should have at least one reference test [W0110]; quality
@@ -952,3 +998,5 @@ XC12 VCC GND generic_capacitor capacitance=10u +esr
 - 0.1 (2026-11-27): first version.
 - 0.1 (2026-12-11): optional `[inductor]` table (section 13.4), unit `m^2`,
   codes E1370 to E1372 (LoHuWiKa#109). Additive; old files stay valid.
+- 0.1 (2026-12-16): optional `[power]`, `[[power_states]]` and `[[peaks]]` (section 13.5,
+  LoHuWiKa#106). Additive; old files stay valid.

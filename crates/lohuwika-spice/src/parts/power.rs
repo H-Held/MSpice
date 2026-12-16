@@ -15,14 +15,13 @@ use lohuwika_libformat::part::def::{PeakDef, PowerDef, PowerStateDef};
 /// Time in which the current changes to that of a new state, in seconds.
 const EDGE: f64 = 10e-9;
 
-/// `[power]` of one instance before it is built.
+/// One instance before it is built.
 #[derive(Debug, Clone)]
 pub(crate) struct PowerPlan {
     /// Flattened instance name.
     pub name: String,
-    /// Nets of `nodes`.
-    pub nets: [String; 2],
-    pub def: PowerDef,
+    /// Nets of `nodes` and the data, with `[power]`.
+    pub supply: Option<([String; 2], PowerDef)>,
 }
 
 /// One state of a domain.
@@ -51,7 +50,7 @@ struct Domain {
     log: Vec<Change>,
 }
 
-/// Supply current of one instance.
+/// Supply current of one instance; without `[power]` only its name.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PowerPart {
     name: String,
@@ -118,13 +117,20 @@ impl PowerPart {
     /// Add the instance to `circuit`: one load driver per domain, one for the peaks that are
     /// always there.
     pub(crate) fn build(plan: &PowerPlan, circuit: &mut Circuit) -> lohuwika_core::Result<Self> {
-        let [supply, ground] = &plan.nets;
+        let Some((nets, def)) = &plan.supply else {
+            return Ok(Self {
+                name: plan.name.clone(),
+                nets: Default::default(),
+                domains: Vec::new(),
+            });
+        };
+        let [supply, ground] = nets;
         let inner = format!("#({}.supply)", plan.name);
         let probe = format!("i({})", plan.name);
         circuit.voltage(supply, &inner, Waveform::default(), &probe)?;
         let peaks = |domain: Option<(&str, &str)>| -> Vec<LoadPeak> {
             let of = |p: &&PeakDef| p.state.as_ref().map(|(d, s)| (&**d, &**s)) == domain;
-            plan.def.peaks.iter().filter(of).map(peak).collect()
+            def.peaks.iter().filter(of).map(peak).collect()
         };
         let always = peaks(None);
         if !always.is_empty() {
@@ -136,7 +142,7 @@ impl PowerPart {
             circuit.load_driver(&inner, ground, first, EDGE)?;
         }
         let mut domains: Vec<Domain> = Vec::new();
-        for s in &plan.def.states {
+        for s in &def.states {
             let k = match domains.iter().position(|d| d.name == s.domain) {
                 Some(k) => k,
                 None => {
@@ -163,7 +169,7 @@ impl PowerPart {
         }
         Ok(Self {
             name: plan.name.clone(),
-            nets: plan.nets.clone(),
+            nets: nets.clone(),
             domains,
         })
     }
@@ -360,6 +366,64 @@ pub fn parse_stimulus(text: &str) -> Result<Vec<PowerEvent>, StimulusError> {
     }
 }
 
+/// What drives the states of a run: a stimulus file, and through [`Power`](PowerRun::change)
+/// the messages of the firmware.
+#[derive(Debug)]
+pub struct PowerRun<'a> {
+    pub parts: &'a mut [PowerPart],
+    pub events: &'a [PowerEvent],
+    pub notices: Vec<String>,
+}
+
+impl PowerRun<'_> {
+    /// Play the stimulus file into the started run `tr`.
+    ///
+    /// # Errors
+    /// As [`play_stimulus`].
+    pub fn start(&mut self, tr: &mut Transient<'_>, stop: f64) -> Result<(), StimulusError> {
+        self.notices = play_stimulus(self.parts, self.events, tr, stop)?;
+        Ok(())
+    }
+
+    /// Message of the firmware for `part`; returns a new notice, if any. A domain in the
+    /// stimulus file follows the file only.
+    ///
+    /// # Errors
+    /// Current the engine refuses.
+    pub fn change(
+        &mut self,
+        tr: &mut Transient<'_>,
+        part: &str,
+        t: u64,
+        (domain, state): (&str, &str),
+        clock_hz: Option<f64>,
+    ) -> lohuwika_core::Result<Option<String>> {
+        let Some(p) = self.parts.iter_mut().find(|p| p.name == part) else {
+            return Ok(None);
+        };
+        let from_file = |e: &PowerEvent| e.part == part && e.domain == domain;
+        let notice = if self.events.iter().any(from_file) {
+            format!(
+                "{part}: power domain '{domain}' follows the stimulus file; power messages ignored"
+            )
+        } else {
+            match p.set(t, domain, state, clock_hz) {
+                PowerChange::Same => return Ok(None),
+                PowerChange::Load(driver, segment) => {
+                    tr.load(driver, segment)?;
+                    return Ok(None);
+                }
+                PowerChange::Unknown => unknown_notice(p, domain, state),
+            }
+        };
+        if self.notices.contains(&notice) {
+            return Ok(None);
+        }
+        self.notices.push(notice.clone());
+        Ok(Some(notice))
+    }
+}
+
 /// Put `events` up to the end `stop` (seconds) into the schedules of the started run `tr`.
 /// Returns the notices: one per unknown pair of domain and state, one per part without
 /// `[[power_states]]`.
@@ -379,7 +443,10 @@ pub fn play_stimulus(
             message: format!("power stimulus: {problem} (line {})", e.line),
         };
         let Some(p) = parts.iter_mut().find(|p| p.name == e.part) else {
-            return Err(error(format!("no part '{}' with [power] data", e.part)));
+            return Err(error(format!(
+                "no library part '{}' in the netlist",
+                e.part
+            )));
         };
         if ps_to_s(e.t_ps) >= stop {
             continue;

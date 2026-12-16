@@ -63,6 +63,7 @@ mode = "adc"                     # endpoint asks the voltage with `sample`
 | `address` | endpoint | required; `tcp:<host>:<port>` with host `127.0.0.1`, `[::1]` or `localhost`; `unix:<path>` |
 | `timeout_ms` | endpoint | integer 100 to 3600000 |
 | `encoding`, `target` | endpoint | optional |
+| `part` | endpoint | optional: library part whose supply current follows the `power` messages, [power.md](power.md) |
 | `pin`, `net`, `mode` | pin | required; `mode` is `out`, `in` or `adc` |
 | `v_high`, `v_low`, `r_out` | pin | required for `out`, not allowed otherwise |
 | `t_edge` | pin | optional for `out` |
@@ -164,6 +165,7 @@ window. Both directions.
 {"endpoint":"u1","kind":"edge","pin":"LED","t":0.001,"value":1}
 {"endpoint":"u1","kind":"uart","pin":"TX","t":0.0001,"value":[65]}
 {"endpoint":"u1","kind":"pwm","pin":"LED","t":0.001,"value":{"channel":"t1","high_ps":250000000,"period_ps":1000000000,"polarity":"high"}}
+{"endpoint":"u1","kind":"power","pin":"cpu","t":0.05,"value":{"state":"light_sleep"}}
 {"endpoint":"u1","kind":"pulses","pin":"LED","t":0.002,"value":{"channel":"t1","idle":0,"items":[[1,1000],[0,1000]]}}
 ```
 

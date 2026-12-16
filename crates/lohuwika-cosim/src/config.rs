@@ -68,6 +68,9 @@ pub struct EndpointConfig {
     pub timeout_ms: u64,
     pub encoding: Encoding,
     pub target: Option<String>,
+    /// Library part of the netlist whose supply current follows the `power` messages, lower
+    /// case (LoHuWiKa#106).
+    pub part: Option<String>,
     pub pins: Vec<PinConfig>,
 }
 
@@ -93,7 +96,15 @@ fn at(pos: Pos, message: String) -> ConfigError {
     }
 }
 
-const ENDPOINT_KEYS: [&str; 6] = ["name", "address", "timeout_ms", "encoding", "target", "pin"];
+const ENDPOINT_KEYS: [&str; 7] = [
+    "name",
+    "address",
+    "timeout_ms",
+    "encoding",
+    "target",
+    "part",
+    "pin",
+];
 const PIN_KEYS: [&str; 11] = [
     "pin",
     "net",
@@ -269,6 +280,13 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
             })?,
         };
         let target = e.opt_text("target")?;
+        let part = e.opt_text("part")?.map(|p| p.to_ascii_lowercase());
+        if part.is_some() && endpoints.iter().any(|x| x.part == part) {
+            return Err(at(
+                e.pos("part"),
+                "'part' is tied to another endpoint already".into(),
+            ));
+        }
         let mut pins: Vec<PinConfig> = Vec::new();
         let pin_tables = match t.get("pin") {
             Some(n) => tables(n, "endpoint.pin")?,
@@ -386,6 +404,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
             timeout_ms,
             encoding,
             target,
+            part,
             pins,
         });
     }

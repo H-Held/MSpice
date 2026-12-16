@@ -193,6 +193,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Supply current per power state: library parts with `[power]`, `[[power_states]]` and
+  `[[peaks]]`; states from `lohuwika run --power <file.csv>` or from the `power` messages of a
+  co-simulation endpoint (key `part`). New `.meas tran` functions `i_step` and `i_peak`; run
+  report 1.2 with time and energy per state (LoHuWiKa#106). (Y)
 - `lohuwika run` (also with `--cosim`) and `lohuwika test` print the warnings of the
   engine on standard error as `warning: <text>`: coarse fixed step, transient
   started from 0 V without an operating point. Exit code and CSV unchanged.

@@ -15,6 +15,7 @@ Direct dependencies:
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | `lohuwika-trace` and `lohuwika-cli`: writes and reads the JSON lines of the trace log (LoHuWiKa#045). `lohuwika-layout`: reads baselines, escapes strings (LoHuWiKa#032). `lohuwika-libcheck`: dev-dependency of the tests only, reads the JSON output of the tool. |
 | roxmltree | 0.20.0 | MIT OR Apache-2.0 | `lohuwika-cli`: dev-dependency of the tests only; checks that the JUnit XML of `--report junit` is well-formed (LoHuWiKa#055). No dependencies of its own. |
 | ctrlc | 3.5.4 | MIT OR Apache-2.0 | `lohuwika-cli`: Ctrl+C ends `lohuwika report --watch` with exit 0 (LoHuWiKa#096) and stops `lohuwika route`, which saves its state (LoHuWiKa#107). Small, widely used; no own `unsafe` signal code in LoHuWiKa. |
+| socket2 | 0.6.7 | MIT OR Apache-2.0 | `lohuwika-cli`: dev-dependency of the tests only; binds a port without listening on it (LoHuWiKa#153) |
 
 The PDF of `lohuwika report` (LoHuWiKa#096) is written by own code
 (`crates/lohuwika-cli/src/pdf_report/`), with an own stroke font embedded as
@@ -34,7 +35,7 @@ Transitive dependencies of the direct dependencies (roxmltree has none):
 | memchr | 2.8.3 | Unlicense OR MIT |
 | zmij | 1.0.23 | MIT |
 | nix | 0.32.0 | MIT (ctrlc, Unix only) |
-| libc | 0.2.191 | MIT OR Apache-2.0 (ctrlc through nix and dispatch2) |
+| libc | 0.2.191 | MIT OR Apache-2.0 (ctrlc through nix and dispatch2; socket2) |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 (nix, dispatch2) |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 (nix) |
 | cfg_aliases | 0.2.2 | MIT (build dependency of nix) |
@@ -42,7 +43,7 @@ Transitive dependencies of the direct dependencies (roxmltree has none):
 | block2 | 0.6.2 | MIT (dispatch2, macOS only) |
 | objc2 | 0.6.5 | MIT (dispatch2, macOS only) |
 | objc2-encode | 4.1.0 | MIT (objc2, macOS only) |
-| windows-sys | 0.61.2 | MIT OR Apache-2.0 (ctrlc, Windows only) |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 (ctrlc, socket2; Windows only) |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 (windows-sys) |
 
 ## Ported source code (lohuwika-math)

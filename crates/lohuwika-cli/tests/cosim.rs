@@ -12,9 +12,9 @@ use std::collections::BTreeMap;
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
-use fake::{closed_port, Fake, Record, Script};
+use fake::{Fake, Record, Script};
 use serde_json::{json, Value};
-use support::{cli, Run, Scratch, Table};
+use support::{cli, closed_port, Run, Scratch, Table};
 
 /// LED behind 330 Ohm on net `pin`.
 const LED: &str =

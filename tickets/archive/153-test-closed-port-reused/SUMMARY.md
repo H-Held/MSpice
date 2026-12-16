@@ -6,9 +6,14 @@
 
 ## Change
 
-`closed_port()` in `fake.rs` returns a guard `ClosedPort`. Its port is the local port of one
-end of an open connection: in use, so no parallel test gets it, but nothing listens on it.
-Standard library only. The three callers keep the guard until their end.
+`closed_port()` returns a guard `ClosedPort`: a socket bound without `listen`. No parallel
+test gets the port, a connection is refused. The three callers keep the guard until their
+end. It moved from `fake.rs` to `crates/lohuwika-cli/tests/support/mod.rs`, where its callers are.
+
+New dev-dependency `socket2` 0.6.7 (MIT OR Apache-2.0, tests of `lohuwika-cli` only, in
+`THIRD_PARTY.md`): the standard library cannot bind a TCP socket without `listen`. First try
+without it, the local port of an open connection: on Windows another socket could still listen
+on that port (CI, `closed_port_stays_closed` failed).
 
 ## Tests
 

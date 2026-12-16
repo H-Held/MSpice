@@ -138,24 +138,6 @@ impl Fake {
     }
 }
 
-/// A port with nothing listening, held until drop.
-pub struct ClosedPort {
-    pub port: u16,
-    /// Both ends of a connection. The port is the local one of the first end: in use, so no
-    /// parallel test gets it, but nothing listens on it (LoHuWiKa#153).
-    _ends: (TcpStream, TcpStream),
-}
-
-pub fn closed_port() -> ClosedPort {
-    let l = TcpListener::bind("127.0.0.1:0").unwrap();
-    let near = TcpStream::connect(l.local_addr().unwrap()).unwrap();
-    let far = l.accept().unwrap().0;
-    ClosedPort {
-        port: near.local_addr().unwrap().port(),
-        _ends: (near, far),
-    }
-}
-
 fn send(w: &mut TcpStream, v: &Value) -> bool {
     let mut line = v.to_string();
     line.push('\n');

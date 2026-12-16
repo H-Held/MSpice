@@ -7,6 +7,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- `lohuwika layout field`: areas of `[[dc_source]]` and `[[dc_sink]]` are in the new
+  list `results.areas` with the same fields; `results.pads` holds pads only.
+  Programs that read areas from `pads` must change (LoHuWiKa#091). (Y)
 - `generic_opamp` limits its output after the dominant pole, not before it: right
   gain and phase in a transient (before: at most about 0.2 V/ms at +-5 V), slow
   recovery after overdrive, see the part description. New reference test
@@ -59,6 +62,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `lohuwika layout field --view`: a zone on `F&B.Cu` or `*.Cu` has its outline on
+  every one of its layers; before it had none (LoHuWiKa#091). (Z)
 - `lohuwika run --cosim`: a pin with `uart_baud` gives one byte per frame, with the
   value of the final engine run, also when an output event comes inside the
   frame (example: byte sent bit by bit with `edge`). Before, an endpoint without

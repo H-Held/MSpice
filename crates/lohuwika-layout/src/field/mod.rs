@@ -314,12 +314,24 @@ fn spot_json(p: &Spot, neck: bool) -> J {
 
 /// JSON results of `field` (units: A, mV, A/mm², mm).
 pub fn results(s: &Solution, f: &Field) -> ToolOutput {
-    let mut pads: Vec<&dc::Group> = s
-        .groups
-        .iter()
-        .filter(|g| g.via.is_none() && g.cells > 0 && g.current_a.abs() > 1e-9)
-        .collect();
-    pads.sort_by(|a, b| dc::by_abs_current(a.current_a, &a.name, b.current_a, &b.name));
+    // Pads or areas with current, largest first.
+    let currents = |area: bool| {
+        let mut list: Vec<&dc::Group> = s
+            .groups
+            .iter()
+            .filter(|g| {
+                g.area == area && g.via.is_none() && g.cells > 0 && g.current_a.abs() > 1e-9
+            })
+            .collect();
+        list.sort_by(|a, b| dc::by_abs_current(a.current_a, &a.name, b.current_a, &b.name));
+        let item = |g: &&dc::Group| {
+            J::obj([
+                ("name", J::str(&g.name)),
+                ("current_a", J::Num(g.current_a)),
+            ])
+        };
+        J::Arr(list.iter().map(item).collect())
+    };
     let results = J::obj([
         (
             "reference",
@@ -339,19 +351,8 @@ pub fn results(s: &Solution, f: &Field) -> ToolOutput {
                     .collect(),
             ),
         ),
-        (
-            "pads",
-            J::Arr(
-                pads.iter()
-                    .map(|g| {
-                        J::obj([
-                            ("name", J::str(&g.name)),
-                            ("current_a", J::Num(g.current_a)),
-                        ])
-                    })
-                    .collect(),
-            ),
-        ),
+        ("pads", currents(false)),
+        ("areas", currents(true)),
         (
             "hotspots",
             J::obj([
@@ -636,9 +637,8 @@ fn viewer_data(board: &Board, s: &Solution, f: &Field) -> J {
         .iter()
         .filter(|z| !z.rule_area)
         .flat_map(|z| {
-            z.layers.iter().filter_map(|ln| {
-                let l = g.layer(ln)?;
-                Some(J::obj([
+            raster::resolve_layers(g, &z.layers).into_iter().map(|l| {
+                J::obj([
                     ("layer", J::count(l)),
                     ("net", J::str(z.net.as_deref().unwrap_or(""))),
                     (
@@ -650,7 +650,7 @@ fn viewer_data(board: &Board, s: &Solution, f: &Field) -> J {
                                 .collect(),
                         ),
                     ),
-                ]))
+                ])
             })
         })
         .collect();

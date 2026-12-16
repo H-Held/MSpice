@@ -649,3 +649,91 @@ fn ref_net_option_wins_over_the_config() {
     o.ref_net = Some("S".to_owned());
     assert_eq!(json(&o)["results"]["reference"]["from"], "net S");
 }
+
+/// `(name, current_a)` of `results.<key>`.
+fn currents(v: &Value, key: &str) -> Vec<(String, f64)> {
+    let list = v["results"][key].as_array().expect("list");
+    list.iter()
+        .map(|e| {
+            let name = e["name"].as_str().expect("name").to_owned();
+            (name, e["current_a"].as_f64().expect("current_a"))
+        })
+        .collect()
+}
+
+/// Layer names of the zone outlines in the viewer data, `plane_plain` with the zone on
+/// `layers` (as in the board file).
+fn zone_layers(tag: &str, layers: &str) -> Vec<String> {
+    let dir = Dir::new(tag);
+    let mut o = opts(&dir, "plane_plain.kicad_pcb", PLANE);
+    let board = dir.path().join("plane_plain.kicad_pcb");
+    let text = std::fs::read_to_string(&board).expect("board");
+    let at = text.find("(zone").expect("zone");
+    let (head, zone) = text.split_at(at);
+    let zone = zone.replacen("(layer \"F.Cu\")", layers, 1);
+    std::fs::write(&board, format!("{head}{zone}")).expect("write board");
+    let html = dir.path().join("view.html");
+    o.view = Some(html.clone());
+    json(&o);
+    let d = data(&std::fs::read_to_string(&html).expect("html"));
+    let names: Vec<&str> = d["layers"]
+        .as_array()
+        .expect("layers")
+        .iter()
+        .map(|l| l.as_str().expect("layer name"))
+        .collect();
+    let zones = d["zones"].as_array().expect("zones");
+    for z in zones {
+        assert_eq!(
+            z["points"], zones[0]["points"],
+            "same outline on every layer"
+        );
+    }
+    zones
+        .iter()
+        .map(|z| names[z["layer"].as_u64().expect("layer") as usize].to_owned())
+        .collect()
+}
+
+// LoHuWiKa#091 C1, C2: the outline is on every copper layer of the zone, only there.
+#[test]
+fn t091_c1_c2_zone_outline_on_every_layer() {
+    let both = ["F.Cu", "B.Cu"];
+    assert_eq!(zone_layers("f091-fb", "(layers \"F&B.Cu\")"), both);
+    assert_eq!(zone_layers("f091-all", "(layers \"*.Cu\")"), both);
+    assert_eq!(zone_layers("f091-two", "(layers \"F.Cu\" \"B.Cu\")"), both);
+    assert_eq!(zone_layers("f091-one", "(layer \"F.Cu\")"), ["F.Cu"]);
+    // A layer the board does not have: no outline, no error.
+    assert_eq!(
+        zone_layers("f091-none", "(layers \"F.Cu\" \"In1.Cu\")"),
+        ["F.Cu"]
+    );
+}
+
+// LoHuWiKa#091 C3, C4: areas of sources and sinks are in `areas`, pads in `pads`.
+#[test]
+fn t091_c3_c4_areas_have_their_own_list() {
+    let dir = Dir::new("f091-areas");
+    let areas = "[[dc_source]]\nname = \"in\"\nlayer = \"B.Cu\"\nfrom = [2, 2]\nto = [3, 28]\ncurrent = 1.0\n\n\
+        [[dc_sink]]\nname = \"out\"\nlayer = \"B.Cu\"\nfrom = [37, 2]\nto = [38, 28]\n";
+    let v = json(&opts(&dir, "two_layer_small.kicad_pcb", areas));
+    let got = currents(&v, "areas");
+    assert_eq!(got.len(), 2, "{got:?}");
+    for (name, current) in [("in", 1.0), ("out", -1.0)] {
+        let (_, i) = got.iter().find(|g| g.0 == name).expect(name);
+        assert!((i - current).abs() < 1e-6, "{got:?}");
+    }
+    let pads = currents(&v, "pads");
+    assert!(pads.iter().all(|p| p.0.contains('.')), "{pads:?}");
+
+    // Pad source, area sink; then pads only.
+    let mixed = "[[dc_source]]\nname = \"in\"\npad = \"J1.1\"\ncurrent = 1.0\n\n\
+        [[dc_sink]]\nname = \"out\"\nlayer = \"F.Cu\"\nfrom = [54, 0]\nto = [55, 10]\n";
+    let v = json(&opts(&dir, "strip.kicad_pcb", mixed));
+    let (pads, areas) = (currents(&v, "pads"), currents(&v, "areas"));
+    assert_eq!((pads.len(), pads[0].0.as_str()), (1, "J1.1"), "{pads:?}");
+    assert_eq!((areas.len(), areas[0].0.as_str()), (1, "out"), "{areas:?}");
+    let v = json(&opts(&dir, "strip.kicad_pcb", STRIP));
+    assert_eq!(v["results"]["areas"], serde_json::json!([]));
+    assert_eq!(currents(&v, "pads").len(), 2);
+}

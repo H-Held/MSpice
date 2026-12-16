@@ -1,10 +1,10 @@
 # 091 - Layout `field`: zone outlines on `F&B.Cu`/`*.Cu` in the viewer; area ports in `results.pads`
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (layer list, filter) plus one decision
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket": bug found by 084)
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/091-field-zones-and-pads
 - Merge into: dev

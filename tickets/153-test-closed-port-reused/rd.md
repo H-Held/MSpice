@@ -1,10 +1,10 @@
 # 153 - Test helper `closed_port()`: port can go to a parallel test
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (one test helper)
 - Task: none
 - Requested by: LoHuWiKa#148
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/153-test-closed-port-reused
 - Merge into: dev

@@ -452,12 +452,42 @@ impl Loop<'_, '_> {
             let done = self.eps.iter().all(|e| e.s.t_acc >= self.stop_ps);
             let now = self.tr.time().unwrap_or(0.0);
             if done && now >= self.stop {
-                return Ok(());
+                break;
             }
             self.window_step(now)?;
             // No step left although `now < stop`: the engine is at its end (`run_past`).
             if done && self.tr.time().unwrap_or(0.0) <= now {
-                return Ok(());
+                break;
+            }
+        }
+        self.lost_inputs();
+        Ok(())
+    }
+
+    /// Notices at the end of the run for inputs that came when their endpoint was at the stop
+    /// time already.
+    fn lost_inputs(&mut self) {
+        for ep in self.eps.iter().filter(|ep| !ep.checkpoint) {
+            for (&k, applied) in ep.inputs.iter().zip(&ep.applied) {
+                let cfg = ep.pins[self.owner[k].1].cfg;
+                let events = &self.inputs[k].events;
+                let lost = if cfg.uart_baud.is_some() {
+                    events.iter().find(|f| !has_byte(applied, f, cfg))
+                } else if same_start(applied, events) {
+                    events.get(applied.len())
+                } else if last_level(applied) == last_level(events) {
+                    None
+                } else {
+                    events.last()
+                };
+                if let Some(f) = lost {
+                    self.notices.push(format!(
+                        "cosim: {}.{}: input at {} s lost: the endpoint is at the stop time (no checkpoint)",
+                        ep.s.name,
+                        cfg.pin,
+                        ps_to_s(f.t)
+                    ));
+                }
             }
         }
     }
@@ -510,10 +540,12 @@ impl Loop<'_, '_> {
         let mut until = ps_ceil(reached).min(self.stop_ps);
         if reached >= self.stop || reached <= now {
             until = self.stop_ps;
-            // A late byte of this window goes out in the next one: leave 1 ps for it.
-            if self.waiting_byte() {
-                until -= 1;
-            }
+        }
+        // A late byte of the last window goes out in the next one: leave 1 ps for it. Not
+        // again when this window starts there.
+        let hold = until == self.stop_ps && ps_ceil(now) + 1 < until && self.waiting_byte();
+        if hold {
+            until -= 1;
         }
         // 2./3. Inputs and advance per endpoint.
         let mut checkpoints: Vec<Option<u64>> = vec![None; self.eps.len()];
@@ -533,6 +565,10 @@ impl Loop<'_, '_> {
                 earliest = Some(stop.at);
             }
             stops.push(Some(stop));
+        }
+        // The engine ends there too: an output event in the last ps needs a state before it.
+        if hold {
+            earliest = earliest.or(Some(until));
         }
         // 4. Early stop: the engine run that is kept ends at t_e. Every endpoint with a
         // checkpoint ends there too, with the inputs and `sample` answers of this run.

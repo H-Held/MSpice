@@ -143,6 +143,8 @@ An endpoint without `checkpoint` cannot go back. Notices, once per pin:
   `lohuwika: notice: cosim: <endpoint>.<pin>: input sent late at <t> s: ...`.
 - It got a `sample` answer for a time after the output event at `t_e`:
   `lohuwika: notice: cosim: <endpoint>.<pin>: sample answered before an output event at <t> s (no checkpoint)`.
+- An input found when it is at the stop time already does not arrive (at the end of the
+  run): `lohuwika: notice: cosim: <endpoint>.<pin>: input at <t> s lost: the endpoint is at the stop time (no checkpoint)`.
 
 The run ends when every endpoint is at the stop time, rounded up to ps, and
 the engine makes no more step (its last step can end up to 1e-14 s before the

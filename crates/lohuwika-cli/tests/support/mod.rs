@@ -47,6 +47,26 @@ pub fn cli(args: &[&str]) -> Run {
     }
 }
 
+/// A port with nothing listening, held until drop.
+pub struct ClosedPort {
+    pub port: u16,
+    /// Bound without `listen`: no parallel test gets the port, a connection is refused
+    /// (LoHuWiKa#153).
+    _bound: socket2::Socket,
+}
+
+pub fn closed_port() -> ClosedPort {
+    use socket2::{Domain, Socket, Type};
+    let any = std::net::SocketAddr::from(([127, 0, 0, 1], 0));
+    let bound = Socket::new(Domain::IPV4, Type::STREAM, None).expect("socket");
+    bound.bind(&any.into()).expect("bind");
+    let address = bound.local_addr().expect("local address");
+    ClosedPort {
+        port: address.as_socket().expect("IPv4 address").port(),
+        _bound: bound,
+    }
+}
+
 /// New path `<temp>/<tag>-<process>-<n>`, unique per call (tests run in parallel threads
 /// of one process); an old folder of that name is removed. Not created.
 pub fn unique_temp_dir(tag: &str) -> PathBuf {

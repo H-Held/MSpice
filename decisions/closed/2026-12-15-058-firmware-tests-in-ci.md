@@ -2,7 +2,7 @@
 
 - Ticket: 058 (merged)
 - Asked: 2026-12-15, DennisPockrandt
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -32,4 +32,4 @@ Everything.
 
 ## Answer
 
-Only Henry's explicit answer, with date. Filled in by Henry's AI.
+Henry, 2026-12-15 (mail to Dennis): A. Yes to the change in `.github/` of lohuwika-emu.

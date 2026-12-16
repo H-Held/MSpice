@@ -57,7 +57,7 @@ pub struct Outcome {
     /// Set on error: the CSV ends with `# stopped at <t> s`.
     pub stopped_at: Option<f64>,
     pub error: Option<CosimError>,
-    /// Notices (late inputs, UART frame errors), one per pin and kind.
+    /// Notices: late inputs and late `sample` answers once per pin, each UART frame error.
     pub notices: Vec<String>,
     /// First failed write or flush of the events sink; nothing is written after it. The run
     /// itself goes on to its end.
@@ -140,6 +140,13 @@ fn last_level(events: &[InEvent]) -> bool {
             Payload::Byte(_) => None,
         })
         .unwrap_or(false)
+}
+
+/// Add the notice `<head> <rest>`, unless one with the same `head` is there.
+fn notice_once(notices: &mut Vec<String>, head: &str, rest: &str) {
+    if !notices.iter().any(|n| n.starts_with(head)) {
+        notices.push(format!("{head} {rest}"));
+    }
 }
 
 /// Seconds as JSON number text.
@@ -587,15 +594,13 @@ impl Loop<'_, '_> {
         }
         for (ep, stop) in self.eps.iter().zip(stops) {
             for &(t, pin, _) in stop.iter().flat_map(|s| &s.samples) {
-                let head = format!(
-                    "cosim: {}.{}: sample answered before",
-                    ep.s.name, ep.pins[pin].cfg.pin
-                );
-                if t > te && !self.notices.iter().any(|n| n.starts_with(&head)) {
-                    self.notices.push(format!(
-                        "{head} an output event at {} s (no checkpoint)",
-                        ps_to_s(te)
-                    ));
+                if t > te {
+                    let head = format!(
+                        "cosim: {}.{}: sample answered before",
+                        ep.s.name, ep.pins[pin].cfg.pin
+                    );
+                    let rest = format!("an output event at {} s (no checkpoint)", ps_to_s(te));
+                    notice_once(&mut self.notices, &head, &rest);
                 }
             }
         }
@@ -703,12 +708,11 @@ impl Loop<'_, '_> {
 
     fn late(&mut self, ei: usize, pin: &str, t: u64) {
         let head = format!("cosim: {}.{}: input sent late", self.eps[ei].s.name, pin);
-        if !self.notices.iter().any(|n| n.starts_with(&head)) {
-            self.notices.push(format!(
-                "{head} at {} s: it lies before the time the endpoint has run to (no checkpoint)",
-                ps_to_s(t)
-            ));
-        }
+        let rest = format!(
+            "at {} s: it lies before the time the endpoint has run to (no checkpoint)",
+            ps_to_s(t)
+        );
+        notice_once(&mut self.notices, &head, &rest);
     }
 
     /// After `stopped {at}`: the inputs sent with `t <= at` are applied, later ones were
@@ -863,29 +867,18 @@ pub fn run(
         log.append(&mut e.s.log);
     }
     let mut result = tr.into_result().unwrap_or_default();
-    match r {
-        Ok(()) => {
-            // Samples past stop cannot exist; the run ends at stop.
-            Outcome {
-                result,
-                stopped_at: None,
-                error: None,
-                notices,
-                events_error,
-                log,
-            }
-        }
-        Err(e) => {
-            let t = ps_to_s(accepted);
-            result.samples.retain(|s| s.time <= t);
-            Outcome {
-                result,
-                stopped_at: Some(t),
-                error: Some(e),
-                notices,
-                events_error,
-                log,
-            }
-        }
+    let error = r.err();
+    // Without an error the samples end at the stop time.
+    let stopped_at = error.as_ref().map(|_| ps_to_s(accepted));
+    if let Some(t) = stopped_at {
+        result.samples.retain(|s| s.time <= t);
+    }
+    Outcome {
+        result,
+        stopped_at,
+        error,
+        notices,
+        events_error,
+        log,
     }
 }

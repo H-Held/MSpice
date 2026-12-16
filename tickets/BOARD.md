@@ -81,8 +81,8 @@ counts.
 | 149 | [Co-simulation: no dead time when a running PWM changes to 0 % or 100 %](149-cosim-pwm-dead-time-on-change/rd.md) | ready | medium | - | dev | none |
 | 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | ready | hard | - | dev | none (010 done) |
 | 151 | [`lohuwika run` prints the warnings of the engine](151-run-prints-engine-warnings/rd.md) | ready | easy | - | dev | none (010 done) |
-| 152 | [Cleanup after 058, 145, 144, 147, 146](152-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 153 | [Test helper `closed_port()`: port can go to a parallel test](153-test-closed-port-reused/rd.md) | ready | easy | - | dev | none |
+| 154 | [Co-simulation: UART input byte decoded before the frame is complete](154-cosim-uart-input-before-frame-end/rd.md) | ready | hard | - | dev | none |
 
 ## Releases
 
@@ -98,7 +98,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
-- 149: found by 145. 153: found by 148 (sporadic test failure). 144 to 148 merged (2026-12-15, 2026-12-16).
+- 149: found by 145. 153: found by 148 (sporadic test failure). 154: found by cleanup 152 (wrong UART bytes). 149 and 154 share `crates/lohuwika-cosim/src/run.rs`: one after the other. 144 to 148 merged (2026-12-15, 2026-12-16).
 - 124 to 132: bugs found by cleanup 116 (2026-12-11), all `Needs: none`. 125 and 126 share `lohuwika-route`; 128 and 129 share the interference code.
 - 117 to 123: bugs and gaps found by the ultrasonic board simulation (Lucas, 2026-12-11). All `Needs: none`, can run in parallel: 117, 118, 119 share `transient.rs` (merge early), 123 shares `docs/protocol/DRAFT.md` with 043; 120, 121, 122 touch separate files.
 - 096, 097, 100, 103, 104, 107, 109: Henry's request of 2026-12-11 (report,

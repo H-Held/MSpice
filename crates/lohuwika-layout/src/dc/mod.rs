@@ -78,6 +78,8 @@ pub struct ElementResult {
 pub struct Group {
     /// `REF.PAD`, `via <n>` (index in the board's via list) or the area name.
     pub name: String,
+    /// Area of a source or sink (`from`/`to` in the config), not a pad or via.
+    pub area: bool,
     /// Via index in the board's via list; `None` for pads and areas.
     pub via: Option<usize>,
     /// Layer of a via land; `None` for pads (all their layers) and areas.
@@ -797,6 +799,7 @@ pub fn solve(
             };
             Group {
                 name,
+                area: matches!(k, GroupKind::Area(_)),
                 via,
                 layer,
                 current_a: copper_out[g],

@@ -89,7 +89,6 @@ pub(super) struct Sim<'a> {
     events: Vec<NextEvent>,
     iterations: u32,
     pivoted: u32,
-    row_sums: Vec<(f64, f64)>,
 }
 
 fn max(a: f64, b: f64) -> f64 {
@@ -143,37 +142,40 @@ impl<'a> Sim<'a> {
             events: vec![NextEvent::default(); c.sources.len()],
             iterations: 0,
             pivoted: 0,
-            row_sums: vec![(0.0, 0.0); c.n],
             c,
         }
     }
 
     /// The solution in the memory satisfies every equation, relative to the size of its row,
     /// and no coefficient is so large that the general solver calls the matrix singular.
-    fn exact(&mut self) -> bool {
-        let m = &self.c.memory;
-        let x = &m[self.c.at[3]..];
-        let rows = &mut self.row_sums;
-        rows.fill((0.0, 0.0));
-        for &(r, _, v, s) in &self.c.rhs {
-            let v = v * m[s as usize];
-            let row = &mut rows[r as usize];
-            *row = (row.0 + v, row.1 + v.abs());
-        }
+    fn exact(&self) -> bool {
+        let c = &self.c;
+        let m = &c.memory;
+        let x = &m[c.at[3]..];
+        let (mut i, mut k) = (0, 0);
         let mut largest = 0.0_f64;
-        for &(r, c, v, s) in &self.c.matrix {
-            let a = v * m[s as usize];
-            largest = max(largest, a.abs());
-            let v = a * x[c as usize];
-            let row = &mut rows[r as usize];
-            *row = (row.0 - v, row.1 + v.abs());
+        let mut missed = false;
+        for &(matrix, rhs) in &c.rows {
+            let (matrix, rhs) = (matrix as usize, rhs as usize);
+            let (mut sum, mut size) = (0.0, 1e-30);
+            for &(v, s, _) in &c.rhs[k..rhs] {
+                let v = v * m[s as usize];
+                sum += v;
+                size += v.abs();
+            }
+            for &(v, s, col) in &c.matrix[i..matrix] {
+                let a = v * m[s as usize];
+                largest = max(largest, a.abs());
+                let v = a * x[col as usize];
+                sum -= v;
+                size += v.abs();
+            }
+            (i, k) = (matrix, rhs);
+            // NaN counts as missed.
+            let holds = sum.abs() <= RESIDUAL_MAX * size;
+            missed |= !holds;
         }
-        if largest >= 1.0 / PIVOT_MIN {
-            return false;
-        }
-        // NaN counts as missed.
-        rows.iter()
-            .all(|&(r, size)| r.abs() <= RESIDUAL_MAX * (size + 1e-30))
+        !missed && largest < 1.0 / PIVOT_MIN
     }
 
     /// Solve the current system again with a pivot search (the fixed order did not hold).
@@ -181,20 +183,25 @@ impl<'a> Sim<'a> {
         self.pivoted += 1;
         let (n, m) = (self.c.n, &mut self.c.memory);
         let mut values = Vec::with_capacity(self.c.positions.len());
-        let mut last = usize::MAX;
-        for &(r, c, v, s) in &self.c.matrix {
-            let at = r as usize * n + c as usize;
-            if at != last {
-                values.push(0.0);
-                last = at;
-            }
-            if let Some(sum) = values.last_mut() {
-                *sum += v * m[s as usize];
-            }
-        }
         let mut x = vec![0.0; n];
-        for &(r, _, v, s) in &self.c.rhs {
-            x[r as usize] += v * m[s as usize];
+        let (mut i, mut k) = (0, 0);
+        for (x, &(matrix, rhs)) in x.iter_mut().zip(&self.c.rows) {
+            let (matrix, rhs) = (matrix as usize, rhs as usize);
+            let mut last = None;
+            for &(v, s, col) in &self.c.matrix[i..matrix] {
+                if last != Some(col) {
+                    values.push(0.0);
+                    last = Some(col);
+                }
+                if let Some(sum) = values.last_mut() {
+                    *sum += v * m[s as usize];
+                }
+            }
+            *x = self.c.rhs[k..rhs]
+                .iter()
+                .map(|r| r.0 * m[r.1 as usize])
+                .sum();
+            (i, k) = (matrix, rhs);
         }
         let at = &self.c.positions;
         let factored = self
@@ -332,22 +339,7 @@ impl<'a> Sim<'a> {
 
     /// Scale the whole update so that no PN junction moves more than the limit.
     fn damp(&mut self) {
-        let e = &self.c.devices.junctions;
-        let (x0, x1) = (&self.guess, &self.solved);
-        let mut biggest = 0.0_f64;
-        for ((&a, &k), &knee) in e.a.iter().zip(&e.k).zip(&e.knee) {
-            let before = x0[a as usize] - x0[k as usize];
-            let after = x1[a as usize] - x1[k as usize];
-            // Into and out of forward conduction, and the same for the breakdown branch.
-            let forward = max(before, after) > 0.4;
-            let back = max(-before, -after) - knee > 0.4;
-            let moved = if forward | back {
-                (after - before).abs()
-            } else {
-                0.0
-            };
-            biggest = max(biggest, moved);
-        }
+        let biggest = self.c.devices.largest_move(&self.solved);
         if biggest > NEWTON_STEP_LIMIT {
             let f = NEWTON_STEP_LIMIT / biggest;
             for (s, &g) in self.solved.iter_mut().zip(&self.guess) {

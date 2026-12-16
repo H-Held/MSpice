@@ -89,8 +89,11 @@ struct Formula<'a> {
     j: usize,
 }
 
-/// One matrix or right-hand side summand for the residual: row, column, coefficient, slot.
-type Summand = (u32, u32, f64, Slot);
+/// One matrix or right-hand side summand for the residual: coefficient, slot, column.
+type Summand = (f64, Slot, u32);
+
+/// One row of the equations: ends of its summands in `matrix` and `rhs`.
+type RowEnds = (u32, u32);
 
 /// A circuit ready to run.
 struct Compiled<'a> {
@@ -119,6 +122,7 @@ struct Compiled<'a> {
     probes: Vec<usize>,
     matrix: Vec<Summand>,
     rhs: Vec<Summand>,
+    rows: Vec<RowEnds>,
     /// `row * n + column` of the matrix entries, ascending.
     positions: Vec<usize>,
 }
@@ -447,11 +451,15 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     ];
 
     let (mut matrix, mut rhs) = (vec![], vec![]);
-    for (&(r, col), terms) in &st.a {
-        matrix.extend(terms.iter().map(|(&s, &v)| (r as u32, col as u32, v, s)));
-    }
-    for (&r, terms) in &st.b {
-        rhs.extend(terms.iter().map(|(&s, &v)| (r as u32, 0, v, s)));
+    let mut rows = Vec::with_capacity(n);
+    for r in 0..n {
+        for (&(_, col), terms) in st.a.range((r, 0)..(r + 1, 0)) {
+            matrix.extend(terms.iter().map(|(&s, &v)| (v, s, col as u32)));
+        }
+        if let Some(terms) = st.b.get(&r) {
+            rhs.extend(terms.iter().map(|(&s, &v)| (v, s, 0)));
+        }
+        rows.push((matrix.len() as u32, rhs.len() as u32));
     }
     let mut initial = vec![0.0; n + 1];
     for (&k, &v) in &c.initial {
@@ -483,6 +491,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
         probes,
         matrix,
         rhs,
+        rows,
         positions,
     })
 }

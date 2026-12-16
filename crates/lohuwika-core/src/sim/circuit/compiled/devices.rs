@@ -78,6 +78,8 @@ pub(super) struct Junctions {
     pub v: Vec<f64>,
     pub i: Vec<f64>,
     pub g: Vec<f64>,
+    /// Voltages of a new solution.
+    next: Vec<f64>,
 }
 
 /// Level-1 MOSFETs; `sign` is -1 for PMOS.
@@ -129,7 +131,7 @@ impl Junctions {
         self.knee
             .push(if knee > 0.0 { knee } else { f64::INFINITY });
         self.islope.push(if knee > 0.0 { 1.0 / slope } else { 1.0 });
-        for v in [&mut self.v, &mut self.i, &mut self.g] {
+        for v in [&mut self.v, &mut self.i, &mut self.g, &mut self.next] {
             v.push(0.0);
         }
         self.a.len() - 1
@@ -292,23 +294,22 @@ fn across(x: &[f64], a: &[u32], k: &[u32], v: &mut [f64]) {
 
 /// `body` as a method, on AVX2 CPUs compiled for AVX2.
 macro_rules! dispatched {
-    ($(#[$doc:meta])* $name:ident, $avx2:ident, $body:ident, ($($arg:ident: $ty:ty),*)) => {
+    ($(#[$doc:meta])* $name:ident, $avx2:ident, $body:ident, ($($arg:ident: $ty:ty),*) -> $out:ty) => {
         $(#[$doc])*
         #[allow(clippy::too_many_arguments)]
-        pub(super) fn $name(&mut self, $($arg: $ty),*) {
+        pub(super) fn $name(&mut self, $($arg: $ty),*) -> $out {
             #[cfg(target_arch = "x86_64")]
             if self.avx2 {
                 // SAFETY: `avx2` is only set when the CPU has AVX2.
-                unsafe { self.$avx2($($arg),*) };
-                return;
+                return unsafe { self.$avx2($($arg),*) };
             }
-            self.$body($($arg),*);
+            self.$body($($arg),*)
         }
         #[cfg(target_arch = "x86_64")]
         #[target_feature(enable = "avx2")]
         #[allow(clippy::too_many_arguments)]
-        unsafe fn $avx2(&mut self, $($arg: $ty),*) {
-            self.$body($($arg),*);
+        unsafe fn $avx2(&mut self, $($arg: $ty),*) -> $out {
+            self.$body($($arg),*)
         }
     };
 }
@@ -331,7 +332,7 @@ impl Devices {
         /// `j` (junctions, MOSFET, charges) at the voltages `x` (ground first). `ca`, `trap`:
         /// integration formula, `q0` and `iq0`: charge and its current at the last point.
         linearise, linearise_avx2, linearise_body,
-        (x: &[f64], g: &mut [f64], j: &mut [f64], ca: f64, trap: f64, q0: &[f64], iq0: &[f64])
+        (x: &[f64], g: &mut [f64], j: &mut [f64], ca: f64, trap: f64, q0: &[f64], iq0: &[f64]) -> ()
     );
 
     #[inline(always)]
@@ -386,8 +387,50 @@ impl Devices {
 
     dispatched!(
         /// Charges at `x`, also of the junction currents when there is a transit time.
-        charge, charge_avx2, charge_at, (x: &[f64])
+        charge, charge_avx2, charge_at, (x: &[f64]) -> ()
     );
+
+    dispatched!(
+        /// Largest change of a junction voltage between the last [`linearise`](Self::linearise)
+        /// and `x`, of those that conduct (forward or in breakdown) in one of the two.
+        largest_move, largest_move_avx2, largest_move_body, (x: &[f64]) -> f64
+    );
+
+    #[inline(always)]
+    fn largest_move_body(&mut self, x: &[f64]) -> f64 {
+        const LANES: usize = 4;
+        let e = &mut self.junctions;
+        across(x, &e.a, &e.k, &mut e.next);
+        let larger = |a: f64, b: f64| if b > a { b } else { a };
+        let moved = |v: f64, next: f64, knee: f64| {
+            let forward = larger(v, next) > 0.4;
+            let back = larger(-v, -next) - knee > 0.4;
+            let d = (next - v).abs();
+            if forward | back {
+                d
+            } else {
+                0.0
+            }
+        };
+        let mut top = [0.0_f64; LANES];
+        let (v, next, knee) = (
+            e.v.chunks_exact(LANES),
+            e.next.chunks_exact(LANES),
+            e.knee.chunks_exact(LANES),
+        );
+        let rest = v
+            .remainder()
+            .iter()
+            .zip(next.remainder())
+            .zip(knee.remainder());
+        let last = rest.fold(0.0, |m, ((&v, &n), &k)| larger(m, moved(v, n, k)));
+        for ((v, next), knee) in v.zip(next).zip(knee) {
+            for i in 0..LANES {
+                top[i] = larger(top[i], moved(v[i], next[i], knee[i]));
+            }
+        }
+        top.into_iter().fold(last, larger)
+    }
 
     #[inline(always)]
     fn charge_at(&mut self, x: &[f64]) {

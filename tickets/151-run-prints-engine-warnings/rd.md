@@ -1,10 +1,10 @@
 # 151 - `lohuwika run` prints the warnings of the engine
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (one output, several commands)
 - Task: none
 - Requested by: Henry (2026-12-15, decision 143)
-- Locked by: none
+- Locked by: DennisPockrandt
 - Base: dev
 - Branch: ticket/151-run-prints-engine-warnings
 - Merge into: dev

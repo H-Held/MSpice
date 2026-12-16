@@ -98,9 +98,24 @@ struct State {
     smooth: u32,
     /// Junction charge current per junction.
     junction_current: Vec<f64>,
+    /// Junction charge at `x` and at `x2` per junction, see [`State::charge_junctions`].
+    charge: Vec<f64>,
+    charge2: Vec<f64>,
 }
 
 impl State {
+    /// Compute `charge` and `charge2` after `x` or `x2` was set from outside a step.
+    fn charge_junctions(&mut self, junctions: &[Junction]) {
+        let at = |x: &[f64]| {
+            junctions
+                .iter()
+                .map(|j| junction_charge(j, v_at(x, j.a) - v_at(x, j.b)).0)
+                .collect()
+        };
+        self.charge = at(&self.x);
+        self.charge2 = at(&self.x2);
+    }
+
     /// `*self = src.clone()` without allocation once the vectors have their size.
     fn assign(&mut self, src: &State) {
         self.t = src.t;
@@ -118,6 +133,8 @@ impl State {
         self.previous_h2 = src.previous_h2;
         self.smooth = src.smooth;
         self.junction_current.clone_from(&src.junction_current);
+        self.charge.clone_from(&src.charge);
+        self.charge2.clone_from(&src.charge2);
     }
 }
 
@@ -297,8 +314,6 @@ struct StepBuffers {
     guess: Vec<f64>,
     /// Right-hand side, then the solution of the same iteration.
     solved: Vec<f64>,
-    q_prev: Vec<f64>,
-    q_prev2: Vec<f64>,
 }
 
 /// The transient engine: circuit description plus solver state shared by all steps.
@@ -357,12 +372,7 @@ impl<'a> Engine<'a> {
         let c = self.circuit;
         out.assign(input);
         let ts = self.frozen.unwrap_or(input.t + h);
-        let StepBuffers {
-            guess,
-            solved,
-            q_prev,
-            q_prev2,
-        } = buffers;
+        let StepBuffers { guess, solved } = buffers;
         guess.clone_from(&input.x);
         let first = input.steps == 0;
         let iterations_at_start = *iterations;
@@ -398,14 +408,7 @@ impl<'a> Engine<'a> {
         }
         // Junction charges at the two previous time points.
         let junctions: &[Junction] = &c.junctions;
-        q_prev.clear();
-        q_prev.resize(junctions.len(), 0.0);
-        q_prev2.clear();
-        q_prev2.resize(junctions.len(), 0.0);
-        for (ji, j) in junctions.iter().enumerate() {
-            q_prev[ji] = junction_charge(j, v_at(&input.x, j.a) - v_at(&input.x, j.b)).0;
-            q_prev2[ji] = junction_charge(j, v_at(&input.x2, j.a) - v_at(&input.x2, j.b)).0;
-        }
+        let (q_prev, q_prev2) = (&input.charge, &input.charge2);
         let mut refactor = true;
         let mut lu_reuses = 0_u32;
         let mut previous_worst = HUGE;
@@ -649,7 +652,9 @@ impl<'a> Engine<'a> {
                     } else {
                         alpha * q + beta * q_prev[ji] + gamma * q_prev2[ji]
                     };
+                    out.charge[ji] = q;
                 }
+                out.charge2.clone_from(&input.charge);
                 self.log_step(input.t, h, scheme, *iterations - iterations_at_start, true);
                 return Ok(());
             }
@@ -999,6 +1004,8 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         previous_h2: 0.0,
         smooth: 0,
         junction_current: vec![0.0; c.junctions.len()],
+        charge: Vec::new(),
+        charge2: Vec::new(),
     };
     for (p, d) in c.devices.iter().enumerate() {
         if d.kind() == Kind::Sw {
@@ -1011,6 +1018,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         state.x2[node_id - 1] = volts;
         state.x3[node_id - 1] = volts;
     }
+    state.charge_junctions(&c.junctions);
     let linear = !c.devices.iter().any(|d| {
         d.curve.is_some()
             || matches!(
@@ -1101,6 +1109,7 @@ fn find_operating_point(
     state.on.clone_from(&op.on);
     state.x.clone_from(&op.x);
     state.x2.clone_from(&op.x);
+    state.charge_junctions(&engine.circuit.junctions);
     state.cap_current.iter_mut().for_each(|v| *v = 0.0);
     state.junction_current.iter_mut().for_each(|v| *v = 0.0);
     state.restart = true;
@@ -1398,6 +1407,8 @@ impl RunState {
             + bytes(&s.pending_level)
             + bytes(&s.pending)
             + bytes(&s.junction_current)
+            + bytes(&s.charge)
+            + bytes(&s.charge2)
             + bytes(&self.stops)
             + self.warning.len()
             + self

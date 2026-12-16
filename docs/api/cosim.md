@@ -109,17 +109,26 @@ seconds (`ps / 1e12`). One window:
    = time reached, rounded up to ps. Protocol windows do not change the
    steps of the engine.
 2. Input events from the new samples.
-3. Per endpoint (in file order): `checkpoint` (only for endpoints with
-   input pins that offer `checkpoint`), inputs in `[t_acc, until]`,
+3. Per endpoint (in file order): `checkpoint`, inputs in `[t_acc, until]`,
    `advance {until}`. An early stop at `t_e` (output event) shrinks `until`
-   for the next endpoints; an endpoint that ran past `t_e` goes back by
-   `restore` and runs to `t_e`.
-4. Early stop: the engine goes back to its snapshot, lands on `t_e` and
-   sets the output events. The level changes just after `t_e`.
-5. An input found again after that can lie before the time an endpoint has
-   run to. With `checkpoint`: `restore` and the window runs again once.
-   Without: the input goes out late at `t_acc` with the notice
-   `lohuwika: notice: cosim: <endpoint>.<pin>: input sent late at <t> s: ...`.
+   for the next endpoints. `checkpoint` goes to every endpoint that offers
+   it and has an `in` or `adc` pin, and to all that offer it when the run
+   has a second endpoint. One endpoint with only `out` pins gets none.
+4. Early stop: the engine goes back to its snapshot and lands on `t_e`. An
+   endpoint with `checkpoint` that ran past `t_e`, or that got other inputs
+   or `sample` answers than this engine run gives, goes back by `restore`
+   and runs to `t_e` again. If it now stops earlier, step 4 runs again with
+   that `t_e`. So with `checkpoint` on all endpoints, their order in the file
+   does not change the result. Of several `value` answers for one time, the
+   last one after `restore` counts.
+5. The output events are set. The level changes just after `t_e`.
+
+An endpoint without `checkpoint` cannot go back. Notices, once per pin:
+
+- An input found before the time it has run to goes out late at `t_acc`:
+  `lohuwika: notice: cosim: <endpoint>.<pin>: input sent late at <t> s: ...`.
+- It got a `sample` answer for a time after the output event at `t_e`:
+  `lohuwika: notice: cosim: <endpoint>.<pin>: sample answered before an output event at <t> s (no checkpoint)`.
 
 The run ends when every endpoint is at the stop time, rounded up to ps, and
 the engine makes no more step (its last step can end up to 1e-14 s before the
@@ -179,6 +188,7 @@ E1022.
 
 - Hosts: loopback only (DRAFT section 3).
 - lohuwika-emu does not offer `checkpoint` yet: inputs found late go out at
-  `t_acc` with a notice.
+  `t_acc`, and `sample` answers after an output event of another endpoint stay
+  as they are, both with a notice.
 - `power` messages are checked and otherwise ignored (no supply current
   model yet).

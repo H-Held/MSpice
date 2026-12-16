@@ -8,6 +8,7 @@
 mod fake;
 mod support;
 
+use std::collections::BTreeMap;
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
@@ -1236,6 +1237,327 @@ fn t146_c4_dead_ps_0_is_not_logged() {
             "{more}"
         );
     }
+}
+
+/// One endpoint of a LoHuWiKa#148 run: name, script, pins of the config.
+type Part = (&'static str, Script, String);
+
+const CHECKPOINT: [&str; 5] = ["pwm", "pulses", "uart", "sample", "checkpoint"];
+
+/// Endpoint with the outputs LED and TX, the input IN and the `adc` pin PC0.
+fn part(name: &'static str, checkpoint: bool, pins: String) -> Part {
+    let script = Script {
+        capabilities: CHECKPOINT[..4 + usize::from(checkpoint)].to_vec(),
+        pins: vec![
+            ("LED", vec!["out"]),
+            ("TX", vec!["out"]),
+            ("IN", vec!["in"]),
+            ("PC0", vec!["adc"]),
+        ],
+        ..Script::default()
+    };
+    (name, script, pins)
+}
+
+fn adc_pin(net: &str) -> String {
+    ADC_PIN.replace("\"in\"", &format!("\"{net}\""))
+}
+
+/// Run `parts` in the given order; the records follow the names. The run ended well.
+fn run_parts(cir: &str, parts: &[&Part]) -> (Run, String, BTreeMap<&'static str, Record>) {
+    let mut s = Scratch::new();
+    let mut toml = String::new();
+    let mut fakes = Vec::new();
+    for (name, script, pins) in parts {
+        let fake = Fake::start(script.clone());
+        toml += &endpoint(name, &fake.address(), pins);
+        fakes.push((*name, fake));
+    }
+    let ev = s.write("ev.jsonl", "");
+    let r = run_limited(&mut s, cir, &toml, &["--fixed-step", "--events", &ev]);
+    let recs: BTreeMap<_, _> = fakes.into_iter().map(|(n, f)| (n, f.finish())).collect();
+    assert_eq!(r.code, 0, "{}", r.err);
+    for rec in recs.values() {
+        assert_eq!(bye_of(rec), json!({"type": "bye", "reason": "done"}));
+    }
+    let mut lines: Vec<String> = std::fs::read_to_string(&ev)
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    lines.sort();
+    (r, lines.join("\n"), recs)
+}
+
+/// Every order of `0..n`.
+fn orders(n: usize) -> Vec<Vec<usize>> {
+    if n == 0 {
+        return vec![Vec::new()];
+    }
+    let mut all = Vec::new();
+    for short in orders(n - 1) {
+        for k in 0..n {
+            let mut order = short.clone();
+            order.insert(k, n - 1);
+            all.push(order);
+        }
+    }
+    all
+}
+
+/// Run `parts` in every order. All have `checkpoint`: CSV, events, inputs and `sample` answers
+/// are the same each time, without a notice. Returns the last run.
+fn same_in_every_order(cir: &str, parts: &[Part]) -> (Run, BTreeMap<&'static str, Record>) {
+    let mut first: Option<(Run, String, BTreeMap<&'static str, Record>)> = None;
+    for order in orders(parts.len()) {
+        let listed: Vec<&Part> = order.iter().map(|&k| &parts[k]).collect();
+        let got = run_parts(cir, &listed);
+        assert_eq!(got.0.err, "", "{order:?}");
+        if let Some(want) = &first {
+            for (name, rec) in &got.2 {
+                assert_eq!(
+                    rec.kept_values, want.2[name].kept_values,
+                    "{order:?} {name}"
+                );
+                assert_eq!(rec.applied, want.2[name].applied, "{order:?} {name}");
+            }
+            assert_eq!(got.1, want.1, "events {order:?}");
+            assert_eq!(got.0.out, want.0.out, "CSV {order:?}");
+        } else {
+            first = Some(got);
+        }
+    }
+    let (r, _, recs) = first.unwrap();
+    (r, recs)
+}
+
+/// `(t, volts)` of the answers that stayed valid.
+fn kept(rec: &Record) -> Vec<(u64, f64)> {
+    rec.kept_values
+        .iter()
+        .map(|v| (v["t"].as_u64().unwrap(), v["volts"].as_f64().unwrap()))
+        .collect()
+}
+
+/// Net `drv` driven by endpoint B, windows of 10 us.
+const GOAL: &str = "* goal\nR1 drv 0 1k\n.tran 10u 1m\n.end\n";
+
+/// A samples `drv` at `samples`, B sets it high at `t`.
+fn goal(checkpoint_a: bool, samples: &[u64], t: u64) -> [Part; 2] {
+    let mut a = part("a", checkpoint_a, adc_pin("drv"));
+    a.1.samples = samples.iter().map(|&t| (t, "PC0")).collect();
+    let mut b = part("b", true, out_pin("LED", "drv"));
+    b.1.outputs = vec![edge(t, "LED", 1)];
+    [a, b]
+}
+
+// LoHuWiKa#148 C1 (R2): A samples at 108 us a net that B sets high at 103 us.
+#[test]
+fn t148_c1_sample_after_an_edge_of_another_endpoint() {
+    let parts = goal(true, &[108_000_000], 103_000_000);
+    for order in [[0, 1], [1, 0]] {
+        let (r, _, recs) = run_parts(GOAL, &order.map(|k| &parts[k]));
+        let last = recs["a"].values.last().unwrap();
+        assert_eq!(last["t"], 108_000_000);
+        let volts = last["volts"].as_f64().unwrap();
+        assert!((volts - 3.2195).abs() < 1e-3, "{order:?}: {volts}");
+        assert_eq!(r.err, "", "{order:?}");
+    }
+    same_in_every_order(GOAL, &parts);
+}
+
+// LoHuWiKa#148 C2 (R1): checkpoints per endpoint. Only A offers it and has an input.
+#[test]
+fn t148_c2_checkpoint_only_where_agreed() {
+    let a = part("a", true, in_pin("IN", "drv", 1.0, 2.0, ""));
+    let mut b = part("b", false, out_pin("LED", "drv"));
+    b.1.outputs = vec![edge(103_000_000, "LED", 1)];
+    for parts in [[&a, &b], [&b, &a]] {
+        let (r, _, recs) = run_parts(GOAL, &parts);
+        assert_eq!(r.err, "");
+        assert!(!recs["a"].of_type("checkpoint").is_empty());
+        assert!(recs["b"].of_type("checkpoint").is_empty());
+        let e = applied_edges(&recs["a"]);
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!((103_000_000..=103_001_000).contains(&e[0].0), "{e:?}");
+    }
+}
+
+// LoHuWiKa#148 C3 (R3, negative): A cannot go back: one notice, also after several samples.
+#[test]
+fn t148_c3_notice_without_checkpoint() {
+    let mut parts = goal(false, &[108_000_000, 109_000_000, 208_000_000], 103_000_000);
+    parts[1].1.outputs.push(edge(203_000_000, "LED", 0));
+    let (r, _, recs) = run_parts(GOAL, &[&parts[0], &parts[1]]);
+    assert_eq!(
+        r.err,
+        "lohuwika: notice: cosim: a.PC0: sample answered before an output event at 0.000103 s (no checkpoint)\n"
+    );
+    assert!(recs["a"].of_type("checkpoint").is_empty());
+    assert_eq!(recs["a"].values.len(), 3);
+    // B first: A is granted 103 us only, nothing to report.
+    let (r, _, recs) = run_parts(GOAL, &[&parts[1], &parts[0]]);
+    assert_eq!(r.err, "");
+    assert!((kept(&recs["a"])[0].1 - 3.2195).abs() < 1e-3);
+}
+
+// LoHuWiKa#148 C4 (R4, negative): one endpoint with only `out` pins gets no `checkpoint`; the
+// same run as without the capability. With an `adc` pin it gets one (R1).
+#[test]
+fn t148_c4_one_endpoint_with_outputs_only() {
+    let mut out = Vec::new();
+    for checkpoint in [true, false] {
+        let mut a = part("a", checkpoint, out_pin("LED", "drv"));
+        a.1.outputs = vec![edge(103_000_000, "LED", 1), edge(407_000_000, "LED", 0)];
+        let (r, events, recs) = run_parts(GOAL, &[&a]);
+        assert!(recs["a"].of_type("checkpoint").is_empty());
+        out.push((r.out, r.err, events, recs["a"].received[1..].to_vec()));
+    }
+    assert_eq!(out[0], out[1]);
+    let a = part("a", true, adc_pin("drv"));
+    let (_, _, recs) = run_parts(GOAL, &[&a]);
+    assert_eq!(recs["a"].of_type("checkpoint").len(), 100);
+    assert!(recs["a"].of_type("restore").is_empty());
+}
+
+// LoHuWiKa#148 C5 (R2, negative): B's edge after or at the sample time: A's 0 V is right, with
+// and without `checkpoint`.
+#[test]
+fn t148_c5_edge_after_or_at_the_sample() {
+    for checkpoint in [true, false] {
+        for t in [108_000_000, 109_000_000] {
+            let parts = goal(checkpoint, &[108_000_000], t);
+            for order in [[0, 1], [1, 0]] {
+                let (r, _, recs) = run_parts(GOAL, &order.map(|k| &parts[k]));
+                assert_eq!(r.err, "", "{checkpoint} {t} {order:?}");
+                let kept = kept(&recs["a"]);
+                assert_eq!(kept.len(), 1);
+                assert!(kept[0].1.abs() < 1e-9, "{kept:?}");
+            }
+        }
+    }
+}
+
+/// Two RC nets: `x` and `y`, each driven by one endpoint; `s` is a 10 kHz sine.
+const TWO_NETS: &str = "* two nets\nR1 p x 1k\nC1 x 0 10n\nR2 q y 1k\nR3 y x 10k\nC2 y 0 10n\nV1 s 0 sin(0 1 10k)\n.tran 10u 1m\n.end\n";
+
+// LoHuWiKa#148 (R2): three endpoints, two early stops in one window, `in` and `adc` pins on the
+// same endpoint: the same run in all 6 orders.
+#[test]
+fn t148_three_endpoints_in_every_order() {
+    let mut a = part("a", true, in_pin("IN", "x", 1.0, 2.0, "") + &adc_pin("y"));
+    a.1.samples = [102, 105, 108, 116, 209, 210]
+        .map(|us| (us * 1_000_000, "PC0"))
+        .to_vec();
+    let mut b = part("b", true, out_pin("LED", "p"));
+    b.1.outputs = vec![edge(107_000_000, "LED", 1), edge(210_000_000, "LED", 0)];
+    let mut c = part("c", true, out_pin("LED", "q") + &adc_pin("x"));
+    c.1.outputs = vec![edge(103_000_000, "LED", 1), edge(206_000_000, "LED", 0)];
+    c.1.samples = vec![(101_000_000, "PC0"), (109_000_000, "PC0")];
+    let (r, recs) = same_in_every_order(TWO_NETS, &[a, b, c]);
+    assert_eq!(applied_edges(&recs["a"]).len(), 2);
+    // Every answer is the voltage of the final run (CSV: 10 digits).
+    let t = table(&r.out);
+    for (name, col, n) in [("a", "v(y)", 6), ("c", "v(x)", 2)] {
+        let kept = kept(&recs[name]);
+        assert_eq!(kept.len(), n, "{name}");
+        for (ps, volts) in kept {
+            let want = t.at(col, ps as f64 * 1e-12);
+            assert!((volts - want).abs() < 1e-8, "{name} {ps}: {volts} {want}");
+        }
+    }
+}
+
+// LoHuWiKa#148 (R2): the answer at 102 us is 0.1176 V in the first engine run (step to 110 us)
+// and 0.1249 V in the run that lands on B's edge at 103 us. From 0.121 V on A sets its pin
+// 0.5 us later: an earlier stop that only the second run has.
+#[test]
+fn t148_earlier_stop_in_the_second_run() {
+    let mut a = part("a", true, out_pin("LED", "p") + &adc_pin("s"));
+    a.1.samples = vec![(102_000_000, "PC0")];
+    a.1.on_sample = Some((0.121, 500_000, "LED"));
+    let mut b = part("b", true, out_pin("LED", "q"));
+    b.1.outputs = vec![edge(103_000_000, "LED", 1)];
+    // Goes past both stops; its input follows A's pin.
+    let mut c = part("c", true, in_pin("IN", "p", 1.0, 2.0, "") + &adc_pin("q"));
+    c.1.samples = vec![(102_700_000, "PC0"), (104_000_000, "PC0")];
+    let (_, recs) = same_in_every_order(TWO_NETS, &[a, b, c]);
+    let first = recs["a"].values.first().unwrap()["volts"].as_f64().unwrap();
+    assert!(first < 0.121, "{first}");
+    assert!(kept(&recs["a"])[0].1 > 0.121);
+    let e = applied_edges(&recs["c"]);
+    assert_eq!(e.len(), 1, "{e:?}");
+    assert!((102_500_000..102_600_000).contains(&e[0].0), "{e:?}");
+    let c = kept(&recs["c"]);
+    assert!(c[0].1 < 0.1 && c[1].1 > 2.9, "{c:?}");
+}
+
+// LoHuWiKa#148 (R2): a chain through two endpoints inside one window: C's edge is A's input, A
+// answers on its pin, B reads that pin.
+#[test]
+fn t148_chain_inside_one_window() {
+    let mut a = part(
+        "a",
+        true,
+        in_pin("IN", "q", 1.0, 2.0, "") + &out_pin("LED", "p"),
+    );
+    a.1.on_edge = Some((2_000_000, "LED"));
+    let mut b = part("b", true, adc_pin("p"));
+    b.1.samples = vec![(104_000_000, "PC0"), (108_000_000, "PC0")];
+    let mut c = part("c", true, out_pin("LED", "q"));
+    c.1.outputs = vec![edge(103_000_000, "LED", 1)];
+    let (_, recs) = same_in_every_order(TWO_NETS, &[a, b, c]);
+    let b = kept(&recs["b"]);
+    assert!(b[0].1 < 0.1 && b[1].1 > 2.5, "{b:?}");
+}
+
+// LoHuWiKa#148 (R1, R3): A and C offer `checkpoint`, B does not. B stands first: it keeps its
+// late sample with a notice, A and C get the right values.
+#[test]
+fn t148_one_endpoint_without_checkpoint() {
+    let mut parts = goal(true, &[108_000_000], 103_000_000).to_vec();
+    let mut late = part("late", false, adc_pin("drv"));
+    late.1.samples = vec![(108_000_000, "PC0")];
+    parts.insert(0, late);
+    for order in [[0, 1, 2], [0, 2, 1]] {
+        let (r, _, recs) = run_parts(GOAL, &order.map(|k| &parts[k]));
+        assert_eq!(
+            r.err,
+            "lohuwika: notice: cosim: late.PC0: sample answered before an output event at 0.000103 s (no checkpoint)\n"
+        );
+        assert!((kept(&recs["a"])[0].1 - 3.2195).abs() < 1e-3);
+        assert!(kept(&recs["late"])[0].1.abs() < 1e-9);
+    }
+}
+
+// LoHuWiKa#148 (R2, LoHuWiKa#144): the last window has an early stop, an event at the stop time
+// and a sample at the stop time.
+#[test]
+fn t148_last_window() {
+    let mut parts = goal(true, &[998_000_000, 1_000_000_000], 995_000_000);
+    parts[1].1.outputs.push(edge(1_000_000_000, "LED", 0));
+    let (r, recs) = same_in_every_order(GOAL, &parts);
+    let last = r.out.lines().last().unwrap();
+    assert!(last.starts_with("0.001,"), "{last}");
+    let kept = kept(&recs["a"]);
+    assert_eq!(kept.len(), 2);
+    assert!(kept.iter().all(|v| (v.1 - 3.2195).abs() < 1e-3), "{kept:?}");
+}
+
+// LoHuWiKa#148 (negative): B comes 1 ps earlier after every `restore`. The run ends all the
+// same, after a bounded number of tries.
+#[test]
+fn t148_endpoint_that_does_not_repeat() {
+    let sine = "V1 s 0 sin(0 1 10k)\n.tran 10u 1m";
+    let cir = GOAL.replace(".tran 10u 1m", sine);
+    let mut b = part("b", true, out_pin("LED", "drv") + &adc_pin("s"));
+    b.1.samples = vec![(102_000_000, "PC0")];
+    b.1.outputs = vec![edge(103_000_000, "LED", 1)];
+    b.1.creep = true;
+    let (r, _, recs) = run_parts(&cir, &[&b]);
+    assert_eq!(r.err, "");
+    let n = recs["b"].of_type("restore").len();
+    assert!((1..=64).contains(&n), "{n}");
 }
 
 /// `/dev/full` exists only on Linux. The same error path with an injected writer runs on

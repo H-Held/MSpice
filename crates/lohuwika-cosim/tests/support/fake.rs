@@ -54,6 +54,14 @@ pub struct Script {
     pub last_words: Option<(String, Arc<Gate>)>,
     /// Answer `advance` only after this gate is open.
     pub wait_for: Option<Arc<Gate>>,
+    /// Firmware that reacts (LoHuWiKa#148): each `sample` answer of at least the value gives
+    /// an `edge` 1 on the pin this many ps after the sample time.
+    pub on_sample: Option<(f64, u64, &'static str)>,
+    /// Each applied input `edge` gives an `edge` with the same level on the pin this many ps
+    /// later.
+    pub on_edge: Option<(u64, &'static str)>,
+    /// Not repeatable on purpose: after every `restore` the outputs come 1 ps earlier.
+    pub creep: bool,
 }
 
 impl Default for Script {
@@ -73,6 +81,9 @@ impl Default for Script {
             bye_at: None,
             last_words: None,
             wait_for: None,
+            on_sample: None,
+            on_edge: None,
+            creep: false,
         }
     }
 }
@@ -89,6 +100,8 @@ pub struct Record {
     pub closed: bool,
     /// Values answered to `sample`.
     pub values: Vec<Value>,
+    /// Values that a `restore` did not take back.
+    pub kept_values: Vec<Value>,
     /// Time from the last message received to the close of the connection.
     pub close_after: Option<Duration>,
 }
@@ -139,8 +152,17 @@ fn send(w: &mut TcpStream, v: &Value) -> bool {
 
 struct Saved {
     t_acc: u64,
+    outputs: Vec<Value>,
     next_out: usize,
     next_sample: usize,
+    values: usize,
+}
+
+/// Add an output at its place in time, after the outputs of the same time.
+fn insert(outputs: &mut Vec<Value>, v: Value) {
+    let t = v["t"].as_u64().unwrap();
+    let k = outputs.partition_point(|o| o["t"].as_u64().unwrap() <= t);
+    outputs.insert(k, v);
 }
 
 fn serve(listener: &TcpListener, s: &Script) -> Record {
@@ -163,6 +185,7 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
     let mut w = stream.try_clone().unwrap();
     let mut r = BufReader::new(stream);
     let mut t_acc = 0_u64;
+    let mut outputs = s.outputs.clone();
     let mut next_out = 0_usize;
     let mut next_sample = 0_usize;
     let mut advances = 0_usize;
@@ -205,8 +228,10 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
             "checkpoint" => {
                 saved = Some(Saved {
                     t_acc,
+                    outputs: outputs.clone(),
                     next_out,
                     next_sample,
+                    values: rec.kept_values.len(),
                 });
                 send(
                     &mut w,
@@ -214,8 +239,15 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
                 );
             }
             "restore" => {
-                let sv = saved.as_ref().unwrap();
+                let sv = saved.as_mut().unwrap();
+                if s.creep {
+                    for o in &mut sv.outputs[sv.next_out..] {
+                        o["t"] = json!(o["t"].as_u64().unwrap() - 1);
+                    }
+                }
                 t_acc = sv.t_acc;
+                outputs.clone_from(&sv.outputs);
+                rec.kept_values.truncate(sv.values);
                 next_out = sv.next_out;
                 next_sample = sv.next_sample;
                 pending.clear();
@@ -248,14 +280,23 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
                         continue;
                     }
                 }
+                // Time of the first output in this horizon.
+                let first = |outputs: &[Value]| {
+                    let t = outputs.get(next_out)?["t"].as_u64().unwrap();
+                    (t <= until).then_some(t)
+                };
+                if let Some((delay, pin)) = s.on_edge {
+                    for p in pending.iter().filter(|p| p["type"] == "edge") {
+                        let t = p["t"].as_u64().unwrap();
+                        if t <= first(&outputs).unwrap_or(until) {
+                            let e = json!({"type": "edge", "t": t + delay, "pin": pin, "level": p["level"]});
+                            insert(&mut outputs, e);
+                        }
+                    }
+                }
                 // Samples before the first output.
-                let te = s
-                    .outputs
-                    .get(next_out)
-                    .map(|o| o["t"].as_u64().unwrap())
-                    .filter(|&t| t <= until);
                 while let Some(&(ts, pin)) = s.samples.get(next_sample) {
-                    if ts > te.unwrap_or(until) {
+                    if ts > first(&outputs).unwrap_or(until) {
                         break;
                     }
                     next_sample += 1;
@@ -270,11 +311,19 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
                     }
                     let v: Value = serde_json::from_str(answer.trim_end()).unwrap();
                     rec.received.push(v.clone());
+                    if let Some((least, delay, pin)) = s.on_sample {
+                        if v["volts"].as_f64().unwrap() >= least {
+                            let e =
+                                json!({"type": "edge", "t": ts + delay, "pin": pin, "level": 1});
+                            insert(&mut outputs, e);
+                        }
+                    }
+                    rec.kept_values.push(v.clone());
                     rec.values.push(v);
                 }
-                let at = match te {
+                let at = match first(&outputs) {
                     Some(te) => {
-                        while let Some(o) = s.outputs.get(next_out) {
+                        while let Some(o) = outputs.get(next_out) {
                             if o["t"].as_u64().unwrap() != te {
                                 break;
                             }

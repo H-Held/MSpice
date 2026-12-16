@@ -30,13 +30,15 @@ mod report;
 mod robust_cmd;
 mod route_cmd;
 mod test_cmd;
+mod timing;
 mod trace_cmd;
 
 use std::fs::File;
 use std::io::{BufWriter, Write};
+use std::time::Instant;
 
 use lohuwika_spice::import::{build_simulation, ImportOptions};
-use lohuwika_spice::netlist::{load_spice_file, FlattenOptions, ReadOptions};
+use lohuwika_spice::netlist::{load_spice_file, take_file_read_time, FlattenOptions, ReadOptions};
 
 pub use csv::{format_g10, write_csv};
 
@@ -105,6 +107,8 @@ Options of run:
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --max-steps <n>       stop after n step attempts, n >= 1 (default: the larger of
                         3000000 and 100 * tstop / maximum step)
+  --timing              print phase times and peak memory as one JSON line on standard
+                        error (docs/api/timing.md)
   --op-out <file>       also write the DC operating point as CSV (name,value,unit)
   --report json|junit <file>
                         also write a run report (docs/api/report.md); may repeat
@@ -322,6 +326,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut max_steps = None;
     let mut cosim = Cosim::default();
     let mut libraries: Vec<String> = Vec::new();
+    let mut show_timing = false;
     let mut k = 0;
     while k < args.len() {
         let a = args[k].as_str();
@@ -373,6 +378,8 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 Some(dir) => libraries.push(dir.clone()),
                 None => return usage_error(err, "option --library needs a directory"),
             }
+        } else if a == "--timing" {
+            show_timing = true;
         } else if a == "--fixed-step" {
             opt.adaptive = false;
         } else if a == "--max-steps" {
@@ -404,10 +411,23 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     if !cosim.events.is_empty() && cosim.config.is_empty() {
         return usage_error(err, "option --events needs --cosim");
     }
-    let started = std::time::Instant::now();
+    let started = Instant::now();
+    let mut timing = timing::Timing::default();
     let run = simulate(
-        &netlist, &output, &op_out, &opt, max_steps, &cosim, &libraries, out, err,
+        &netlist,
+        &output,
+        &op_out,
+        &opt,
+        max_steps,
+        &cosim,
+        &libraries,
+        &mut timing,
+        out,
+        err,
     );
+    if show_timing {
+        timing.write(started.elapsed(), err);
+    }
     if reports.is_empty() {
         return run.code;
     }
@@ -470,6 +490,7 @@ fn simulate(
     max_steps: Option<u64>,
     cosim: &Cosim,
     libraries: &[String],
+    timing: &mut timing::Timing,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> RunOutcome {
@@ -477,6 +498,8 @@ fn simulate(
         let _ = writeln!(err, "lohuwika: error: cannot read '{netlist}'");
         return RunOutcome::error(report::INPUT, format!("cannot read '{netlist}'"));
     }
+    let _ = take_file_read_time();
+    let begin = Instant::now();
     let built = if libraries.is_empty() {
         let flat = load_spice_file(netlist, &ReadOptions::default(), &FlattenOptions::default());
         build_simulation(&flat, opt).map_err(|e| {
@@ -490,6 +513,8 @@ fn simulate(
     } else {
         parts_cmd::build(netlist, libraries, opt, err)
     };
+    timing.read = take_file_read_time();
+    timing.parse = begin.elapsed().saturating_sub(timing.read);
     let mut simulation = match built {
         Ok(s) => s,
         Err(failed) => return failed,
@@ -528,6 +553,7 @@ fn simulate(
         };
     }
 
+    let begin = Instant::now();
     let result = if cosim.config.is_empty() {
         match simulation.circuit.run(&simulation.settings) {
             Ok(r) => r,
@@ -568,6 +594,13 @@ fn simulate(
             }
         }
     };
+    timing.solve = begin.elapsed();
+    timing.unknowns = result.samples.first().map_or(0, |s| s.volts.len() - 1);
+    timing.samples = result.samples.len();
+    timing.accepted = result.accepted;
+    timing.rejected = result.rejected;
+    timing.newton_iterations = result.newton_iterations;
+    let begin = Instant::now();
     let table = simulation.shown(&result);
     if output.is_empty() {
         // Like the C++ tool, a failing standard output is not checked.
@@ -582,6 +615,7 @@ fn simulate(
             return cannot_write(err, output);
         }
     }
+    timing.output = begin.elapsed();
     if !op_out.is_empty() {
         let op = match op_cmd::compute(&simulation, netlist, err) {
             Ok(op) => op,

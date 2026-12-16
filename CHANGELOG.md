@@ -7,6 +7,10 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- `generic_opamp` limits its output after the dominant pole, not before it: right
+  gain and phase in a transient (before: at most about 0.2 V/ms at +-5 V), slow
+  recovery after overdrive, see the part description. New reference test
+  `closed_loop_gain_10` (LoHuWiKa#010). (Z)
 - Protocol draft: new code `P0014` `endpoint error: <endpoint code>: <message>`;
   the endpoint reports its own error (example lohuwika-emu `EMU012`) with `bye`
   in every state, instead of closing without `bye`. Engine rule: never
@@ -166,6 +170,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Library parts in netlists: `lohuwika run --library <dir>` with cards
+  `X1 out 0 generic_capacitor capacitance=10u +esr`; parts of kind `primitive`,
+  `subcircuit` and `behavioral`, parts in parts, features, signals as columns
+  `s(x1.<signal>)`. `lohuwika library-test <dir> [--part <id>]` runs the reference
+  tests of a library. Loads and noise sources follow with LoHuWiKa#011. Codes
+  E0200 to E0211, `docs/api/library.md`. Netlists without library parts:
+  output byte-identical (LoHuWiKa#010). (Y)
 - Example `examples/esp32-demo`: ESP32-S3 with LED, UART and button line runs
   its real firmware in lohuwika-emu (`lohuwika run --cosim`); pin map,
   measurements with limits, reference report `expected.json` (LoHuWiKa#058). (Y)

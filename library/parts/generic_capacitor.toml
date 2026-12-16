@@ -136,11 +136,15 @@ at = "100 us"
 value = "0.632 V"
 abs_tol = "5 mV"
 
+# TC-010-1: the test now sets 100 uF. At the default 100 nF the capacitor itself charges by
+# 9.5 mV, not by the 9 uV of the old description, so 20 mV was wrong. Value and tolerance
+# are unchanged.
 [[tests]]
 name = "esr_step"
 description = "With ESR enabled, a 1 A current step shows an immediate 20 mV step"
 analysis = "tran"
 stop = "10 ns"
+params = { capacitance = "100 uF" }
 features = { esr = true }
 
 [[tests.stimulus]]
@@ -168,4 +172,4 @@ probe = "V(p, n)"
 at = "2 ns"
 value = "20 mV"
 abs_tol = "1 mV"
-description = "The capacitor itself charges by only 1 A * 0.9 ns / 100 nF = 9 uV in this time"
+description = "The capacitor itself charges by only 1 A * 0.95 ns / 100 uF = 9.5 uV in this time"

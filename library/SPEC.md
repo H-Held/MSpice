@@ -931,6 +931,14 @@ params = { capacitance = "10 uF" }
 features = { esr = true }
 ```
 
+The same instance as a card of a SPICE netlist (`lohuwika run --library <dir>`,
+[docs/api/library.md](../docs/api/library.md)); nodes in the order of `[[pins]]`,
+values as SPICE numbers:
+
+```spice
+XC12 VCC GND generic_capacitor capacitance=10u +esr
+```
+
 ## 18. Versioning of this format
 
 - `format_version` is `MAJOR.MINOR`. A validator accepts files of its own

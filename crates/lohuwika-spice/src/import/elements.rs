@@ -17,7 +17,7 @@ use crate::netlist::{FlatElement, FlatModel};
 use std::collections::BTreeMap;
 
 /// Thermal voltage at 300 K used by the diode and BJT stamps.
-const THERMAL_VOLTAGE: f64 = 0.02585;
+pub(crate) const THERMAL_VOLTAGE: f64 = 0.02585;
 
 /// Circuit call result as an import error for element `e` (`"<name>: <message>"`).
 fn core<T>(e: &FlatElement, r: lohuwika_core::Result<T>) -> Result<T> {
@@ -214,6 +214,7 @@ impl Importer<'_> {
             fc: get(&p, "fc", 0.5),
             tf: get(&p, "tf", 0.0),
             tr: get(&p, "tr", 0.0),
+            ..BjtParams::default()
         };
         let n = &e.nodes;
         if rb > 0.0 || re > 0.0 || rc > 0.0 {

@@ -1,0 +1,5 @@
+Signal with a filter of 1 ms (LoHuWiKa#010 C13)
+V1 a 0 PULSE(0 1 0 1n 1n 1 2)
+X1 a 0 generic_test_signal
+.tran 10u 5m
+.end

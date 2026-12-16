@@ -1,0 +1,92 @@
+# Library parts in the simulator
+
+Use parts of a part library ([library/SPEC.md](../../library/SPEC.md)) in a
+netlist, and run the reference tests of a library. Ticket: LoHuWiKa#010.
+
+```spice
+* Capacitor with 50 mOhm series resistance behind 1 kOhm
+V1 in 0 pulse(0 5 0 1u 1u 1 2)
+R1 in out 1k
+X1 out 0 generic_capacitor capacitance=10u esr=50m +esr
+.tran 100u 50m
+.end
+```
+
+```text
+lohuwika run --library library rc.cir -o rc.csv
+```
+
+## `run --library <dir>`
+
+`<dir>` holds a `library.toml`. The option may repeat: later libraries build on
+earlier ones (SPEC section 3). Library files are only read. A library with any
+error stops the run. Only `run` has the option (not `robust`, `test`, `report`).
+
+```text
+X<name> <node>... <part_id> [<param>=<value>]... [+<feature>|-<feature>]...
+```
+
+- Nodes in the order of the `[[pins]]` of the part.
+- Values: SPICE numbers (`10u`, `1k`) or `{...}` expressions of `.param`.
+  `enum` values are words, `boolean` values `true`, `false`, `1`, `0`.
+- A `primitive` part also takes the name of the element parameter: `r=1k` for
+  `resistance=1k` of `generic_resistor`.
+- Features: defaults of the part, then `+f` and `-f` in order, then everything
+  that `requires` asks for.
+- A parameter of a feature that is off gives a warning and has no effect.
+- A name that is also a `.subckt` of the netlist is the subcircuit.
+
+Names are lower case, as all netlist names:
+
+| Column | Content |
+|---|---|
+| `v(x1.n1)` | internal node `n1` of `X1` |
+| `i(x1.l1)` | current of element `L1` (voltage sources, inductors, B sources) |
+| `v(x1.u1.n1)` | part `U1` inside of `X1` |
+| `s(x1.<signal>)` | signal of the part, after all other columns |
+
+## `library-test <dir> [--part <id>]`
+
+Runs every `[[tests]]` entry of the library (SPEC section 14): `op`, `dc`, `tran`.
+One line per test on standard output, then a summary.
+
+| Line | Meaning |
+|---|---|
+| `PASS <part> <test>` | all expectations hold |
+| `<file>:<line>:<col>: error[E0206]: ...` | expectation not met; the line points to it |
+| `<file>:<line>:<col>: error[...]: ...` | part broken, the other parts still run |
+| `SKIP <part> model kind '<kind>' needs LoHuWiKa#011` | loads and noise sources are not simulated yet |
+| `NONE <part> has no reference test` | nothing to run |
+
+Exit code: 0 no failure, 1 a failure or a library that cannot be loaded, 2
+invalid command line. A pin without a connection gets 1 TOhm to ground.
+
+## Errors
+
+Form: `<file>:<line>:<col>: error[<code>]: <text>`. Codes of the format check
+(`E0001` to `E0120`) keep their meaning: `lohuwika-libcheck explain <code>`.
+
+| Code | Meaning | Wrong | Correct |
+|---|---|---|---|
+| E0050 | Instance sets a parameter with `adjustable = false` | `X1 a 0 my_part r=2k` | `X1 a 0 my_part` |
+| E0200 | No part with this id in the given libraries | `X1 a 0 generic_resistr` | `X1 a 0 generic_resistor` |
+| E0201 | The part has no such parameter | `X1 a 0 generic_resistor foo=1` | `X1 a 0 generic_resistor resistance=1` |
+| E0202 | Value outside of `min` and `max` of the parameter | `X1 a 0 generic_resistor r=0` | `X1 a 0 generic_resistor r=1m` |
+| E0203 | The part has no such feature | `X1 a 0 generic_capacitor +leak` | `X1 a 0 generic_capacitor +esr` |
+| E0204 | Number of nodes is not the number of pins | `X1 a generic_resistor` | `X1 a 0 generic_resistor` |
+| E0205 | Model uses an element type, node or probe that does not exist | `type = "Q9"` | `type = "Q"` |
+| E0206 | Reference test: result outside of the tolerance, or no result | - | Fix the model, or the value if its source says so |
+| E0207 | No `library.toml` in the folder, or the library has errors | `--library library/parts` | `--library library` |
+| E0208 | Model kind `load` or `noise_source`: comes with LoHuWiKa#011 | `X1 ... generic_fan_4pin` | B source or resistor as a load |
+| E0209 | Valid model that the engine does not simulate, for example an element value that depends on `V()` | `r = "{1 + V(a, b)}"` | B source with the same law |
+| E0210 | Parameter value is no number or no allowed word, or given twice | `r=1k r=2k` | `r=1k` |
+| E0211 | Engine rejects the value of an element, for example a negative resistance | `r = "{0 - 5}"` | `r = "{5}"` |
+
+## Limits
+
+- Element values are constants of the run. Only sources, signals and outputs
+  depend on `time`, `V()`, `I()`.
+- Temperature is 27 degC. `tc1`, `tc2` and other temperature parameters have no
+  effect.
+- `ic` of a capacitor counts only with `uic` and one grounded side.
+- MOSFET body and source must be the same node.

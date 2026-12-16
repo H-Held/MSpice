@@ -1,0 +1,548 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The LoHuWiKa Authors
+//! Expansion of part instances to a flat list of circuit items (library/SPEC.md section 16).
+//!
+//! Net names made here that are no nodes of the part contain `(`, which no net of a netlist
+//! can: `s(x1.sig)` holds a signal, `#(x1.name)` is a helper (see [`is_hidden`]).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use lohuwika_libformat::expr::{parse_expression, UseKind};
+use lohuwika_libformat::part::def::{
+    ElementDef, ElementKind, ModelKind, NodeList, OutputDef, OutputSource, PartDef, RawValue,
+};
+
+use super::expr::{self, Current, Scope};
+use super::instance::{is_part, settings, Given};
+use super::library::{PartError, PartLibrary, Place};
+use crate::expr::ExprPtr;
+
+/// Deepest nesting of parts in parts.
+const MAX_DEPTH: usize = 50;
+
+/// True for nets that are no nodes of the netlist or of a part.
+pub(crate) fn is_hidden(net: &str) -> bool {
+    net.starts_with("#(") || net.starts_with("s(")
+}
+
+/// What an item is.
+#[derive(Debug, Clone)]
+pub(crate) enum ItemKind {
+    /// 0 V source from the first to the second net; the item name is the meter name.
+    Meter,
+    /// Built-in element of SPEC section 9.2.
+    Element {
+        letter: String,
+        polarity: String,
+        params: BTreeMap<String, f64>,
+    },
+    /// Source given by an expression.
+    Source {
+        voltage: bool,
+        expr: ExprPtr,
+        r_out: f64,
+    },
+    /// Switch that is closed while the expression is not 0.
+    Switch { expr: ExprPtr, ron: f64, roff: f64 },
+    /// Signal on its own net against ground.
+    Signal { expr: ExprPtr, tau: Option<f64> },
+    /// Source with a waveform (test bench).
+    Wave {
+        voltage: bool,
+        wave: lohuwika_core::sim::circuit::Waveform,
+    },
+}
+
+/// One thing to add to the circuit.
+#[derive(Debug, Clone)]
+pub(crate) struct Item {
+    /// Flattened name, for example `x1.r2`.
+    pub name: String,
+    pub nets: Vec<String>,
+    pub kind: ItemKind,
+    /// Meter in series with the first net, when an expression reads the current.
+    pub meter: Option<String>,
+    /// Where errors of this item point to.
+    pub place: Place,
+}
+
+/// Result column of a signal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SignalColumn {
+    /// Net that holds the signal; also the column name.
+    pub net: String,
+    pub unit: String,
+}
+
+/// Everything the instances add to a circuit.
+#[derive(Debug, Default)]
+pub(crate) struct Plan {
+    pub items: Vec<Item>,
+    /// Nets that are one node.
+    pub shorts: Vec<(String, String)>,
+    pub signals: Vec<SignalColumn>,
+    pub warnings: Vec<PartError>,
+}
+
+/// One instance to expand.
+pub(crate) struct Call<'a> {
+    pub def: &'a PartDef,
+    /// Flattened instance name.
+    pub path: String,
+    /// Net per pin.
+    pub nets: Vec<String>,
+    pub given: Vec<Given>,
+    pub switches: Vec<(String, bool)>,
+    /// Card or element of the instance.
+    pub place: Place,
+}
+
+/// Names used in `I()` of `texts`.
+pub(crate) fn currents_used<'a>(texts: impl Iterator<Item = &'a str>) -> BTreeSet<String> {
+    texts
+        .flat_map(|t| parse_expression(t).uses)
+        .filter(|u| u.kind == UseKind::Current)
+        .map(|u| u.name)
+        .collect()
+}
+
+/// Expands instances one after the other into [`Expander::plan`].
+pub(crate) struct Expander<'a> {
+    pub library: &'a PartLibrary,
+    pub plan: Plan,
+    pub errors: Vec<PartError>,
+}
+
+impl<'a> Expander<'a> {
+    pub(crate) fn new(library: &'a PartLibrary) -> Self {
+        Self {
+            library,
+            plan: Plan::default(),
+            errors: Vec::new(),
+        }
+    }
+
+    fn error(&mut self, code: &str, place: &Place, text: impl Into<String>) {
+        self.errors.push(PartError::new(code, place, text));
+    }
+
+    /// Part `id` for use at `place`; reports unknown and broken parts.
+    pub(crate) fn part(&mut self, id: &str, place: &Place) -> Option<&'a PartDef> {
+        let Some(file) = self.library.find(id) else {
+            self.error("E0200", place, format!("unknown part '{id}'"));
+            return None;
+        };
+        if file.def.is_none() {
+            let text = format!("part '{id}' fails validation, see {}", file.display);
+            self.error("E0207", place, text);
+        }
+        file.def.as_ref()
+    }
+
+    /// Expand one instance; `depth` counts the parts around it.
+    pub(crate) fn expand(&mut self, call: &Call<'_>, depth: usize) {
+        let def = call.def;
+        let id = &def.id;
+        if matches!(def.model.kind, ModelKind::Load | ModelKind::NoiseSource) {
+            let kind = def.model.kind.name();
+            let text = format!("part '{id}': model kind '{kind}' not supported yet (LoHuWiKa#011)");
+            return self.error("E0208", &call.place, text);
+        }
+        if call.nets.len() != def.pins.len() {
+            let (n, m) = (def.pins.len(), call.nets.len());
+            let text = format!("part '{id}' has {n} pins, instance gives {m} nodes");
+            return self.error("E0204", &call.place, text);
+        }
+        if depth > MAX_DEPTH {
+            let text = format!("part '{id}': parts nested deeper than {MAX_DEPTH}");
+            return self.error("E0209", &call.place, text);
+        }
+        let set = match settings(def, &call.given, &call.switches, &call.place) {
+            Ok(s) => s,
+            Err(e) => return self.errors.extend(e),
+        };
+        self.plan.warnings.extend(set.warnings);
+        self.check_case(call);
+        let on = |f: &Option<String>| f.as_ref().map_or(true, |f| set.features.contains(f));
+
+        let path = &call.path;
+        let mut scope = Scope {
+            params: set.params,
+            disabled: set.disabled,
+            curves: def.curves.iter().cloned().collect(),
+            ..Scope::default()
+        };
+        scope.nodes.insert("0".to_owned(), "0".to_owned());
+        for n in &def.model.internal_nodes {
+            let net = format!("{path}.{}", n.to_ascii_lowercase());
+            scope.nodes.insert(n.clone(), net);
+        }
+        for s in &def.model.signals {
+            scope
+                .signals
+                .insert(s.name.clone(), format!("s({path}.{})", s.name));
+        }
+        let model = &def.model;
+        let texts = model
+            .elements
+            .iter()
+            .filter(|e| on(&e.feature))
+            .filter_map(|e| match &e.kind {
+                ElementKind::Source { expr, .. } => Some(expr.as_str()),
+                _ => None,
+            })
+            .chain(model.signals.iter().map(|s| s.expr.as_str()))
+            .chain(
+                model
+                    .outputs
+                    .iter()
+                    .filter(|o| on(&o.feature))
+                    .map(|o| o.expr.as_str()),
+            );
+        let used = currents_used(texts);
+        for (pin, net) in def.pins.iter().zip(&call.nets) {
+            let mut net = net.clone();
+            if used.contains(pin) {
+                let inner = format!("#({path}.{pin})");
+                self.meter(&inner, &net, &inner, &call.place);
+                scope
+                    .currents
+                    .insert(pin.clone(), Current::Meter(inner.clone()));
+                net = inner;
+            }
+            scope.nodes.insert(pin.clone(), net);
+        }
+        let parts = model.elements.iter().filter(|e| !is_part(&e.kind));
+        let components = parts
+            .map(|e| (&e.name, on(&e.feature) || e.short))
+            .chain(model.outputs.iter().map(|o| (&o.name, on(&o.feature))));
+        for (name, live) in components {
+            if used.contains(name) && !scope.currents.contains_key(name) {
+                let c = if live {
+                    Current::Meter(format!("#({path}.{name}:)"))
+                } else {
+                    Current::Off
+                };
+                scope.currents.insert(name.clone(), c);
+            }
+        }
+
+        for e in &model.elements {
+            self.element(call, e, on(&e.feature), &scope, depth);
+        }
+        for s in &model.signals {
+            let place = at(def, s.pos);
+            let what = format!("signal '{}'", s.name);
+            let Some(expr) = self.expression(&s.expr, &scope, &what, &place) else {
+                continue;
+            };
+            let tau = match &s.tau {
+                None => None,
+                Some(raw) => match self.number(raw, &scope, &format!("tau of {what}"), &place) {
+                    Some(t) if t > 0.0 && t.is_finite() => Some(t),
+                    Some(_) => {
+                        self.error("E0211", &place, format!("tau of {what} must be positive"));
+                        continue;
+                    }
+                    None => continue,
+                },
+            };
+            let net = scope.signals[&s.name].clone();
+            self.plan.signals.push(SignalColumn {
+                net: net.clone(),
+                unit: s.unit.clone(),
+            });
+            self.plan.items.push(Item {
+                name: format!("{path}.{}", s.name),
+                nets: vec![net],
+                kind: ItemKind::Signal { expr, tau },
+                meter: None,
+                place,
+            });
+        }
+        for o in model.outputs.iter().filter(|o| on(&o.feature)) {
+            self.output(call, o, &scope);
+        }
+    }
+
+    /// Netlist names have no case: names of a part that differ only in case would be one.
+    fn check_case(&mut self, call: &Call<'_>) {
+        let m = &call.def.model;
+        let elements = m.elements.iter().map(|e| &e.name);
+        let components: Vec<&String> = elements.chain(m.outputs.iter().map(|o| &o.name)).collect();
+        for names in [m.internal_nodes.iter().collect(), components] {
+            let mut seen = BTreeSet::new();
+            for n in names {
+                if !seen.insert(n.to_ascii_lowercase()) {
+                    let text = format!(
+                        "part '{}': name '{n}' differs from another one only in case",
+                        call.def.id
+                    );
+                    self.error("E0209", &call.place, text);
+                }
+            }
+        }
+    }
+
+    fn meter(&mut self, name: &str, from: &str, to: &str, place: &Place) {
+        self.plan.items.push(Item {
+            name: name.to_owned(),
+            nets: vec![from.to_owned(), to.to_owned()],
+            kind: ItemKind::Meter,
+            meter: None,
+            place: place.clone(),
+        });
+    }
+
+    fn expression(
+        &mut self,
+        text: &str,
+        scope: &Scope,
+        what: &str,
+        place: &Place,
+    ) -> Option<ExprPtr> {
+        match expr::parse(text, scope) {
+            Ok(e) => Some(e),
+            Err(e) => {
+                self.error("E0209", place, format!("{what}: {e}"));
+                None
+            }
+        }
+    }
+
+    /// Number of a value in a part file.
+    fn number(&mut self, raw: &RawValue, scope: &Scope, what: &str, place: &Place) -> Option<f64> {
+        let r = match raw {
+            RawValue::Expr(e) => expr::constant(e, scope),
+            raw => Given::from_raw("", raw).value,
+        };
+        match r {
+            Ok(v) => Some(v),
+            Err(e) => {
+                self.error("E0209", place, format!("{what}: {e}"));
+                None
+            }
+        }
+    }
+
+    /// Nets of the ordered node names `nodes`.
+    fn nets(&mut self, nodes: &[String], scope: &Scope, what: &str, place: &Place) -> Vec<String> {
+        let mut out = Vec::new();
+        for n in nodes {
+            match scope.nodes.get(n) {
+                Some(net) => out.push(net.clone()),
+                None => self.error("E0205", place, format!("{what}: unknown node '{n}'")),
+            }
+        }
+        out
+    }
+
+    /// One element of the model of `call` or of a test bench.
+    pub(crate) fn element(
+        &mut self,
+        call: &Call<'_>,
+        e: &ElementDef,
+        on: bool,
+        scope: &Scope,
+        depth: usize,
+    ) {
+        let path = &call.path;
+        let place = at(call.def, e.pos);
+        let name = match (path.is_empty(), e.name.is_empty()) {
+            (_, true) => path.clone(),
+            (true, _) => e.name.to_ascii_lowercase(),
+            _ => format!("{path}.{}", e.name.to_ascii_lowercase()),
+        };
+        let what = if e.name.is_empty() {
+            format!("part '{}'", call.def.id)
+        } else {
+            format!("element '{}'", e.name)
+        };
+        if let ElementKind::Part { id, features } = &e.kind {
+            if on {
+                self.nested(call, e, id, features, &name, scope, depth);
+                return;
+            }
+        }
+        let NodeList::Ordered(nodes) = &e.nodes else {
+            return;
+        };
+        let nets = self.nets(nodes, scope, &what, &place);
+        if nets.len() != nodes.len() {
+            return;
+        }
+        let meter = match scope.currents.get(&e.name) {
+            Some(Current::Meter(m)) if !call.def.pins.contains(&e.name) => Some(m.clone()),
+            _ => None,
+        };
+        if !on {
+            if let (true, [a, b]) = (e.short, nets.as_slice()) {
+                match meter {
+                    Some(m) => self.meter(&m, a, b, &place),
+                    None => self.plan.shorts.push((a.clone(), b.clone())),
+                }
+            }
+            return;
+        }
+        let kind = match &e.kind {
+            ElementKind::Primitive { letter, polarity } => {
+                let mut params = BTreeMap::new();
+                for (k, raw) in &e.params {
+                    if removed(raw, scope) {
+                        continue;
+                    }
+                    let what = format!("parameter '{k}' of {what}");
+                    let Some(v) = self.number(raw, scope, &what, &place) else {
+                        return;
+                    };
+                    params.insert(k.clone(), v);
+                }
+                ItemKind::Element {
+                    letter: letter.clone(),
+                    polarity: polarity.clone(),
+                    params,
+                }
+            }
+            ElementKind::Source { voltage, expr } => {
+                let Some(expr) = self.expression(expr, scope, &what, &place) else {
+                    return;
+                };
+                ItemKind::Source {
+                    voltage: *voltage,
+                    expr,
+                    r_out: 0.0,
+                }
+            }
+            ElementKind::Part { .. } => return,
+        };
+        self.plan.items.push(Item {
+            name,
+            nets,
+            kind,
+            meter,
+            place,
+        });
+    }
+
+    /// Instance of another part inside a part.
+    #[allow(clippy::too_many_arguments)]
+    fn nested(
+        &mut self,
+        call: &Call<'_>,
+        e: &ElementDef,
+        id: &str,
+        features: &[(String, bool)],
+        name: &str,
+        scope: &Scope,
+        depth: usize,
+    ) {
+        let place = at(call.def, e.pos);
+        let Some(def) = self.part(id, &place) else {
+            return;
+        };
+        let nodes: Vec<String> = match &e.nodes {
+            NodeList::Ordered(n) => n.clone(),
+            NodeList::ByPin(map) => def
+                .pins
+                .iter()
+                .filter_map(|p| map.iter().find(|(k, _)| k == p).map(|(_, n)| n.clone()))
+                .collect(),
+        };
+        let what = format!("element '{}'", e.name);
+        let nets = self.nets(&nodes, scope, &what, &place);
+        if nets.len() != nodes.len() {
+            return;
+        }
+        let mut given = Vec::new();
+        for (k, raw) in &e.params {
+            if removed(raw, scope) {
+                continue;
+            }
+            let mut g = Given::from_raw(k, raw);
+            if matches!(raw, RawValue::Expr(_)) {
+                let what = format!("parameter '{k}' of {what}");
+                let Some(v) = self.number(raw, scope, &what, &place) else {
+                    return;
+                };
+                g.value = Ok(v);
+            }
+            given.push(g);
+        }
+        let inner = Call {
+            def,
+            path: name.to_owned(),
+            nets,
+            given,
+            switches: features.to_vec(),
+            place,
+        };
+        self.expand(&inner, depth + 1);
+    }
+
+    fn output(&mut self, call: &Call<'_>, o: &OutputDef, scope: &Scope) {
+        let place = at(call.def, o.pos);
+        let what = format!("output '{}'", o.name);
+        let nets = self.nets(&o.nodes, scope, &what, &place);
+        let Some(expr) = self.expression(&o.expr, scope, &what, &place) else {
+            return;
+        };
+        let mut ohms = |raw: &Option<RawValue>, key: &str, default: f64| match raw {
+            Some(r) => self.number(r, scope, &format!("{key} of {what}"), &place),
+            None => Some(default),
+        };
+        let r_out = ohms(&o.r_out, "r_out", 0.0);
+        let ron = ohms(&o.ron, "ron", 1.0);
+        let roff = ohms(&o.roff, "roff", 1e9);
+        let (Some(r_out), Some(ron), Some(roff)) = (r_out, ron, roff) else {
+            return;
+        };
+        let kind = match o.source {
+            OutputSource::Voltage => ItemKind::Source {
+                voltage: true,
+                expr,
+                r_out,
+            },
+            OutputSource::Current => ItemKind::Source {
+                voltage: false,
+                expr,
+                r_out: 0.0,
+            },
+            OutputSource::Switch => ItemKind::Switch { expr, ron, roff },
+        };
+        if nets.len() != 2 {
+            return;
+        }
+        let meter = match scope.currents.get(&o.name) {
+            Some(Current::Meter(m)) if !call.def.pins.contains(&o.name) => Some(m.clone()),
+            _ => None,
+        };
+        self.plan.items.push(Item {
+            name: format!("{}.{}", call.path, o.name.to_ascii_lowercase()),
+            nets,
+            kind,
+            meter,
+            place,
+        });
+    }
+}
+
+/// True when a value uses a parameter of a disabled feature: the parameter is removed with
+/// its feature, so the value is left out and the default of the element or part counts.
+fn removed(raw: &RawValue, scope: &Scope) -> bool {
+    match raw {
+        RawValue::Expr(e) => parse_expression(e)
+            .uses
+            .iter()
+            .any(|u| u.kind == UseKind::Name && scope.disabled.contains_key(&u.name)),
+        _ => false,
+    }
+}
+
+/// Place of `pos` in the file of `def`.
+pub(crate) fn at(def: &PartDef, pos: lohuwika_libformat::toml::Pos) -> Place {
+    Place {
+        file: def.display.clone(),
+        line: pos.line,
+        col: pos.col,
+    }
+}

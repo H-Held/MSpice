@@ -3,7 +3,7 @@
 //! `lohuwika` command line front end (port of `engine/apps/cli`), callable in-process.
 //!
 //! Commands: `run [-o file] [--fixed-step] [--max-steps n] <netlist>`, `robust <netlist>`,
-//! `layout <tool> <board>`, `report`, `test`, `mech modal`, `route`, `trace stats`, `trace compare`,
+//! `layout <tool> <board>`, `report`, `test`, `library-test <dir>`, `mech modal`, `route`, `trace stats`, `trace compare`,
 //! `--version`, `--help` (full list: `lohuwika --help`); global option `--trace <dir>` (or env
 //! `LOHUWIKA_TRACE`). Exit codes:
 //! [`EXIT_OK`] (0), [`EXIT_INPUT`] (1: netlist or simulation error), [`EXIT_USAGE`] (2),
@@ -24,6 +24,7 @@ mod layout_cmd;
 mod measure_cmd;
 mod mech_cmd;
 mod op_cmd;
+mod parts_cmd;
 mod pdf_report;
 mod report;
 mod robust_cmd;
@@ -79,6 +80,9 @@ const USAGE_TEXT: &str = "Usage:
                                    print the selectable checks with their source
   lohuwika test <project|folder> [--test <name>]... [--json] [-o <csv>]
                                    run the [[tests]] of the project file (docs/api/test.md)
+  lohuwika library-test <dir> [--part <id>]
+                                   run the reference tests of a part library
+                                   (docs/api/library.md)
   lohuwika mech modal <board.kicad_pcb> [options]
                                    eigenfrequencies of the board with part masses
   lohuwika route <board.kicad_pcb> [options]
@@ -104,6 +108,8 @@ Options of run:
   --op-out <file>       also write the DC operating point as CSV (name,value,unit)
   --report json|junit <file>
                         also write a run report (docs/api/report.md); may repeat
+  --library <dir>       part library for X cards (directory with library.toml); may
+                        repeat, later ones build on earlier ones (docs/api/library.md)
   --cosim <file.toml>   co-simulation with firmware endpoints (docs/api/cosim.md)
   --events <file>       with --cosim: write every pin event as a JSON line
   Measurements in the netlist (docs/api/measurements.md): .meas tran <name> ...
@@ -171,6 +177,8 @@ layout: 0 run ok (findings are not errors), 1 input or config error, 2 invalid
 command line or --compare without baseline.
 report: 0 report written (also with FAIL checks), 1 input error or report not
 writable, 2 invalid command line.
+library-test: 0 all tests pass, 1 a test fails or the library has errors, 2 invalid
+command line.
 test: 0 all tests pass (or no tests), 1 project file error or a test with status
 error, 2 invalid command line or unknown test, 3 a test failed and none has an error.
 mech: 0 run ok, 1 input, config or output error, 2 invalid command line.
@@ -260,6 +268,9 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         [cmd, rest @ ..] if cmd == "route" => route_cmd::route_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "trace" => trace_cmd::trace_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "report" => pdf_report::report_command(rest, out, err),
+        [cmd, rest @ ..] if cmd == "library-test" => {
+            parts_cmd::library_test_command(rest, out, err)
+        }
         [cmd, rest @ ..] if cmd == "test" => test_cmd::test_command(rest, out, err),
         [cmd, ..] => usage_error(err, &format!("unknown command '{cmd}'")),
     }
@@ -310,6 +321,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut reports: Vec<(report::Format, String)> = Vec::new();
     let mut max_steps = None;
     let mut cosim = Cosim::default();
+    let mut libraries: Vec<String> = Vec::new();
     let mut k = 0;
     while k < args.len() {
         let a = args[k].as_str();
@@ -355,6 +367,12 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             } else {
                 cosim.events = file.clone();
             }
+        } else if a == "--library" {
+            k += 1;
+            match args.get(k) {
+                Some(dir) => libraries.push(dir.clone()),
+                None => return usage_error(err, "option --library needs a directory"),
+            }
         } else if a == "--fixed-step" {
             opt.adaptive = false;
         } else if a == "--max-steps" {
@@ -388,7 +406,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     }
     let started = std::time::Instant::now();
     let run = simulate(
-        &netlist, &output, &op_out, &opt, max_steps, &cosim, out, err,
+        &netlist, &output, &op_out, &opt, max_steps, &cosim, &libraries, out, err,
     );
     if reports.is_empty() {
         return run.code;
@@ -451,6 +469,7 @@ fn simulate(
     opt: &ImportOptions,
     max_steps: Option<u64>,
     cosim: &Cosim,
+    libraries: &[String],
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> RunOutcome {
@@ -458,17 +477,22 @@ fn simulate(
         let _ = writeln!(err, "lohuwika: error: cannot read '{netlist}'");
         return RunOutcome::error(report::INPUT, format!("cannot read '{netlist}'"));
     }
-    let flat = load_spice_file(netlist, &ReadOptions::default(), &FlattenOptions::default());
-    let mut simulation = match build_simulation(&flat, opt) {
-        Ok(s) => s,
-        Err(e) => {
+    let built = if libraries.is_empty() {
+        let flat = load_spice_file(netlist, &ReadOptions::default(), &FlattenOptions::default());
+        build_simulation(&flat, opt).map_err(|e| {
             let mut errors = Vec::new();
             for d in e.diagnostics() {
                 let _ = writeln!(err, "{}", d.format());
                 errors.push(report::diagnostic(d));
             }
-            return RunOutcome::failed(errors);
-        }
+            RunOutcome::failed(errors)
+        })
+    } else {
+        parts_cmd::build(netlist, libraries, opt, err)
+    };
+    let mut simulation = match built {
+        Ok(s) => s,
+        Err(failed) => return failed,
     };
     simulation.settings.max_steps = max_steps;
     for w in &simulation.warnings {
@@ -488,7 +512,7 @@ fn simulate(
             Ok(op) => op,
             Err(failed) => return failed,
         };
-        let text = op_cmd::csv(&op);
+        let text = op_cmd::csv(&op, simulation.parts.as_ref());
         if output.is_empty() {
             let _ = out.write_all(text.as_bytes());
         } else if op_cmd::write_file(output, &text).is_err() {
@@ -520,6 +544,7 @@ fn simulate(
             cosim_cmd::Ran::Done(r) => r,
             cosim_cmd::Ran::Failed(failed) => return failed,
             cosim_cmd::Ran::Stopped { result, at, failed } => {
+                let result = simulation.shown(&result);
                 let stopped = |w: &mut dyn Write| -> std::io::Result<()> {
                     write_csv(&result, simulation.start, w)?;
                     let mut line = String::from("# stopped at ");
@@ -543,13 +568,14 @@ fn simulate(
             }
         }
     };
+    let table = simulation.shown(&result);
     if output.is_empty() {
         // Like the C++ tool, a failing standard output is not checked.
-        let _ = write_csv(&result, simulation.start, out);
+        let _ = write_csv(&table, simulation.start, out);
     } else {
         let written = File::create(output).and_then(|f| {
             let mut w = BufWriter::new(f);
-            write_csv(&result, simulation.start, &mut w)?;
+            write_csv(&table, simulation.start, &mut w)?;
             w.flush()
         });
         if written.is_err() {
@@ -561,7 +587,7 @@ fn simulate(
             Ok(op) => op,
             Err(failed) => return failed,
         };
-        if op_cmd::write_file(op_out, &op_cmd::csv(&op)).is_err() {
+        if op_cmd::write_file(op_out, &op_cmd::csv(&op, simulation.parts.as_ref())).is_err() {
             return cannot_write(err, op_out);
         }
     }

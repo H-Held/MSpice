@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_test_signal"
+name = "generic_test_signal"
+version = "0.1.0"
+category = "test"
+description = "Signals with and without filter (C13)."
+author = "The LoHuWiKa Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+
+[part.source]
+kind = "estimate"
+title = "Made for a test"
+
+[[pins]]
+name = "a"
+role = "analog"
+
+[[pins]]
+name = "b"
+role = "analog"
+
+[model]
+kind = "behavioral"
+
+[[model.elements]]
+name = "Rin"
+type = "R"
+nodes = ["a", "b"]
+params = { r = 1000 }
+
+[[model.signals]]
+name = "sig"
+expr = "V(a, b)"
+tau = "1 ms"
+
+[[model.signals]]
+name = "twice"
+expr = "2 * V(a, b)"
+
+[[model.outputs]]
+name = "bout"
+source = "current"
+nodes = ["a", "b"]
+expr = "0"

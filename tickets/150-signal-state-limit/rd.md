@@ -1,6 +1,6 @@
 # 150 - Part format: limit the state of a `tau` signal (anti-wind-up), use it in `generic_opamp`
 
-- Status: blocked
+- Status: ready
 - Difficulty: hard (part format change, engine, SPEC and one part; risk of new convergence problems at the limit)
 - Task: none
 - Requested by: Henry
@@ -8,9 +8,9 @@
 - Base: dev
 - Branch: ticket/150-signal-state-limit
 - Merge into: dev
-- Needs: 010 merged on `dev` with option A of decisions/open/2026-12-15-010-opamp-limit-before-pole.md (filter first, limit in `out_stage`)
+- Needs: none (010 done)
 - Related: 010
-- Decision: decisions/open/2026-12-15-010-opamp-limit-before-pole.md (option B)
+- Decision: decisions/closed/2026-12-15-010-opamp-limit-before-pole.md (option B)
 - Version impact: Y
 
 ## Goal

@@ -239,6 +239,12 @@ pub struct Circuit {
     /// Unique per circuit object of the process: a [`Snapshot`] restores only into a run
     /// of the circuit it was taken from (LoHuWiKa#029).
     pub(crate) id: u64,
+    /// Nets that are another name of a node (LoHuWiKa#010), alias -> net.
+    pub(crate) aliases: BTreeMap<String, String>,
+    /// Second nodes of [`Circuit::meter`]: no leakage conductance in the operating point.
+    pub(crate) meter_nodes: Vec<usize>,
+    /// See [`Circuit::retry_operating_point`].
+    pub(crate) op_retry: bool,
 }
 
 /// Source of [`Circuit`] ids.
@@ -291,6 +297,9 @@ impl Circuit {
             couplings: Vec::new(),
             drivers: Vec::new(),
             id: NEXT_CIRCUIT_ID.fetch_add(1, Ordering::Relaxed),
+            aliases: BTreeMap::new(),
+            meter_nodes: Vec::new(),
+            op_retry: false,
         }
     }
 
@@ -302,10 +311,73 @@ impl Circuit {
         if let Some(&index) = self.mapping.get(name) {
             return index;
         }
+        if let Some(target) = self.aliases.get(name).cloned() {
+            return self.node(&target);
+        }
         let index = self.names.len();
         self.names.push(name.to_string());
         self.mapping.insert(name.to_string(), index);
         index
+    }
+
+    /// Make `net` another name of the node `target` (LoHuWiKa#010): a connection without an
+    /// element, so both always have exactly the same potential. `net` gets no column of its
+    /// own. Must be called before `net` is used.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::Circuit;
+    /// let mut c = Circuit::new();
+    /// c.alias_net("b", "a").unwrap();
+    /// c.resistor("b", "0", 1.0).unwrap();
+    /// assert_eq!(c.node_names(), ["0", "a"]);
+    /// assert!(c.alias_net("a", "x").is_err());
+    /// ```
+    ///
+    /// # Errors
+    /// `net` is ground, already used, already an alias, or `target` leads back to `net`.
+    pub fn alias_net(&mut self, net: &str, target: &str) -> Result<()> {
+        let mut end = target;
+        while let Some(next) = self.aliases.get(end) {
+            end = next;
+        }
+        if is_ground(net)
+            || end == net
+            || self.mapping.contains_key(net)
+            || self.aliases.contains_key(net)
+        {
+            return invalid(format!("net {net} cannot become an alias of {target}"));
+        }
+        let end = end.to_string();
+        self.aliases.insert(net.to_string(), end);
+        Ok(())
+    }
+
+    /// Net whose node `net` is: the target of an alias ([`alias_net`](Self::alias_net)), else
+    /// `net` itself.
+    #[must_use]
+    pub fn canonical<'a>(&'a self, net: &'a str) -> &'a str {
+        self.aliases.get(net).map_or(net, String::as_str)
+    }
+
+    /// Names of the alias nets, sorted.
+    pub fn alias_nets(&self) -> impl Iterator<Item = &str> {
+        self.aliases.keys().map(String::as_str)
+    }
+
+    /// Let the voltage-controlled switch added last take its state from its control voltage
+    /// in the operating point (LoHuWiKa#010). Without this call a switch keeps its initial
+    /// state until the first time step.
+    ///
+    /// # Errors
+    /// The last device is not a switch.
+    pub fn settle_switch(&mut self) -> Result<()> {
+        match self.devices.last_mut() {
+            Some(d) if d.kind() == Kind::Sw => {
+                d.settles = true;
+                Ok(())
+            }
+            _ => invalid("settle_switch needs a switch as last device"),
+        }
     }
 
     fn add(&mut self, mut device: Device) {
@@ -478,6 +550,15 @@ impl Circuit {
         }
         self.devices[k].probe = probe.to_string();
         Ok(())
+    }
+
+    /// [`probe_current`](Self::probe_current) for the device added last (LoHuWiKa#010).
+    ///
+    /// # Errors
+    /// Empty probe, or the last device is not a voltage-like branch.
+    pub fn probe_last_current(&mut self, probe: &str) -> Result<()> {
+        let k = self.devices.len().saturating_sub(1);
+        self.probe_current(&format!("#I{k}"), probe)
     }
 
     /// Initial potential of a net for a transient started with `uic` (SPICE `.ic`). Nets
@@ -857,8 +938,17 @@ impl Circuit {
                 "invalid PNP charge parameters"
             });
         }
+        if !(m.vaf >= 0.0 && m.vaf.is_finite() && m.var >= 0.0 && m.var.is_finite()) {
+            return invalid("Early voltages vaf and var must be finite and not negative");
+        }
         self.bjt(kind, c, b, e, m.is, m.bf, m.br, m.vt)?;
         let owner = self.devices.len() - 1;
+        if m.vaf > 0.0 {
+            self.devices[owner].r = 1.0 / m.vaf;
+        }
+        if m.var > 0.0 {
+            self.devices[owner].t = 1.0 / m.var;
+        }
         let nb = self.node(b);
         let ne = self.node(e);
         let nc = self.node(c);
@@ -1026,6 +1116,29 @@ impl Circuit {
     pub fn ammeter(&mut self, a: &str, b: &str) -> Result<String> {
         self.voltage(a, b, Waveform::default(), "")?;
         Ok(format!("#I{}", self.devices.len() - 1))
+    }
+
+    /// [`ammeter`](Self::ammeter) from `a` to the new net `inner` (LoHuWiKa#010) that reads
+    /// exactly the current of the devices on `inner`: the leakage conductance every other
+    /// node gets in the operating point (1 pS) is left out there.
+    ///
+    /// # Errors
+    /// `inner` is ground or already used.
+    pub fn meter(&mut self, a: &str, inner: &str) -> Result<String> {
+        if is_ground(inner) || self.mapping.contains_key(self.canonical(inner)) {
+            return invalid(format!("meter needs a new net, got {inner}"));
+        }
+        let control = self.ammeter(a, inner)?;
+        let node = self.node(inner);
+        self.meter_nodes.push(node);
+        Ok(control)
+    }
+
+    /// Let the operating point retry a failed step of its continuation with a smaller step
+    /// (LoHuWiKa#010). Needed for sources with high gain and a limit, for example the model
+    /// of an amplifier with feedback. Off by default.
+    pub fn retry_operating_point(&mut self) {
+        self.op_retry = true;
     }
 
     fn control_term(&mut self, control: &str) -> Result<Term> {

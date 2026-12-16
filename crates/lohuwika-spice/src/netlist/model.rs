@@ -150,6 +150,34 @@ pub struct FlatElement {
     pub loc: SourceLoc,
 }
 
+/// Parameter given on the card of a part instance.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CardParam {
+    /// Lower-case name.
+    pub name: String,
+    /// Text of the value.
+    pub text: String,
+    /// Value as a number (SPICE number or `{expression}`), else why it is none.
+    pub value: Result<f64, String>,
+}
+
+/// `X` card of a library part (LoHuWiKa#010), see [`flatten_with_parts`](super::flatten_with_parts).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PartCard {
+    /// Flattened instance name (`x1`, `xk6.x1`).
+    pub name: String,
+    /// Part id (lower case).
+    pub part: String,
+    /// Flattened node names in card order.
+    pub nodes: Vec<String>,
+    /// Parameters in card order.
+    pub params: Vec<CardParam>,
+    /// `+feature` (true) and `-feature` (false) in card order.
+    pub features: Vec<(String, bool)>,
+    /// Location of the card.
+    pub loc: SourceLoc,
+}
+
 /// Top-level directive (`.tran`, `.options`, `.ic`, `.save`, ...).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Directive {
@@ -182,6 +210,8 @@ pub struct FlatNetlist {
     pub files: Vec<String>,
     /// Report entries.
     pub report: Vec<ReportItem>,
+    /// Library parts; only filled by [`flatten_with_parts`](super::flatten_with_parts).
+    pub parts: Vec<PartCard>,
 }
 
 impl FlatNetlist {

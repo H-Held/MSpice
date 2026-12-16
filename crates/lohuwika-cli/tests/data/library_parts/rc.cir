@@ -1,0 +1,6 @@
+RC step with a library capacitor (LoHuWiKa#010 C4)
+V1 in 0 PULSE(0 5 0 1u 1u 1 2)
+R1 in out 1k
+X1 out 0 generic_capacitor capacitance=10u
+.tran 100u 50m
+.end

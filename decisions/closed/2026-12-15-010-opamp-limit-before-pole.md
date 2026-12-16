@@ -2,7 +2,7 @@
 
 - Ticket: 010
 - Asked: 2026-12-15, DennisPockrandt
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -38,4 +38,6 @@ Everything else.
 
 ## Answer
 
-Only Henry's explicit answer, with date. Filled in by Henry's AI.
+2026-12-15, Henry (mail to Dennis): option A. Change the sentence "no wind-up" in
+the part description and document the slow recovery after overdrive. Option B can
+be a separate ticket later: [LoHuWiKa#150](../../tickets/150-signal-state-limit/rd.md).

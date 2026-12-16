@@ -1745,7 +1745,8 @@ fn t154_c5_uart_message_is_on_time() {
 // LoHuWiKa#154 R1: frames without a pause, every format.
 #[test]
 fn t154_frames_without_a_pause() {
-    let frames: [(&str, fn(u8) -> Vec<u8>); 4] = [
+    type Levels = fn(u8) -> Vec<u8>;
+    let frames: [(&str, Levels); 4] = [
         ("8N1", |b| frame(b, None, &[1])),
         ("8E1", |b| frame(b, Some(b.count_ones() as u8 % 2), &[1])),
         ("8O1", |b| {

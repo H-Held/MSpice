@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none (010, 057, 097 done)
 - Related: emu#028 (endpoints send `power`), 034/101 (decoupling), 049/080 (board PDN), 070 (ratings)
-- Decision: none
+- Decision: [example](../../decisions/open/2026-12-16-106-esp32s3-power-example.md), [part names](../../decisions/open/2026-12-16-106-mcu-part-names.md)
 - Version impact: Y
 
 ## Goal

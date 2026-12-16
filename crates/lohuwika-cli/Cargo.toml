@@ -39,3 +39,4 @@ path = "src/old_name.rs"
 [dev-dependencies]
 roxmltree = "0.20"
 serde_json = "1"
+socket2 = "0.6.7"

@@ -81,3 +81,4 @@
 | 151 | `lohuwika run` prints the warnings of the engine | done | 2026-12-16 | dev | [SUMMARY](151-run-prints-engine-warnings/SUMMARY.md) |
 | 154 | Co-simulation: UART input byte decoded before the frame is complete | done | 2026-12-16 | dev | [SUMMARY](154-cosim-uart-input-before-frame-end/SUMMARY.md) |
 | 091 | Layout `field`: zone outlines on `F&B.Cu`/`*.Cu`, areas in `results.areas` | done | 2026-12-16 | dev | [SUMMARY](091-field-zones-and-pads/SUMMARY.md) |
+| 153 | Test helper `closed_port()`: port can go to a parallel test | done | 2026-12-16 | dev | [SUMMARY](153-test-closed-port-reused/SUMMARY.md) |

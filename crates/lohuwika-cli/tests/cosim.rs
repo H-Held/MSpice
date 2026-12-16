@@ -12,9 +12,9 @@ use std::collections::BTreeMap;
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
-use fake::{closed_port, Fake, Record, Script};
+use fake::{Fake, Record, Script};
 use serde_json::{json, Value};
-use support::{cli, Run, Scratch, Table};
+use support::{cli, closed_port, Run, Scratch, Table};
 
 /// LED behind 330 Ohm on net `pin`.
 const LED: &str =
@@ -516,7 +516,8 @@ fn c10_c11_bye_and_unreachable_endpoint() {
     assert!(rec.closed);
     assert!(port_closed(port));
 
-    let port = closed_port();
+    let closed = closed_port();
+    let port = closed.port;
     let started = Instant::now();
     let addr = format!("tcp:127.0.0.1:{port}");
     let r = run(
@@ -536,6 +537,17 @@ fn c10_c11_bye_and_unreachable_endpoint() {
     );
     assert_eq!(r.err.lines().count(), 1);
     assert_eq!(r.out, "");
+}
+
+// LoHuWiKa#153 C1, C2: while the test holds the port nobody can listen on it, and a
+// connection is refused.
+#[test]
+fn closed_port_stays_closed() {
+    let closed = closed_port();
+    let address = ("127.0.0.1", closed.port);
+    assert!(std::net::TcpListener::bind(address).is_err());
+    let e = TcpStream::connect(address).unwrap_err();
+    assert_eq!(e.kind(), std::io::ErrorKind::ConnectionRefused);
 }
 
 // C12: the fake offers protocol 99 only: E1021, the fake gets `bye` with P0001.

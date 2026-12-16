@@ -138,12 +138,6 @@ impl Fake {
     }
 }
 
-/// A port with nothing listening.
-pub fn closed_port() -> u16 {
-    let l = TcpListener::bind("127.0.0.1:0").unwrap();
-    l.local_addr().unwrap().port()
-}
-
 fn send(w: &mut TcpStream, v: &Value) -> bool {
     let mut line = v.to_string();
     line.push('\n');

@@ -1229,7 +1229,7 @@ pub(crate) fn operating_point(circuit: &Circuit, cfg: &Settings) -> Result<OpRun
     } = setup(circuit, cfg)?;
     match find_operating_point(&mut engine, &mut state, &mut result)? {
         Ok(()) => {
-            record(circuit, &branch, &state, &mut result);
+            record(circuit, &branch, &state, &mut result, None);
             Ok(OpRun::Converged { result, direct })
         }
         Err(e) => match engine.newton_failure {
@@ -1336,6 +1336,14 @@ pub(super) struct Run<'a> {
     jump_buf: JumpBuf,
     /// Piece ends before `stop` (LoHuWiKa#029), sorted: breakpoints on top of the circuit's.
     stops: Vec<f64>,
+    /// Receiver of the samples; `None`: they are kept in `result.samples`.
+    rows: Option<Rows<'a>>,
+}
+
+/// Samples handed out row by row instead of being kept (see [`Circuit::run_rows`]).
+pub(super) struct Rows<'a> {
+    sink: &'a mut dyn FnMut(&[f64]),
+    row: Vec<f64>,
 }
 
 /// Copy of everything a [`Run`] needs to continue from one point (LoHuWiKa#029). Scratch
@@ -1410,6 +1418,15 @@ impl RunState {
 impl<'a> Run<'a> {
     /// Validate the settings, find the operating point if asked, record the first sample.
     pub(super) fn start(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Self> {
+        Self::start_with(circuit, cfg, None)
+    }
+
+    /// [`start`](Self::start) with a receiver of the samples.
+    fn start_with(
+        circuit: &'a Circuit,
+        cfg: &'a Settings,
+        mut rows: Option<Rows<'a>>,
+    ) -> Result<Self> {
         let Setup {
             mut engine,
             mut state,
@@ -1425,7 +1442,7 @@ impl<'a> Run<'a> {
         {
             result.warning = "Operating point not found; transient starts from 0 V.".into();
         }
-        record(circuit, &branch, &state, &mut result);
+        record(circuit, &branch, &state, &mut result, rows.as_mut());
         Ok(Self {
             circuit,
             cfg,
@@ -1447,6 +1464,7 @@ impl<'a> Run<'a> {
             settling: false,
             jump_buf: JumpBuf::default(),
             stops: Vec::new(),
+            rows,
         })
     }
 
@@ -1585,6 +1603,7 @@ impl<'a> Run<'a> {
             settling,
             jump_buf,
             stops,
+            rows,
         } = self;
         let (c, cfg, n, nodes, max_steps) = (*c, *cfg, *n, *nodes, *max_steps);
         while state.t < until - 1e-14 {
@@ -1869,7 +1888,7 @@ impl<'a> Run<'a> {
                 settle(c, next, state, result);
             }
             result.accepted += 1;
-            record(c, branch, state, result);
+            record(c, branch, state, result, rows.as_mut());
             if result.switch_events != events_before && state.t < cfg.stop - 1e-14 {
                 // A switch or gate driver changed at the end of this step: re-solve the algebraic
                 // nodes after a vanishing BE step, so the right-hand limit appears at the switch.
@@ -1880,7 +1899,7 @@ impl<'a> Run<'a> {
                         next.restart = true;
                         std::mem::swap(state, next);
                         result.accepted += 1;
-                        record(c, branch, state, result);
+                        record(c, branch, state, result, rows.as_mut());
                     }
                     Err(Error::Solver(_)) => {
                         state.restart = true;
@@ -1951,14 +1970,61 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings) -> Result<SimResult> {
     Ok(run.into_result())
 }
 
-/// Record the state as a sample (node potentials and probed currents).
-fn record(c: &Circuit, branch: &[usize], s: &State, result: &mut SimResult) {
+/// [`run`] with the samples handed to `sink`; entry point is `Circuit::run_rows`.
+pub(crate) fn run_rows(
+    circuit: &Circuit,
+    cfg: &Settings,
+    sink: &mut dyn FnMut(&[f64]),
+) -> Result<SimResult> {
+    let rows = Rows {
+        sink,
+        row: Vec::new(),
+    };
+    let mut run = Run::start_with(circuit, cfg, Some(rows))?;
+    run.advance(cfg.stop)?;
+    run.finish();
+    run.print_lte_limits();
+    Ok(run.into_result())
+}
+
+/// Record the state as a sample (node potentials and probed currents): to `rows` if given,
+/// else into `result.samples`.
+fn record(
+    c: &Circuit,
+    branch: &[usize],
+    s: &State,
+    result: &mut SimResult,
+    rows: Option<&mut Rows<'_>>,
+) {
+    let volts = &s.x[..c.names.len() - 1];
+    if let Some(Rows { sink, row }) = rows {
+        row.clear();
+        row.push(s.t);
+        row.extend_from_slice(volts);
+        probed_currents(c, branch, s, &mut result.notices, row);
+        sink(row);
+        return;
+    }
     let mut sample = Sample {
         time: s.t,
-        volts: vec![0.0],
+        volts: Vec::with_capacity(volts.len() + 1),
         amps: Vec::new(),
     };
-    sample.volts.extend_from_slice(&s.x[..c.names.len() - 1]);
+    sample.volts.push(0.0);
+    sample.volts.extend_from_slice(volts);
+    probed_currents(c, branch, s, &mut result.notices, &mut sample.amps);
+    result.samples.push(sample);
+}
+
+/// Append the probed currents of state `s` to `amps`; a saturating inductor beyond its table
+/// adds a notice.
+fn probed_currents(
+    c: &Circuit,
+    branch: &[usize],
+    s: &State,
+    notices: &mut Vec<String>,
+    amps: &mut Vec<f64>,
+) {
     let ctl = Controls {
         branch,
         drivers: &[],
@@ -1966,11 +2032,11 @@ fn record(c: &Circuit, branch: &[usize], s: &State, result: &mut SimResult) {
     };
     for (pi, p) in c.devices.iter().enumerate() {
         if let Some(curve) = &p.curve {
-            let amps = s.x[branch[pi]];
-            if curve.beyond_table(amps) {
+            let current = s.x[branch[pi]];
+            if curve.beyond_table(current) {
                 let prefix = format!("{}:", curve.name());
-                if !result.notices.iter().any(|n| n.starts_with(&prefix)) {
-                    result.notices.push(curve.notice(amps));
+                if !notices.iter().any(|n| n.starts_with(&prefix)) {
+                    notices.push(curve.notice(current));
                 }
             }
         }
@@ -1978,20 +2044,17 @@ fn record(c: &Circuit, branch: &[usize], s: &State, result: &mut SimResult) {
             continue;
         }
         match p.kind() {
-            Kind::V | Kind::Bv | Kind::L => sample.amps.push(s.x[branch[pi]]),
-            Kind::Led => sample
-                .amps
-                .push(p.led.amps(v_at(&s.x, p.a) - v_at(&s.x, p.b))),
+            Kind::V | Kind::Bv | Kind::L => amps.push(s.x[branch[pi]]),
+            Kind::Led => amps.push(p.led.amps(v_at(&s.x, p.a) - v_at(&s.x, p.b))),
             Kind::Bi => {
                 let vv: Vec<f64> = p.terms.iter().map(|&t| ctl.value(&s.x, t, s.t)).collect();
                 // Without a function the stamp uses zero: report 0 A so every listed
                 // current keeps its column (LoHuWiKa#051).
-                sample.amps.push(p.fn_.as_ref().map_or(0.0, |f| f(&vv)));
+                amps.push(p.fn_.as_ref().map_or(0.0, |f| f(&vv)));
             }
             _ => {}
         }
     }
-    result.samples.push(sample);
 }
 
 /// Update switch and gate-driver states after an accepted step (C++ `settle`).

@@ -29,6 +29,7 @@ mod pdf_report;
 mod report;
 mod robust_cmd;
 mod route_cmd;
+mod stream;
 mod test_cmd;
 mod timing;
 mod trace_cmd;
@@ -107,6 +108,8 @@ Options of run:
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --max-steps <n>       stop after n step attempts, n >= 1 (default: the larger of
                         3000000 and 100 * tstop / maximum step)
+  --threads <n|auto>    at most n threads, never more than cores allowed for the process
+                        (default: auto); the result is the same for any n
   --timing              print phase times and peak memory as one JSON line on standard
                         error (docs/api/timing.md)
   --op-out <file>       also write the DC operating point as CSV (name,value,unit)
@@ -324,6 +327,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut opt = ImportOptions::default();
     let mut reports: Vec<(report::Format, String)> = Vec::new();
     let mut max_steps = None;
+    let mut threads = None;
     let mut cosim = Cosim::default();
     let mut libraries: Vec<String> = Vec::new();
     let mut show_timing = false;
@@ -378,6 +382,20 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 Some(dir) => libraries.push(dir.clone()),
                 None => return usage_error(err, "option --library needs a directory"),
             }
+        } else if a == "--threads" {
+            k += 1;
+            threads = match args.get(k).map(String::as_str) {
+                Some("auto") => None,
+                v => match v.and_then(|v| v.parse::<usize>().ok()) {
+                    Some(n) if n >= 1 => Some(n),
+                    _ => {
+                        return usage_error(
+                            err,
+                            "option --threads needs a positive integer or 'auto'",
+                        )
+                    }
+                },
+            };
         } else if a == "--timing" {
             show_timing = true;
         } else if a == "--fixed-step" {
@@ -419,6 +437,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         &op_out,
         &opt,
         max_steps,
+        threads,
         &cosim,
         &libraries,
         &mut timing,
@@ -488,6 +507,7 @@ fn simulate(
     op_out: &str,
     opt: &ImportOptions,
     max_steps: Option<u64>,
+    threads: Option<usize>,
     cosim: &Cosim,
     libraries: &[String],
     timing: &mut timing::Timing,
@@ -554,8 +574,17 @@ fn simulate(
     }
 
     let begin = Instant::now();
+    let stream = stream::StreamFile::open(output, &simulation, !cosim.config.is_empty());
+    let streamed = stream.is_some();
     let result = if cosim.config.is_empty() {
-        match simulation.circuit.run(&simulation.settings) {
+        let ran = match stream {
+            Some(file) => match file.run(&simulation, threads, begin, timing) {
+                Ok(ran) => ran,
+                Err(_) => return cannot_write(err, output),
+            },
+            None => simulation.circuit.run(&simulation.settings),
+        };
+        match ran {
             Ok(r) => r,
             Err(e) => {
                 let _ = writeln!(err, "{netlist}: error: simulation failed: {}", e.message());
@@ -594,15 +623,19 @@ fn simulate(
             }
         }
     };
-    timing.solve = begin.elapsed();
-    timing.unknowns = result.samples.first().map_or(0, |s| s.volts.len() - 1);
-    timing.samples = result.samples.len();
+    if !streamed {
+        timing.solve = begin.elapsed();
+        timing.samples = result.samples.len();
+    }
+    timing.unknowns = result.nodes.len() - 1;
     timing.accepted = result.accepted;
     timing.rejected = result.rejected;
     timing.newton_iterations = result.newton_iterations;
     let begin = Instant::now();
     let table = simulation.shown(&result);
-    if output.is_empty() {
+    if streamed {
+        // Written during the run.
+    } else if output.is_empty() {
         // Like the C++ tool, a failing standard output is not checked.
         let _ = write_csv(&table, simulation.start, out);
     } else {
@@ -615,7 +648,9 @@ fn simulate(
             return cannot_write(err, output);
         }
     }
-    timing.output = begin.elapsed();
+    if !streamed {
+        timing.output = begin.elapsed();
+    }
     if !op_out.is_empty() {
         let op = match op_cmd::compute(&simulation, netlist, err) {
             Ok(op) => op,

@@ -60,6 +60,8 @@ pub struct Script {
     /// Each applied input `edge` gives an `edge` with the same level on the pin this many ps
     /// later.
     pub on_edge: Option<(u64, &'static str)>,
+    /// Each applied `uart` input gives an `edge` 1 on the pin this many ps later.
+    pub on_uart: Option<(u64, &'static str)>,
     /// Not repeatable on purpose: after every `restore` the outputs come 1 ps earlier.
     pub creep: bool,
 }
@@ -83,6 +85,7 @@ impl Default for Script {
             wait_for: None,
             on_sample: None,
             on_edge: None,
+            on_uart: None,
             creep: false,
         }
     }
@@ -290,6 +293,17 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
                         if t <= first(&outputs).unwrap_or(until) {
                             let e = json!({"type": "edge", "t": t + delay, "pin": pin, "level": p["level"]});
                             insert(&mut outputs, e);
+                        }
+                    }
+                }
+                if let Some((delay, pin)) = s.on_uart {
+                    for p in pending.iter().filter(|p| p["type"] == "uart") {
+                        let t = p["t"].as_u64().unwrap();
+                        if t <= first(&outputs).unwrap_or(until) {
+                            insert(
+                                &mut outputs,
+                                json!({"type": "edge", "t": t + delay, "pin": pin, "level": 1}),
+                            );
                         }
                     }
                 }

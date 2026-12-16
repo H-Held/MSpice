@@ -1920,6 +1920,73 @@ fn t154_edge_inside_a_uart_message() {
     }
 }
 
+// LoHuWiKa#157 C1: the byte of the last window goes out 1 ps before the stop time; an
+// answer at that ps, or at the stop time, ends the run normally.
+#[test]
+fn t157_c1_answer_in_the_last_ps() {
+    let cir = BITBANG.replace("300u", "132.5u");
+    let cir = cir.replace(".tran", "R2 tx 0 1k\n.tran");
+    for delay in [0, 1] {
+        let pins = out_pin("LED", "drv") + &out_pin("TX", "tx") + &uart_pin("8N1");
+        let mut a = part("a", false, pins);
+        a.1.outputs = bit_edges(&frame(65, None, &[1]), FRAME);
+        a.1.on_uart = Some((delay, "TX"));
+        let (r, events, recs) = run_parts(&cir, &[&a]);
+        assert_eq!(kept_bytes(&recs["a"]), [65], "{delay} {}", r.err);
+        let tx = events.lines().filter(|l| l.contains("\"TX\""));
+        assert_eq!(tx.count(), 1, "{delay}\n{events}");
+        assert!(!r.err.contains("lost"), "{delay} {}", r.err);
+    }
+}
+
+// LoHuWiKa#157 C2, C3: an input after the endpoint has reached the stop time: one notice
+// without `checkpoint` and with the reader first, else the input arrives.
+#[test]
+fn t157_c2_c3_input_at_the_stop_time() {
+    let level = in_pin("IN", "drv", 1.0, 2.0, "");
+    let long = BITBANG.replace(".tran 1u 300u", ".tran 20u 300u 0 150u");
+    let byte = json!({"type": "uart", "t": 200_000_000_u64, "pin": "LED", "baud": 115_200,
+                      "format": "8N1", "data": [65]});
+    // A whole pulse counts as one lost input too; it arrives as two edges.
+    let pulse = vec![edge(299_200_000, "LED", 1), edge(299_500_000, "LED", 0)];
+    let one = vec![edge(299_500_000, "LED", 1)];
+    let uart = vec![edge(1_000_000, "LED", 1), byte];
+    for (cir, pin, outputs, t, inputs) in [
+        (BITBANG, &level, one, "0.0002995", 1),
+        (BITBANG, &level, pulse, "0.0002992", 2),
+        (&long, &uart_pin("8N1"), uart, "0.00020000", 1),
+    ] {
+        for cp in [true, false] {
+            let reader = part("a", cp, pin.clone());
+            let mut sender = part("b", cp, out_pin("LED", "drv"));
+            sender.1.outputs = outputs.clone();
+            for reader_first in [true, false] {
+                let order = if reader_first {
+                    [&reader, &sender]
+                } else {
+                    [&sender, &reader]
+                };
+                let (r, _, recs) = run_parts(cir, &order);
+                let what = format!("{t} {cp} {reader_first}: {}", r.err);
+                let lost = !cp && reader_first;
+                let want = if lost { 0 } else { inputs };
+                assert_eq!(recs["a"].applied.len(), want, "{what}");
+                let lines = r.err.lines().filter(|l| l.contains(" lost: "));
+                let lines: Vec<&str> = lines.collect();
+                assert_eq!(lines.len(), usize::from(lost), "{what}");
+                if lost {
+                    let head = format!("lohuwika: notice: cosim: a.IN: input at {t}");
+                    let tail = " s lost: the endpoint is at the stop time (no checkpoint)";
+                    assert!(
+                        lines[0].starts_with(&head) && lines[0].ends_with(tail),
+                        "{what}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 // C21, C22 (R9): links of docs/api/cosim.md resolve; a broken link is found.
 #[test]
 fn c21_c22_cosim_doc_links() {

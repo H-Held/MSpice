@@ -285,11 +285,66 @@ fn one_case(baseline: &Path, netlist: &Path, data: &Path, out_dir: &Path) -> Res
     Ok(problems.is_empty())
 }
 
+/// `accuracy <baseline> <engine> <netlist>...`: error of both against the reference run. Per
+/// signal the error of the engine may be 5 % above that of the baseline, nRMS at most 1e-3.
+fn accuracy(args: &[String]) -> Result<bool, String> {
+    let [baseline, engine, netlists @ ..] = args else {
+        return Err("usage: suite50 accuracy <baseline> <engine> <netlist>...".into());
+    };
+    let data = data_dir()?;
+    let dir = data.join("accuracy");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut good = true;
+    for n in netlists {
+        let netlist = Path::new(n);
+        let name = stem(netlist);
+        let reference = reference(Path::new(baseline), netlist, &data)?;
+        let mut errors = Vec::new();
+        for (engine, tag) in [(baseline, "base"), (engine, "new")] {
+            let out = dir.join(format!("{name}.{tag}.csv"));
+            run_engine(Path::new(engine), netlist, &out, &[])?;
+            errors.push(compare::compare(&out, &reference)?);
+            let _ = std::fs::remove_file(&out);
+        }
+        let ratio = |new: f64, old: f64| if new <= old { 0.0 } else { new / old };
+        let (mut bad, mut worst) = (0, (0.0, String::new()));
+        for (old, new) in errors[0].iter().zip(&errors[1]) {
+            let r = ratio(new.nrms, old.nrms).max(ratio(new.peak, old.peak));
+            if r > 1.05 || new.nrms > 1e-3 {
+                bad += 1;
+            }
+            if r > worst.0 {
+                worst = (r, new.name.clone());
+            }
+        }
+        let top = |e: &[compare::SignalError]| e.iter().map(|e| e.nrms).fold(0.0, f64::max);
+        println!(
+            "{name}: nRMS {:.3e} -> {:.3e}, {bad} of {} signals worse, worst ratio {:.4} {}",
+            top(&errors[0]),
+            top(&errors[1]),
+            errors[0].len(),
+            worst.0,
+            worst.1
+        );
+        good &= bad == 0;
+    }
+    Ok(good)
+}
+
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.split_first() {
         Some((cmd, rest)) if cmd == "case" => case(rest),
-        _ => Err("usage: suite50 case <baseline binary> <netlist>...".into()),
+        Some((cmd, [test, reference])) if cmd == "compare" => {
+            compare::compare(Path::new(test), Path::new(reference)).map(|errors| {
+                for e in errors {
+                    println!("{},{:e},{:e}", e.name, e.nrms, e.peak);
+                }
+                true
+            })
+        }
+        Some((cmd, rest)) if cmd == "accuracy" => accuracy(rest),
+        _ => Err("usage: suite50 case|accuracy <binaries> <netlist>..., suite50 compare <csv> <reference csv>".into()),
     };
     match result {
         Ok(true) => std::process::ExitCode::SUCCESS,

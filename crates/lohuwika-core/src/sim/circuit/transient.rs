@@ -98,9 +98,24 @@ struct State {
     smooth: u32,
     /// Junction charge current per junction.
     junction_current: Vec<f64>,
+    /// Junction charge at `x` and at `x2` per junction, see [`State::charge_junctions`].
+    charge: Vec<f64>,
+    charge2: Vec<f64>,
 }
 
 impl State {
+    /// Compute `charge` and `charge2` after `x` or `x2` was set from outside a step.
+    fn charge_junctions(&mut self, junctions: &[Junction]) {
+        let at = |x: &[f64]| {
+            junctions
+                .iter()
+                .map(|j| junction_charge(j, v_at(x, j.a) - v_at(x, j.b)).0)
+                .collect()
+        };
+        self.charge = at(&self.x);
+        self.charge2 = at(&self.x2);
+    }
+
     /// `*self = src.clone()` without allocation once the vectors have their size.
     fn assign(&mut self, src: &State) {
         self.t = src.t;
@@ -118,6 +133,8 @@ impl State {
         self.previous_h2 = src.previous_h2;
         self.smooth = src.smooth;
         self.junction_current.clone_from(&src.junction_current);
+        self.charge.clone_from(&src.charge);
+        self.charge2.clone_from(&src.charge2);
     }
 }
 
@@ -149,12 +166,105 @@ impl Controls<'_> {
     }
 }
 
+/// No slot: position of the matrix never stamped.
+const NO_SLOT: u32 = u32::MAX;
+
+/// The MNA matrix as a list of its stamped entries.
+///
+/// Devices stamp in the same order in every iteration: `order` remembers the position and
+/// the slot of each stamp, so a repeated stamp needs no search.
+#[derive(Debug, Default)]
+struct Matrix {
+    n: usize,
+    /// Row-major positions ever stamped; ascending after [`sort`](Self::sort).
+    at: Vec<usize>,
+    /// Value per position.
+    value: Vec<f64>,
+    /// Slot of every position of the `n x n` matrix.
+    slot: Vec<u32>,
+    sorted: bool,
+    order: Vec<(usize, u32)>,
+    next: usize,
+}
+
+impl Matrix {
+    /// Zero matrix with the given ascending stamped positions.
+    fn new(n: usize, at: Vec<usize>) -> Self {
+        let mut m = Self {
+            n,
+            value: vec![0.0; at.len()],
+            at,
+            slot: vec![NO_SLOT; n * n],
+            ..Self::default()
+        };
+        m.sort();
+        m
+    }
+
+    /// Zero all entries for the next iteration.
+    fn clear(&mut self) {
+        self.value.fill(0.0);
+        self.next = 0;
+    }
+
+    #[inline]
+    fn add(&mut self, position: usize, v: f64) {
+        let slot = match self.order.get(self.next) {
+            Some(&(p, slot)) if p == position => slot,
+            _ => self.find(position),
+        };
+        self.next += 1;
+        self.value[slot as usize] += v;
+    }
+
+    /// Slot of a stamp that differs from the remembered order; remembers it.
+    #[cold]
+    fn find(&mut self, position: usize) -> u32 {
+        let mut slot = self.slot[position];
+        if slot == NO_SLOT {
+            // At most n * n entries; a matrix of 2^32 entries would not fit the memory.
+            slot = self.at.len() as u32;
+            self.slot[position] = slot;
+            self.at.push(position);
+            self.value.push(0.0);
+            self.sorted = false;
+        }
+        if let Some(entry) = self.order.get_mut(self.next) {
+            *entry = (position, slot);
+        } else {
+            self.order.push((position, slot));
+        }
+        slot
+    }
+
+    /// Bring the entries into ascending order after new positions.
+    fn sort(&mut self) {
+        if self.sorted {
+            return;
+        }
+        let mut entries: Vec<(usize, f64)> = self
+            .at
+            .iter()
+            .copied()
+            .zip(self.value.iter().copied())
+            .collect();
+        entries.sort_unstable_by_key(|e| e.0);
+        for (slot, (entry, (at, value))) in (0_u32..).zip(
+            entries
+                .iter()
+                .zip(self.at.iter_mut().zip(self.value.iter_mut())),
+        ) {
+            (*at, *value) = *entry;
+            self.slot[entry.0] = slot;
+        }
+        self.order.clear();
+        self.sorted = true;
+    }
+}
+
 /// The MNA matrix and right-hand side of one Newton iteration.
 struct Mna<'a> {
-    n: usize,
-    a: &'a mut [f64],
-    stamped: &'a mut [bool],
-    touched: &'a mut Vec<usize>,
+    a: &'a mut Matrix,
     rhs: &'a mut [f64],
 }
 
@@ -162,12 +272,7 @@ impl Mna<'_> {
     /// Add a coefficient, ignoring ground rows and columns.
     fn mat(&mut self, r: isize, c: isize, val: f64) {
         if r >= 0 && c >= 0 {
-            let idx = r as usize * self.n + c as usize;
-            if !self.stamped[idx] {
-                self.stamped[idx] = true;
-                self.touched.push(idx);
-            }
-            self.a[idx] += val;
+            self.a.add(r as usize * self.a.n + c as usize, val);
         }
     }
 
@@ -297,8 +402,6 @@ struct StepBuffers {
     guess: Vec<f64>,
     /// Right-hand side, then the solution of the same iteration.
     solved: Vec<f64>,
-    q_prev: Vec<f64>,
-    q_prev2: Vec<f64>,
 }
 
 /// The transient engine: circuit description plus solver state shared by all steps.
@@ -313,11 +416,7 @@ struct Engine<'a> {
     frozen: Option<f64>,
     cache: LinearSolver,
     reused: u32,
-    mna_a: Vec<f64>,
-    mna_stamped: Vec<bool>,
-    mna_touched: Vec<usize>,
-    /// `mna_touched` ascending, rebuilt only when it grows.
-    mna_nonzero: Vec<usize>,
+    matrix: Matrix,
     steplog: Option<File>,
     scratch: Scratch,
     buffers: StepBuffers,
@@ -357,12 +456,7 @@ impl<'a> Engine<'a> {
         let c = self.circuit;
         out.assign(input);
         let ts = self.frozen.unwrap_or(input.t + h);
-        let StepBuffers {
-            guess,
-            solved,
-            q_prev,
-            q_prev2,
-        } = buffers;
+        let StepBuffers { guess, solved } = buffers;
         guess.clone_from(&input.x);
         let first = input.steps == 0;
         let iterations_at_start = *iterations;
@@ -398,14 +492,7 @@ impl<'a> Engine<'a> {
         }
         // Junction charges at the two previous time points.
         let junctions: &[Junction] = &c.junctions;
-        q_prev.clear();
-        q_prev.resize(junctions.len(), 0.0);
-        q_prev2.clear();
-        q_prev2.resize(junctions.len(), 0.0);
-        for (ji, j) in junctions.iter().enumerate() {
-            q_prev[ji] = junction_charge(j, v_at(&input.x, j.a) - v_at(&input.x, j.b)).0;
-            q_prev2[ji] = junction_charge(j, v_at(&input.x2, j.a) - v_at(&input.x2, j.b)).0;
-        }
+        let (q_prev, q_prev2) = (&input.charge, &input.charge2);
         let mut refactor = true;
         let mut lu_reuses = 0_u32;
         let mut previous_worst = HUGE;
@@ -421,17 +508,11 @@ impl<'a> Engine<'a> {
         };
         for it in 0..newton_max {
             *iterations += 1;
-            // Only entries ever stamped can be non-zero: clear those (O(nnz) instead of n*n).
-            for &idx in self.mna_touched.iter() {
-                self.mna_a[idx] = 0.0;
-            }
+            self.matrix.clear();
             solved.clear();
             solved.resize(n, 0.0);
             let mut mna = Mna {
-                n,
-                a: &mut self.mna_a,
-                stamped: &mut self.mna_stamped,
-                touched: &mut self.mna_touched,
+                a: &mut self.matrix,
                 rhs: solved,
             };
             for (pi, d) in c.devices.iter().enumerate() {
@@ -499,18 +580,13 @@ impl<'a> Engine<'a> {
                     }
                 }
             }
-            if self.mna_nonzero.len() != self.mna_touched.len() {
-                self.mna_nonzero.clone_from(&self.mna_touched);
-                self.mna_nonzero.sort_unstable();
-            }
+            self.matrix.sort();
             let reuse_lu = self.cfg.reuse_jacobian && !refactor;
             // `solved` holds the right-hand side here; the solve overwrites it.
             if reuse_lu {
                 // Residual form with the old factors: x = guess + LU_old^-1 (rhs - A guess).
-                for (r, row) in solved.iter_mut().zip(self.mna_a.chunks_exact(n)) {
-                    for (&a, &g) in row.iter().zip(guess.iter()) {
-                        *r -= a * g;
-                    }
+                for (&at, &a) in self.matrix.at.iter().zip(&self.matrix.value) {
+                    solved[at / n] -= a * guess[at % n];
                 }
                 self.cache.solve_in_place(solved)?;
                 for i in 0..n {
@@ -518,16 +594,9 @@ impl<'a> Engine<'a> {
                 }
                 lu_reuses += 1;
             } else {
-                if !self.cfg.reuse_matrix
-                    || !self.cache.matches_sparse(&self.mna_a, n, &self.mna_nonzero)
-                {
-                    self.cache.factor_sparse(
-                        &self.mna_a,
-                        n,
-                        &self.mna_stamped,
-                        self.backend,
-                        &self.mna_nonzero,
-                    )?;
+                let Matrix { at, value, .. } = &self.matrix;
+                if !self.cfg.reuse_matrix || !self.cache.matches_entries(value, at, n) {
+                    self.cache.factor_entries(value, at, n, self.backend)?;
                 } else {
                     self.reused += 1;
                 }
@@ -649,7 +718,9 @@ impl<'a> Engine<'a> {
                     } else {
                         alpha * q + beta * q_prev[ji] + gamma * q_prev2[ji]
                     };
+                    out.charge[ji] = q;
                 }
+                out.charge2.clone_from(&input.charge);
                 self.log_step(input.t, h, scheme, *iterations - iterations_at_start, true);
                 return Ok(());
             }
@@ -999,6 +1070,8 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         previous_h2: 0.0,
         smooth: 0,
         junction_current: vec![0.0; c.junctions.len()],
+        charge: Vec::new(),
+        charge2: Vec::new(),
     };
     for (p, d) in c.devices.iter().enumerate() {
         if d.kind() == Kind::Sw {
@@ -1011,6 +1084,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         state.x2[node_id - 1] = volts;
         state.x3[node_id - 1] = volts;
     }
+    state.charge_junctions(&c.junctions);
     let linear = !c.devices.iter().any(|d| {
         d.curve.is_some()
             || matches!(
@@ -1045,10 +1119,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         frozen: None,
         cache: LinearSolver::new(),
         reused: 0,
-        mna_a: vec![0.0; n * n],
-        mna_stamped: vec![false; n * n],
-        mna_touched: Vec::new(),
-        mna_nonzero: Vec::new(),
+        matrix: Matrix::new(n, Vec::new()),
         steplog,
         scratch: Scratch::default(),
         buffers: StepBuffers::default(),
@@ -1097,6 +1168,7 @@ fn find_operating_point(
     state.on.clone_from(&op.on);
     state.x.clone_from(&op.x);
     state.x2.clone_from(&op.x);
+    state.charge_junctions(&engine.circuit.junctions);
     state.cap_current.iter_mut().for_each(|v| *v = 0.0);
     state.junction_current.iter_mut().for_each(|v| *v = 0.0);
     state.restart = true;
@@ -1225,7 +1297,7 @@ pub(crate) fn operating_point(circuit: &Circuit, cfg: &Settings) -> Result<OpRun
     } = setup(circuit, cfg)?;
     match find_operating_point(&mut engine, &mut state, &mut result)? {
         Ok(()) => {
-            record(circuit, &branch, &state, &mut result);
+            record(circuit, &branch, &state, &mut result, None);
             Ok(OpRun::Converged { result, direct })
         }
         Err(e) => match engine.newton_failure {
@@ -1332,6 +1404,14 @@ pub(super) struct Run<'a> {
     jump_buf: JumpBuf,
     /// Piece ends before `stop` (LoHuWiKa#029), sorted: breakpoints on top of the circuit's.
     stops: Vec<f64>,
+    /// Receiver of the samples; `None`: they are kept in `result.samples`.
+    rows: Option<Rows<'a>>,
+}
+
+/// Samples handed out row by row instead of being kept (see [`Circuit::run_rows`]).
+pub(super) struct Rows<'a> {
+    sink: &'a mut dyn FnMut(&[f64]),
+    row: Vec<f64>,
 }
 
 /// Copy of everything a [`Run`] needs to continue from one point (LoHuWiKa#029). Scratch
@@ -1357,9 +1437,8 @@ pub(super) struct RunState {
     /// must give the same bits as in the original run.
     cache: LinearSolver,
     reused: u32,
-    mna_stamped: Vec<bool>,
-    mna_touched: Vec<usize>,
-    mna_nonzero: Vec<usize>,
+    /// Stamped positions of the matrix, ascending.
+    stamped: Vec<usize>,
     lte_hits: Vec<u32>,
     newton_failure: Option<(f64, usize)>,
     drives: Vec<Schedule>,
@@ -1386,6 +1465,8 @@ impl RunState {
             + bytes(&s.pending_level)
             + bytes(&s.pending)
             + bytes(&s.junction_current)
+            + bytes(&s.charge)
+            + bytes(&s.charge2)
             + bytes(&self.stops)
             + self.warning.len()
             + self
@@ -1394,9 +1475,7 @@ impl RunState {
                 .map(|n| std::mem::size_of::<String>() + n.len())
                 .sum::<usize>()
             + self.cache.heap_bytes()
-            + bytes(&self.mna_stamped)
-            + bytes(&self.mna_touched)
-            + bytes(&self.mna_nonzero)
+            + bytes(&self.stamped)
             + bytes(&self.lte_hits)
             + bytes(&self.drives)
             + self.drives.iter().map(Schedule::heap_bytes).sum::<usize>()
@@ -1406,6 +1485,15 @@ impl RunState {
 impl<'a> Run<'a> {
     /// Validate the settings, find the operating point if asked, record the first sample.
     pub(super) fn start(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Self> {
+        Self::start_with(circuit, cfg, None)
+    }
+
+    /// [`start`](Self::start) with a receiver of the samples.
+    fn start_with(
+        circuit: &'a Circuit,
+        cfg: &'a Settings,
+        mut rows: Option<Rows<'a>>,
+    ) -> Result<Self> {
         let Setup {
             mut engine,
             mut state,
@@ -1429,7 +1517,7 @@ impl<'a> Run<'a> {
                 "Coarse fixed step: fast dynamics may be lost; use adaptive mode or smaller step.",
             );
         }
-        record(circuit, &branch, &state, &mut result);
+        record(circuit, &branch, &state, &mut result, rows.as_mut());
         Ok(Self {
             circuit,
             cfg,
@@ -1451,6 +1539,7 @@ impl<'a> Run<'a> {
             settling: false,
             jump_buf: JumpBuf::default(),
             stops: Vec::new(),
+            rows,
         })
     }
 
@@ -1535,9 +1624,7 @@ impl<'a> Run<'a> {
             operating_point: r.operating_point,
             cache: e.cache.clone(),
             reused: e.reused,
-            mna_stamped: e.mna_stamped.clone(),
-            mna_touched: e.mna_touched.clone(),
-            mna_nonzero: e.mna_nonzero.clone(),
+            stamped: e.matrix.at.clone(),
             lte_hits: e.lte_hits.clone(),
             newton_failure: e.newton_failure,
             drives: e.drives.clone(),
@@ -1565,12 +1652,7 @@ impl<'a> Run<'a> {
         let e = &mut self.engine;
         e.cache.clone_from(&s.cache);
         e.reused = s.reused;
-        // Every Newton iteration clears the touched entries before stamping, all others
-        // are zero: a zero matrix is the same start as at capture time.
-        e.mna_a.fill(0.0);
-        e.mna_stamped.clone_from(&s.mna_stamped);
-        e.mna_touched.clone_from(&s.mna_touched);
-        e.mna_nonzero.clone_from(&s.mna_nonzero);
+        e.matrix = Matrix::new(self.n, s.stamped.clone());
         e.lte_hits.clone_from(&s.lte_hits);
         e.newton_failure = s.newton_failure;
         e.drives.clone_from(&s.drives);
@@ -1601,6 +1683,7 @@ impl<'a> Run<'a> {
             settling,
             jump_buf,
             stops,
+            rows,
         } = self;
         let (c, cfg, n, nodes, max_steps) = (*c, *cfg, *n, *nodes, *max_steps);
         while state.t < until - 1e-14 {
@@ -1885,7 +1968,7 @@ impl<'a> Run<'a> {
                 settle(c, next, state, result);
             }
             result.accepted += 1;
-            record(c, branch, state, result);
+            record(c, branch, state, result, rows.as_mut());
             if result.switch_events != events_before && state.t < cfg.stop - 1e-14 {
                 // A switch or gate driver changed at the end of this step: re-solve the algebraic
                 // nodes after a vanishing BE step, so the right-hand limit appears at the switch.
@@ -1896,7 +1979,7 @@ impl<'a> Run<'a> {
                         next.restart = true;
                         std::mem::swap(state, next);
                         result.accepted += 1;
-                        record(c, branch, state, result);
+                        record(c, branch, state, result, rows.as_mut());
                     }
                     Err(Error::Solver(_)) => {
                         state.restart = true;
@@ -1964,14 +2047,64 @@ pub(crate) fn run(circuit: &Circuit, cfg: &Settings, warning: &mut String) -> Re
     Ok(run.into_result())
 }
 
-/// Record the state as a sample (node potentials and probed currents).
-fn record(c: &Circuit, branch: &[usize], s: &State, result: &mut SimResult) {
+/// [`run`] with the samples handed to `sink`; entry points are `Circuit::run_rows` and
+/// `Circuit::run_rows_with_warning`.
+pub(crate) fn run_rows(
+    circuit: &Circuit,
+    cfg: &Settings,
+    warning: &mut String,
+    sink: &mut dyn FnMut(&[f64]),
+) -> Result<SimResult> {
+    let rows = Rows {
+        sink,
+        row: Vec::new(),
+    };
+    let mut run = Run::start_with(circuit, cfg, Some(rows))?;
+    warning.clone_from(&run.result().warning);
+    run.advance(cfg.stop)?;
+    run.finish();
+    run.print_lte_limits();
+    Ok(run.into_result())
+}
+
+/// Record the state as a sample (node potentials and probed currents): to `rows` if given,
+/// else into `result.samples`.
+fn record(
+    c: &Circuit,
+    branch: &[usize],
+    s: &State,
+    result: &mut SimResult,
+    rows: Option<&mut Rows<'_>>,
+) {
+    let volts = &s.x[..c.names.len() - 1];
+    if let Some(Rows { sink, row }) = rows {
+        row.clear();
+        row.push(s.t);
+        row.extend_from_slice(volts);
+        probed_currents(c, branch, s, &mut result.notices, row);
+        sink(row);
+        return;
+    }
     let mut sample = Sample {
         time: s.t,
-        volts: vec![0.0],
+        volts: Vec::with_capacity(volts.len() + 1),
         amps: Vec::new(),
     };
-    sample.volts.extend_from_slice(&s.x[..c.names.len() - 1]);
+    sample.volts.push(0.0);
+    sample.volts.extend_from_slice(volts);
+    probed_currents(c, branch, s, &mut result.notices, &mut sample.amps);
+    result.samples.push(sample);
+}
+
+/// Append the probed currents of state `s` to `amps`; a saturating inductor beyond its table
+/// adds a notice.
+fn probed_currents(
+    c: &Circuit,
+    branch: &[usize],
+    s: &State,
+    notices: &mut Vec<String>,
+    amps: &mut Vec<f64>,
+) {
     let ctl = Controls {
         branch,
         drivers: &[],
@@ -1979,11 +2112,11 @@ fn record(c: &Circuit, branch: &[usize], s: &State, result: &mut SimResult) {
     };
     for (pi, p) in c.devices.iter().enumerate() {
         if let Some(curve) = &p.curve {
-            let amps = s.x[branch[pi]];
-            if curve.beyond_table(amps) {
+            let current = s.x[branch[pi]];
+            if curve.beyond_table(current) {
                 let prefix = format!("{}:", curve.name());
-                if !result.notices.iter().any(|n| n.starts_with(&prefix)) {
-                    result.notices.push(curve.notice(amps));
+                if !notices.iter().any(|n| n.starts_with(&prefix)) {
+                    notices.push(curve.notice(current));
                 }
             }
         }
@@ -1991,20 +2124,17 @@ fn record(c: &Circuit, branch: &[usize], s: &State, result: &mut SimResult) {
             continue;
         }
         match p.kind() {
-            Kind::V | Kind::Bv | Kind::L => sample.amps.push(s.x[branch[pi]]),
-            Kind::Led => sample
-                .amps
-                .push(p.led.amps(v_at(&s.x, p.a) - v_at(&s.x, p.b))),
+            Kind::V | Kind::Bv | Kind::L => amps.push(s.x[branch[pi]]),
+            Kind::Led => amps.push(p.led.amps(v_at(&s.x, p.a) - v_at(&s.x, p.b))),
             Kind::Bi => {
                 let vv: Vec<f64> = p.terms.iter().map(|&t| ctl.value(&s.x, t, s.t)).collect();
                 // Without a function the stamp uses zero: report 0 A so every listed
                 // current keeps its column (LoHuWiKa#051).
-                sample.amps.push(p.fn_.as_ref().map_or(0.0, |f| f(&vv)));
+                amps.push(p.fn_.as_ref().map_or(0.0, |f| f(&vv)));
             }
             _ => {}
         }
     }
-    result.samples.push(sample);
 }
 
 /// Update switch and gate-driver states after an accepted step (C++ `settle`).

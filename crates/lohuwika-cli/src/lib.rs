@@ -30,14 +30,17 @@ mod power_cmd;
 mod report;
 mod robust_cmd;
 mod route_cmd;
+mod stream;
 mod test_cmd;
+mod timing;
 mod trace_cmd;
 
 use std::fs::File;
 use std::io::{BufWriter, Write};
+use std::time::Instant;
 
 use lohuwika_spice::import::{build_simulation, ImportOptions};
-use lohuwika_spice::netlist::{load_spice_file, FlattenOptions, ReadOptions};
+use lohuwika_spice::netlist::{load_spice_file, take_file_read_time, FlattenOptions, ReadOptions};
 
 pub use csv::{format_g10, write_csv};
 
@@ -107,6 +110,10 @@ Options of run:
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --max-steps <n>       stop after n step attempts, n >= 1 (default: the larger of
                         3000000 and 100 * tstop / maximum step)
+  --threads <n|auto>    at most n threads, never more than cores allowed for the process
+                        (default: auto); the result is the same for any n
+  --timing              print phase times and peak memory as one JSON line on standard
+                        error (docs/api/timing.md)
   --op-out <file>       also write the DC operating point as CSV (name,value,unit)
   --report json|junit <file>
                         also write a run report (docs/api/report.md); may repeat
@@ -323,8 +330,10 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut opt = ImportOptions::default();
     let mut reports: Vec<(report::Format, String)> = Vec::new();
     let mut max_steps = None;
+    let mut threads = None;
     let mut cosim = Cosim::default();
     let mut libraries: Vec<String> = Vec::new();
+    let mut show_timing = false;
     let mut k = 0;
     while k < args.len() {
         let a = args[k].as_str();
@@ -382,6 +391,22 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 Some(dir) => libraries.push(dir.clone()),
                 None => return usage_error(err, "option --library needs a directory"),
             }
+        } else if a == "--threads" {
+            k += 1;
+            threads = match args.get(k).map(String::as_str) {
+                Some("auto") => None,
+                v => match v.and_then(|v| v.parse::<usize>().ok()) {
+                    Some(n) if n >= 1 => Some(n),
+                    _ => {
+                        return usage_error(
+                            err,
+                            "option --threads needs a positive integer or 'auto'",
+                        )
+                    }
+                },
+            };
+        } else if a == "--timing" {
+            show_timing = true;
         } else if a == "--fixed-step" {
             opt.adaptive = false;
         } else if a == "--max-steps" {
@@ -413,10 +438,24 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     if !cosim.events.is_empty() && cosim.config.is_empty() {
         return usage_error(err, "option --events needs --cosim");
     }
-    let started = std::time::Instant::now();
+    let started = Instant::now();
+    let mut timing = timing::Timing::default();
     let run = simulate(
-        &netlist, &output, &op_out, &opt, max_steps, &cosim, &libraries, out, err,
+        &netlist,
+        &output,
+        &op_out,
+        &opt,
+        max_steps,
+        threads,
+        &cosim,
+        &libraries,
+        &mut timing,
+        out,
+        err,
     );
+    if show_timing {
+        timing.write(started.elapsed(), err);
+    }
     if reports.is_empty() {
         return run.code;
     }
@@ -489,8 +528,10 @@ fn simulate(
     op_out: &str,
     opt: &ImportOptions,
     max_steps: Option<u64>,
+    threads: Option<usize>,
     cosim: &Cosim,
     libraries: &[String],
+    timing: &mut timing::Timing,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> RunOutcome {
@@ -498,6 +539,8 @@ fn simulate(
         let _ = writeln!(err, "lohuwika: error: cannot read '{netlist}'");
         return RunOutcome::error(report::INPUT, format!("cannot read '{netlist}'"));
     }
+    let _ = take_file_read_time();
+    let begin = Instant::now();
     let built = if libraries.is_empty() {
         let flat = load_spice_file(netlist, &ReadOptions::default(), &FlattenOptions::default());
         build_simulation(&flat, opt).map_err(|e| {
@@ -511,6 +554,8 @@ fn simulate(
     } else {
         parts_cmd::build(netlist, libraries, opt, err)
     };
+    timing.read = take_file_read_time();
+    timing.parse = begin.elapsed().saturating_sub(timing.read);
     let mut simulation = match built {
         Ok(s) => s,
         Err(failed) => return failed,
@@ -559,6 +604,9 @@ fn simulate(
         Ok(p) => p,
         Err(e) => return power_cmd::stop(&e, err),
     };
+    let begin = Instant::now();
+    let stream = stream::StreamFile::open(output, &simulation, !cosim.config.is_empty());
+    let streamed = stream.is_some();
     let result = if cosim.config.is_empty() && !power.is_empty() {
         match power_cmd::run(netlist, &mut simulation, &power, err) {
             Ok(r) => r,
@@ -566,11 +614,20 @@ fn simulate(
         }
     } else if cosim.config.is_empty() {
         let mut warning = String::new();
-        let run = simulation
-            .circuit
-            .run_with_warning(&simulation.settings, &mut warning);
+        let ran = match stream {
+            Some(file) => match file.run(&simulation, threads, begin, timing, &mut warning) {
+                Ok(ran) => ran,
+                Err(_) => {
+                    print_warnings(err, "", &warning);
+                    return cannot_write(err, output);
+                }
+            },
+            None => simulation
+                .circuit
+                .run_with_warning(&simulation.settings, &mut warning),
+        };
         print_warnings(err, "", &warning);
-        match run {
+        match ran {
             Ok(r) => r,
             Err(e) => {
                 let _ = writeln!(err, "{netlist}: error: simulation failed: {}", e.message());
@@ -609,8 +666,19 @@ fn simulate(
             }
         }
     };
+    if !streamed {
+        timing.solve = begin.elapsed();
+        timing.samples = result.samples.len();
+    }
+    timing.unknowns = result.nodes.len() - 1;
+    timing.accepted = result.accepted;
+    timing.rejected = result.rejected;
+    timing.newton_iterations = result.newton_iterations;
+    let begin = Instant::now();
     let table = simulation.shown(&result);
-    if output.is_empty() {
+    if streamed {
+        // Written during the run.
+    } else if output.is_empty() {
         // Like the C++ tool, a failing standard output is not checked.
         let _ = write_csv(&table, simulation.start, out);
     } else {
@@ -622,6 +690,9 @@ fn simulate(
         if written.is_err() {
             return cannot_write(err, output);
         }
+    }
+    if !streamed {
+        timing.output = begin.elapsed();
     }
     if !op_out.is_empty() {
         let op = match op_cmd::compute(&simulation, netlist, err) {

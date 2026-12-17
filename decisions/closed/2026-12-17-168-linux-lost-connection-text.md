@@ -2,7 +2,7 @@
 
 - Ticket: 168
 - Asked: 2026-12-17, DennisPockrandt
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -36,3 +36,10 @@ Merge of 168.
 ## Can continue
 
 Everything else.
+
+## Answer
+
+2026-12-17, Henry: option A. Every system accepts exactly the send text (Linux:
+`Broken pipe (os error 32)`) or the matching receive text for the same last words; the
+receive texts are fixed by the new deterministic test (`TC-168-1`, commit `e422d90`).
+

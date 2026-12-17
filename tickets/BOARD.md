@@ -93,6 +93,7 @@ counts.
 | 173 | [Shooting with detected period (`--shoot auto`)](173-shooting-auto-period/rd.md) | blocked | medium | - | dev | 018, 030 |
 | 174 | [Cleanup after 157, 158, 159, 106, 161](174-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 | 175 | [`run -o`: streamed CSV keeps mode and links of the output file](175-streamed-output-keeps-file/rd.md) | ready | easy | - | dev | none |
+| 176 | [suite50 tool: errors instead of a panic, `null` memory, no ignored options](176-suite50-tool-robust/rd.md) | blocked | easy | - | dev | 162 |
 
 ## Releases
 

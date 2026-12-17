@@ -1,10 +1,10 @@
 # 168 - Tests: sporadic co-simulation failure on Windows, path with spaces
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy (causes known)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/168-windows-test-fixes
 - Merge into: dev

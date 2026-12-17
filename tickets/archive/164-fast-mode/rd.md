@@ -1,10 +1,10 @@
 # 164 - Fast mode with selectable speed, safe for resonators
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (step control, accuracy promise, clear texts)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/164-fast-mode
 - Merge into: dev

@@ -45,6 +45,7 @@
 | Command | Result |
 |---|---|
 | `cargo test --workspace --release --locked --no-fail-fast` (Linux, before TC-164-3) | 1610 passed, 1 failed (fixed by TC-164-3), 14 ignored |
+| the same after TC-164-3 with `dev` `a7f9753` merged | 1622 passed, 0 failed, 14 ignored; C2 again against that `dev`: 50 of 50 equal |
 | `cargo test -p lohuwika-cli --test fast_mode --test cli --test report` after the fix | pass |
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker), Linux and `x86_64-pc-windows-gnu` | pass |

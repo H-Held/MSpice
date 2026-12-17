@@ -12,5 +12,5 @@
 - Assumption: every level sets `abstol = 1e-6` (the value of the measurements in rd.md);
   normal mode keeps `1e-8`.
 - Test changes: TC-164-1 (report version `1.2` becomes `1.3`), TC-164-2 (`ImportOptions`
-  literal with `..default()`, new public fields).
+  and `Report` literals with the new fields), TC-164-3 (unknown-option example `--faster`).
 - 2026-12-17: C2: suite50 `same` against `dev` `45c4e32`: 50 of 50 equal.

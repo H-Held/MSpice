@@ -292,10 +292,11 @@ fn usage_errors_and_help() {
         2,
         "lohuwika: error: unknown command 'simulate'\nRun 'lohuwika --help' for usage.\n",
     );
+    // TC-164-3: `--fast` is an option since LoHuWiKa#164; `--faster` is unknown.
     expect_error(
-        &cli(&["run", "--fast", "x.cir"]),
+        &cli(&["run", "--faster", "x.cir"]),
         2,
-        "lohuwika: error: unknown option '--fast'\nRun 'lohuwika --help' for usage.\n",
+        "lohuwika: error: unknown option '--faster'\nRun 'lohuwika --help' for usage.\n",
     );
     expect_error(
         &cli(&["run"]),

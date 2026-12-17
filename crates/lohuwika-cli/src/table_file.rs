@@ -237,6 +237,8 @@ mod tests {
             .collect()
     }
 
+    // TC-162-1: replaces `streamed_text_does_not_depend_on_threads` of `csv.rs`, removed
+    // with `stream_rows`.
     #[test]
     fn text_does_not_depend_on_threads_or_blocks() {
         let v = values(50_000);
@@ -255,6 +257,7 @@ mod tests {
         }
     }
 
+    // TC-162-1: replaces the test of the same name in `csv.rs`, removed with `stream_rows`.
     #[test]
     fn write_error_is_returned_without_hanging() {
         struct Full(usize);

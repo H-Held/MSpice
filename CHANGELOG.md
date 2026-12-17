@@ -7,6 +7,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- Cleanup after 162, 168, 179 to 182: shared helpers of both solvers, one error helper of
+  the CLI, test helpers; one test added; no behaviour change, outputs byte-identical
+  (LoHuWiKa#183). (Z)
 - `lohuwika run` faster, CSV byte-identical: with `-o` the CSV is written during the
   run in a temporary file next to the target (renamed at the end; a failed run
   leaves no file and keeps an old one), junction charges kept between steps, MNA

@@ -4,7 +4,7 @@
 
 mod support;
 
-use support::{cli, Run, Scratch, Table};
+use support::{cli, Run, Scratch, Table, NO_OP_WARNING, SOLVERS};
 
 fn run(name: &str, netlist: &str) -> Run {
     let mut s = Scratch::new();
@@ -26,9 +26,6 @@ fn near(got: f64, want: f64) {
         "{got}, want {want}"
     );
 }
-
-/// `gear` runs on the general solver.
-const SOLVERS: [&str; 2] = ["", ".options method=gear\n"];
 
 #[test]
 fn rc_charges_from_zero_and_discharges_from_its_initial_voltage() {
@@ -104,10 +101,7 @@ fn value_the_operating_point_does_not_allow_is_the_start() {
         "ic_lc.cir",
         "f\nV1 in 0 1\nL1 in x 1m\nC1 x 0 1u\nR1 x 0 1k\n.ic v(x)=0\n.tran 1u 100u\n.end\n",
     );
-    assert_eq!(
-        r.err,
-        "warning: Operating point not found; transient starts from 0 V.\n"
-    );
+    assert_eq!(r.err, NO_OP_WARNING);
     let t = Table::parse(&r.out);
     assert_eq!(t.col("v(x)")[0], 0.0);
     // Ringing around 1 V: the peak is near 2 V.

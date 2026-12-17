@@ -27,6 +27,11 @@ pub const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 /// Malformed netlists used by the differential test.
 pub const MALFORMED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/malformed");
 
+/// Warning of a transient without its operating point, as `lohuwika run` prints it.
+pub const NO_OP_WARNING: &str = "warning: Operating point not found; transient starts from 0 V.\n";
+/// Netlist lines for each solver: none (compiled solver), `gear` (general solver).
+pub const SOLVERS: [&str; 2] = ["", ".options method=gear\n"];
+
 /// Result of one in-process call.
 pub struct Run {
     pub code: i32,

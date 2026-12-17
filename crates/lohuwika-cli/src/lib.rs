@@ -632,6 +632,17 @@ pub(crate) struct Cosim {
     pub power: String,
 }
 
+/// Error of a simulation that stopped: `<netlist>: error: simulation failed: <message>`.
+pub(crate) fn simulation_failed(
+    err: &mut dyn Write,
+    netlist: &str,
+    e: &lohuwika_core::Error,
+) -> RunOutcome {
+    let text = format!("simulation failed: {}", e.message());
+    let _ = writeln!(err, "{netlist}: error: {text}");
+    RunOutcome::error(report::RUN, text)
+}
+
 /// Notice when a fast run ended at another level than asked for (LoHuWiKa#164).
 fn fast_changed(err: &mut dyn Write, used: Option<u8>, fallback: Option<&str>) {
     let _ = match (used, fallback) {
@@ -802,13 +813,7 @@ fn simulate(
                     t.into_samples()
                 }
             }
-            Err(e) => {
-                let _ = writeln!(err, "{netlist}: error: simulation failed: {}", e.message());
-                return RunOutcome::error(
-                    report::RUN,
-                    format!("simulation failed: {}", e.message()),
-                );
-            }
+            Err(e) => return simulation_failed(err, netlist, &e),
         }
     } else {
         match cosim_cmd::run(netlist, &mut simulation, cosim, &power, err) {

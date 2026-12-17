@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/172-esp32s3-power-example-real-firmware
 - Merge into: dev
-- Needs: 106, emu#063, emu#064
+- Needs: 106 (done), emu#063, emu#064
 - Related: 106
 - Decision: [106 example](../../decisions/closed/2026-12-16-106-esp32s3-power-example.md)
 - Version impact: Z

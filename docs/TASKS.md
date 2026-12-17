@@ -670,6 +670,10 @@ tool `same` and `speed`; LoHuWiKa#161).
   model order reduction, Bode comparison against the full model.
 - Parallel subcircuits: only from about 500 unknowns.
 - Parallel-in-time integration: research, after ENG-14.
+- Fast mode with looser tolerances (LoHuWiKa#164): done, `lohuwika run --fast`
+  ([docs/api/fast-mode.md](api/fast-mode.md)). Not tried yet: normal tolerance on a
+  stretch with a lasting oscillation; frequency correction `w / tan(w h / 2)` for one
+  dominant frequency.
 
 ---
 

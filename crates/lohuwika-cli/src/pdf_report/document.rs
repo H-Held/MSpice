@@ -142,7 +142,7 @@ fn title_page(meta: &Meta, sources: &[Source], checks: &[&Check]) -> Page {
         } else {
             time
         };
-        p.text(cols[0] + 3.0, y, 9.0, false, s.kind.label());
+        p.text(cols[0] + 3.0, y, 9.0, false, &fit(&s.kind_text(), 12));
         p.text(cols[1] + 3.0, y, 9.0, false, &fit(&s.file, 47));
         p.text(cols[2] + 3.0, y, 9.0, false, &fit(&time, 30));
         y -= 13.0;
@@ -228,7 +228,7 @@ fn check_page(n: usize, c: &Check, sources: &[Source]) -> Page {
     let rows = [
         (
             "Source",
-            format!("{} ({})", source.file, source.kind.label()),
+            format!("{} ({})", source.file, source.kind_text()),
         ),
         ("Kind", c.kind.clone()),
         ("Value", c.value_text.clone()),

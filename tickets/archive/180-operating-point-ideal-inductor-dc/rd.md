@@ -1,10 +1,10 @@
 # 180 - Operating point: DC voltage across an ideal inductor gives 1e9 A
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (start of every transient, golden data must stay)
 - Task: ENG-01
 - Requested by: Lucas
-- Locked by: Livadlol (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/180-operating-point-ideal-inductor-dc
 - Merge into: dev

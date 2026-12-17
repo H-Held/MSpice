@@ -79,6 +79,15 @@ starts from 0 V with the [warning](transient.md#warnings).
 Not detected: voltages below that limit (0.5 nA gives 500 V). Give such a node
 a resistor to ground or start with `uic`.
 
+### Inductors without resistance
+
+A DC voltage across an inductor without resistance in its loop has no operating point: the
+current grows without end (LoHuWiKa#180). When more than 1 uV is left across an inductor,
+the engine solves once more with a step of 1e12 s. If more than half of the voltage stays,
+there is no operating point: `.op` is an error, `.tran` starts from 0 V and 0 A with the
+[warning](transient.md#warnings). With any resistance, even 1 uOhm, the operating point is
+taken.
+
 ## Errors
 
 | Case | Text on standard error | Exit code | Report code |
@@ -86,6 +95,7 @@ a resistor to ground or start with `uic`.
 | Newton does not converge | `<netlist>: error E1040: operating point did not converge (largest update <r> at node <n>)` | 1 | E1040 |
 | Singular matrix, e.g. two voltage sources in parallel | `<netlist>: error: simulation failed: <engine message>` (as for the transient) | 1 | E1013 |
 | A current flows into a node without a DC path, e.g. a current source into a capacitor | `<netlist>: error: simulation failed: operating point: a current flows into a node without a DC path` | 1 | E1013 |
+| A DC voltage across an inductor without resistance | `<netlist>: error: simulation failed: operating point: a DC voltage across an inductor without resistance` | 1 | E1013 |
 | `.op` with an argument | `<file>:<line>: error: .op: unexpected argument '<arg>'` | 1 | E1012 |
 | `--op-out` without file name | `lohuwika: error: option --op-out needs a file name` | 2 | - |
 | `--op-out` file not writable | `lohuwika: error: cannot write '<file>'` | 1 | E1013 |

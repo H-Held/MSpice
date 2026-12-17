@@ -90,6 +90,7 @@ counts.
 | 168 | [Tests: sporadic co-simulation failure on Windows, path with spaces](168-windows-test-fixes/rd.md) | ready | easy | - | dev | none |
 | 169 | [Transient: Newton fails at t=0 with a current source on a diode string](169-newton-fail-t0-current-source-diode-string/rd.md) | ready | medium | - | dev | none |
 | 170 | [Transient: Newton fails on a hard short on an inductive line](170-newton-fail-hard-short-inductive-line/rd.md) | ready | expert | - | dev | none |
+| 171 | [Classic SPICE device bypassing in Newton iterations](171-device-bypassing/rd.md) | ready | medium | - | dev | none |
 
 ## Releases
 

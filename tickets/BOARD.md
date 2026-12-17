@@ -93,7 +93,6 @@ counts.
 | 176 | [suite50 tool: errors instead of a panic, `null` memory, no ignored options](176-suite50-tool-robust/rd.md) | ready | easy | - | dev | 162 |
 | 177 | [Parts report use outside their defined range (damage, malfunction) as an error](177-part-limit-errors/rd.md) | blocked | hard | - | dev | 070 (rating check on `dev`) |
 | 178 | [PCB copper as a coil in the simulation, from KiCad tracks and zones](178-pcb-copper-coil/rd.md) | ready | expert | - | dev | none (032, 036 done) |
-| 179 | [Operating point: voltage held only by the helper conductance is taken as real](179-operating-point-without-dc-path/rd.md) | in-progress | hard | Livadlol | dev | none |
 
 ## Releases
 
@@ -109,7 +108,6 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
-- 179: false operating point, wrong transient without a warning (Lucas, 2026-12-17). Shares `transient.rs` with 160, 169, 170.
 - 178: PCB copper as a coil (Lucas, 2026-12-17). Shares partial-inductance formulas with 049.
 - 161: faster CSV and general solver, same bytes (Henry, 2026-12-17). Start of the speed chain 161 → 162 → 163, 164, 165, 167;
   166 after 165. Finished code on reference branches.

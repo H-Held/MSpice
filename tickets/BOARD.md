@@ -214,4 +214,4 @@ Entries stay after archiving.
 - 142: TC-142-1, report test c1 expects `report_version` "1.1". Row in `docs/TEST_CHANGES.md`.
 - 058: TC-058-1, `examples_run` runs a folder with `cosim.toml` up to E1020 (no endpoint there), see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)
 - 010: TC-010-1, reference test `esr_step` of `generic_capacitor` uses 100 uF, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
-- 168: TC-168-1, `close_without_bye_is_a_lost_connection` takes the send or receive text outside Linux
+- 168: TC-168-1, `close_without_bye_is_a_lost_connection` takes the send text or the receive text of its last words, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)

@@ -679,23 +679,37 @@ const LOST: &str = "lohuwika: error E1028: endpoint e0: connection lost: ";
 const WAITING: &str =
     "lohuwika: error E1028: endpoint e0: connection lost while waiting for a reply to 'advance'\n";
 
-/// LoHuWiKa#168: the endpoint reads the second `advance` and closes. Every send of the engine
-/// succeeds, its read finds the end: on every system the text of a failed receive.
+/// Text of a failed receive for each of the last words of `run_with_last_words`.
+const LAST_WORDS: [(&str, &str); 3] = [
+    ("", WAITING),
+    (
+        "{\"type\":\"bye\"}\n",
+        "lohuwika: error E1028: endpoint e0: error P0004: malformed frame: missing field 'reason' in 'bye'\n",
+    ),
+    ("{\"type\":\"b", WAITING),
+];
+
+/// LoHuWiKa#168: the endpoint sends the last words on the first `advance`, reads the second
+/// and closes. Every send of the engine succeeds, its read finds the last words and the end:
+/// on every system the text of a failed receive.
 #[test]
-fn close_after_advance_is_lost_while_waiting() {
+fn close_after_advance_gives_the_receive_text() {
     for _ in 0..20 {
-        let e0 = Fake::start(Script {
-            close_on_advance: Some(2),
-            ..Script::default()
-        });
-        let pin = in_pin("IN", "in", 1.0, 2.0, "");
-        let toml = endpoint("e0", &e0.address(), &pin);
-        let cir =
-            "* clock\nV1 in 0 pulse(0 3.3 0 1n 1n 99n 200n)\nR1 in 0 1k\n.tran 1u 100u\n.end\n";
-        let r = run(&mut Scratch::new(), cir, &toml, &[]);
-        assert_eq!(e0.finish().of_type("advance").len(), 2);
-        assert_eq!(r.code, 1);
-        assert_eq!(r.err, WAITING);
+        for (last_words, want) in LAST_WORDS {
+            let e0 = Fake::start(Script {
+                last_words: Some((last_words.to_owned(), std::sync::Arc::default())),
+                close_on_advance: Some(2),
+                ..Script::default()
+            });
+            let pin = in_pin("IN", "in", 1.0, 2.0, "");
+            let toml = endpoint("e0", &e0.address(), &pin);
+            let cir =
+                "* clock\nV1 in 0 pulse(0 3.3 0 1n 1n 99n 200n)\nR1 in 0 1k\n.tran 1u 100u\n.end\n";
+            let r = run(&mut Scratch::new(), cir, &toml, &[]);
+            assert_eq!(e0.finish().of_type("advance").len(), 2);
+            assert_eq!(r.code, 1);
+            assert_eq!(r.err, want, "{last_words:?}");
+        }
     }
 }
 
@@ -725,44 +739,64 @@ fn bye_before_a_failed_send_is_reported() {
 // 147 C3, C4 (negative): closed without `bye` or with broken data: E1028 as before.
 #[test]
 fn close_without_bye_is_a_lost_connection() {
-    for last_words in ["", "{\"type\":\"bye\"}\n", "{\"type\":\"b"] {
+    for (last_words, received) in LAST_WORDS {
         let r = run_with_last_words(last_words);
-        if cfg!(target_os = "linux") {
-            assert_eq!(r.err, format!("{LOST}Broken pipe (os error 32)\n"));
-        } else {
-            // TC-168-1: elsewhere the send after the close may still succeed (Windows: 11 of
-            // 40 runs, LoHuWiKa#168); then the read finds the end. Exactly these two texts.
-            assert!(lost_send_or_receive(&r.err), "{}", r.err);
-        }
+        // TC-168-1: the send after the close may still succeed, the OS decides (Windows: 11 of
+        // 40 runs, Linux: 1 of 600 in CI, LoHuWiKa#168); then the read finds the last words
+        // and the end. Exactly the send text or the receive text of these last words.
+        assert!(
+            lost_send_or_receive(&r.err, received),
+            "{last_words:?}: {}",
+            r.err
+        );
     }
 }
 
-/// TC-168-1: the text of a failed send (with a reason) or of a failed receive, nothing else.
-fn lost_send_or_receive(err: &str) -> bool {
+/// TC-168-1: the text of a failed send or `received`, nothing else. Linux: the send fails
+/// with exactly `Broken pipe`; elsewhere with one line of reason.
+fn lost_send_or_receive(err: &str, received: &str) -> bool {
     let sent = err.strip_prefix(LOST).and_then(|e| e.strip_suffix('\n'));
-    let sent = sent.is_some_and(|reason| !reason.is_empty() && !reason.contains('\n'));
-    sent || err == WAITING
+    let sent = sent.is_some_and(|reason| {
+        if cfg!(target_os = "linux") {
+            reason == "Broken pipe (os error 32)"
+        } else {
+            !reason.is_empty() && !reason.contains('\n')
+        }
+    });
+    sent || err == received
 }
 
 // TC-168-1: the check of other systems still finds a wrong code, a missing endpoint name,
 // a missing reason or success.
 #[test]
 fn lost_send_or_receive_takes_only_the_two_texts() {
-    let reset = "An existing connection was forcibly closed by the remote host. (os error 10054)";
-    assert!(lost_send_or_receive(&format!("{LOST}{reset}\n")));
-    assert!(lost_send_or_receive(WAITING));
-    for wrong in [
+    let reason = if cfg!(target_os = "linux") {
+        "Broken pipe (os error 32)"
+    } else {
+        "An existing connection was forcibly closed by the remote host. (os error 10054)"
+    };
+    let malformed = LAST_WORDS[1].1;
+    assert!(lost_send_or_receive(&format!("{LOST}{reason}\n"), WAITING));
+    assert!(lost_send_or_receive(WAITING, WAITING));
+    assert!(lost_send_or_receive(malformed, malformed));
+    let mut wrong = vec![
         String::new(),
         format!("{LOST}\n"),
-        format!("{LOST}{reset}"),
-        format!("{LOST}{reset}\nmore\n"),
+        format!("{LOST}{reason}"),
+        format!("{LOST}{reason}\nmore\n"),
         WAITING.replace("E1028", "E1023"),
         WAITING.replace("endpoint e0: ", ""),
-        format!("{LOST}{reset}\n").replace("E1028", "E1023"),
-        format!("{LOST}{reset}\n").replace("e0", "e1"),
+        format!("{LOST}{reason}\n").replace("E1028", "E1023"),
+        format!("{LOST}{reason}\n").replace("e0", "e1"),
         WAITING.replace("'advance'", "'hello'"),
-    ] {
-        assert!(!lost_send_or_receive(&wrong), "{wrong}");
+        // The receive text of other last words.
+        malformed.to_owned(),
+    ];
+    if cfg!(target_os = "linux") {
+        wrong.push(format!("{LOST}Connection reset by peer (os error 104)\n"));
+    }
+    for wrong in wrong {
+        assert!(!lost_send_or_receive(&wrong, WAITING), "{wrong}");
     }
 }
 

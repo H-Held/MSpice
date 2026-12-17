@@ -56,7 +56,7 @@ pub struct Script {
     pub wait_for: Option<Arc<Gate>>,
     /// Read the `advance` with this number (from 1), then close without an answer. Every
     /// message before it is read: the engine's sends succeed, its read finds the end
-    /// (LoHuWiKa#168).
+    /// (LoHuWiKa#168). With `last_words`: they come on the first `advance`, the close here.
     pub close_on_advance: Option<usize>,
     /// Firmware that reacts (LoHuWiKa#148): each `sample` answer of at least the value gives
     /// an `edge` 1 on the pin this many ps after the sample time.
@@ -281,6 +281,10 @@ fn serve(listener: &TcpListener, s: &Script) -> Record {
                     let stopped = json!({"type": "stopped", "at": until, "reason": "horizon"});
                     w.write_all(format!("{stopped}\n{text}").as_bytes())
                         .unwrap();
+                    if s.close_on_advance.is_some() {
+                        // Close later, at the fixed point (LoHuWiKa#168).
+                        continue;
+                    }
                     drop((r, w));
                     closed.open();
                     return rec;

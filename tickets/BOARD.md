@@ -79,7 +79,7 @@ counts.
 | 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | ready | hard | - | dev | none (010 done) |
 | 156 | [Co-simulation: endpoint that answers a late UART byte](156-cosim-late-uart-byte-answered/rd.md) | ready | hard | - | dev | none |
 | 160 | [Transient: PWM into an inductive LED line stops with a step collapse](160-pwm-inductive-load-step-collapse/rd.md) | ready | expert | - | dev | none |
-| 162 | [Compiled solver: netlist to machine code, always on](162-compiled-solver/rd.md) | ready | expert | - | dev | 161 (done) |
+| 162 | [Compiled solver: netlist to machine code, always on](162-compiled-solver/rd.md) | in-progress | expert | DennisPockrandt | dev | 161 (done) |
 | 163 | [Compiled solver for the remaining parts and modes](163-compiled-solver-all-parts/rd.md) | blocked | expert | - | dev | 162 |
 | 164 | [Fast mode with selectable speed, safe for resonators](164-fast-mode/rd.md) | blocked | hard | - | dev | 162 |
 | 165 | [Results of long runs: less memory, less disk space](165-compact-results/rd.md) | blocked | hard | - | dev | 162 |

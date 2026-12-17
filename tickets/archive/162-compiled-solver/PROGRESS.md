@@ -12,7 +12,7 @@
 - Full test run after the merge: 1587 passed, 0 failed, 14 ignored.
 - Test changes: TC-162-1 (tests of `stream_rows` removed with it).
 - 2026-12-17: R8 independent review of every `unsafe` block:
-  [report](../../docs/reviews/2026-12-17-162-unsafe.md). No reachable bug; P1 to P4 fixed
+  [report](../../../docs/reviews/2026-12-17-162-unsafe.md). No reachable bug; P1 to P4 fixed
   in `9292098`. Clippy Rust 1.100 Linux and Windows clean.
 - 2026-12-17: R3 on suite50 (Linux): 50 of 50 byte-identical for default, `LOHUWIKA_CODE=table`,
   `LOHUWIKA_SIMD=base`, `--threads 1`, `--threads 4`; all 50 compiled (`fallback` null).

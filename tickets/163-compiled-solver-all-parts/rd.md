@@ -1,6 +1,6 @@
 # 163 - Compiled solver for the remaining parts and modes
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (device equations, one part at a time)
 - Task: ENG-20
 - Requested by: Henry

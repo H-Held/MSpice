@@ -1,6 +1,6 @@
 # 176 - suite50 tool: errors instead of a panic, `null` memory, no ignored options
 
-- Status: blocked
+- Status: ready
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 174 (review)

@@ -79,19 +79,18 @@ counts.
 | 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | ready | hard | - | dev | none (010 done) |
 | 156 | [Co-simulation: endpoint that answers a late UART byte](156-cosim-late-uart-byte-answered/rd.md) | ready | hard | - | dev | none |
 | 160 | [Transient: PWM into an inductive LED line stops with a step collapse](160-pwm-inductive-load-step-collapse/rd.md) | ready | expert | - | dev | none |
-| 162 | [Compiled solver: netlist to machine code, always on](162-compiled-solver/rd.md) | in-progress | expert | DennisPockrandt | dev | 161 (done) |
-| 163 | [Compiled solver for the remaining parts and modes](163-compiled-solver-all-parts/rd.md) | blocked | expert | - | dev | 162 |
-| 164 | [Fast mode with selectable speed, safe for resonators](164-fast-mode/rd.md) | blocked | hard | - | dev | 162 |
-| 165 | [Results of long runs: less memory, less disk space](165-compact-results/rd.md) | blocked | hard | - | dev | 162 |
+| 163 | [Compiled solver for the remaining parts and modes](163-compiled-solver-all-parts/rd.md) | ready | expert | - | dev | 162 |
+| 164 | [Fast mode with selectable speed, safe for resonators](164-fast-mode/rd.md) | ready | hard | - | dev | 162 |
+| 165 | [Results of long runs: less memory, less disk space](165-compact-results/rd.md) | ready | hard | - | dev | 162 |
 | 166 | [Reuse stored results when nothing changed](166-reuse-results/rd.md) | blocked | hard | - | dev | 165 |
-| 167 | [Equal subcircuits: plan once, calculate side by side](167-repeated-subcircuits/rd.md) | blocked | expert | - | dev | 162 |
+| 167 | [Equal subcircuits: plan once, calculate side by side](167-repeated-subcircuits/rd.md) | ready | expert | - | dev | 162 |
 | 169 | [Transient: Newton fails at t=0 with a current source on a diode string](169-newton-fail-t0-current-source-diode-string/rd.md) | ready | medium | - | dev | none |
 | 170 | [Transient: Newton fails on a hard short on an inductive line](170-newton-fail-hard-short-inductive-line/rd.md) | ready | expert | - | dev | none |
 | 171 | [Classic SPICE device bypassing in Newton iterations](171-device-bypassing/rd.md) | ready | medium | - | dev | none |
 | 172 | [ESP32-S3 power example: light sleep and radio from real firmware](172-esp32s3-power-example-real-firmware/rd.md) | blocked | medium | - | dev | 106 (done), emu#063, emu#064 |
 | 173 | [Shooting with detected period (`--shoot auto`)](173-shooting-auto-period/rd.md) | blocked | medium | - | dev | 018, 030 |
 | 175 | [`run -o`: streamed CSV keeps mode and links of the output file](175-streamed-output-keeps-file/rd.md) | ready | easy | - | dev | none |
-| 176 | [suite50 tool: errors instead of a panic, `null` memory, no ignored options](176-suite50-tool-robust/rd.md) | blocked | easy | - | dev | 162 |
+| 176 | [suite50 tool: errors instead of a panic, `null` memory, no ignored options](176-suite50-tool-robust/rd.md) | ready | easy | - | dev | 162 |
 
 ## Releases
 
@@ -153,8 +152,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 ## Waiting (and why)
 
 - 172: needs emu#063, emu#064 (light sleep and radio states in the emulator) (Henry, 2026-12-17).
-- 162: needs 161. 163, 164, 165, 167: need 162. 166: needs 165 (Henry, 2026-12-17). 008 is ready, but should come after 162
-  (findings in its `rd.md`).
+- 166: needs 165 (Henry, 2026-12-17).
 - 112: needs 063. 113: needs 112. 114: needs 021 and 101 (Henry, 2026-12-11).
 - 098: needs 011. 099: needs 098. 101: needs 034. 102: needs 101 and
   022. 105: needs 060. 108: needs 107. 110: needs 109.
@@ -215,4 +213,4 @@ Entries stay after archiving.
 - 058: TC-058-1, `examples_run` runs a folder with `cosim.toml` up to E1020 (no endpoint there), see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)
 - 010: TC-010-1, reference test `esr_step` of `generic_capacitor` uses 100 uF, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
 - 168: TC-168-1, `close_without_bye_is_a_lost_connection` takes the send text or the receive text of its last words, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)
-- 162: TC-162-1, tests of `stream_rows` removed with it, same checks in `table_file.rs`
+- 162: TC-162-1, tests of `stream_rows` removed with it, same checks in `table_file.rs` (archived)

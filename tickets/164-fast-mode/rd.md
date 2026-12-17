@@ -1,6 +1,6 @@
 # 164 - Fast mode with selectable speed, safe for resonators
 
-- Status: blocked
+- Status: ready
 - Difficulty: hard (step control, accuracy promise, clear texts)
 - Task: none
 - Requested by: Henry

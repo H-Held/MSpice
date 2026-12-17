@@ -1,10 +1,10 @@
 # 162 - Compiled solver: netlist to machine code, always on
 
-- Status: in-progress
+- Status: done
 - Difficulty: expert (generated code, `unsafe`, numerics)
 - Task: ENG-20
 - Requested by: Henry
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/162-compiled-solver
 - Merge into: dev

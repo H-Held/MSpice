@@ -1,6 +1,6 @@
 # 165 - Results of long runs: less memory, less disk space
 
-- Status: blocked
+- Status: ready
 - Difficulty: hard (lossless packing, file format, full disk)
 - Task: ENG-20
 - Requested by: Henry

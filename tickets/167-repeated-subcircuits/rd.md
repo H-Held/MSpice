@@ -1,6 +1,6 @@
 # 167 - Equal subcircuits: plan once, calculate side by side
 
-- Status: blocked
+- Status: ready
 - Difficulty: expert (graph work, generated code), measure first
 - Task: ENG-20
 - Requested by: Henry

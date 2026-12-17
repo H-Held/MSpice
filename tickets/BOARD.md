@@ -218,4 +218,4 @@ Entries stay after archiving.
 - 010: TC-010-1, reference test `esr_step` of `generic_capacitor` uses 100 uF, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
 - 168: TC-168-1, `close_without_bye_is_a_lost_connection` takes the send text or the receive text of its last words, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)
 - 162: TC-162-1, tests of `stream_rows` removed with it, same checks in `table_file.rs` (archived)
-- 164: TC-164-1, run report version `1.2` becomes `1.3` in two report tests and the esp32 example, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
+- 164: TC-164-1, run report version `1.2` becomes `1.3` in two report tests and the esp32 example; TC-164-2, `ImportOptions` literal in `spice_import.rs` with `..default()`, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)

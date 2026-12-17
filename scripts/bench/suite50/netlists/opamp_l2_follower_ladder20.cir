@@ -1,0 +1,122 @@
+* opamp buffered RC low-pass ladder of 20 followers
+* suite50: class=long category=opamp
+* Twenty op-amp followers each isolate one RC section of a 20-pole low-pass; each follower loads the RC node before it.
+* Input: 25 kHz pulse train with a 3 kHz sine riding on it.
+.model qn npn is=1e-15 bf=150 br=2 cje=1p cjc=0.6p tf=0.3n rb=50
+.model qp pnp is=1e-15 bf=60 br=2 cje=1.2p cjc=0.8p tf=1n rb=80
+.model qo npn is=1e-15 bf=120 br=2 cje=2p cjc=1p tf=0.4n rb=20
+.model qq pnp is=1e-15 bf=50 br=2 cje=2p cjc=1.5p tf=1.5n rb=30
+.model dq d is=3e-15 cjo=1p
+.subckt opa inp inn out vcc vee
+Rbi vcc nb 68k
+Q4 nb nb e4 qn
+Re4 e4 vee 1k
+Q3 tl nb e3 qn
+Re3 e3 vee 1k
+Q8 cb nb e8 qn
+Re8 e8 vee 1k
+Q1 c1 inn x1e qn
+Re1 x1e tl 1k
+Q2 c2 inp x2e qn
+Re2 x2e tl 1k
+Q5 c1 c1 vcc qp
+Q6 c2 c1 vcc qp
+Q7 ct c2 e7 qp
+Re7 e7 vcc 300
+D1 ct d1 dq
+D2 d1 cb dq
+Cc ct zc 30p
+Rz zc c2 1k
+Q10 vcc ct eo1 qo
+Q11 vee cb eo2 qq
+Ro1 eo1 out 10
+Ro2 eo2 out 10
+ .ends opa
+Vcc vcc 0 pwl(0 0 20u 15)
+Vee 0 vee pwl(0 0 20u 15)
+Vin src 0 pulse(-1 1 0 2u 2u 18u 40u)
+Vin2 in0 src sin(0 0.5 3k)
+Rg in0 in 2k
+Rsrc in 0 1Meg
+X1 in b1 b1 vcc vee opa
+R1 b1 a1 2.1k
+C1 a1 0 0.84n
+Rb1 b1 0 47k
+X2 a1 b2 b2 vcc vee opa
+R2 b2 a2 2.2k
+C2 a2 0 0.88n
+Rb2 b2 0 47k
+X3 a2 b3 b3 vcc vee opa
+R3 b3 a3 2.3k
+C3 a3 0 0.92n
+Rb3 b3 0 47k
+X4 a3 b4 b4 vcc vee opa
+R4 b4 a4 2.4k
+C4 a4 0 0.96n
+Rb4 b4 0 47k
+X5 a4 b5 b5 vcc vee opa
+R5 b5 a5 2.5k
+C5 a5 0 1.00n
+Rb5 b5 0 47k
+X6 a5 b6 b6 vcc vee opa
+R6 b6 a6 2.6k
+C6 a6 0 1.04n
+Rb6 b6 0 47k
+X7 a6 b7 b7 vcc vee opa
+R7 b7 a7 2.7k
+C7 a7 0 1.08n
+Rb7 b7 0 47k
+X8 a7 b8 b8 vcc vee opa
+R8 b8 a8 2.8k
+C8 a8 0 1.12n
+Rb8 b8 0 47k
+X9 a8 b9 b9 vcc vee opa
+R9 b9 a9 2.9k
+C9 a9 0 1.16n
+Rb9 b9 0 47k
+X10 a9 b10 b10 vcc vee opa
+R10 b10 a10 3.0k
+C10 a10 0 1.20n
+Rb10 b10 0 47k
+X11 a10 b11 b11 vcc vee opa
+R11 b11 a11 3.1k
+C11 a11 0 1.24n
+Rb11 b11 0 47k
+X12 a11 b12 b12 vcc vee opa
+R12 b12 a12 3.2k
+C12 a12 0 1.28n
+Rb12 b12 0 47k
+X13 a12 b13 b13 vcc vee opa
+R13 b13 a13 3.3k
+C13 a13 0 1.32n
+Rb13 b13 0 47k
+X14 a13 b14 b14 vcc vee opa
+R14 b14 a14 3.4k
+C14 a14 0 1.36n
+Rb14 b14 0 47k
+X15 a14 b15 b15 vcc vee opa
+R15 b15 a15 3.5k
+C15 a15 0 1.40n
+Rb15 b15 0 47k
+X16 a15 b16 b16 vcc vee opa
+R16 b16 a16 3.6k
+C16 a16 0 1.44n
+Rb16 b16 0 47k
+X17 a16 b17 b17 vcc vee opa
+R17 b17 a17 3.7k
+C17 a17 0 1.48n
+Rb17 b17 0 47k
+X18 a17 b18 b18 vcc vee opa
+R18 b18 a18 3.8k
+C18 a18 0 1.52n
+Rb18 b18 0 47k
+X19 a18 b19 b19 vcc vee opa
+R19 b19 a19 3.9k
+C19 a19 0 1.56n
+Rb19 b19 0 47k
+X20 a19 b20 b20 vcc vee opa
+R20 b20 a20 4.0k
+C20 a20 0 1.60n
+Rb20 b20 0 47k
+.tran 0.5u 560u 0 0.5u
+.end

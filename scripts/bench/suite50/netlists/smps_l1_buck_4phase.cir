@@ -1,0 +1,83 @@
+* 4-phase interleaved buck converter
+* suite50: class=long category=smps
+* 12 V to 3.3 V, 4 phases at 500 kHz, 90 degree interleave, ideal S high-side switches, diode freewheel,
+* input capacitor bank, snubbers, output capacitor bank with ESR, load step. Fixed PWM.
+Vin vsrc 0 12
+Lsrc vsrc a 150n
+Rsrc a in 30m
+Cfi2 in fb2 22u
+Rfb2 fb2 0 4m
+Cfi1 in fb1 47u
+Rfb1 fb1 0 6m
+Cfi3 in fb3 22u
+Rfb3 fb3 0 4m
+Cfi4 in fb4 4.7u
+Rfb4 fb4 0 8m
+Vgh0 gh0 0 PULSE(0 5 0 2n 2n 6.8e-07 2e-06)
+Rgh0 gh0 g0 4
+Cgs0 g0 0 400p
+Shi0 in sw0 g0 0 SWH
+Dlo0 0 sw0 DBODY
+Lp0 sw0 lx0 4.61e-07
+Rdcr0 lx0 out 0.0118
+Rsn0 sw0 sn0 3
+Csn0 sn0 0 1.5n
+Cps0 sw0 0 1n
+Vgh1 gh1 0 PULSE(0 5 5e-07 2n 2n 6.8e-07 2e-06)
+Rgh1 gh1 g1 4
+Cgs1 g1 0 400p
+Shi1 in sw1 g1 0 SWH
+Dlo1 0 sw1 DBODY
+Lp1 sw1 lx1 4.7e-07
+Rdcr1 lx1 out 0.0125
+Rsn1 sw1 sn1 3
+Csn1 sn1 0 1.5n
+Cps1 sw1 0 1n
+Vgh2 gh2 0 PULSE(0 5 1e-06 2n 2n 6.8e-07 2e-06)
+Rgh2 gh2 g2 4
+Cgs2 g2 0 400p
+Shi2 in sw2 g2 0 SWH
+Dlo2 0 sw2 DBODY
+Lp2 sw2 lx2 4.79e-07
+Rdcr2 lx2 out 0.0122
+Rsn2 sw2 sn2 3
+Csn2 sn2 0 1.5n
+Cps2 sw2 0 1n
+Vgh3 gh3 0 PULSE(0 5 1.5e-06 2n 2n 6.8e-07 2e-06)
+Rgh3 gh3 g3 4
+Cgs3 g3 0 400p
+Shi3 in sw3 g3 0 SWH
+Dlo3 0 sw3 DBODY
+Lp3 sw3 lx3 4.65e-07
+Rdcr3 lx3 out 0.012
+Rsn3 sw3 sn3 3
+Csn3 sn3 0 1.5n
+Cps3 sw3 0 1n
+Ro0 out ob0 0.003
+Co0 ob0 0 2.2e-05
+Ro1 out ob1 0.0034
+Co1 ob1 0 2.42e-05
+Ro2 out ob2 0.0038
+Co2 ob2 0 2.64e-05
+Ro3 out ob3 0.003
+Co3 ob3 0 2.86e-05
+Ro4 out ob4 0.0034
+Co4 ob4 0 2.2e-05
+Ro5 out ob5 0.0038
+Co5 ob5 0 2.42e-05
+Ro6 out ob6 0.003
+Co6 ob6 0 2.64e-05
+Ro7 out ob7 0.0034
+Co7 ob7 0 2.86e-05
+Rout out 0 100k
+Rload out 0 0.05
+Rst out ld 0.06
+Sst ld 0 stp 0 SWL
+Vstp stp 0 PULSE(0 5 9.9e-05 1u 1u 4.4e-05 0.00044)
+.model SWH SW(Ron=40m Roff=1Meg Vt=2.5 Vh=0.5)
+.model SWL SW(Ron=30m Roff=1Meg Vt=2.5 Vh=0.5)
+.model NML NMOS(Level=1 Kp=0.5 Vto=2.5 Lambda=0.01)
+.model DBODY D(Is=1e-7 N=1.05 Rs=15m Cjo=300p Tt=15n)
+.ic V(in)=12 V(a)=12 V(out)=3.3 V(ob0)=3.3 V(ob1)=3.3 V(ob2)=3.3 V(ob3)=3.3 V(ob4)=3.3 V(ob5)=3.3 V(ob6)=3.3 V(ob7)=3.3
+.tran 5e-09 0.00022 0 5e-09 uic
+.end

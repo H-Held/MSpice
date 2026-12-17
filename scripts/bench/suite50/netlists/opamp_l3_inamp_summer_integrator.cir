@@ -1,0 +1,113 @@
+* opamp four instrumentation amplifiers into summer and integrator
+* suite50: class=long category=opamp
+* Four three-amp instrumentation amplifiers (gain 3) read four differential tones over common mode,
+* an inverting summer adds them with weights, a leaky inverting integrator and a follower finish the chain: 15 op-amps.
+.model qn npn is=1e-15 bf=150 br=2 cje=1p cjc=0.6p tf=0.3n rb=50
+.model qp pnp is=1e-15 bf=60 br=2 cje=1.2p cjc=0.8p tf=1n rb=80
+.model qo npn is=1e-15 bf=120 br=2 cje=2p cjc=1p tf=0.4n rb=20
+.model qq pnp is=1e-15 bf=50 br=2 cje=2p cjc=1.5p tf=1.5n rb=30
+.model dq d is=3e-15 cjo=1p
+.subckt opa inp inn out vcc vee
+Rbi vcc nb 68k
+Q4 nb nb e4 qn
+Re4 e4 vee 1k
+Q3 tl nb e3 qn
+Re3 e3 vee 1k
+Q8 cb nb e8 qn
+Re8 e8 vee 1k
+Q1 c1 inn x1e qn
+Re1 x1e tl 1k
+Q2 c2 inp x2e qn
+Re2 x2e tl 1k
+Q5 c1 c1 vcc qp
+Q6 c2 c1 vcc qp
+Q7 ct c2 e7 qp
+Re7 e7 vcc 300
+D1 ct d1 dq
+D2 d1 cb dq
+Cc ct zc 30p
+Rz zc c2 1k
+Q10 vcc ct eo1 qo
+Q11 vee cb eo2 qq
+Ro1 eo1 out 10
+Ro2 eo2 out 10
+ .ends opa
+Vcc vcc 0 pwl(0 0 20u 15)
+Vee 0 vee pwl(0 0 20u 15)
+Vd1 d1 0 sin(0 0.1 10k)
+Vc1 cm1 cmx1 sin(0 0.5 4k)
+Vo1 cmx1 0 pwl(0 0 25u 0.5)
+Ed1 ip1 cm1 d1 0 0.5
+Em1 im1 cm1 d1 0 -0.5
+Vd2 d2 0 sin(0 0.08 13k)
+Vc2 cm2 cmx2 sin(0 0.5 5k)
+Vo2 cmx2 0 pwl(0 0 25u 1.0)
+Ed2 ip2 cm2 d2 0 0.5
+Em2 im2 cm2 d2 0 -0.5
+Vd3 d3 0 sin(0 0.06 17k)
+Vc3 cm3 cmx3 sin(0 0.5 6k)
+Vo3 cmx3 0 pwl(0 0 25u -0.5)
+Ed3 ip3 cm3 d3 0 0.5
+Em3 im3 cm3 d3 0 -0.5
+Vd4 d4 0 sin(0 0.05 23k)
+Vc4 cm4 cmx4 sin(0 0.5 7k)
+Vo4 cmx4 0 pwl(0 0 25u 1.5)
+Ed4 ip4 cm4 d4 0 0.5
+Em4 im4 cm4 d4 0 -0.5
+X1 ip1 q1n1 q1a vcc vee opa
+X2 im1 q1n2 q1b vcc vee opa
+Rq11 q1a q1n1 10k
+Rq12 q1n1 q1n2 10k
+Rq13 q1n2 q1b 10k
+Rq14 q1a q1m1 10k
+Rq15 q1m1 y1 10k
+Rq16 q1b q1m2 10k
+Rq17 q1m2 0 10k
+X3 q1m2 q1m1 y1 vcc vee opa
+Rw1 y1 sm 10k
+X4 ip2 q2n1 q2a vcc vee opa
+X5 im2 q2n2 q2b vcc vee opa
+Rq21 q2a q2n1 10k
+Rq22 q2n1 q2n2 10k
+Rq23 q2n2 q2b 10k
+Rq24 q2a q2m1 10k
+Rq25 q2m1 y2 10k
+Rq26 q2b q2m2 10k
+Rq27 q2m2 0 10k
+X6 q2m2 q2m1 y2 vcc vee opa
+Rw2 y2 sm 12k
+X7 ip3 q3n1 q3a vcc vee opa
+X8 im3 q3n2 q3b vcc vee opa
+Rq31 q3a q3n1 10k
+Rq32 q3n1 q3n2 10k
+Rq33 q3n2 q3b 10k
+Rq34 q3a q3m1 10k
+Rq35 q3m1 y3 10k
+Rq36 q3b q3m2 10k
+Rq37 q3m2 0 10k
+X9 q3m2 q3m1 y3 vcc vee opa
+Rw3 y3 sm 15k
+X10 ip4 q4n1 q4a vcc vee opa
+X11 im4 q4n2 q4b vcc vee opa
+Rq41 q4a q4n1 10k
+Rq42 q4n1 q4n2 10k
+Rq43 q4n2 q4b 10k
+Rq44 q4a q4m1 10k
+Rq45 q4m1 y4 10k
+Rq46 q4b q4m2 10k
+Rq47 q4m2 0 10k
+X12 q4m2 q4m1 y4 vcc vee opa
+Rw4 y4 sm 20k
+Rsf sm sy 10k
+Csf sm sy 3p
+X13 0 sm sy vcc vee opa
+Ri sy ig 10k
+Ci ig iy 1.6n
+Rlk ig iy 220k
+X14 0 ig iy vcc vee opa
+Rbf iy fo 1k
+X15 iy fo fo vcc vee opa
+Rf2 fo 0 10k
+Cf2 fo 0 100p
+.tran 0.5u 4m 0 0.5u
+.end

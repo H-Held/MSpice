@@ -285,11 +285,147 @@ fn one_case(baseline: &Path, netlist: &Path, data: &Path, out_dir: &Path) -> Res
     Ok(problems.is_empty())
 }
 
+/// `lohuwika run` without `--timing` (the base may not know it): wall time.
+fn run_plain(engine: &Path, netlist: &Path, out: &Path, extra: &[&str]) -> Result<f64, String> {
+    let start = Instant::now();
+    let done = Command::new(engine)
+        .arg("run")
+        .args(extra)
+        .arg("-o")
+        .arg(out)
+        .arg(netlist)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("{}: {e}", engine.display()))?;
+    let wall = start.elapsed().as_secs_f64();
+    if !done.status.success() {
+        let err = String::from_utf8_lossy(&done.stderr);
+        return Err(format!("{}: {}: {err}", netlist.display(), done.status));
+    }
+    Ok(wall)
+}
+
+/// First line where the two files differ (1-based), `None` when they are equal.
+fn first_difference(a: &[u8], b: &[u8]) -> Option<usize> {
+    if a == b {
+        return None;
+    }
+    let same = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    Some(a[..same].iter().filter(|&&c| c == b'\n').count() + 1)
+}
+
+/// Options before the netlists: `--threads <n>` (passed to `lohuwika run`), `--runs <n>`.
+fn options(args: &[String]) -> Result<(Vec<String>, usize, &[String]), String> {
+    let (mut extra, mut runs, mut rest) = (Vec::new(), 5, args);
+    loop {
+        match rest {
+            [flag, n, more @ ..] if flag == "--threads" => {
+                extra = vec!["--threads".to_owned(), n.clone()];
+                rest = more;
+            }
+            [flag, n, more @ ..] if flag == "--runs" => {
+                runs = n
+                    .parse()
+                    .ok()
+                    .filter(|&r| r > 0)
+                    .ok_or("--runs needs a number")?;
+                rest = more;
+            }
+            _ => return Ok((extra, runs, rest)),
+        }
+    }
+}
+
+/// `same <base> <new> [--threads <n>] <netlist>...`: the CSV of both binaries byte for byte
+/// (LoHuWiKa#161 R1, R2).
+fn same(args: &[String]) -> Result<bool, String> {
+    let [base, new, rest @ ..] = args else {
+        return Err("usage: suite50 same <base> <new> [--threads <n>] <netlist>...".into());
+    };
+    let (extra, _, netlists) = options(rest)?;
+    let extra: Vec<&str> = extra.iter().map(String::as_str).collect();
+    let out = data_dir()?.join("same");
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let mut equal = 0;
+    for n in netlists {
+        let netlist = Path::new(n);
+        let (a, b) = (out.join("base.csv"), out.join("new.csv"));
+        run_plain(Path::new(base), netlist, &a, &[])?;
+        run_plain(Path::new(new), netlist, &b, &extra)?;
+        let read = |p: &Path| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
+        match first_difference(&read(&a)?, &read(&b)?) {
+            None => equal += 1,
+            Some(line) => println!("{}: DIFFERENT from line {line}", stem(netlist)),
+        }
+    }
+    println!("same: {equal} of {} equal", netlists.len());
+    Ok(equal == netlists.len())
+}
+
+fn geometric_mean(v: &[f64]) -> f64 {
+    (v.iter().map(|x| x.ln()).sum::<f64>() / v.len() as f64).exp()
+}
+
+/// `speed <base> <new> [--runs <n>] <netlist>...`: median wall time of `n` runs (default 5)
+/// each, factor base / new per netlist and geometric mean per class. Fails when the long
+/// class is below 2.0 or one long netlist below 0.95 (LoHuWiKa#161 R4).
+fn speed(args: &[String]) -> Result<bool, String> {
+    let [base, new, rest @ ..] = args else {
+        return Err("usage: suite50 speed <base> <new> [--runs <n>] <netlist>...".into());
+    };
+    let (_, runs, netlists) = options(rest)?;
+    let out = data_dir()?.join("speed");
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let wall = |engine: &str, netlist: &Path| -> Result<f64, String> {
+        let csv = out.join("out.csv");
+        let walls = (0..runs)
+            .map(|_| run_plain(Path::new(engine), netlist, &csv, &[]))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(median(walls))
+    };
+    let mut classes: std::collections::BTreeMap<String, Vec<f64>> = Default::default();
+    let mut slow = Vec::new();
+    for n in netlists {
+        let netlist = Path::new(n);
+        let m = meta(netlist)?;
+        let (b, a) = (wall(base, netlist)?, wall(new, netlist)?);
+        let factor = b / a;
+        println!(
+            "{}: {} base {:.1} ms, new {:.1} ms, factor {factor:.2}",
+            stem(netlist),
+            m.class,
+            b * 1e3,
+            a * 1e3
+        );
+        if m.class == "long" && factor < 0.95 {
+            slow.push(stem(netlist));
+        }
+        classes.entry(m.class).or_default().push(factor);
+    }
+    for (class, f) in &classes {
+        let min = f.iter().copied().fold(f64::INFINITY, f64::min);
+        println!(
+            "{class}: geometric mean {:.2}, minimum {min:.2}, {} netlists",
+            geometric_mean(f),
+            f.len()
+        );
+    }
+    let long = classes.get("long").map_or(0.0, |f| geometric_mean(f));
+    if !slow.is_empty() {
+        println!("speed: slower than 0.95: {}", slow.join(", "));
+    }
+    Ok(long >= 2.0 && slow.is_empty())
+}
+
+const USAGE: &str = "usage: suite50 case <baseline> <netlist>... | same <base> <new> [--threads <n>] <netlist>... | speed <base> <new> [--runs <n>] <netlist>...";
+
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.split_first() {
         Some((cmd, rest)) if cmd == "case" => case(rest),
-        _ => Err("usage: suite50 case <baseline binary> <netlist>...".into()),
+        Some((cmd, rest)) if cmd == "same" => same(rest),
+        Some((cmd, rest)) if cmd == "speed" => speed(rest),
+        _ => Err(USAGE.into()),
     };
     match result {
         Ok(true) => std::process::ExitCode::SUCCESS,
@@ -313,5 +449,26 @@ mod tests {
             "t\n.subckt a b\n.ends\n.options reltol=1e-6 abstol=1e-10\n.end\n"
         );
         assert_eq!(tighten("t\n.ends\n"), None);
+    }
+}
+
+#[cfg(test)]
+mod tests_161 {
+    use super::*;
+
+    // LoHuWiKa#161 C2: one changed digit is found with its line.
+    #[test]
+    fn one_changed_digit_is_found() {
+        let a = b"time,v(a)\n0,1.5\n1e-3,2.25\n";
+        let mut b = a.to_vec();
+        b[22] = b'6';
+        assert_eq!(first_difference(a, a), None);
+        assert_eq!(first_difference(a, &b), Some(3));
+        assert_eq!(first_difference(a, &a[..20]), Some(3));
+    }
+
+    #[test]
+    fn geometric_mean_of_factors() {
+        assert!((geometric_mean(&[2.0, 8.0]) - 4.0).abs() < 1e-12);
     }
 }

@@ -462,6 +462,8 @@ mod tests {
     /// The fast formatter gives the text of [`format_g10`] for random bits, random decimal
     /// magnitudes, powers of ten and their neighbours, ties and special values.
     #[test]
+    // Test inputs only: both sides get the same value (LoHuWiKa#009 R3).
+    #[allow(clippy::disallowed_methods)]
     fn fast_numbers_equal_the_general_ones() {
         let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
         let mut next = move || {
@@ -512,6 +514,8 @@ mod tests {
         }
     }
 
+    // Test inputs only: both sides get the same value (LoHuWiKa#009 R3).
+    #[allow(clippy::disallowed_methods)]
     fn rows(n: usize) -> Vec<[f64; 3]> {
         (0..n)
             .map(|i| [i as f64 * 1e-6, (i as f64 * 0.1).sin(), -(i as f64) * 1e-9])

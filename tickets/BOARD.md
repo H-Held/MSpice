@@ -91,6 +91,8 @@ counts.
 | 173 | [Shooting with detected period (`--shoot auto`)](173-shooting-auto-period/rd.md) | blocked | medium | - | dev | 018, 030 |
 | 175 | [`run -o`: streamed CSV keeps mode and links of the output file](175-streamed-output-keeps-file/rd.md) | ready | easy | - | dev | none |
 | 176 | [suite50 tool: errors instead of a panic, `null` memory, no ignored options](176-suite50-tool-robust/rd.md) | ready | easy | - | dev | 162 |
+| 177 | [Parts report use outside their defined range (damage, malfunction) as an error](177-part-limit-errors/rd.md) | blocked | hard | - | dev | 070 (rating check on `dev`) |
+| 178 | [PCB copper as a coil in the simulation, from KiCad tracks and zones](178-pcb-copper-coil/rd.md) | ready | expert | - | dev | none (032, 036 done) |
 
 ## Releases
 
@@ -106,6 +108,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
+- 178: PCB copper as a coil (Lucas, 2026-12-17). Shares partial-inductance formulas with 049.
 - 161: faster CSV and general solver, same bytes (Henry, 2026-12-17). Start of the speed chain 161 → 162 → 163, 164, 165, 167;
   166 after 165. Finished code on reference branches.
 - 160: PWM power stage with cable stops after 1 us to 46 us (Lucas, 2026-12-16).
@@ -151,6 +154,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Waiting (and why)
 
+- 177: needs 070 (Lucas, 2026-12-17). 070 is `ready`.
 - 172: needs emu#063, emu#064 (light sleep and radio states in the emulator) (Henry, 2026-12-17).
 - 166: needs 165 (Henry, 2026-12-17).
 - 112: needs 063. 113: needs 112. 114: needs 021 and 101 (Henry, 2026-12-11).

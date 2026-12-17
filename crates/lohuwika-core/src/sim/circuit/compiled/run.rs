@@ -8,8 +8,8 @@ use super::{Compiled, Formula, Stop, CA, GOP};
 use crate::error::Error;
 use crate::sim::circuit::device::NEWTON_STEP_LIMIT;
 use crate::sim::circuit::transient::{
-    behaviour, eval_with_gradient, implausible, partial, start_solution, Rows, Scratch,
-    NO_OPERATING_POINT,
+    behaviour, doubtful, eval_with_gradient, partial, refuted, start_solution, Rows, Scratch,
+    NO_OPERATING_POINT, OP_CHECK_LEAK, OP_CHECK_STEP, OP_LEAK,
 };
 use crate::sim::circuit::{SimResult, Waveform};
 use crate::sim::linear_solver::{LinearBackend, LinearSolver};
@@ -86,6 +86,8 @@ pub(super) struct Sim<'a> {
     /// The fixed pivot order does not hold for these factors.
     unstable: bool,
     pivoting: LinearSolver,
+    /// Conductance from every node to ground in the operating point.
+    leak: f64,
     scratch: Scratch,
     events: Vec<NextEvent>,
     iterations: u32,
@@ -140,6 +142,7 @@ impl<'a> Sim<'a> {
             unstable: false,
             scratch: Scratch::default(),
             pivoting: LinearSolver::new(),
+            leak: OP_LEAK,
             events: vec![NextEvent::default(); c.sources.len()],
             iterations: 0,
             pivoted: 0,
@@ -243,7 +246,7 @@ impl<'a> Sim<'a> {
         let c = &mut self.c;
         if self.prepared != Some((ca, frozen)) || self.prepared_on != input.on {
             c.memory[CA as usize] = ca;
-            c.memory[GOP as usize] = if frozen { 1e-12 } else { 0.0 };
+            c.memory[GOP as usize] = if frozen { self.leak } else { 0.0 };
             for (k, (s, &on)) in c.switches.iter().zip(&input.on).enumerate() {
                 c.memory[c.at[0] + k] = s.siemens[usize::from(on)];
             }
@@ -409,6 +412,23 @@ impl<'a> Sim<'a> {
         true
     }
 
+    /// Second solve of a doubtful operating point, see [`refuted`]. The steps after it keep
+    /// their bits.
+    fn confirmed(&mut self, op: &State, next: &mut State) -> bool {
+        let counters = (self.iterations, self.pivoted);
+        let mut start = op.clone();
+        start.restart = true;
+        start.steps = 0;
+        self.leak = OP_CHECK_LEAK;
+        let solved = self.step(&start, OP_CHECK_STEP, next, true);
+        self.leak = OP_LEAK;
+        self.prepared = None;
+        self.pivoting = LinearSolver::new();
+        (self.iterations, self.pivoted) = counters;
+        let check = solved.then_some(&next.x[1..]);
+        refuted(self.c.circuit, &op.x[1..], check).is_none()
+    }
+
     /// Pseudo-transient continuation at t = 0.
     fn operating_point(&mut self, state: &mut State, next: &mut State) -> bool {
         let mut op = state.clone();
@@ -423,8 +443,7 @@ impl<'a> Sim<'a> {
             op.t = 0.0;
             hk *= 10f64.sqrt();
         }
-        // The general solver decides whether such a solution is real.
-        if implausible(self.c.circuit, &op.x[1..=self.c.nodes]) {
+        if doubtful(self.c.circuit, &op.x[1..]) && !self.confirmed(&op, next) {
             return false;
         }
         state.x.copy_from_slice(&op.x);

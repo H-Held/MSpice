@@ -5,7 +5,7 @@
 //! LoHuWiKa#179.
 #![allow(clippy::unwrap_used)]
 
-use lohuwika_core::sim::circuit::{Circuit, LteMethod, Settings, SimResult, Waveform};
+use lohuwika_core::sim::circuit::{Circuit, LteMethod, Settings, SimResult, Waveform, Winding};
 
 fn run(c: &Circuit, compiled: bool) -> SimResult {
     let s = Settings {
@@ -69,5 +69,32 @@ fn high_voltage_with_a_dc_path_keeps_its_operating_point() {
         assert!(r.operating_point, "compiled {compiled}: {}", r.warning);
         assert!((volts(&r, "hv", false) - 5e3).abs() < 1.0);
         assert!((volts(&r, "d", false) - 1e4).abs() < 1.0);
+    }
+}
+
+/// LoHuWiKa#180: 1 V across a winding without resistance, loaded second winding.
+#[test]
+fn coupled_inductors_at_a_source_start_from_zero() {
+    let mut c = Circuit::new();
+    let one = Waveform {
+        high: 1.0,
+        ..Waveform::default()
+    };
+    c.voltage("in", "0", one, "i(v1)").unwrap();
+    let winding = |a| Winding {
+        a,
+        b: "0",
+        henries: 1e-3,
+        probe: "",
+    };
+    c.coupled_inductors(winding("in"), winding("s"), 0.9)
+        .unwrap();
+    c.resistor("s", "0", 1e3).unwrap();
+    for compiled in [false, true] {
+        let r = run(&c, compiled);
+        assert!(!r.operating_point, "compiled {compiled}");
+        let last = r.samples.last().unwrap().amps[0];
+        // 1 V * 1 ms / 1 mH, plus the load of about 0.8 mA.
+        assert!((last + 1.0).abs() < 0.01, "{last}");
     }
 }

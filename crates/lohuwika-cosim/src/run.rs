@@ -178,6 +178,19 @@ fn last_level(events: &[InEvent]) -> bool {
         .unwrap_or(false)
 }
 
+/// First level event of `events` that the endpoint did not get, of a level pin with `applied`
+/// so far. After a resync the payloads differ from the start: then only a different last
+/// level is lost, at the time of the last event.
+fn lost_level<'a>(applied: &[InEvent], events: &'a [InEvent]) -> Option<&'a InEvent> {
+    if same_start(applied, events) {
+        events.get(applied.len())
+    } else if last_level(applied) == last_level(events) {
+        None
+    } else {
+        events.last()
+    }
+}
+
 /// Half a UART frame of pin `cfg` in ps: two bytes closer than that are the same frame.
 fn half_frame(cfg: &PinConfig) -> u64 {
     frame_ps(cfg.uart_format, cfg.uart_baud.unwrap_or(1)) / 2
@@ -521,12 +534,8 @@ impl Loop<'_, '_, '_> {
                 let events = &self.inputs[k].events;
                 let lost = if cfg.uart_baud.is_some() {
                     events.iter().find(|f| !has_byte(applied, f, cfg))
-                } else if same_start(applied, events) {
-                    events.get(applied.len())
-                } else if last_level(applied) == last_level(events) {
-                    None
                 } else {
-                    events.last()
+                    lost_level(applied, events)
                 };
                 if let Some(f) = lost {
                     self.notices.push(format!(
@@ -1106,5 +1115,35 @@ pub fn run_with_power(
         notices,
         events_error,
         log,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{lost_level, InEvent, Payload};
+
+    fn level(t: u64, l: bool) -> InEvent {
+        InEvent {
+            t,
+            p: Payload::Level(l),
+        }
+    }
+
+    #[test]
+    fn lost_level_of_a_partly_applied_pin_is_the_next_event() {
+        let events = [level(1, true), level(2, false), level(3, true)];
+        assert_eq!(lost_level(&events[..1], &events), Some(&events[1]));
+        assert_eq!(lost_level(&[], &events), Some(&events[0]));
+        assert_eq!(lost_level(&events, &events), None);
+    }
+
+    #[test]
+    fn lost_level_after_a_resync_is_the_last_event_only_when_the_level_differs() {
+        let events = [level(1, true), level(2, false), level(3, true)];
+        let resynced = [level(2, false)];
+        assert_eq!(lost_level(&resynced, &events), Some(&events[2]));
+        assert_eq!(lost_level(&resynced, &events[..2]), None);
+        // Other start times, same payloads: the same start.
+        assert_eq!(lost_level(&[level(9, true)], &events), Some(&events[1]));
     }
 }

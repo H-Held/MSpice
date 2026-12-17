@@ -407,20 +407,12 @@ impl PowerRun<'_> {
                 "{part}: power domain '{domain}' follows the stimulus file; power messages ignored"
             )
         } else {
-            match p.set(t, domain, state, clock_hz) {
-                PowerChange::Same => return Ok(None),
-                PowerChange::Load(driver, segment) => {
-                    tr.load(driver, segment)?;
-                    return Ok(None);
-                }
-                PowerChange::Unknown => unknown_notice(p, domain, state),
+            match apply(p, tr, t, (domain, state), clock_hz)? {
+                Some(notice) => notice,
+                None => return Ok(None),
             }
         };
-        if self.notices.contains(&notice) {
-            return Ok(None);
-        }
-        self.notices.push(notice.clone());
-        Ok(Some(notice))
+        Ok(push_new(&mut self.notices, notice))
     }
 }
 
@@ -451,20 +443,37 @@ pub fn play_stimulus(
         if ps_to_s(e.t_ps) >= stop {
             continue;
         }
-        let notice = match p.set(e.t_ps, &e.domain, &e.state, e.clock_hz) {
-            PowerChange::Same => continue,
-            PowerChange::Load(driver, segment) => {
-                tr.load(driver, segment)
-                    .map_err(|e| error(e.message().to_owned()))?;
-                continue;
-            }
-            PowerChange::Unknown => unknown_notice(p, &e.domain, &e.state),
-        };
-        if !notices.contains(&notice) {
-            notices.push(notice);
+        let applied = apply(p, tr, e.t_ps, (&e.domain, &e.state), e.clock_hz);
+        if let Some(notice) = applied.map_err(|e| error(e.message().to_owned()))? {
+            push_new(&mut notices, notice);
         }
     }
     Ok(notices)
+}
+
+/// Set the pair of `p` at `t` (picoseconds) and load a new current into `tr`.
+/// Returns the notice for a pair without part data.
+fn apply(
+    p: &mut PowerPart,
+    tr: &mut Transient<'_>,
+    t: u64,
+    (domain, state): (&str, &str),
+    clock_hz: Option<f64>,
+) -> lohuwika_core::Result<Option<String>> {
+    match p.set(t, domain, state, clock_hz) {
+        PowerChange::Same => Ok(None),
+        PowerChange::Load(driver, segment) => tr.load(driver, segment).map(|()| None),
+        PowerChange::Unknown => Ok(Some(unknown_notice(p, domain, state))),
+    }
+}
+
+/// Add `notice` to `notices` once. Returns it when it is new.
+fn push_new(notices: &mut Vec<String>, notice: String) -> Option<String> {
+    if notices.contains(&notice) {
+        return None;
+    }
+    notices.push(notice.clone());
+    Some(notice)
 }
 
 /// Notice for a pair that `part` has no data for.

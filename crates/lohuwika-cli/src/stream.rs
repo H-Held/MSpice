@@ -76,7 +76,7 @@ impl StreamFile {
         timing: &mut Timing,
         warning: &mut String,
     ) -> io::Result<lohuwika_core::Result<SimResult>> {
-        let allowed = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+        let allowed = crate::cores::allowed_cores();
         let threads = threads.map_or(allowed, |n| n.min(allowed));
         let circuit = &simulation.circuit;
         let (nodes, currents) = circuit.columns();

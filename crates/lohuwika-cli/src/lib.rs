@@ -17,6 +17,7 @@
 //! assert_eq!(String::from_utf8(out).unwrap(), "LoHuWiKa 0.1.0-dev\n");
 //! ```
 
+mod cores;
 mod cosim_cmd;
 mod csv;
 mod interrupt;

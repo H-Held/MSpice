@@ -15,6 +15,7 @@
   `Circuit::run_rows_with_warning`, test `warnings_with_output_file`.
 - `scripts/bench/suite50`: 50 netlists (same on the reference branches of 162, 164, 008),
   README, tool commands `same` and `speed` (R1, R2, R4).
+- `crates/lohuwika-cli/src/cores.rs`: cores for `--threads auto` (R2), see Notes.
 - Docs: CHANGELOG, `docs/TASKS.md` (ENG-20 measurement base), `docs/api/timing.md`.
 
 ## Tests
@@ -41,6 +42,8 @@ Laptop on battery, base times above the class range of the README (7 to 26 s ins
 
 ## Notes
 
-- `--threads auto` uses `std::thread::available_parallelism`: CPU affinity and cgroup
-  limits on Linux; Windows job limits not checked (output does not depend on it).
+- `--threads auto` (`cores.rs`, from the reference branch of 162): `available_parallelism`
+  (CPU sets and cgroup quota on Linux), on Windows also the affinity mask and the hard CPU
+  limit of the job object. Windows code checked by `cargo check` and clippy 1.100 for
+  `x86_64-pc-windows-gnu` and the Windows CI; a real job limit not tried.
 - Disk full: the run goes on to its end, then exit 1 (5 s for `rc_l1_grid`).

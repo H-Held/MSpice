@@ -354,6 +354,8 @@ mod tests {
             ],
             errors: Vec::new(),
             power: Vec::new(),
+            // TC-164-2: new field (LoHuWiKa#164); normal mode, expected text unchanged.
+            mode: FastMode::default(),
         };
         assert_eq!(
             report.junit(),
@@ -375,6 +377,7 @@ mod tests {
                 ("E1013".into(), "z".into()),
             ],
             power: Vec::new(),
+            mode: FastMode::default(),
         };
         assert_eq!(
             report.junit(),

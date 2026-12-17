@@ -766,6 +766,8 @@ mod tests {
     }
 
     /// A table of `rows` rows: time, two voltages with a peak at row 500, one current.
+    // Test inputs only: both sides get the same value (LoHuWiKa#009 R3).
+    #[allow(clippy::disallowed_methods)]
     fn table(rows: usize) -> Table {
         use lohuwika_core::sim::circuit::{Sample, SimResult};
         let samples = (0..rows)

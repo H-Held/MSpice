@@ -40,7 +40,7 @@
 
 | Command | Result |
 |---|---|
-| `cargo test --workspace --release --locked --no-fail-fast` (Linux, `6d07e59`) | 1587 passed, 0 failed, 14 ignored |
+| `cargo test --workspace --release --locked --no-fail-fast` (Linux, `9c2a89b`, with `dev` merged) | 1591 passed, 0 failed, 14 ignored |
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings`, Rust 1.100 (Docker), Linux and `x86_64-pc-windows-gnu` | pass |
 | suite50 tool `cargo test` | 7 passed |

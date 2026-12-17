@@ -96,7 +96,16 @@ impl Table {
 /// One program: machine code if this system allows it, else the table.
 pub(super) enum Program {
     Table(Table),
-    #[cfg(all(target_arch = "x86_64", any(windows, unix)))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_pointer_width = "64",
+        any(
+            windows,
+            target_os = "linux",
+            target_os = "macos",
+            target_os = "freebsd"
+        )
+    ))]
     Native(x64::Native),
 }
 
@@ -104,9 +113,19 @@ impl Program {
     /// `None` if a statement addresses memory beyond `size`.
     pub(super) fn new(code: &[Stmt], size: usize, native: bool) -> Option<Self> {
         let table = Table::new(code, size)?;
-        #[cfg(all(target_arch = "x86_64", any(windows, unix)))]
+        #[cfg(all(
+            target_arch = "x86_64",
+            target_pointer_width = "64",
+            any(
+                windows,
+                target_os = "linux",
+                target_os = "macos",
+                target_os = "freebsd"
+            )
+        ))]
         if native {
-            if let Some(n) = x64::Native::new(code, size) {
+            // SAFETY: `Table::new` above checked every index of `code` against `size`.
+            if let Some(n) = unsafe { x64::Native::new(code, size) } {
                 return Some(Self::Native(n));
             }
         }
@@ -122,13 +141,31 @@ impl Program {
     pub(super) fn run(&self, m: &mut [f64]) {
         match self {
             Self::Table(t) => t.run(m),
-            #[cfg(all(target_arch = "x86_64", any(windows, unix)))]
+            #[cfg(all(
+                target_arch = "x86_64",
+                target_pointer_width = "64",
+                any(
+                    windows,
+                    target_os = "linux",
+                    target_os = "macos",
+                    target_os = "freebsd"
+                )
+            ))]
             Self::Native(n) => n.run(m),
         }
     }
 }
 
-#[cfg(all(target_arch = "x86_64", any(windows, unix)))]
+#[cfg(all(
+    target_arch = "x86_64",
+    target_pointer_width = "64",
+    any(
+        windows,
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "freebsd"
+    )
+))]
 pub(super) mod x64 {
     use super::{Finish, Slot, Stmt};
 
@@ -213,7 +250,12 @@ pub(super) mod x64 {
     }
 
     impl Native {
-        pub(super) fn new(code: &[Stmt], size: usize) -> Option<Self> {
+        /// `None` if the system refuses executable memory or `size` is too large.
+        ///
+        /// # Safety
+        /// Every index of `code` (`dst`, factor, `lin`, `prod`) is below `size`, as
+        /// `Table::new` checks: [`run`](Self::run) relies on it.
+        pub(super) unsafe fn new(code: &[Stmt], size: usize) -> Option<Self> {
             // Displacements are signed 32 bit.
             if size > (i32::MAX as usize) / 8 {
                 return None;
@@ -221,7 +263,8 @@ pub(super) mod x64 {
             let bytes = encode(code);
             let len = bytes.len();
             let at = os::alloc(len)?;
-            // SAFETY: `at` points to at least `len` writable bytes that nothing else uses.
+            // SAFETY: `at` points to at least `len` writable bytes that nothing else uses;
+            // the pages are not executable yet.
             unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), at, len) };
             let pages = Self { at, len, size };
             os::protect(at, len).then_some(pages)
@@ -230,7 +273,8 @@ pub(super) mod x64 {
         pub(super) fn run(&self, m: &mut [f64]) {
             assert!(m.len() >= self.size, "program memory too short");
             // SAFETY: the pages hold a complete function of this signature from `encode` and
-            // are executable. It only touches `m[..size]`: `Table::new` checked every index.
+            // are executable. It only touches `m[..size]`: the caller of `new` guaranteed
+            // every index below `size` (checked by `Table::new` in `Program::new`).
             unsafe {
                 let f: extern "C" fn(*mut f64) = std::mem::transmute(self.at);
                 f(m.as_mut_ptr());
@@ -349,7 +393,8 @@ mod tests {
             let start: Vec<f64> = (0..size).map(|i| 1.0 + f64::from(i) * 0.37).collect();
             let run = |native: bool| {
                 let p = Program::new(&code, size as usize, native).unwrap();
-                assert_eq!(p.is_native(), native && cfg!(target_arch = "x86_64"));
+                // Native code only if asked for; a system may refuse executable memory (R7).
+                assert!(native || !p.is_native());
                 let mut m = start.clone();
                 p.run(&mut m);
                 // The sign and payload of a NaN are not defined by IEEE 754.
@@ -376,7 +421,16 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "program memory too short")]
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_pointer_width = "64",
+        any(
+            windows,
+            target_os = "linux",
+            target_os = "macos",
+            target_os = "freebsd"
+        )
+    ))]
     fn short_memory_is_refused() {
         let code = [Stmt {
             dst: 3,

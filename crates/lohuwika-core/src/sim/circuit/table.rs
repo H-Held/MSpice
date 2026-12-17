@@ -164,7 +164,10 @@ mod tests {
             table.push(&row(k));
         }
         let files = table.blocks.iter().filter(|b| matches!(b, Buffer::File(_)));
-        let possible = cfg!(any(windows, target_os = "linux"));
+        let possible = cfg!(any(
+            windows,
+            all(target_os = "linux", target_pointer_width = "64")
+        ));
         assert_eq!(files.count(), usize::from(possible));
         assert_eq!(table.len(), 100_000);
         assert!(table.rows().enumerate().all(|(k, r)| r == row(k)));

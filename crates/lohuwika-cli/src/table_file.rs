@@ -231,6 +231,8 @@ mod tests {
     use super::*;
     use crate::csv::format_g10;
 
+    // Test inputs only: both sides get the same value (LoHuWiKa#009 R3).
+    #[allow(clippy::disallowed_methods)]
     fn values(rows: usize) -> Vec<f64> {
         (0..rows)
             .flat_map(|i| [i as f64 * 1e-6, (i as f64 * 0.1).sin(), -(i as f64) * 1e-9])
@@ -298,17 +300,17 @@ mod tests {
         };
         assert_eq!(run(&good).as_deref(), Ok("time,v(out)\n0.5,1.25\n"));
         let damaged = "table file is damaged or incomplete";
-        assert_eq!(run(&good[..good.len() - 1]).unwrap_err(), damaged);
+        assert_eq!(run(&good[..good.len() - 1]).expect_err("refused"), damaged);
         let mut huge = good.clone();
         huge[8..16].fill(0xff);
-        assert_eq!(run(&huge).unwrap_err(), damaged);
+        assert_eq!(run(&huge).expect_err("refused"), damaged);
         let mut no_columns = good.clone();
         no_columns[16] = 0;
-        assert_eq!(run(&no_columns).unwrap_err(), damaged);
+        assert_eq!(run(&no_columns).expect_err("refused"), damaged);
         assert_eq!(
-            run(b"time,v(out)\n").unwrap_err(),
+            run(b"time,v(out)\n").expect_err("refused"),
             "not a LoHuWiKa table file"
         );
-        assert_eq!(run(b"").unwrap_err(), "not a LoHuWiKa table file");
+        assert_eq!(run(b"").expect_err("refused"), "not a LoHuWiKa table file");
     }
 }

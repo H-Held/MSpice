@@ -79,7 +79,9 @@ unsafe impl Sync for FilePages {}
 impl Deref for FilePages {
     type Target = [f64];
     fn deref(&self) -> &[f64] {
-        // SAFETY: `values` numbers are mapped at `at`, `used` is never larger.
+        // SAFETY: `values` numbers are mapped at `at` (page aligned, zero-filled), `used` is
+        // never larger. No other process writes the file: Windows opens it without sharing,
+        // Linux removes its name right after creating it.
         unsafe { std::slice::from_raw_parts(self.at, self.used) }
     }
 }
@@ -117,7 +119,7 @@ pub(super) fn free_ram() -> Option<u64> {
     os::available().map(|free| free.saturating_sub(RESERVE))
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, all(target_os = "linux", target_pointer_width = "64")))]
 fn temporary_name() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNT: AtomicU64 = AtomicU64::new(0);
@@ -173,6 +175,8 @@ mod os {
             .read(true)
             .write(true)
             .create_new(true)
+            // No other process may open the file while its pages are borrowed as slices.
+            .share_mode(0)
             .attributes(TEMPORARY)
             .custom_flags(DELETE_ON_CLOSE)
             .open(std::env::temp_dir().join(super::temporary_name()))
@@ -214,7 +218,7 @@ mod os {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 mod os {
     use core::ffi::{c_int, c_void};
     use std::fs::{File, OpenOptions};
@@ -298,7 +302,7 @@ mod os {
     }
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(not(any(windows, all(target_os = "linux", target_pointer_width = "64"))))]
 mod os {
     use core::ffi::c_void;
     pub(super) fn map(_bytes: usize) -> Option<(std::fs::File, *mut c_void)> {
@@ -315,7 +319,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(any(windows, all(target_os = "linux", target_pointer_width = "64")))]
     fn file_pages_keep_rows_and_refuse_more_than_their_size() {
         let mut b = Buffer::File(FilePages::new(6).expect("temporary file"));
         assert!(b.is_empty());
@@ -335,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(any(windows, all(target_os = "linux", target_pointer_width = "64")))]
     fn free_ram_is_known() {
         assert!(os::available().is_some_and(|b| b > 1 << 20));
     }

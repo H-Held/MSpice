@@ -551,9 +551,11 @@ impl<'a> Sim<'a> {
         let mut half = s.clone();
         let mut half2 = s.clone();
         if cfg.operating_point {
-            let mut found = self.operating_point(&mut s, &mut next);
+            // Only the general solver holds nets at their initial voltage.
+            let free = self.c.circuit.initial.is_empty();
+            let mut found = free && self.operating_point(&mut s, &mut next);
             if !found {
-                // The general solver searches with other pivots and derivatives.
+                // The general solver also searches with other pivots and derivatives.
                 let general = start_solution(self.c.circuit, cfg).map_err(Stop::Failed)?;
                 if let Some(x) = &general {
                     s.x[1..].copy_from_slice(x);

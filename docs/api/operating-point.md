@@ -40,7 +40,7 @@ v(mid),4.999999997,V
 
 The operating point uses the code of the transient start: backward-Euler
 steps at frozen t = 0 with h growing from 1 ns to 1e6 s (pseudo-transient
-continuation). `.op` gives exactly the values of the first transient row
+continuation). Without `.ic`, `.op` gives exactly the values of the first transient row
 (t = 0) of the same netlist; `.options reltol abstol` apply to both.
 
 The engine first tries one direct Newton solve. When that fails and the
@@ -49,6 +49,22 @@ continuation converges, standard error gets:
 ```text
 notice: op converged with pseudo-transient continuation
 ```
+
+### Initial voltages (`.ic`)
+
+`.ic v(<net>)=<value>` (LoHuWiKa#182):
+
+- `.tran` without `uic`: the net is held at the value while the operating point is
+  computed, the other nets follow. From the first time step on it is free. The first
+  transient row shows the held state.
+- `.tran` with `uic`: no operating point, the run starts from the `.ic` values, other
+  nets at 0 V.
+- `.op` and `--op-out`: `.ic` is not used, only the operating point of the free circuit.
+- A net that voltage sources fix at another value, or any behavioural or controlled voltage
+  source, keeps the source value. Standard error gets
+  `<netlist>:<line>: notice: .ic v(<net>)=<value> ignored: the net is held by a voltage source`.
+- A value the circuit does not allow (for example an ideal inductor from the net to a
+  source): warning `Operating point not found; ...`, start from the `.ic` values and 0 V.
 
 ### Nodes without a DC path
 

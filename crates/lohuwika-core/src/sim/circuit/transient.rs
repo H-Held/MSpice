@@ -416,6 +416,8 @@ struct Engine<'a> {
     frozen: Option<f64>,
     /// Conductance from every node to ground while `frozen`.
     leak: f64,
+    /// Hold the nets of [`Circuit::initial_voltage`] at their value while `frozen`.
+    hold: bool,
     cache: LinearSolver,
     reused: u32,
     matrix: Matrix,
@@ -579,6 +581,12 @@ impl<'a> Engine<'a> {
                 for k in 1..=self.nodes {
                     if c.meter_nodes.is_empty() || !c.meter_nodes.contains(&k) {
                         mna.conduct(k, 0, self.leak);
+                    }
+                }
+                if self.hold {
+                    for (&k, &volts) in &c.initial {
+                        mna.conduct(k, 0, OP_HOLD);
+                        mna.inject(k, 0, OP_HOLD * volts);
                     }
                 }
             }
@@ -989,6 +997,8 @@ struct Setup<'a> {
 /// Conductance from every node to ground in the operating point: keeps capacitor-only nodes
 /// solvable.
 const OP_LEAK: f64 = 1e-12;
+/// Conductance that holds a net at its initial voltage in the operating point.
+const OP_HOLD: f64 = 1e9;
 /// Node voltage up to which an operating point is taken without a further check, in V.
 const OP_PLAUSIBLE: f64 = 1e3;
 
@@ -1096,7 +1106,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
             state.on[p] = d.initial;
         }
     }
-    // Initial potentials (initial_voltage / .ic with uic).
+    // Initial potentials: start values, or the first guess of the operating point.
     for (&node_id, &volts) in &c.initial {
         state.x[node_id - 1] = volts;
         state.x2[node_id - 1] = volts;
@@ -1136,6 +1146,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         linear,
         frozen: None,
         leak: OP_LEAK,
+        hold: false,
         cache: LinearSolver::new(),
         reused: 0,
         matrix: Matrix::new(n, Vec::new()),
@@ -1189,6 +1200,13 @@ fn find_operating_point(
             "operating point: a current flows into a node without a DC path".into(),
         )));
     }
+    let initial = &engine.circuit.initial;
+    let missed = |(&k, &v): (&usize, &f64)| (v_at(&op.x, k) - v).abs() > 1e-3 * smax(1.0, v.abs());
+    if engine.hold && initial.iter().any(missed) {
+        return Ok(Err(Error::Solver(
+            "operating point: the circuit does not allow an initial voltage".into(),
+        )));
+    }
     state.on.clone_from(&op.on);
     state.x.clone_from(&op.x);
     state.x2.clone_from(&op.x);
@@ -1237,6 +1255,7 @@ pub(super) fn start_solution(circuit: &Circuit, cfg: &Settings) -> Result<Option
         mut result,
         ..
     } = setup(circuit, cfg)?;
+    engine.hold = true;
     let found = find_operating_point(&mut engine, &mut state, &mut result)?;
     Ok(found.is_ok().then_some(state.x))
 }
@@ -1569,6 +1588,7 @@ impl<'a> Run<'a> {
             lte_unknown,
             lte_floor,
         } = setup(circuit, cfg)?;
+        engine.hold = true;
         if cfg.operating_point
             && find_operating_point(&mut engine, &mut state, &mut result)?.is_err()
         {

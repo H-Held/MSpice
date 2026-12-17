@@ -26,7 +26,7 @@ fn library_path() -> String {
 
 /// Netlist text with `.include` of `lib` before `body`.
 fn netlist(lib: &str, body: &str) -> String {
-    format!("interference test\n.include {lib}\n{body}\n.end\n")
+    format!("interference test\n.include \"{lib}\"\n{body}\n.end\n")
 }
 
 /// Run `body` (with the library `lib`) and return exit code, CSV table and diagnostics.
@@ -688,7 +688,10 @@ fn emc_immunity_example_passes_and_fails_without_tvs() {
         .collect();
     let copy = s.write(
         "no_tvs.cir",
-        &without.replace("../../library/spice/interference.lib", &library_path()),
+        &without.replace(
+            "../../library/spice/interference.lib",
+            &format!("\"{}\"", library_path()),
+        ),
     );
     let r = cli(&["run", &copy, "-o", &out]);
     assert_eq!(r.code, 3, "{}", r.err);

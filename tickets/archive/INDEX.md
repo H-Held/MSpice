@@ -90,3 +90,4 @@
 | 106 | Supply current follows the firmware: MCU power states, current peaks, tests | done | 2026-12-17 | dev | [SUMMARY](106-firmware-power-model/SUMMARY.md) |
 | 161 | Fast output and solver base | done | 2026-12-17 | dev | [SUMMARY](161-fast-output-and-solver-base/SUMMARY.md) |
 | 174 | Cleanup after 157, 158, 159, 106, 161 | done | 2026-12-17 | dev | [SUMMARY](174-cleanup/SUMMARY.md) |
+| 168 | Tests: sporadic co-simulation failure on Windows, path with spaces | done | 2026-12-17 | dev | [SUMMARY](168-windows-test-fixes/SUMMARY.md) |

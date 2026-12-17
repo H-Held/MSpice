@@ -1,16 +1,16 @@
 # 168 - Tests: sporadic co-simulation failure on Windows, path with spaces
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy (causes known)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/168-windows-test-fixes
 - Merge into: dev
 - Needs: none
 - Related: 147, 153
-- Decision: none
+- Decision: [Linux text](../../../decisions/closed/2026-12-17-168-linux-lost-connection-text.md) (closed, A)
 - Version impact: none
 
 ## Goal
@@ -57,3 +57,5 @@ Two tests fail although the program is correct. This hides real failures.
 ## Decisions and assumptions
 
 - 2026-12-17: checked: `.include "<path with space>"` is read correctly. Quotes in the helper are enough.
+- 2026-12-17, Henry: every system takes exactly the send text or the receive text of the
+  same last words (decision `2026-12-17-168-linux-lost-connection-text`, option A).

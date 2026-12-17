@@ -700,6 +700,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn fast_runs_show_their_level_as_kind() {
+        let v = |text: &str| serde_json::from_str::<Value>(text).expect("json");
+        assert_eq!(fast_text(&v(r#"{"report_version":"1.2"}"#)), None);
+        let two = r#"{"mode":"fast","fast_level_asked":3,"fast_level":2}"#;
+        assert_eq!(fast_text(&v(two)).as_deref(), Some("fast 2"));
+        let off = r#"{"mode":"fast","fast_level_asked":2,"fast_level":null}"#;
+        assert_eq!(fast_text(&v(off)).as_deref(), Some("fast off"));
+        let source = Source {
+            kind: SourceKind::Run,
+            path: PathBuf::from("r.json"),
+            file: "r.json".into(),
+            time: None,
+            stale: false,
+            fast: fast_text(&v(two)),
+        };
+        assert_eq!(source.kind_text(), "run, fast 2");
+    }
+
+    #[test]
     fn tokens_and_display_names() {
         assert_eq!(token("pad R1.1 x/y"), "pad_R1.1_x_y");
         assert_eq!(display(Path::new("a"), Path::new("a/b/c.json")), "b/c.json");

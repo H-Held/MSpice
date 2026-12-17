@@ -117,8 +117,8 @@ Options of run:
                         turned into CSV by 'lohuwika convert'
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --fast[=1|2|3]        fast mode, level 2 without a number: looser tolerances, larger
-                        errors than normal (docs/api/fast-mode.md). Level 1 about 2.2,
-                        level 2 about 2.5, level 3 about 2.9 times faster on long runs;
+                        errors than normal (docs/api/fast-mode.md). Level 1 about 2.3,
+                        level 2 about 2.6, level 3 about 3.0 times faster on long runs;
                         worst node error up to a few percent. A guard keeps oscillations
                         at 200, 100 or 50 points per period, yet resonators and
                         oscillators may drift. Not for oscillator frequencies, high-Q

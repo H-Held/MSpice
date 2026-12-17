@@ -20,23 +20,27 @@ notice: fast mode, level 2: reltol 1e-3, larger errors than normal; resonators a
 
 ## What becomes less accurate
 
-| Level | `reltol` | `abstol` | points per period of an oscillation | faster (long circuits) | worst node error below 1 % |
-|---|---|---|---|---|---|
-| normal | 1e-4 | 1e-8 | - | 1.0 | 22 of 23 |
-| 1 | 3e-4 | 1e-6 | 200 | about 2.2 times (1.2 to 28) | 21 of 23 |
-| 2 | 1e-3 | 1e-6 | 100 | about 2.5 times (1.1 to 30) | 20 of 23 |
-| 3 | 3e-3 | 1e-6 | 50 | about 2.9 times (1.1 to 34) | 19 of 23 |
+| Level | `reltol` | `abstol` | points per period of an oscillation | faster, 25 long circuits | resonator chain: signal / frequency error | LC ring: signal / frequency error |
+|---|---|---|---|---|---|---|
+| normal | 1e-4 | 1e-8 | - | 1.0 | 0.10 % / 3e-6 | 0.04 % / 1e-5 |
+| 1 | 3e-4 | 1e-6 | 200 | 2.3 times (1.2 to 30) | 1.1 % / 3e-5 | 0.30 % / 6e-5 |
+| 2 | 1e-3 | 1e-6 | 100 | 2.6 times (1.1 to 33) | 2.3 % / 7e-5 | 0.42 % / 9e-5 |
+| 3 | 3e-3 | 1e-6 | 50 | 3.0 times (1.2 to 43) | 4.2 % / 1.3e-4 | 1.2 % / 2.7e-4 |
 
-Factors and errors: 25 long circuits of `scripts/bench/suite50` without `tmax`,
-measured 2026-12-16 (LoHuWiKa#164). Your circuit can gain less or more.
+Measured 2026-12-17 on Linux (LoHuWiKa#164): `scripts/bench/suite50`, long circuits without
+`tmax`, wall time median of 5 (level 2) or 3 runs against the normal mode. Errors:
+`filt_l2_resonator_chain60` and `osc_l1_ring_lc` against a run with `reltol=1e-6` and a tenth
+of the step; signal: worst node, nRMS; frequency: worst of 12 nodes, time scale that fits
+best. On 23 long circuits the reference branch measured the worst node below 1 % in 22
+(normal), 21, 20 and 19 (levels 1 to 3). Your circuit can gain less or more.
 
 - Larger tolerances: each step may be off by about `reltol` of the signal. Over a long run
   the errors of the steps add up.
 - Larger steps: without `tmax` in `.tran` the largest step is `(tstop - tstart) / 50`;
   `tstep` is then only the print step. A `tmax` in the netlist stays valid.
 - Phase of free oscillations: the trapezoid rule makes each period a little too long. A
-  free oscillator adds this up over all periods. Worst signal error on suite50: LC ring
-  1.2 %, resonator chain 4.2 %, coupled Colpitts oscillators 13 % at level 3.
+  free oscillator adds this up over all periods. Coupled Colpitts oscillators of suite50:
+  13 % worst signal error at level 3 (1.2 % already in normal mode).
 - Values you give in the netlist win over the level: `.options reltol=`, `abstol=` and the
   `tmax` of `.tran`.
 

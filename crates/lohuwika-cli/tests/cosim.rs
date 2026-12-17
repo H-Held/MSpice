@@ -676,6 +676,8 @@ fn run_with_last_words(last_words: &str) -> Run {
 }
 
 const LOST: &str = "lohuwika: error E1028: endpoint e0: connection lost: ";
+const WAITING: &str =
+    "lohuwika: error E1028: endpoint e0: connection lost while waiting for a reply to 'advance'\n";
 
 /// LoHuWiKa#168: the endpoint reads the second `advance` and closes. Every send of the engine
 /// succeeds, its read finds the end: on every system the text of a failed receive.
@@ -693,10 +695,7 @@ fn close_after_advance_is_lost_while_waiting() {
         let r = run(&mut Scratch::new(), cir, &toml, &[]);
         assert_eq!(e0.finish().of_type("advance").len(), 2);
         assert_eq!(r.code, 1);
-        assert_eq!(
-            r.err,
-            "lohuwika: error E1028: endpoint e0: connection lost while waiting for a reply to 'advance'\n"
-        );
+        assert_eq!(r.err, WAITING);
     }
 }
 
@@ -731,8 +730,39 @@ fn close_without_bye_is_a_lost_connection() {
         if cfg!(target_os = "linux") {
             assert_eq!(r.err, format!("{LOST}Broken pipe (os error 32)\n"));
         } else {
-            assert!(r.err.starts_with(LOST), "{}", r.err);
+            // TC-168-1: elsewhere the send after the close may still succeed (Windows: 11 of
+            // 40 runs, LoHuWiKa#168); then the read finds the end. Exactly these two texts.
+            assert!(lost_send_or_receive(&r.err), "{}", r.err);
         }
+    }
+}
+
+/// TC-168-1: the text of a failed send (with a reason) or of a failed receive, nothing else.
+fn lost_send_or_receive(err: &str) -> bool {
+    let sent = err.strip_prefix(LOST).and_then(|e| e.strip_suffix('\n'));
+    let sent = sent.is_some_and(|reason| !reason.is_empty() && !reason.contains('\n'));
+    sent || err == WAITING
+}
+
+// TC-168-1: the check of other systems still finds a wrong code, a missing endpoint name,
+// a missing reason or success.
+#[test]
+fn lost_send_or_receive_takes_only_the_two_texts() {
+    let reset = "An existing connection was forcibly closed by the remote host. (os error 10054)";
+    assert!(lost_send_or_receive(&format!("{LOST}{reset}\n")));
+    assert!(lost_send_or_receive(WAITING));
+    for wrong in [
+        String::new(),
+        format!("{LOST}\n"),
+        format!("{LOST}{reset}"),
+        format!("{LOST}{reset}\nmore\n"),
+        WAITING.replace("E1028", "E1023"),
+        WAITING.replace("endpoint e0: ", ""),
+        format!("{LOST}{reset}\n").replace("E1028", "E1023"),
+        format!("{LOST}{reset}\n").replace("e0", "e1"),
+        WAITING.replace("'advance'", "'hello'"),
+    ] {
+        assert!(!lost_send_or_receive(&wrong), "{wrong}");
     }
 }
 

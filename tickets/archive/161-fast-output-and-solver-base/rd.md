@@ -1,10 +1,10 @@
 # 161 - Faster CSV and general solver, same bytes
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (hot loops, golden data must stay byte-identical)
 - Task: ENG-20
 - Requested by: Henry
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/161-fast-output-and-solver-base
 - Merge into: dev

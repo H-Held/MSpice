@@ -1,10 +1,10 @@
 # 182 - `.ic` without `uic` is ignored
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (constraint in the operating point of both solvers)
 - Task: ENG-02 (part: `.ic` as constraint of the operating point)
 - Requested by: Lucas
-- Locked by: Livadlol (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/182-ic-ignored-without-uic
 - Merge into: dev

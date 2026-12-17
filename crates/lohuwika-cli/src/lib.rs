@@ -79,6 +79,7 @@ const USAGE_TEXT: &str = "Usage:
                                    PDF report of the check results (docs/api/report.md)
   lohuwika report <project|netlist|folder> --list-checks
                                    print the selectable checks with their source
+                                   (--library <dir>: part library of the netlist)
   lohuwika test <project|folder> [--test <name>]... [--json] [-o <csv>]
                                    run the [[tests]] of the project file (docs/api/test.md)
   lohuwika library-test <dir> [--part <id>]

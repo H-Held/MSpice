@@ -50,6 +50,7 @@ struct Options {
     date: Option<Utc>,
     list: bool,
     watch: bool,
+    libraries: Vec<String>,
 }
 
 /// Entries of a comma list, trimmed, empty ones dropped (also `--nets` of `route`).
@@ -102,6 +103,10 @@ fn parse(args: &[String], err: &mut dyn Write) -> Result<Options, i32> {
                     return Err(EXIT_USAGE);
                 };
                 o.date = Some(t);
+                k += 1;
+            }
+            "--library" => {
+                o.libraries.push(value(a, err)?);
                 k += 1;
             }
             "--list-checks" => o.list = true,
@@ -182,7 +187,7 @@ fn fail(err: &mut dyn Write, f: &Failure) -> i32 {
 
 /// `--list-checks`: `<name>\t<source>`, sorted by name.
 fn list(o: &Options) -> Result<Vec<String>, Failure> {
-    let project = project::load(&o.project)?;
+    let project = load(o)?;
     let res = sources::collect(&project)?;
     if res.checks.is_empty() {
         return Err(no_results());
@@ -194,6 +199,13 @@ fn list(o: &Options) -> Result<Vec<String>, Failure> {
         .collect();
     lines.sort();
     Ok(lines)
+}
+
+/// The project with the libraries of the command line.
+fn load(o: &Options) -> Result<project::Project, Failure> {
+    let mut p = project::load(&o.project)?;
+    p.libraries.clone_from(&o.libraries);
+    Ok(p)
 }
 
 fn no_results() -> Failure {
@@ -210,7 +222,7 @@ fn generate(
     pdf: &Path,
     err: &mut dyn Write,
 ) -> Result<(usize, usize, Vec<PathBuf>), Failure> {
-    let project = project::load(&o.project)?;
+    let project = load(o)?;
     let res = sources::collect(&project)?;
     let mut inputs = res.inputs();
     inputs.extend(project.file.clone());

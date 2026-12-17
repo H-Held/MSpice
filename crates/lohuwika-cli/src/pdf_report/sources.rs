@@ -166,10 +166,22 @@ fn read_netlist(project: &Project, path: &Path) -> Result<NetlistInfo, Failure> 
         )
     })?;
     let p = path.to_string_lossy();
-    let flat = load_spice_file(&p, &ReadOptions::default(), &FlattenOptions::default());
-    let sim = build_simulation(&flat, &ImportOptions::default()).map_err(|e| Failure {
-        lines: e.diagnostics().iter().map(|d| d.format()).collect(),
-    })?;
+    let sim = if project.libraries.is_empty() {
+        let flat = load_spice_file(&p, &ReadOptions::default(), &FlattenOptions::default());
+        build_simulation(&flat, &ImportOptions::default()).map_err(|e| Failure {
+            lines: e.diagnostics().iter().map(|d| d.format()).collect(),
+        })?
+    } else {
+        // Library parts (LoHuWiKa#106): the messages as `lohuwika run --library` prints them.
+        let mut text = Vec::new();
+        crate::parts_cmd::build(&p, &project.libraries, &ImportOptions::default(), &mut text)
+            .map_err(|_| Failure {
+                lines: String::from_utf8_lossy(&text)
+                    .lines()
+                    .map(str::to_owned)
+                    .collect(),
+            })?
+    };
     Ok(NetlistInfo {
         file: display(&project.dir, path),
         lines: text.lines().map(str::to_owned).collect(),

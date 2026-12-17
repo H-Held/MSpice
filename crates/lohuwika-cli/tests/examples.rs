@@ -16,6 +16,8 @@ use support::ROOT;
 
 /// Run time limit of one example (R2, release build).
 const LIMIT: Duration = Duration::from_secs(10);
+/// The shipped part library.
+const LIBRARY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../library");
 
 /// Problems of the example folders below `dir`: one line per problem, starting with
 /// the folder name. Empty when all is well.
@@ -48,10 +50,16 @@ fn check_examples(dir: &Path, limit: Duration) -> Vec<String> {
             problems.push(format!("{name}: no .check in circuit.cir"));
         }
         let config = folder.join("cosim.toml");
+        // LoHuWiKa#106: library parts, and the stimulus file of the folder.
+        let power = folder.join("power.csv");
+        let mut extra: Vec<&OsStr> = vec!["--library".as_ref(), LIBRARY.as_ref()];
+        if power.is_file() {
+            extra.extend(["--power".as_ref(), power.as_os_str()]);
+        }
         let result = if config.is_file() {
-            run_without_endpoint(&netlist, &config, limit)
+            run_without_endpoint(&netlist, &config, &extra, limit)
         } else {
-            run(&netlist, &[], limit)
+            run(&netlist, &extra, limit)
         };
         if let Err(e) = result {
             problems.push(format!("{name}: {e}"));
@@ -65,7 +73,12 @@ fn check_examples(dir: &Path, limit: Duration) -> Vec<String> {
 /// connection: netlist, pin map and nets are good (checked before it), then E1020,
 /// exit 1. The copy of the config has a port with nothing listening.
 // TC-058-1: such a folder cannot end with exit code 0 without an endpoint.
-fn run_without_endpoint(netlist: &Path, config: &Path, limit: Duration) -> Result<(), String> {
+fn run_without_endpoint(
+    netlist: &Path,
+    config: &Path,
+    extra: &[&OsStr],
+    limit: Duration,
+) -> Result<(), String> {
     let text = fs::read_to_string(config).map_err(|e| e.to_string())?;
     let port = TcpListener::bind("127.0.0.1:0")
         .and_then(|l| l.local_addr())
@@ -85,7 +98,9 @@ fn run_without_endpoint(netlist: &Path, config: &Path, limit: Duration) -> Resul
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let copy = dir.join("cosim.toml");
     fs::write(&copy, lines.join("\n")).map_err(|e| e.to_string())?;
-    let result = run(netlist, &["--cosim".as_ref(), copy.as_os_str()], limit);
+    let mut args = extra.to_vec();
+    args.extend(["--cosim".as_ref(), copy.as_os_str()]);
+    let result = run(netlist, &args, limit);
     let _ = fs::remove_dir_all(&dir);
     match result {
         Err(e)

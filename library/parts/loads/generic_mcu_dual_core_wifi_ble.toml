@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_mcu_dual_core_wifi_ble"
+name = "Dual-core microcontroller with Wi-Fi and Bluetooth LE"
+version = "0.1.0"
+category = "load/mcu"
+description = """
+Dual-core 240 MHz microcontroller with 2.4 GHz Wi-Fi and Bluetooth LE, without PSRAM.
+
+Supply current of the whole chip per power state, as the `power` messages of a firmware
+endpoint or a stimulus file give it (docs/api/power.md). Pins: supply only; connect the
+I/O pins of the co-simulation separately.
+
+Not covered: current of I/O pins and their loads, analog blocks (ADC, DAC), temperature
+(all values typical at 25 C), supply voltage (the current does not change with it).
+
+Domain `cpu`: `active` = one core running 32-bit data access instructions, the other idle,
+peripheral clocks off (table 5-9: 28.4, 39.9, 51.2 mA at 80, 160, 240 MHz); line
+17.1 mA + 0.1425 mA/MHz, within 1 % at these clocks. `idle` = WAITI (22.0, 27.6, 32.9 mA),
+line 16.6 mA + 0.068 mA/MHz. At 40 MHz the table is below the lines. `light_sleep` and
+`deep_sleep` from table 5-10. Default clock 160 MHz (assumed: ESP-IDF default).
+
+Domain `radio`: the datasheet gives the current of the whole chip with the radio working
+(table 5-7, 802.11b 1 Mbps 21 dBm TX 340 mA; RX 88 mA with the CPU idle). Here the radio
+adds that value minus the CPU idle line at 80 MHz, 22.0 mA (assumed: the CPU clock of the
+measurement is not stated). With the CPU busy the sum is above the datasheet: on the safe
+side for supply checks. No current peaks: duration and rate of radio bursts are not in the
+datasheet."""
+compatible = ["ESP32-S3", "ESP32-S3FH8"]
+author = "The LoHuWiKa Authors"
+license = "CC-BY-4.0"
+quality = "datasheet"
+tags = ["mcu", "wifi", "bluetooth", "power"]
+
+[part.source]
+kind = "datasheet"
+title = "ESP32-S3 Series Datasheet"
+vendor = "Espressif Systems"
+document_id = ""
+revision = "v2.2"
+section = "5.6 Current Consumption, tables 5-7, 5-9, 5-10"
+notes = "Lines over the clock and the radio values are calculated, see the description; values per table in LoHuWiKa ticket 106 DATASHEET.md."
+
+[[pins]]
+name = "vdd"
+role = "power"
+reference = "gnd"
+
+[[pins]]
+name = "gnd"
+role = "ground"
+
+[power]
+nodes = ["vdd", "gnd"]
+
+[[power_states]]
+domain = "cpu"
+state = "active"
+current_a = "17.1 mA"
+clock_scaling_a_per_mhz = 0.0001425
+clock_hz = "160 MHz"
+default = true
+description = "One core busy, the other idle, peripheral clocks off."
+
+[[power_states]]
+domain = "cpu"
+state = "idle"
+current_a = "16.6 mA"
+clock_scaling_a_per_mhz = 6.8e-05
+description = "WAITI."
+
+[[power_states]]
+domain = "cpu"
+state = "light_sleep"
+current_a = "240 uA"
+description = "VDD_SPI and Wi-Fi off, GPIOs high-impedance."
+
+[[power_states]]
+domain = "cpu"
+state = "deep_sleep"
+current_a = "7 uA"
+description = "RTC memory on, RTC peripherals off."
+
+[[power_states]]
+domain = "radio"
+state = "off"
+current_a = "0 A"
+default = true
+
+[[power_states]]
+domain = "radio"
+state = "rx"
+current_a = "66 mA"
+description = "88 mA whole chip minus 22.0 mA CPU idle at 80 MHz."
+
+[[power_states]]
+domain = "radio"
+state = "tx"
+current_a = "318 mA"
+description = "802.11b 1 Mbps 21 dBm: 340 mA whole chip minus 22.0 mA CPU idle at 80 MHz."
+
+[model]
+kind = "subcircuit"
+
+[[model.elements]]
+name = "r_leak"
+type = "R"
+nodes = ["vdd", "gnd"]
+params = { r = "100 MOhm" }
+
+[[tests]]
+name = "default_state"
+description = "Supply current in the default states, from the lines of the datasheet values."
+analysis = "op"
+
+[[tests.stimulus]]
+name = "v1"
+nodes = ["vdd", "gnd"]
+source = "voltage"
+waveform = "dc"
+value = "3.3 V"
+
+[[tests.expect]]
+probe = "I(vdd)"
+value = "39.9 mA"
+rel_tol = 0.01

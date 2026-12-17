@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_mcu_cortex_m4_168mhz"
+name = "Cortex-M4 microcontroller, 168 MHz"
+version = "0.1.0"
+category = "load/mcu"
+description = """
+Cortex-M4F microcontroller up to 168 MHz with flash accelerator.
+
+Supply current of the whole chip per power state, as the `power` messages of a firmware
+endpoint or a stimulus file give it (docs/api/power.md). Pins: supply only; connect the
+I/O pins of the co-simulation separately.
+
+Not covered: current of I/O pins and their loads, analog blocks (ADC, DAC), temperature
+(all values typical at 25 C), supply voltage (the current does not change with it).
+
+Domain `cpu` (states as reported by the emulator): `run` from table 20 (flash with ART
+accelerator or RAM, all peripherals off), `sleep` from table 22 (peripherals off). Lines
+through the values at 30 and 168 MHz: run 1.04 mA + 0.2319 mA/MHz, up to 14 % above the
+table between 25 and 144 MHz; sleep 1.04 mA + 0.0652 mA/MHz. The table is rounded to 1 mA.
+All peripherals on adds much more (168 MHz run: 87 mA). `stop`: main regulator on, flash in
+stop mode (table 23). `standby`: backup SRAM and RTC off (table 24). Default clock 16 MHz:
+the internal RC oscillator after reset."""
+compatible = ["STM32F405", "STM32F407"]
+author = "The LoHuWiKa Authors"
+license = "CC-BY-4.0"
+quality = "datasheet"
+tags = ["mcu", "arm", "cortex-m4", "power"]
+
+[part.source]
+kind = "datasheet"
+title = "STM32F405xx STM32F407xx datasheet"
+vendor = "STMicroelectronics"
+document_id = "DS8626"
+revision = "Rev 12, March 2026"
+section = "6.3.6 Supply current characteristics, tables 20, 22, 23, 24"
+notes = "VDD 3.3 V. Lines over the clock are calculated; values per table in LoHuWiKa ticket 106 DATASHEET.md."
+
+[[pins]]
+name = "vdd"
+role = "power"
+reference = "gnd"
+
+[[pins]]
+name = "gnd"
+role = "ground"
+
+[power]
+nodes = ["vdd", "gnd"]
+
+[[power_states]]
+domain = "cpu"
+state = "run"
+current_a = "1.04 mA"
+clock_scaling_a_per_mhz = 0.0002319
+clock_hz = "16 MHz"
+default = true
+description = "Peripherals off."
+
+[[power_states]]
+domain = "cpu"
+state = "sleep"
+current_a = "1.04 mA"
+clock_scaling_a_per_mhz = 6.52e-05
+description = "Peripherals off."
+
+[[power_states]]
+domain = "cpu"
+state = "stop"
+current_a = "0.45 mA"
+description = "Main regulator in run mode, flash in stop mode, no watchdog."
+
+[[power_states]]
+domain = "cpu"
+state = "standby"
+current_a = "2.2 uA"
+description = "Backup SRAM off, RTC off."
+
+[model]
+kind = "subcircuit"
+
+[[model.elements]]
+name = "r_leak"
+type = "R"
+nodes = ["vdd", "gnd"]
+params = { r = "100 MOhm" }
+
+[[tests]]
+name = "default_state"
+description = "Supply current in the default states, from the lines of the datasheet values."
+analysis = "op"
+
+[[tests.stimulus]]
+name = "v1"
+nodes = ["vdd", "gnd"]
+source = "voltage"
+waveform = "dc"
+value = "3.3 V"
+
+[[tests.expect]]
+probe = "I(vdd)"
+value = "4.75 mA"
+rel_tol = 0.01

@@ -149,7 +149,7 @@ lohuwika report circuit.cir --pdf report.pdf --watch
 
 ```text
 lohuwika report <project|netlist|folder> --pdf <file> [--checks <list>]
-              [--exclude <list>] [--date <ISO>] [--watch]
+              [--exclude <list>] [--date <ISO>] [--watch] [--library <dir>]
 lohuwika report <project|netlist|folder> --list-checks
 ```
 
@@ -163,6 +163,7 @@ lohuwika report <project|netlist|folder> --list-checks
 | `--exclude <list>` | comma separated names or patterns; wins over `[report] exclude` |
 | `--date <ISO>` | date on the title page, `YYYY-MM-DDTHH:MM:SSZ`; default now (UTC) |
 | `--watch` | after the first report, write it again when an input changes (below) |
+| `--library <dir>` | part library of the netlist, as for [`run`](library.md); may repeat (LoHuWiKa#106) |
 | `--list-checks` | print every selectable check, sorted by name: `<name><TAB><source file>`. Not with `--pdf` or `--watch` |
 
 Exit codes: 0 report written (also when checks FAIL), 1 error (codes below),
@@ -202,7 +203,7 @@ time (UTC).
 
 | Source | Made by | Checks |
 |---|---|---|
-| run report | `lohuwika run --report json <file>` ([above](#json)) | one per `.meas`: name as in the netlist; result `PASS`, `FAIL` or `-` (no `.check`); kind = function (`max`, `find`, `trig/targ`, ...), `meas` when the netlist is not readable. A run that stopped with an error: one check `run`, FAIL |
+| run report | `lohuwika run --report json <file>` ([above](#json)) | one per `.meas`: name as in the netlist; result `PASS`, `FAIL` or `-` (no `.check`); kind = function (`max`, `find`, `trig/targ`, ...), `meas` when the netlist is not readable. A run that stopped with an error: one check `run`, FAIL. Checks of the supply current (`i_step`, `i_peak`, [power.md](power.md)) like any other |
 | waveforms | `lohuwika run -o <file>`: `<report stem>.csv` next to the run report, else `<netlist stem>.csv` next to the netlist | none; curves of the plots |
 | layout result | `lohuwika layout <tool> <board> --json > <file>.json` ([layout.md](layout.md#json---json)) | `layout.<tool>`: number of findings, limit 0; one `layout.<tool>.<kind>.<item>` per finding, FAIL. With `--group`: `layout.<tool>.<group>...` |
 

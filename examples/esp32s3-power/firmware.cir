@@ -1,0 +1,19 @@
+* ESP32-S3 supply current from real firmware (LoHuWiKa#106)
+* Firmware: lohuwika-emu examples/esp32s3/power. See README.md.
+V1 in 0 3.3
+R1 in a 0.05
+L1 a vdd 1u
+C1 vdd 0 22u
+C2 vdd 0 100n
+XU1 vdd 0 generic_mcu_dual_core_wifi_ble
+R2 tx 0 10k
+.tran 10u 100m
+.meas tran iboot avg i(XU1) from=1m to=12m
+.meas tran ifast max i(XU1) from=1m to=100m
+.meas tran iidle avg i(XU1) from=60m to=100m
+.meas tran vmin min v(vdd) from=1m
+.check iboot min=27.5m max=29.5m
+.check ifast min=38m max=42m
+.check iidle min=21m max=23m
+.check vmin min=3.0
+.end

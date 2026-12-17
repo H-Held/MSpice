@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_mcu_cortex_m0plus_64mhz"
+name = "Cortex-M0+ microcontroller, 64 MHz"
+version = "0.1.0"
+category = "load/mcu"
+description = """
+Cortex-M0+ microcontroller up to 64 MHz.
+
+Supply current of the whole chip per power state, as the `power` messages of a firmware
+endpoint or a stimulus file give it (docs/api/power.md). Pins: supply only; connect the
+I/O pins of the co-simulation separately.
+
+Not covered: current of I/O pins and their loads, analog blocks (ADC, DAC), temperature
+(all values typical at 25 C), supply voltage (the current does not change with it).
+
+Domain `cpu` (states as reported by the emulator): `run` from table 25 (range 1, fetch from
+flash, peripherals off, VDD 3.0 V): line 0.507 mA + 0.0911 mA/MHz, within 9 % from 16 to
+64 MHz. `sleep` from table 27 (range 1, flash on): 0.13 mA + 0.0263 mA/MHz, within 11 %.
+`stop`: Stop 0 with HSI off (table 28, 100 uA); Stop 1 draws about 30 times less (3.4 uA),
+the emulator tells it only in `detail`, which the engine does not read: the higher value is
+on the safe side. `standby`: RTC off (table 30). `shutdown`: RTC off (table 31). Default
+clock 16 MHz: the internal RC oscillator after reset."""
+compatible = ["STM32G071"]
+author = "The LoHuWiKa Authors"
+license = "CC-BY-4.0"
+quality = "datasheet"
+tags = ["mcu", "arm", "cortex-m0plus", "power"]
+
+[part.source]
+kind = "datasheet"
+title = "STM32G071x8/xB datasheet"
+vendor = "STMicroelectronics"
+document_id = "DS12232"
+revision = "Rev 5, June 2025"
+section = "5.3.5 Supply current characteristics, tables 25, 27, 28, 30, 31"
+notes = "Lines over the clock are calculated; values per table in LoHuWiKa ticket 106 DATASHEET.md."
+
+[[pins]]
+name = "vdd"
+role = "power"
+reference = "gnd"
+
+[[pins]]
+name = "gnd"
+role = "ground"
+
+[power]
+nodes = ["vdd", "gnd"]
+
+[[power_states]]
+domain = "cpu"
+state = "run"
+current_a = "0.507 mA"
+clock_scaling_a_per_mhz = 9.11e-05
+clock_hz = "16 MHz"
+default = true
+description = "Range 1, fetch from flash, peripherals off."
+
+[[power_states]]
+domain = "cpu"
+state = "sleep"
+current_a = "0.13 mA"
+clock_scaling_a_per_mhz = 2.63e-05
+description = "Range 1, flash on, peripherals off."
+
+[[power_states]]
+domain = "cpu"
+state = "stop"
+current_a = "100 uA"
+description = "Stop 0, HSI kernel off, VDD 3.0 V."
+
+[[power_states]]
+domain = "cpu"
+state = "standby"
+current_a = "0.20 uA"
+description = "RTC off, VDD 3.0 V."
+
+[[power_states]]
+domain = "cpu"
+state = "shutdown"
+current_a = "33 nA"
+description = "RTC off, VDD 3.0 V."
+
+[model]
+kind = "subcircuit"
+
+[[model.elements]]
+name = "r_leak"
+type = "R"
+nodes = ["vdd", "gnd"]
+params = { r = "100 MOhm" }
+
+[[tests]]
+name = "default_state"
+description = "Supply current in the default states, from the lines of the datasheet values."
+analysis = "op"
+
+[[tests.stimulus]]
+name = "v1"
+nodes = ["vdd", "gnd"]
+source = "voltage"
+waveform = "dc"
+value = "3.0 V"
+
+[[tests.expect]]
+probe = "I(vdd)"
+value = "1.965 mA"
+rel_tol = 0.01

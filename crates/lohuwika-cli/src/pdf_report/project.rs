@@ -46,6 +46,8 @@ pub(crate) struct Project {
     pub exclude: Vec<String>,
     /// `[report] sources`: further result files.
     pub sources: Vec<PathBuf>,
+    /// `--library` of `report`: part libraries of the netlist (LoHuWiKa#106).
+    pub libraries: Vec<String>,
 }
 
 fn cannot_read(arg: &str, reason: &str) -> Failure {

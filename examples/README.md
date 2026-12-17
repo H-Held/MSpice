@@ -5,6 +5,8 @@ Working circuits to start from. Each folder has `circuit.cir` and a
 `.meas` lines with `.check` limits (docs/api/measurements.md), so
 `lohuwika run` ends with exit code 0 only when the circuit behaves as described.
 `esp32-demo` also needs the emulator and the option `--cosim`, see its README.
+Examples with library parts need `--library library`; `esp32s3-power` also
+`--power`, see its README.
 
 | Folder | Circuit | Shows |
 |---|---|---|
@@ -14,6 +16,7 @@ Working circuits to start from. Each folder has `circuit.cir` and a
 | [opamp-inverting](opamp-inverting/README.md) | inverting amplifier, gain −10 | op-amp as controlled source, sine input |
 | [emc-immunity](emc-immunity/README.md) | 5 V regulator, TVS diode, surge 1 kV line-line | interference sources (LoHuWiKa#104), protection check |
 | [esp32-demo](esp32-demo/README.md) | ESP32-S3 with LED, UART and button line | real firmware in the emulator lohuwika-emu, co-simulation (LoHuWiKa#058) |
+| [esp32s3-power](esp32s3-power/README.md) | ESP32-S3 supply current: light sleep, Wi-Fi TX, CPU clock | supply current per power state, from a stimulus file and from real firmware (LoHuWiKa#106) |
 | [ci](ci/README.md) | GitHub Action and GitLab CI | circuit tests in CI (LoHuWiKa#056) |
 
 ```sh
@@ -21,7 +24,8 @@ lohuwika run examples/rc-lowpass/circuit.cir -o rc.csv
 ```
 
 The test `examples_run` (`crates/lohuwika-cli/tests/examples.rs`) runs every
-`examples/*/circuit.cir` with the release build and checks exit code 0, a
+`examples/*/circuit.cir` with the release build (with `--library library`, and
+`--power power.csv` when the folder has one) and checks exit code 0, a
 `README.md`, at least one `.check` and a run time under 10 s.
 A folder with `cosim.toml` needs a running endpoint: there the test checks that
 the run comes as far as the connection (E1020). Its own test is

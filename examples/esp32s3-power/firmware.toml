@@ -1,0 +1,17 @@
+# Pin map and part of the firmware run (docs/api/cosim.md, docs/api/power.md).
+# Firmware: lohuwika-emu examples/esp32s3/power, started by hand, see README.md.
+[[endpoint]]
+name = "u1"
+address = "tcp:127.0.0.1:4000"
+target = "esp32s3"
+# The supply current of XU1 follows the power messages of this endpoint.
+part = "XU1"
+
+# UART0 TX: the firmware prints its times.
+[[endpoint.pin]]
+pin = "GPIO43"
+net = "tx"
+mode = "out"
+v_high = 3.3
+v_low = 0.0
+r_out = 25.0

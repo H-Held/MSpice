@@ -22,6 +22,22 @@ XU1 vdd 0 generic_my_mcu
 lohuwika run --library my-parts --power states.csv mcu.cir
 ```
 
+## Parts
+
+Microcontrollers of the library (`library/parts/loads/`, category `load/mcu`). State names
+as the emulator lohuwika-emu reports them; values and sources in the part files.
+
+| Part | `compatible` | Domain `cpu` | Domain `radio` |
+|---|---|---|---|
+| `generic_mcu_dual_core_wifi_ble` | ESP32-S3, ESP32-S3FH8 | `active`, `idle` (clock), `light_sleep`, `deep_sleep` | `off`, `rx`, `tx` |
+| `generic_mcu_cortex_m4_168mhz` | STM32F405, STM32F407 | `run`, `sleep` (clock), `stop`, `standby` | - |
+| `generic_mcu_cortex_m0plus_64mhz` | STM32G071 | `run`, `sleep` (clock), `stop`, `standby`, `shutdown` | - |
+| `generic_mcu_avr8_20mhz` | ATmega328P | `active`, `idle` (clock), `power_down` | - |
+
+Search by the real name: Studio's library browser also searches `compatible`.
+Example with firmware and with a stimulus file:
+[examples/esp32s3-power](../../examples/esp32s3-power/README.md).
+
 ## Stimulus file
 
 CSV, first line fixed, `#` starts a comment line:

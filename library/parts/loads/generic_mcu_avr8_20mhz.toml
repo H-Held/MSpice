@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_mcu_avr8_20mhz"
+name = "8-bit AVR microcontroller, 20 MHz"
+version = "0.1.0"
+category = "load/mcu"
+description = """
+8-bit AVR microcontroller up to 20 MHz.
+
+Supply current of the whole chip per power state, as the `power` messages of a firmware
+endpoint or a stimulus file give it (docs/api/power.md). Pins: supply only; connect the
+I/O pins of the co-simulation separately.
+
+Not covered: current of I/O pins and their loads, analog blocks (ADC, DAC), temperature
+(all values typical at 25 C), supply voltage (the current does not change with it).
+
+Domain `cpu` (states as reported by the emulator): `active` and `idle` from the values at
+8 and 16 MHz with VCC 5 V (5.2 and 9.2 mA; 1.0 and 1.9 mA): lines 1.2 mA + 0.5 mA/MHz and
+0.1 mA + 0.1125 mA/MHz. At 3 V the chip draws less: 4 MHz active 1.5 mA, the line gives
+3.2 mA. `power_down`: the table gives only a maximum at 5 V without watchdog, 60 uA; the
+industrial datasheet DS40002061B gives 0.1 uA typical at 3 V. Not in the datasheet table,
+left out: `adc_noise_reduction`, `power_save`, `standby`, `extended_standby` (the run
+prints a notice). Default clock 16 MHz."""
+compatible = ["ATmega328P"]
+author = "The LoHuWiKa Authors"
+license = "CC-BY-4.0"
+quality = "datasheet"
+tags = ["mcu", "avr", "power"]
+
+[part.source]
+kind = "datasheet"
+title = "ATmega328P Automotive Microcontrollers datasheet"
+vendor = "Microchip Technology"
+document_id = "7810D-AVR-01/15"
+revision = "7810D-AVR-01/15"
+section = "28.3 DC Characteristics"
+notes = "Lines over the clock are calculated; power_down is a maximum value, see the description."
+
+[[pins]]
+name = "vdd"
+role = "power"
+reference = "gnd"
+
+[[pins]]
+name = "gnd"
+role = "ground"
+
+[power]
+nodes = ["vdd", "gnd"]
+
+[[power_states]]
+domain = "cpu"
+state = "active"
+current_a = "1.2 mA"
+clock_scaling_a_per_mhz = 0.0005
+clock_hz = "16 MHz"
+default = true
+description = "VCC 5 V."
+
+[[power_states]]
+domain = "cpu"
+state = "idle"
+current_a = "0.1 mA"
+clock_scaling_a_per_mhz = 0.0001125
+description = "VCC 5 V."
+
+[[power_states]]
+domain = "cpu"
+state = "power_down"
+current_a = "60 uA"
+description = "Maximum, VCC 5 V, watchdog off."
+
+[model]
+kind = "subcircuit"
+
+[[model.elements]]
+name = "r_leak"
+type = "R"
+nodes = ["vdd", "gnd"]
+params = { r = "100 MOhm" }
+
+[[tests]]
+name = "default_state"
+description = "Supply current in the default states, from the lines of the datasheet values."
+analysis = "op"
+
+[[tests.stimulus]]
+name = "v1"
+nodes = ["vdd", "gnd"]
+source = "voltage"
+waveform = "dc"
+value = "5 V"
+
+[[tests.expect]]
+probe = "I(vdd)"
+value = "9.2 mA"
+rel_tol = 0.01

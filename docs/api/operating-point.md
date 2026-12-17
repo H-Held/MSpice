@@ -70,14 +70,14 @@ notice: op converged with pseudo-transient continuation
 
 Every node has a helper conductance of 1e-12 S to ground while the operating
 point is computed, so a node that only sees capacitors is solvable. It is no
-real DC path: 1 uA through it gives 1e6 V (LoHuWiKa#179). When a node is above
-1 kV and above 10 times the largest voltage source at t = 0, the engine solves
-once more with 1e-11 S. A node that moves by more than 10 % is held by the
-helper only: there is no operating point. `.op` is an error then, `.tran`
-starts from 0 V with the [warning](transient.md#warnings).
+real DC path: 1 uA through it gives 1e6 V (LoHuWiKa#179), 0.5 nA gives 500 V
+(LoHuWiKa#181). When the current sources at a node (I, and B or G with a current) could
+explain its voltage across the helper, the engine solves once more with 1e-11 S. Such a
+node that moves by more than 10 % is held by the helper only: there is no operating point.
+`.op` is an error then, `.tran` starts from 0 V with the [warning](transient.md#warnings).
 
-Not detected: voltages below that limit (0.5 nA gives 500 V). Give such a node
-a resistor to ground or start with `uic`.
+Nodes that only see the leakage of blocking diodes or transistors, or only capacitors,
+keep their operating point. Node voltages up to 1 mV are not checked.
 
 ### Inductors without resistance
 

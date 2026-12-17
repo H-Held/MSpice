@@ -4,7 +4,9 @@
 //! sections, `.control` blocks and `.end`. Port of the reader part of
 //! `engine/src/io/spice_netlist.cpp` / `spice_lexer.cpp`.
 
+use std::cell::Cell;
 use std::path::{Component, Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use super::model::{Deck, ReadOptions, ReportItem, ReportKind};
 use crate::lexer::{first_word, logical_lines, lower, path_argument, trim, Line};
@@ -174,7 +176,7 @@ impl Reader<'_> {
             );
             return;
         }
-        let content = match std::fs::read(&path) {
+        let content = match read_timed(&path) {
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(_) => {
                 self.note(
@@ -192,6 +194,30 @@ impl Reader<'_> {
         let parent = parent_dir(&path);
         self.process(&lines, &parent, depth + 1, section);
     }
+}
+
+thread_local! {
+    /// Time this thread spent reading netlist files, see [`take_file_read_time`].
+    static FILE_READ: Cell<Duration> = const { Cell::new(Duration::ZERO) };
+}
+
+/// `std::fs::read`, its time added to [`take_file_read_time`].
+fn read_timed(path: &str) -> std::io::Result<Vec<u8>> {
+    let start = Instant::now();
+    let content = std::fs::read(path);
+    FILE_READ.set(FILE_READ.get() + start.elapsed());
+    content
+}
+
+/// Time this thread spent reading netlist and include files since the last call
+/// (`lohuwika run --timing`).
+///
+/// ```
+/// let _ = lohuwika_spice::netlist::take_file_read_time();
+/// assert_eq!(lohuwika_spice::netlist::take_file_read_time(), std::time::Duration::ZERO);
+/// ```
+pub fn take_file_read_time() -> Duration {
+    FILE_READ.take()
 }
 
 /// Directory part of a path text (empty for a bare file name).
@@ -270,7 +296,7 @@ pub fn read_spice_text(text: &str, base_dir: &str, name: &str, opt: &ReadOptions
 /// println!("{} lines, {} problems", deck.lines.len(), deck.report.len());
 /// ```
 pub fn read_spice_file(path: &str, opt: &ReadOptions) -> Deck {
-    match std::fs::read(path) {
+    match read_timed(path) {
         Ok(bytes) => {
             let content = String::from_utf8_lossy(&bytes).into_owned();
             let dir = parent_dir(path);

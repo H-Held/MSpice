@@ -655,6 +655,9 @@ need no task. V28c was replaced by V39.
 Deferred until a measurement shows a benefit. Each item first delivers the
 measurement named here.
 
+Measurement base: `scripts/bench/suite50` (50 netlists, classes short and long,
+tool `same` and `speed`; LoHuWiKa#161).
+
 - Generated step code: only if factorisation and solve exceed 30 % of the
   iteration time after ENG-07 and ENG-09; first try compiler flags.
 - Subcircuits with their own time rate (multirate): first an offline split

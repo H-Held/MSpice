@@ -1,0 +1,474 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The LoHuWiKa Authors
+//! Benchmark tool of `scripts/bench/suite50` (see the README there).
+
+mod compare;
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// Data folder: reference runs, LTspice output, raw results. Never in the repository.
+fn data_dir() -> Result<PathBuf, String> {
+    let var = |k: &str| {
+        std::env::var_os(k)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    let base = if cfg!(windows) {
+        var("LOCALAPPDATA").ok_or("LOCALAPPDATA is not set")?
+    } else {
+        var("XDG_CACHE_HOME")
+            .or_else(|| var("HOME").map(|h| h.join(".cache")))
+            .ok_or("neither XDG_CACHE_HOME nor HOME is set")?
+    };
+    Ok(base.join("lohuwika-perf"))
+}
+
+/// Class comment of a netlist: `* suite50: class=short category=rc`.
+struct Meta {
+    class: String,
+    category: String,
+}
+
+fn meta(netlist: &Path) -> Result<Meta, String> {
+    let text =
+        std::fs::read_to_string(netlist).map_err(|e| format!("{}: {e}", netlist.display()))?;
+    let line = text
+        .lines()
+        .find_map(|l| l.strip_prefix("* suite50:"))
+        .ok_or_else(|| {
+            format!(
+                "{}: no line '* suite50: class=... category=...'",
+                netlist.display()
+            )
+        })?;
+    let get = |key: &str| {
+        line.split_whitespace()
+            .find_map(|w| w.strip_prefix(key))
+            .map(str::to_owned)
+            .ok_or_else(|| format!("{}: no {key} in the suite50 line", netlist.display()))
+    };
+    let m = Meta {
+        class: get("class=")?,
+        category: get("category=")?,
+    };
+    if m.class != "short" && m.class != "long" {
+        return Err(format!(
+            "{}: class must be short or long",
+            netlist.display()
+        ));
+    }
+    Ok(m)
+}
+
+/// Number after `"key":` in the `--timing` JSON line.
+fn json_number(json: &str, key: &str) -> Option<f64> {
+    let rest = json.split_once(&format!("\"{key}\":"))?.1;
+    let end = rest.find([',', '}'])?;
+    rest[..end].trim().parse().ok()
+}
+
+/// One run: wall time from process start to process end and the `--timing` values.
+struct Run {
+    wall: f64,
+    compute: f64,
+    peak_rss: f64,
+    samples: f64,
+}
+
+fn run_engine(engine: &Path, netlist: &Path, out: &Path, extra: &[&str]) -> Result<Run, String> {
+    let start = Instant::now();
+    let done = Command::new(engine)
+        .args(["run", "--timing"])
+        .args(extra)
+        .arg("-o")
+        .arg(out)
+        .arg(netlist)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("{}: {e}", engine.display()))?;
+    let wall = start.elapsed().as_secs_f64();
+    let err = String::from_utf8_lossy(&done.stderr);
+    if !done.status.success() {
+        return Err(format!("{}: {}: {err}", netlist.display(), done.status));
+    }
+    let json = err
+        .lines()
+        .rev()
+        .find(|l| l.contains("\"timing\":"))
+        .ok_or("no --timing line")?;
+    let get = |k: &str| json_number(json, k).ok_or_else(|| format!("no {k} in {json}"));
+    Ok(Run {
+        wall,
+        compute: get("compute_s")?,
+        peak_rss: get("peak_rss_bytes")?,
+        samples: get("samples")?,
+    })
+}
+
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(f64::total_cmp);
+    v[v.len() / 2]
+}
+
+fn stem(netlist: &Path) -> String {
+    netlist
+        .file_stem()
+        .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
+}
+
+/// Reference run: the baseline engine with 100 times tighter tolerances. Kept in `ref/`;
+/// made again when the netlist is newer.
+fn reference(baseline: &Path, netlist: &Path, data: &Path) -> Result<PathBuf, String> {
+    let dir = data.join("ref");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let csv = dir.join(format!("{}.csv", stem(netlist)));
+    let changed = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    if let (Some(a), Some(b)) = (changed(&csv), changed(netlist)) {
+        if a > b {
+            return Ok(csv);
+        }
+    }
+    let text = std::fs::read_to_string(netlist).map_err(|e| e.to_string())?;
+    if text.to_ascii_lowercase().contains("reltol") {
+        return Err(format!(
+            "{}: netlist must not set reltol",
+            netlist.display()
+        ));
+    }
+    let tight = tighten(&text).ok_or_else(|| format!("{}: no .end line", netlist.display()))?;
+    let cir = dir.join(format!("{}.cir", stem(netlist)));
+    std::fs::write(&cir, tight).map_err(|e| e.to_string())?;
+    let part = dir.join(format!("{}.part", stem(netlist)));
+    run_engine(baseline, &cir, &part, &["--max-steps", "1000000000"])?;
+    std::fs::rename(&part, &csv).map_err(|e| e.to_string())?;
+    Ok(csv)
+}
+
+/// The netlist with the tolerances of the reference run before its `.end` line (not `.ends`).
+fn tighten(text: &str) -> Option<String> {
+    let mut lines: Vec<&str> = text.lines().collect();
+    let end = lines
+        .iter()
+        .rposition(|l| l.trim().eq_ignore_ascii_case(".end"))?;
+    lines.insert(end, ".options reltol=1e-6 abstol=1e-10");
+    Some(lines.join("\n") + "\n")
+}
+
+/// LTspice batch run: wall time, or the reason why not.
+fn ltspice(netlist: &Path, data: &Path) -> Result<Option<f64>, String> {
+    let Some(exe) = std::env::var_os("LTSPICE_EXE").filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    let dir = data.join("ltspice").join(stem(netlist));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let cir = dir.join("case.cir");
+    std::fs::copy(netlist, &cir).map_err(|e| e.to_string())?;
+    let (log, raw) = (dir.join("case.log"), dir.join("case.raw"));
+    for old in [&log, &raw] {
+        let _ = std::fs::remove_file(old);
+    }
+    let start = Instant::now();
+    let mut child = Command::new(&exe)
+        .arg("-b")
+        .arg(&cir)
+        .stdin(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("LTSPICE_EXE: {e}"))?;
+    let status = loop {
+        if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
+            break s;
+        }
+        if start.elapsed() > Duration::from_secs(600) {
+            let _ = child.kill();
+            return Err("LTspice: no end after 600 s".into());
+        }
+        std::thread::sleep(Duration::from_micros(200));
+    };
+    let wall = start.elapsed().as_secs_f64();
+    let bytes = std::fs::read(&log).unwrap_or_default();
+    // The log is UTF-16 or UTF-8, depending on the version.
+    let text: String = bytes
+        .iter()
+        .filter(|&&b| b != 0)
+        .map(|&b| b as char)
+        .collect();
+    let bad = text.lines().find(|l| {
+        let l = l.to_ascii_lowercase();
+        l.contains("error") || l.contains("unknown") || l.contains("singular")
+    });
+    if let Some(line) = bad {
+        return Err(format!("LTspice: {line}"));
+    }
+    if !status.success() || !raw.exists() {
+        return Err(format!("LTspice: {status}, no result; log: {text}"));
+    }
+    Ok(Some(wall))
+}
+
+/// `case <baseline> <netlist>...`: check netlists while building the suite.
+fn case(args: &[String]) -> Result<bool, String> {
+    let [baseline, netlists @ ..] = args else {
+        return Err("usage: suite50 case <baseline binary> <netlist>...".into());
+    };
+    let baseline = Path::new(baseline);
+    let data = data_dir()?;
+    let out_dir = data.join("out");
+    std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
+    let mut ok = true;
+    for n in netlists {
+        match one_case(baseline, Path::new(n), &data, &out_dir) {
+            Ok(good) => ok &= good,
+            Err(e) => {
+                println!("{n}: FAIL {e}");
+                ok = false;
+            }
+        }
+    }
+    Ok(ok)
+}
+
+fn one_case(baseline: &Path, netlist: &Path, data: &Path, out_dir: &Path) -> Result<bool, String> {
+    let m = meta(netlist)?;
+    let name = stem(netlist);
+    let out = out_dir.join(format!("{name}.base.csv"));
+    let runs: Vec<Run> = (0..5)
+        .map(|_| run_engine(baseline, netlist, &out, &[]))
+        .collect::<Result<_, _>>()?;
+    let wall = median(runs.iter().map(|r| r.wall).collect());
+    let compute = median(runs.iter().map(|r| r.compute).collect());
+    let reference = reference(baseline, netlist, data)?;
+    let errors = compare::compare(&out, &reference)?;
+    let size = std::fs::metadata(&out).map_or(0, |f| f.len());
+    let worst = errors
+        .iter()
+        .max_by(|a, b| a.nrms.total_cmp(&b.nrms))
+        .ok_or("no signals")?;
+    let peak = errors.iter().map(|e| e.peak).fold(0.0, f64::max);
+    let mut problems = Vec::new();
+    if m.class == "short" && wall >= 0.040 {
+        problems.push("class short needs less than 40 ms wall time".to_owned());
+    }
+    if m.class == "long" && !(2.5..=8.0).contains(&wall) {
+        problems.push("class long needs 2.5 to 8 s wall time".to_owned());
+    }
+    if worst.nrms > 1e-3 {
+        problems.push(format!(
+            "nRMS {:.2e} of {} above 1e-3",
+            worst.nrms, worst.name
+        ));
+    }
+    let lt = match ltspice(netlist, data) {
+        Ok(Some(_)) => "runs",
+        Ok(None) => "not checked",
+        Err(e) => {
+            problems.push(e);
+            "FAIL"
+        }
+    };
+    println!(
+        "{name}: {} {} wall {:.1} ms, compute {:.1} ms, {} samples, {} signals, csv {:.1} MB, rss {:.0} MB, worst nRMS {:.2e} ({}), peak {:.2e}, LTspice {lt}: {}",
+        m.category,
+        m.class,
+        wall * 1e3,
+        compute * 1e3,
+        runs[0].samples,
+        errors.len(),
+        size as f64 / 1e6,
+        runs[0].peak_rss / 1e6,
+        worst.nrms,
+        worst.name,
+        peak,
+        if problems.is_empty() { "OK".to_owned() } else { format!("FAIL {}", problems.join("; ")) }
+    );
+    Ok(problems.is_empty())
+}
+
+/// `lohuwika run` without `--timing` (the base may not know it): wall time.
+fn run_plain(engine: &Path, netlist: &Path, out: &Path, extra: &[&str]) -> Result<f64, String> {
+    let start = Instant::now();
+    let done = Command::new(engine)
+        .arg("run")
+        .args(extra)
+        .arg("-o")
+        .arg(out)
+        .arg(netlist)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("{}: {e}", engine.display()))?;
+    let wall = start.elapsed().as_secs_f64();
+    if !done.status.success() {
+        let err = String::from_utf8_lossy(&done.stderr);
+        return Err(format!("{}: {}: {err}", netlist.display(), done.status));
+    }
+    Ok(wall)
+}
+
+/// First line where the two files differ (1-based), `None` when they are equal.
+fn first_difference(a: &[u8], b: &[u8]) -> Option<usize> {
+    if a == b {
+        return None;
+    }
+    let same = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    Some(a[..same].iter().filter(|&&c| c == b'\n').count() + 1)
+}
+
+/// Options before the netlists: `--threads <n>` (passed to `lohuwika run`), `--runs <n>`.
+fn options(args: &[String]) -> Result<(Vec<String>, usize, &[String]), String> {
+    let (mut extra, mut runs, mut rest) = (Vec::new(), 5, args);
+    loop {
+        match rest {
+            [flag, n, more @ ..] if flag == "--threads" => {
+                extra = vec!["--threads".to_owned(), n.clone()];
+                rest = more;
+            }
+            [flag, n, more @ ..] if flag == "--runs" => {
+                runs = n
+                    .parse()
+                    .ok()
+                    .filter(|&r| r > 0)
+                    .ok_or("--runs needs a number")?;
+                rest = more;
+            }
+            _ => return Ok((extra, runs, rest)),
+        }
+    }
+}
+
+/// `same <base> <new> [--threads <n>] <netlist>...`: the CSV of both binaries byte for byte
+/// (LoHuWiKa#161 R1, R2).
+fn same(args: &[String]) -> Result<bool, String> {
+    let [base, new, rest @ ..] = args else {
+        return Err("usage: suite50 same <base> <new> [--threads <n>] <netlist>...".into());
+    };
+    let (extra, _, netlists) = options(rest)?;
+    let extra: Vec<&str> = extra.iter().map(String::as_str).collect();
+    let out = data_dir()?.join("same");
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let mut equal = 0;
+    for n in netlists {
+        let netlist = Path::new(n);
+        let (a, b) = (out.join("base.csv"), out.join("new.csv"));
+        run_plain(Path::new(base), netlist, &a, &[])?;
+        run_plain(Path::new(new), netlist, &b, &extra)?;
+        let read = |p: &Path| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
+        match first_difference(&read(&a)?, &read(&b)?) {
+            None => equal += 1,
+            Some(line) => println!("{}: DIFFERENT from line {line}", stem(netlist)),
+        }
+    }
+    println!("same: {equal} of {} equal", netlists.len());
+    Ok(equal == netlists.len())
+}
+
+fn geometric_mean(v: &[f64]) -> f64 {
+    (v.iter().map(|x| x.ln()).sum::<f64>() / v.len() as f64).exp()
+}
+
+/// `speed <base> <new> [--runs <n>] <netlist>...`: median wall time of `n` runs (default 5)
+/// each, factor base / new per netlist and geometric mean per class. Fails when the long
+/// class is below 2.0 or one long netlist below 0.95 (LoHuWiKa#161 R4).
+fn speed(args: &[String]) -> Result<bool, String> {
+    let [base, new, rest @ ..] = args else {
+        return Err("usage: suite50 speed <base> <new> [--runs <n>] <netlist>...".into());
+    };
+    let (_, runs, netlists) = options(rest)?;
+    let out = data_dir()?.join("speed");
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let wall = |engine: &str, netlist: &Path| -> Result<f64, String> {
+        let csv = out.join("out.csv");
+        let walls = (0..runs)
+            .map(|_| run_plain(Path::new(engine), netlist, &csv, &[]))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(median(walls))
+    };
+    let mut classes: std::collections::BTreeMap<String, Vec<f64>> = Default::default();
+    let mut slow = Vec::new();
+    for n in netlists {
+        let netlist = Path::new(n);
+        let m = meta(netlist)?;
+        let (b, a) = (wall(base, netlist)?, wall(new, netlist)?);
+        let factor = b / a;
+        println!(
+            "{}: {} base {:.1} ms, new {:.1} ms, factor {factor:.2}",
+            stem(netlist),
+            m.class,
+            b * 1e3,
+            a * 1e3
+        );
+        if m.class == "long" && factor < 0.95 {
+            slow.push(stem(netlist));
+        }
+        classes.entry(m.class).or_default().push(factor);
+    }
+    for (class, f) in &classes {
+        let min = f.iter().copied().fold(f64::INFINITY, f64::min);
+        println!(
+            "{class}: geometric mean {:.2}, minimum {min:.2}, {} netlists",
+            geometric_mean(f),
+            f.len()
+        );
+    }
+    let long = classes.get("long").map_or(0.0, |f| geometric_mean(f));
+    if !slow.is_empty() {
+        println!("speed: slower than 0.95: {}", slow.join(", "));
+    }
+    Ok(long >= 2.0 && slow.is_empty())
+}
+
+const USAGE: &str = "usage: suite50 case <baseline> <netlist>... | same <base> <new> [--threads <n>] <netlist>... | speed <base> <new> [--runs <n>] <netlist>...";
+
+fn main() -> std::process::ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match args.split_first() {
+        Some((cmd, rest)) if cmd == "case" => case(rest),
+        Some((cmd, rest)) if cmd == "same" => same(rest),
+        Some((cmd, rest)) if cmd == "speed" => speed(rest),
+        _ => Err(USAGE.into()),
+    };
+    match result {
+        Ok(true) => std::process::ExitCode::SUCCESS,
+        Ok(false) => std::process::ExitCode::from(1),
+        Err(e) => {
+            eprintln!("suite50: error: {e}");
+            std::process::ExitCode::from(2)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tighten;
+
+    #[test]
+    fn options_go_before_end_and_not_into_a_subcircuit() {
+        let got = tighten("t\n.subckt a b\n.ends\n.end\n").unwrap();
+        assert_eq!(
+            got,
+            "t\n.subckt a b\n.ends\n.options reltol=1e-6 abstol=1e-10\n.end\n"
+        );
+        assert_eq!(tighten("t\n.ends\n"), None);
+    }
+}
+
+#[cfg(test)]
+mod tests_161 {
+    use super::*;
+
+    // LoHuWiKa#161 C2: one changed digit is found with its line.
+    #[test]
+    fn one_changed_digit_is_found() {
+        let a = b"time,v(a)\n0,1.5\n1e-3,2.25\n";
+        let mut b = a.to_vec();
+        b[22] = b'6';
+        assert_eq!(first_difference(a, a), None);
+        assert_eq!(first_difference(a, &b), Some(3));
+        assert_eq!(first_difference(a, &a[..20]), Some(3));
+    }
+
+    #[test]
+    fn geometric_mean_of_factors() {
+        assert!((geometric_mean(&[2.0, 8.0]) - 4.0).abs() < 1e-12);
+    }
+}

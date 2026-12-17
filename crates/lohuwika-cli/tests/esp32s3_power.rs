@@ -45,7 +45,9 @@ fn stimulus_run(circuit: &str, power: bool) -> Run {
     let mut s = Scratch::new();
     let cir = s.write("c.cir", circuit);
     let csv = s.write("p.csv", &example("power.csv"));
-    let mut args = vec!["run", "--library", LIB, cir.as_str(), "-o", "-"];
+    // The CSV is not checked; a file in the scratch folder, not standard output.
+    let out = s.write("out.csv", "");
+    let mut args = vec!["run", "--library", LIB, cir.as_str(), "-o", out.as_str()];
     if power {
         args.extend(["--power", csv.as_str()]);
     }
@@ -110,7 +112,8 @@ fn firmware_run(cir: &str, toml: &str) -> Run {
     let mut s = Scratch::new();
     let cir = s.write("f.cir", cir);
     let cfg = s.write("f.toml", toml);
-    let mut r = cli(&["run", "--library", LIB, &cir, "--cosim", &cfg, "-o", "-"]);
+    let out = s.write("out.csv", "");
+    let mut r = cli(&["run", "--library", LIB, &cir, "--cosim", &cfg, "-o", &out]);
     r.out.clear();
     r
 }

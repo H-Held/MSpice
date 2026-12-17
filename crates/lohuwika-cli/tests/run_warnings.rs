@@ -114,3 +114,19 @@ fn json_report_stays_valid() {
     let text = std::fs::read_to_string(&report).unwrap();
     serde_json::from_str::<serde_json::Value>(&text).unwrap();
 }
+
+/// LoHuWiKa#161: with `-o` the CSV is written during the run; the warnings stay.
+#[test]
+fn warnings_with_output_file() {
+    let mut s = Scratch::new();
+    let net = s.write("c.cir", &rc("1m 2m 0 1m"));
+    let csv = s.path("out.csv").to_string_lossy().into_owned();
+    let r = cli(&["run", "--fixed-step", &net, "-o", &csv]);
+    assert_eq!((r.code, r.err.as_str()), (0, COARSE));
+    let streamed = std::fs::read_to_string(&csv).unwrap();
+    let r = cli(&["run", "--fixed-step", &net]);
+    assert_eq!(streamed, r.out);
+    let net = s.write("n.cir", &no_op("1u 100u"));
+    let r = cli(&["run", &net, "-o", &csv]);
+    assert_eq!((r.code, r.err.as_str()), (0, NO_OP));
+}

@@ -1,0 +1,20 @@
+* Open-loop buck converter
+* suite50: class=short category=smps
+* 12 V to about 5 V buck, 200 kHz, ideal S switch, Schottky-like diode, LC filter, resistive load.
+Vin in 0 12
+Vg g 0 PULSE(0 5 0 10n 10n 2.07u 5u)
+S1 in sw g 0 SWM
+D1 0 sw DSCH
+L1 sw lx 22u
+Rdcr lx out 50m
+C1 out 0 47u
+Resr out x 20m
+Cx x 0 10u
+Rload out 0 2.5
+Rsn sw sn 10
+Csn sn 0 470p
+.model SWM SW(Ron=50m Roff=1Meg Vt=2.5 Vh=0.5)
+.model DSCH D(Is=1e-8 N=1.05 Rs=30m Cjo=100p Tt=5n)
+.ic V(out)=4 V(x)=4
+.tran 20n 45u 0 20n uic
+.end

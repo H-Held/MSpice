@@ -1,0 +1,92 @@
+* BJT phase-shift oscillator (about 65 kHz) driving an LC delay line with 30 sections
+* suite50: class=long category=osc
+* Common-emitter stage with three RC lead sections, emitter follower buffer, LC ladder line with resistive termination and a diode peak detector; weak sine injection locks the phase.
+V1 vcc 0 PULSE(0 9 0 10u 1n 1 2)
+Vinj inj 0 SIN(0 0.05 66k)
+Rinj inj b 2meg
+Rc vcc c 3k
+R1 vcc b 100k
+R2 b 0 22k
+Re e 0 680
+Ce e 0 220n
+Q1 c b e npnq
+* feedback ladder: collector -> b
+Cf1 c f1 1n
+Rf1 f1 0 1k
+Cf2 f1 f2 1n
+Rf2 f2 0 1k
+Cf3 f2 g 1n
+Rf3 g b 1k
+Q2 vcc c s npnq
+Rs s 0 2.2k
+Cb s t0 220n
+Rt0 t0 0 1k
+Rg t0 n0 50
+Lt0 n0 n1 22u
+Ct0 n1 0 1n
+Lt1 n1 n2 22u
+Ct1 n2 0 1n
+Lt2 n2 n3 22u
+Ct2 n3 0 1n
+Lt3 n3 n4 22u
+Ct3 n4 0 1n
+Lt4 n4 n5 22u
+Ct4 n5 0 1n
+Lt5 n5 n6 22u
+Ct5 n6 0 1n
+Lt6 n6 n7 22u
+Ct6 n7 0 1n
+Lt7 n7 n8 22u
+Ct7 n8 0 1n
+Lt8 n8 n9 22u
+Ct8 n9 0 1n
+Lt9 n9 n10 22u
+Ct9 n10 0 1n
+Lt10 n10 n11 22u
+Ct10 n11 0 1n
+Lt11 n11 n12 22u
+Ct11 n12 0 1n
+Lt12 n12 n13 22u
+Ct12 n13 0 1n
+Lt13 n13 n14 22u
+Ct13 n14 0 1n
+Lt14 n14 n15 22u
+Ct14 n15 0 1n
+Lt15 n15 n16 22u
+Ct15 n16 0 1n
+Lt16 n16 n17 22u
+Ct16 n17 0 1n
+Lt17 n17 n18 22u
+Ct17 n18 0 1n
+Lt18 n18 n19 22u
+Ct18 n19 0 1n
+Lt19 n19 n20 22u
+Ct19 n20 0 1n
+Lt20 n20 n21 22u
+Ct20 n21 0 1n
+Lt21 n21 n22 22u
+Ct21 n22 0 1n
+Lt22 n22 n23 22u
+Ct22 n23 0 1n
+Lt23 n23 n24 22u
+Ct23 n24 0 1n
+Lt24 n24 n25 22u
+Ct24 n25 0 1n
+Lt25 n25 n26 22u
+Ct25 n26 0 1n
+Lt26 n26 n27 22u
+Ct26 n27 0 1n
+Lt27 n27 n28 22u
+Ct27 n28 0 1n
+Lt28 n28 n29 22u
+Ct28 n29 0 1n
+Lt29 n29 n30 22u
+Ct29 n30 0 1n
+Rterm n30 0 150
+Dd n30 det dm
+Cd det 0 10n
+Rd det 0 20k
+.model npnq NPN(IS=1e-15 BF=150 CJE=2p CJC=1p TF=0.3n)
+.model dm D(IS=1e-9 N=1.5 CJO=2p RS=5)
+.tran 10n 1.2m
+.end

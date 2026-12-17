@@ -1,0 +1,202 @@
+* Four-phase PWM buck driven by a ring of four comparator-555 monostables with a slow 555 modulator
+* suite50: class=long category=timer
+* Monostable control pins follow the modulator and the output voltage (loop); each phase is a MOSFET, catch diode, 12 uH inductor into a common 100 uF filter.
+Vin vin 0 12
+Rs vin vcc 0.2
+Cbyp vcc 0 4.7u
+Vdd vdd0 0 5
+Rdd vdd0 vdd 2
+Cdd vdd 0 1u
+Vk kn 0 PULSE(5 0 2u 20n 20n 6u 1)
+Rmd1 vdd mctl 5k
+Rmd2 mctl mlo 5k
+Rmd3 mlo 0 5k
+Bmth mcth 0 V=2.5*(1+tanh(40*(V(mthr)-V(mctl))))
+Bmtr mctr 0 V=2.5*(1+tanh(40*(V(mlo)-V(mthr))))
+Rmca vdd mca 4.7k
+Rmcb vdd mcb 4.7k
+Qma mca mba 0 QN
+Qmb mcb mbb 0 QN
+Rmxa mca mbb 22k
+Rmxb mcb mba 22k
+Rmga mba 0 47k
+Rmgb mbb 0 47k
+Dmsa mcth msa DS
+Rmsa msa mba 10k
+Dmsb mctr msb DS
+Rmsb msb mbb 10k
+Rmbd mcb mbd 10k
+Qmd mdis mbd 0 QN
+Rmbo mcb mbo 10k
+Qmo mout mbo 0 QN
+Rmlo vdd mout 2.2k
+Rmld mout 0 100k
+Rmr1 vdd mdis 10k
+Rmr2 mdis mthr 22k
+Cmt mthr 0 10n
+Bmod mod 0 V=3.33+0.8*(V(mthr)-2.5)-1.0*(V(vo)-2.4)
+Rp1d1 vdd p1ctl 5k
+Rp1d2 p1ctl p1lo 5k
+Rp1d3 p1lo 0 5k
+Bp1th p1cth 0 V=2.5*(1+tanh(12*(V(p1thr)-V(p1ctl))))
+Bp1tr p1ctr 0 V=2.5*(1+tanh(12*(V(p1lo)-V(p1trg))))
+Rp1ca vdd p1ca 4.7k
+Rp1cb vdd p1cb 4.7k
+Qp1a p1ca p1ba 0 QN
+Qp1b p1cb p1bb 0 QN
+Rp1xa p1ca p1bb 22k
+Rp1xb p1cb p1ba 22k
+Rp1ga p1ba 0 47k
+Rp1gb p1bb 0 47k
+Dp1sa p1cth p1sa DS
+Rp1sa p1sa p1ba 10k
+Dp1sb p1ctr p1sb DS
+Rp1sb p1sb p1bb 10k
+Rp1bd p1cb p1bd 10k
+Qp1d p1dis p1bd 0 QN
+Rp1bo p1cb p1bo 10k
+Qp1o p1out p1bo 0 QN
+Rp1lo vdd p1out 2.2k
+Rp1ld p1out 0 100k
+Cp1g p1out 0 220p
+Rp1r1 vdd p1thr 6800
+Rp1r2 p1dis p1thr 22
+Cp1t p1thr 0 1n
+Rp1tp kn p1trg 10k
+Cp1tc p4out p1trg 100p
+Dp1cl p1trg p1clk DS
+Rp1cl p1clk vdd 100
+Rmod1 mod p1ctl 10k
+Mq1 vcc p1out sw1 sw1 NM
+Rg1 p1out 0 1meg
+Dc1 0 sw1 DP
+Ls1 sw1 lo1 12u
+Rl1 lo1 vo 15m
+Cs1 sw1 0 3.3n
+Rp2d1 vdd p2ctl 5k
+Rp2d2 p2ctl p2lo 5k
+Rp2d3 p2lo 0 5k
+Bp2th p2cth 0 V=2.5*(1+tanh(12*(V(p2thr)-V(p2ctl))))
+Bp2tr p2ctr 0 V=2.5*(1+tanh(12*(V(p2lo)-V(p2trg))))
+Rp2ca vdd p2ca 4.7k
+Rp2cb vdd p2cb 4.7k
+Qp2a p2ca p2ba 0 QN
+Qp2b p2cb p2bb 0 QN
+Rp2xa p2ca p2bb 22k
+Rp2xb p2cb p2ba 22k
+Rp2ga p2ba 0 47k
+Rp2gb p2bb 0 47k
+Dp2sa p2cth p2sa DS
+Rp2sa p2sa p2ba 10k
+Dp2sb p2ctr p2sb DS
+Rp2sb p2sb p2bb 10k
+Rp2bd p2cb p2bd 10k
+Qp2d p2dis p2bd 0 QN
+Rp2bo p2cb p2bo 10k
+Qp2o p2out p2bo 0 QN
+Rp2lo vdd p2out 2.2k
+Rp2ld p2out 0 100k
+Cp2g p2out 0 220p
+Rp2r1 vdd p2thr 7500
+Rp2r2 p2dis p2thr 22
+Cp2t p2thr 0 1n
+Rp2tp vdd p2trg 10k
+Cp2tc p1out p2trg 100p
+Dp2cl p2trg p2clk DS
+Rp2cl p2clk vdd 100
+Rmod2 mod p2ctl 10k
+Mq2 vcc p2out sw2 sw2 NM
+Rg2 p2out 0 1meg
+Dc2 0 sw2 DP
+Ls2 sw2 lo2 12u
+Rl2 lo2 vo 15m
+Cs2 sw2 0 3.3n
+Rp3d1 vdd p3ctl 5k
+Rp3d2 p3ctl p3lo 5k
+Rp3d3 p3lo 0 5k
+Bp3th p3cth 0 V=2.5*(1+tanh(12*(V(p3thr)-V(p3ctl))))
+Bp3tr p3ctr 0 V=2.5*(1+tanh(12*(V(p3lo)-V(p3trg))))
+Rp3ca vdd p3ca 4.7k
+Rp3cb vdd p3cb 4.7k
+Qp3a p3ca p3ba 0 QN
+Qp3b p3cb p3bb 0 QN
+Rp3xa p3ca p3bb 22k
+Rp3xb p3cb p3ba 22k
+Rp3ga p3ba 0 47k
+Rp3gb p3bb 0 47k
+Dp3sa p3cth p3sa DS
+Rp3sa p3sa p3ba 10k
+Dp3sb p3ctr p3sb DS
+Rp3sb p3sb p3bb 10k
+Rp3bd p3cb p3bd 10k
+Qp3d p3dis p3bd 0 QN
+Rp3bo p3cb p3bo 10k
+Qp3o p3out p3bo 0 QN
+Rp3lo vdd p3out 2.2k
+Rp3ld p3out 0 100k
+Cp3g p3out 0 220p
+Rp3r1 vdd p3thr 6200
+Rp3r2 p3dis p3thr 22
+Cp3t p3thr 0 1n
+Rp3tp vdd p3trg 10k
+Cp3tc p2out p3trg 100p
+Dp3cl p3trg p3clk DS
+Rp3cl p3clk vdd 100
+Rmod3 mod p3ctl 10k
+Mq3 vcc p3out sw3 sw3 NM
+Rg3 p3out 0 1meg
+Dc3 0 sw3 DP
+Ls3 sw3 lo3 12u
+Rl3 lo3 vo 15m
+Cs3 sw3 0 3.3n
+Rp4d1 vdd p4ctl 5k
+Rp4d2 p4ctl p4lo 5k
+Rp4d3 p4lo 0 5k
+Bp4th p4cth 0 V=2.5*(1+tanh(12*(V(p4thr)-V(p4ctl))))
+Bp4tr p4ctr 0 V=2.5*(1+tanh(12*(V(p4lo)-V(p4trg))))
+Rp4ca vdd p4ca 4.7k
+Rp4cb vdd p4cb 4.7k
+Qp4a p4ca p4ba 0 QN
+Qp4b p4cb p4bb 0 QN
+Rp4xa p4ca p4bb 22k
+Rp4xb p4cb p4ba 22k
+Rp4ga p4ba 0 47k
+Rp4gb p4bb 0 47k
+Dp4sa p4cth p4sa DS
+Rp4sa p4sa p4ba 10k
+Dp4sb p4ctr p4sb DS
+Rp4sb p4sb p4bb 10k
+Rp4bd p4cb p4bd 10k
+Qp4d p4dis p4bd 0 QN
+Rp4bo p4cb p4bo 10k
+Qp4o p4out p4bo 0 QN
+Rp4lo vdd p4out 2.2k
+Rp4ld p4out 0 100k
+Cp4g p4out 0 220p
+Rp4r1 vdd p4thr 7100
+Rp4r2 p4dis p4thr 22
+Cp4t p4thr 0 1n
+Rp4tp vdd p4trg 10k
+Cp4tc p3out p4trg 100p
+Dp4cl p4trg p4clk DS
+Rp4cl p4clk vdd 100
+Rmod4 mod p4ctl 10k
+Mq4 vcc p4out sw4 sw4 NM
+Rg4 p4out 0 1meg
+Dc4 0 sw4 DP
+Ls4 sw4 lo4 12u
+Rl4 lo4 vo 15m
+Cs4 sw4 0 3.3n
+Cout vo 0 100u
+Resr vo vo2 20m
+Cesr vo2 0 100u
+Rload vo 0 3.3
+Rb1 vo vb 10k
+Rb2 vb 0 10k
+.ic V(mcb)=0.1 V(mca)=5 V(mthr)=2 V(p1ca)=0.1 V(p1cb)=5 V(p1ba)=0.75 V(p1bb)=0 V(p1thr)=0 V(p1out)=0 V(p1ctl)=3.3 V(p1lo)=1.67 V(p2ca)=0.1 V(p2cb)=5 V(p2ba)=0.75 V(p2bb)=0 V(p2thr)=0 V(p2out)=0 V(p2ctl)=3.3 V(p2lo)=1.67 V(p3ca)=0.1 V(p3cb)=5 V(p3ba)=0.75 V(p3bb)=0 V(p3thr)=0 V(p3out)=0 V(p3ctl)=3.3 V(p3lo)=1.67 V(p4ca)=0.1 V(p4cb)=5 V(p4ba)=0.75 V(p4bb)=0 V(p4thr)=0 V(p4out)=0 V(p4ctl)=3.3 V(p4lo)=1.67 V(vo)=2.4
+.tran 100n 250u
+.model QN NPN(IS=1e-14 BF=150 BR=2 CJE=2p CJC=1p TF=0.3n TR=10n)
+.model DS D(IS=1e-14 CJO=1p TT=1n)
+.model NM NMOS(LEVEL=1 KP=0.5 VTO=2 LAMBDA=0.01)
+.model DP D(IS=1e-9 N=1.1 RS=0.05 CJO=100p)
+.end

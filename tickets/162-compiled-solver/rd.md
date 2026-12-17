@@ -1,14 +1,14 @@
 # 162 - Compiled solver: netlist to machine code, always on
 
-- Status: blocked
+- Status: in-progress
 - Difficulty: expert (generated code, `unsafe`, numerics)
 - Task: ENG-20
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/162-compiled-solver
 - Merge into: dev
-- Needs: 161: suite50 and `--timing` on `dev`
+- Needs: 161 (done)
 - Related: 008, 018, 160, 163, 164, 165, 167
 - Decision: none
 - Version impact: Y

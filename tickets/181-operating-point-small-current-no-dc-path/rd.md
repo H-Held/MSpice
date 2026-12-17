@@ -1,10 +1,10 @@
 # 181 - Operating point: false voltage below 1 kV on a node without a DC path
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (must not reject real leakage nodes)
 - Task: ENG-01
 - Requested by: Lucas
-- Locked by: none
+- Locked by: Livadlol (Claude Code)
 - Base: dev
 - Branch: ticket/181-operating-point-small-current-no-dc-path
 - Merge into: dev

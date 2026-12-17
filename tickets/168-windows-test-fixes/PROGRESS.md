@@ -16,3 +16,4 @@
   Linux taking a second text goes beyond R2: decision for Henry.
 - 2026-12-17: CI with 40 repeats on Base (`ticket/168-windows-test-fixes--base-repeat`): no
   failure on the Windows runner of GitHub. C2 rests on Henry's 40 runs on Windows 11.
+- 2026-12-17: Henry chose option A (Linux takes the receive text too). Decision closed.

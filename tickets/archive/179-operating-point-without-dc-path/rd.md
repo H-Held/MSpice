@@ -1,10 +1,10 @@
 # 179 - Operating point: voltage held only by the helper conductance is taken as real
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (start of every transient, golden data must stay)
 - Task: ENG-01
 - Requested by: Lucas
-- Locked by: Livadlol (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/179-operating-point-without-dc-path
 - Merge into: dev

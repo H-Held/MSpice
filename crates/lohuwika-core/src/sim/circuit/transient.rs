@@ -414,6 +414,8 @@ struct Engine<'a> {
     backend: LinearBackend,
     linear: bool,
     frozen: Option<f64>,
+    /// Conductance from every node to ground while `frozen`.
+    leak: f64,
     cache: LinearSolver,
     reused: u32,
     matrix: Matrix,
@@ -576,7 +578,7 @@ impl<'a> Engine<'a> {
             if self.frozen.is_some() {
                 for k in 1..=self.nodes {
                     if c.meter_nodes.is_empty() || !c.meter_nodes.contains(&k) {
-                        mna.conduct(k, 0, 1e-12);
+                        mna.conduct(k, 0, self.leak);
                     }
                 }
             }
@@ -984,6 +986,19 @@ struct Setup<'a> {
     lte_floor: Vec<f64>,
 }
 
+/// Conductance from every node to ground in the operating point: keeps capacitor-only nodes
+/// solvable.
+const OP_LEAK: f64 = 1e-12;
+/// Node voltage up to which an operating point is taken without a further check, in V.
+const OP_PLAUSIBLE: f64 = 1e3;
+
+/// A node is far above every voltage source, so [`OP_LEAK`] may carry a real current there.
+pub(super) fn implausible(circuit: &Circuit, nodes: &[f64]) -> bool {
+    let sources = circuit.devices.iter().filter(|d| d.kind() == Kind::V);
+    let limit = sources.fold(OP_PLAUSIBLE, |m, d| smax(m, 10.0 * d.wave.at(0.0).abs()));
+    nodes.iter().any(|v| v.abs() > limit)
+}
+
 /// Warning of a transient that starts without its operating point.
 pub(super) const NO_OPERATING_POINT: &str = "Operating point not found; transient starts from 0 V.";
 
@@ -1120,6 +1135,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         backend,
         linear,
         frozen: None,
+        leak: OP_LEAK,
         cache: LinearSolver::new(),
         reused: 0,
         matrix: Matrix::new(n, Vec::new()),
@@ -1168,6 +1184,11 @@ fn find_operating_point(
     if let Some(e) = settle_op_switches(engine, &mut op, &mut next, result)? {
         return Ok(Err(e));
     }
+    if held_by_leak(engine, &op, &mut next, result) {
+        return Ok(Err(Error::Solver(
+            "operating point: a current flows into a node without a DC path".into(),
+        )));
+    }
     state.on.clone_from(&op.on);
     state.x.clone_from(&op.x);
     state.x2.clone_from(&op.x);
@@ -1177,6 +1198,35 @@ fn find_operating_point(
     state.restart = true;
     result.operating_point = true;
     Ok(Ok(()))
+}
+
+/// The solution in `op` exists only because of [`OP_LEAK`], for example the output of an
+/// integrator with a constant input: 1 uA into a capacitor gives 1e6 V. Ten times the leak
+/// moves such a node, and no node with a DC path.
+fn held_by_leak(
+    engine: &mut Engine<'_>,
+    op: &State,
+    next: &mut State,
+    result: &mut SimResult,
+) -> bool {
+    let nodes = engine.nodes;
+    if !implausible(engine.circuit, &op.x[..nodes]) {
+        return false;
+    }
+    let mut start = op.clone();
+    start.restart = true;
+    start.steps = 0;
+    engine.frozen = Some(0.0);
+    engine.leak = 10.0 * OP_LEAK;
+    // So long a step that no capacitor holds its voltage.
+    let solved = engine.step(&start, 1e12, &mut result.newton_iterations, next);
+    engine.leak = OP_LEAK;
+    engine.frozen = None;
+    let pairs = op.x[..nodes].iter().zip(&next.x);
+    solved.is_ok()
+        && pairs
+            .into_iter()
+            .any(|(a, b)| a.abs() > OP_PLAUSIBLE && (a - b).abs() > 0.1 * a.abs())
 }
 
 /// Unknowns of the DC operating point every transient starts from, `None` if not found.

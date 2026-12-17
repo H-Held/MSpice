@@ -92,3 +92,4 @@
 | 174 | Cleanup after 157, 158, 159, 106, 161 | done | 2026-12-17 | dev | [SUMMARY](174-cleanup/SUMMARY.md) |
 | 168 | Tests: sporadic co-simulation failure on Windows, path with spaces | done | 2026-12-17 | dev | [SUMMARY](168-windows-test-fixes/SUMMARY.md) |
 | 162 | Compiled solver: netlist to machine code, always on | done | 2026-12-17 | dev | [SUMMARY](162-compiled-solver/SUMMARY.md) |
+| 179 | Operating point: voltage held only by the helper conductance is taken as real | done | 2026-12-17 | dev | [SUMMARY](179-operating-point-without-dc-path/SUMMARY.md) |

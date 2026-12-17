@@ -90,6 +90,9 @@ pub struct Simulation {
     pub parts: Option<PartView>,
     /// Library parts with a supply current per power state (LoHuWiKa#106).
     pub power: Vec<crate::parts::power::PowerPart>,
+    /// `.save` signals as written (`v(out)`, `i(l1)`, lower case) with their line
+    /// (LoHuWiKa#165); empty: all columns.
+    pub save: Vec<(String, crate::netlist::SourceLoc)>,
 }
 
 impl Simulation {
@@ -145,6 +148,7 @@ pub(crate) fn build(
             transient: false,
             parts: None,
             power: Vec::new(),
+            save: Vec::new(),
         },
         tran: Tran::default(),
         ic: Vec::new(),

@@ -30,6 +30,7 @@ pub mod device;
 pub mod drive;
 pub mod interference;
 pub mod load;
+pub mod pack;
 pub mod settings;
 mod spill;
 pub mod stepwise;
@@ -1504,7 +1505,7 @@ impl Circuit {
     /// As [`Circuit::run`].
     pub fn run_with_warning(&self, settings: &Settings, warning: &mut String) -> Result<SimResult> {
         if settings.compiled {
-            return Ok(table::run(self, settings, warning)?.into_samples());
+            return Ok(table::run(self, settings, warning, None)?.into_samples());
         }
         transient::run(self, settings, warning)
     }
@@ -1563,8 +1564,8 @@ impl Circuit {
         sink: &mut dyn FnMut(&[f64]),
     ) -> Result<SimResult> {
         if settings.compiled {
-            let table = table::run(self, settings, warning)?;
-            table.rows().for_each(sink);
+            let table = table::run(self, settings, warning, None)?;
+            table.rows().for_each(|r| sink(&r));
             return Ok(table.result);
         }
         transient::run_rows(self, settings, warning, sink)
@@ -1596,7 +1597,7 @@ impl Circuit {
     /// # Errors
     /// As [`run`](Self::run).
     pub fn run_table(&self, settings: &Settings) -> Result<Table> {
-        table::run(self, settings, &mut String::new())
+        table::run(self, settings, &mut String::new(), None)
     }
 
     /// As [`Circuit::run_table`]; `warning` gets [`SimResult::warning`] also when the run
@@ -1609,7 +1610,21 @@ impl Circuit {
         settings: &Settings,
         warning: &mut String,
     ) -> Result<Table> {
-        table::run(self, settings, warning)
+        table::run(self, settings, warning, None)
+    }
+
+    /// As [`Circuit::run_table_with_warning`], but the table keeps only the columns `keep`
+    /// (indices of a full row, time is `0`, ascending) (LoHuWiKa#165, `.save`).
+    ///
+    /// # Errors
+    /// As [`Circuit::run`].
+    pub fn run_table_keeping(
+        &self,
+        settings: &Settings,
+        warning: &mut String,
+        keep: Vec<usize>,
+    ) -> Result<Table> {
+        table::run(self, settings, warning, Some(keep))
     }
 
     /// DC operating point with the same code and values as the start of [`Circuit::run`]

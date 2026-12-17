@@ -1,6 +1,7 @@
 # Binary result file: `lohuwika run --format bin`
 
-All rows of a transient run with every bit of the values. Smaller and faster than CSV.
+All rows of a transient run, packed without loss: about 43 % of 8 bytes per value
+(geometric mean, long class of `scripts/bench/suite50`). Smaller and faster than CSV.
 
 ```sh
 lohuwika run --format bin -o result.bin circuit.cir
@@ -8,28 +9,153 @@ lohuwika convert result.bin -o result.csv
 ```
 
 `convert` writes exactly the CSV that `run` would have written. Without `-o` it goes to
-standard output.
+standard output. It reads version 2 (below) and version 1 (`LHWKTAB1`, LoHuWiKa 0.x up to
+#165).
 
-Layout, little endian:
+## Smaller files (LoHuWiKa#165)
+
+| Option | Effect |
+|---|---|
+| `--digits <n>` | `--format bin` only. Values keep at least `n` significant digits (6 to 17, default 17 = all bits). Time always exact. 9 digits: 18 % and 51 % of the size with 17 (two circuits measured). |
+| `--save v(out),i(l1)` | Only time and these columns. In the netlist: `.save v(out) i(l1)`; `--save` wins. Measurements still see all signals. |
+| `--thin <e>` | Drops rows that a straight line between the kept neighbours gives back within `e` x largest magnitude of the column + 1e-6. Peaks and edges stay. Off by default; stderr notice `--thin kept K of N rows`. |
+
+`--save` and `--thin` work for CSV as well. Unknown signal: exit 1,
+`<file>:<line>: error: .save: unknown signal 'v(x)'` (or `--save: unknown signal`).
+
+## Layout of version 2, little endian
 
 | Offset | Type | Content |
 |---|---|---|
-| 0 | 8 bytes | magic `LHWKTAB1`, the last character is the format version |
+| 0 | 8 bytes | magic `LHWKTAB2`, the last character is the format version |
+| 8 | `u32` | number of columns `C`, time included |
+| 12 | `u32` | length `H` of the header text, a multiple of 8 |
+| 16 | `u32` | digits `n` of `--digits` (6 to 17) |
+| 20 | `u32` | 0 |
+| 24 | `H` bytes | CSV header line as UTF-8 without line end, padded with spaces |
+| 24 + `H` | blocks | until the end block |
+
+Each block: `u32` rows `r`, `u32` byte count `b`, `u64` FNV-1a 64 of the `b` bytes, then the
+`b` bytes. A block holds at most 4096 rows. The end block has `r = 0` and `b = 8`; its bytes are
+the `u64` number of all rows. The file ends after it.
+
+Packed bytes of a block: column by column (time first), the `r` residuals of the column in
+groups of 32 (the last group may be shorter): one byte width `w` (0 to 64), then the group's
+values with `w` bits each, lowest bit first, the last byte filled with zero bits. Value `i` of a
+column is found from its residual:
+
+1. Keep `m` bits of mantissa: 52 for time and for `n = 17`, else
+   `ceil(n * 33219 / 10000) - 1`. Drop `d = 52 - m` bits.
+2. Prediction `p` from the values `i - 1`, `i - 2`, `i - 3` of the column (time: against
+   the row number 0, 1, 2, …; other columns: against the time): `0`, then the last value,
+   then the straight line, from the fourth on quadratic (see the reader below for the exact
+   order of the operations: only `+ - * /`, so every system gets the same bits).
+3. `p` rounded to `m` bits, as an ordered integer `key(p)`; value = `unkey(key(p) + zag(residual))`,
+   the sum wrapped to 64 bits (two's complement).
+
+The reader in Python 3, standard library only:
+
+```python
+import struct
+
+def key(x, d):
+    b = struct.unpack("<Q", struct.pack("<d", x))[0]
+    m = (b & (2**63 - 1)) >> d
+    return -1 - m if b >> 63 else m
+
+def unkey(k, d):
+    b = (((-1 - k) << d) | 1 << 63) if k < 0 else k << d
+    return struct.unpack("<d", struct.pack("<Q", b & (2**64 - 1)))[0]
+
+def round_bits(x, m):
+    if m >= 52 or x != x or abs(x) == float("inf"):
+        return x
+    d = 52 - m
+    b = struct.unpack("<Q", struct.pack("<d", x))[0]
+    return struct.unpack("<d", struct.pack("<Q", (b + (1 << (d - 1))) >> d << d))[0]
+
+def predict(t, y, i):
+    if i == 0:
+        return 0.0
+    if i == 1:
+        return y[0]
+    h = t[i - 1] - t[i - 2]
+    if not h > 0.0:
+        return y[i - 1]
+    lin = y[i - 1] + (y[i - 1] - y[i - 2]) * ((t[i] - t[i - 1]) / h)
+    if i == 2:
+        return lin
+    h2 = t[i - 2] - t[i - 3]
+    if not h2 > 0.0:
+        return lin
+    dt = t[i] - t[i - 1]
+    dd = ((y[i - 1] - y[i - 2]) / h - (y[i - 2] - y[i - 3]) / h2) / (h + h2)
+    return lin + dd * dt * (dt + h)
+
+def residuals(data, at, count):
+    out = []
+    while len(out) < count:
+        w = data[at]; at += 1
+        acc = n = 0
+        for _ in range(min(32, count - len(out))):
+            while n < w:
+                acc |= data[at] << n; at += 1; n += 8
+            out.append(acc & ((1 << w) - 1)); acc >>= w; n -= w
+    return out, at
+
+def read_table(path):
+    raw = open(path, "rb").read()
+    assert raw[:8] == b"LHWKTAB2"
+    columns, head, digits = struct.unpack_from("<III", raw, 8)
+    names = raw[24:24 + head].decode().rstrip().split(",")
+    bits = 52 if digits >= 17 else -(-digits * 33219 // 10000) - 1
+    rows, at = [], 24 + head
+    while True:
+        r, size = struct.unpack_from("<II", raw, at)
+        data, at = raw[at + 16:at + 16 + size], at + 16 + size
+        if r == 0:
+            return names, rows
+        pos, cols = 0, []
+        for j in range(columns):
+            m = 52 if j == 0 else bits
+            res, pos = residuals(data, pos, r)
+            x = list(range(r)) if j == 0 else cols[0]
+            y = []
+            for i in range(r):
+                p = key(round_bits(predict(x, y, i), m), 52 - m)
+                z = res[i]
+                k = (p + ((z >> 1) ^ -(z & 1)) + 2**63) % 2**64 - 2**63  # 64-bit wrap
+                y.append(unkey(k, 52 - m))
+            cols.append(y)
+        rows.extend(zip(*cols))
+
+names, rows = read_table("result.bin")
+```
+
+The Python reader is slow (about 1 MB/s) and skips the checksum check. For large files use
+`lohuwika convert`.
+
+## Layout of version 1
+
+| Offset | Type | Content |
+|---|---|---|
+| 0 | 8 bytes | magic `LHWKTAB1` |
 | 8 | `u64` | number of rows `R` |
 | 16 | `u32` | number of columns `C`, time included |
 | 20 | `u32` | length `H` of the header text, a multiple of 8 |
 | 24 | `H` bytes | CSV header line as UTF-8 without line end, padded with spaces |
 | 24 + `H` | `f64` x `R` x `C` | values row by row: time in s, voltages in V, currents in A |
 
-The file ends after the last value. Read with NumPy:
+## Memory during the run
 
-```python
-import numpy as np
-raw = open("result.bin", "rb").read()
-rows, columns, head = np.frombuffer(raw, "<u8", 1, 8)[0], *np.frombuffer(raw, "<u4", 2, 16)
-names = raw[24:24 + head].decode().rstrip().split(",")
-data = np.frombuffer(raw, "<f8", offset=24 + head).reshape(rows, columns)
-```
+Rows stay in RAM while it is free. When it runs short, blocks of about 1 MiB are packed the
+same way (all bits) into a temporary file in `TMPDIR` (Windows: `TEMP`; Linux without
+`TMPDIR`: `/var/tmp`, because `/tmp` is often in RAM). The file has no name in the folder and
+vanishes with the process, also after Ctrl+C or a crash. If the folder is full, packed blocks
+stay in RAM. If that runs out too: exit 1,
+`<netlist>: error: out of memory for results at t = <t> s; use --save, --digits or --thin`.
 
-Errors of `convert` (exit code 1, an existing output file stays unchanged):
-`not a LoHuWiKa table file`, `table file is damaged or incomplete`.
+## Errors of `convert`
+
+Exit code 1, an existing output file stays unchanged: `not a LoHuWiKa table file`,
+`table file is damaged or incomplete`.

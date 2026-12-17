@@ -40,6 +40,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::time::Instant;
 
+use lohuwika_core::sim::circuit::table::OUT_OF_ROOM;
 use lohuwika_core::sim::circuit::Table;
 use lohuwika_spice::import::{build_simulation, ImportOptions};
 use lohuwika_spice::netlist::{load_spice_file, take_file_read_time, FlattenOptions, ReadOptions};
@@ -113,8 +114,15 @@ Global options:
 
 Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
-  --format csv|bin      format of the -o file (default: csv); bin keeps every bit and is
-                        turned into CSV by 'lohuwika convert'
+  --format csv|bin      format of the -o file (default: csv); bin is packed without loss
+                        (about 43 % of 8 bytes per value) and turned into CSV by
+                        'lohuwika convert' (docs/api/table-file.md)
+  --digits <n>          with --format bin: keep at least n significant digits, 6 to 17
+                        (default: 17, every bit); time always exact
+  --save <list>         write only time and these columns, e.g. v(out),i(l1); also
+                        '.save v(out)' in the netlist; measurements see every signal
+  --thin <e>            drop rows that a straight line between kept rows gives back
+                        within e * largest magnitude of the column + 1e-6, 0 < e < 1
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --max-steps <n>       stop after n step attempts, n >= 1 (default: the larger of
                         3000000 and 100 * tstop / maximum step)
@@ -379,7 +387,7 @@ fn convert_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) ->
         return usage_error(err, "the CSV file must not be the table file");
     }
     // Checked before the output file is touched: a damaged table leaves it as it was.
-    let table = match table_file::Stored::open(file, length) {
+    let table = match table_file::AnyTable::open(file, length) {
         Ok(t) => t,
         Err(e) => {
             let _ = writeln!(err, "{input}: error: {e}");
@@ -410,6 +418,9 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut max_steps = None;
     let mut threads = None;
     let mut format = Format::Csv;
+    let mut written = table_file::Output::default();
+    let mut digits_given = false;
+    let mut save: Vec<String> = Vec::new();
     let mut cosim = Cosim::default();
     let mut libraries: Vec<String> = Vec::new();
     let mut show_timing = false;
@@ -476,6 +487,39 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 Some(n) => n,
                 None => return usage_error(err, THREADS_USAGE),
             };
+        } else if a == "--digits" {
+            k += 1;
+            match args.get(k).and_then(|v| v.parse::<u32>().ok()) {
+                Some(n) if (6..=17).contains(&n) => {
+                    written.digits = n;
+                    digits_given = true;
+                }
+                _ => return usage_error(err, "option --digits needs a number from 6 to 17"),
+            }
+        } else if a == "--thin" {
+            k += 1;
+            match args
+                .get(k)
+                .and_then(|v| lohuwika_spice::expr::parse_spice_number(v))
+            {
+                Some(e) if e > 0.0 && e < 1.0 => written.thin = Some(e),
+                _ => {
+                    return usage_error(
+                        err,
+                        "option --thin needs a relative error above 0 and below 1",
+                    )
+                }
+            }
+        } else if a == "--save" {
+            k += 1;
+            let Some(list) = args.get(k).filter(|l| !l.trim().is_empty()) else {
+                return usage_error(err, "option --save needs a list such as v(out),i(l1)");
+            };
+            save.extend(
+                list.split(',')
+                    .map(|n| n.trim().to_ascii_lowercase())
+                    .filter(|n| !n.is_empty()),
+            );
         } else if a == "--format" {
             k += 1;
             format = match args.get(k).and_then(|v| Format::parse(v)) {
@@ -518,6 +562,10 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     if format == Format::Binary && (output.is_empty() || !cosim.config.is_empty()) {
         return usage_error(err, "option --format bin needs -o and excludes --cosim");
     }
+    if digits_given && format != Format::Binary {
+        return usage_error(err, "option --digits needs --format bin");
+    }
+    written.format = format;
     let started = Instant::now();
     let mut timing = timing::Timing::default();
     let run = simulate(
@@ -527,7 +575,10 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         &opt,
         max_steps,
         threads,
-        format,
+        &Written {
+            output: written,
+            save,
+        },
         &cosim,
         &libraries,
         &mut timing,
@@ -594,6 +645,55 @@ pub(crate) struct Cosim {
     pub power: String,
 }
 
+/// What `run -o` writes and `--save` (LoHuWiKa#165).
+struct Written {
+    output: table_file::Output,
+    /// `--save`, lower case; empty: the `.save` lines of the netlist, or all columns.
+    save: Vec<String>,
+}
+
+/// Columns of `--save` (or else `.save`) in the result table, time first and then in table
+/// order; `None`: all. Error: report code and text of an unknown signal.
+fn save_columns(
+    nodes: &[String],
+    currents: &[String],
+    simulation: &lohuwika_spice::import::Simulation,
+    cli: &[String],
+) -> Result<Option<Vec<usize>>, (String, String)> {
+    let wanted: Vec<(String, Option<&lohuwika_spice::netlist::SourceLoc>)> = if cli.is_empty() {
+        simulation
+            .save
+            .iter()
+            .map(|(n, l)| (n.clone(), Some(l)))
+            .collect()
+    } else {
+        cli.iter().map(|n| (n.clone(), None)).collect()
+    };
+    if wanted.is_empty() {
+        return Ok(None);
+    }
+    let head = csv::header(nodes, currents).to_ascii_lowercase();
+    let names: Vec<&str> = head.trim_end().split(',').collect();
+    let mut keep = vec![0];
+    for (name, loc) in &wanted {
+        let Some(k) = names.iter().position(|n| n == name) else {
+            let text = match loc {
+                Some(loc) => lohuwika_spice::import::Diagnostic::new(
+                    loc,
+                    format!(".save: unknown signal '{name}'"),
+                )
+                .format(),
+                None => format!("lohuwika: error: --save: unknown signal '{name}'"),
+            };
+            return Err((report::INPUT.to_owned(), text));
+        };
+        keep.push(k);
+    }
+    keep.sort_unstable();
+    keep.dedup();
+    Ok(Some(keep))
+}
+
 /// Print the engine warnings (one per line of `warnings`) as `<prefix>warning: <text>`.
 pub(crate) fn print_warnings(err: &mut dyn Write, prefix: &str, warnings: &str) {
     for w in warnings.lines() {
@@ -610,7 +710,7 @@ fn simulate(
     opt: &ImportOptions,
     max_steps: Option<u64>,
     threads: Option<usize>,
-    format: Format,
+    written: &Written,
     cosim: &Cosim,
     libraries: &[String],
     timing: &mut timing::Timing,
@@ -648,6 +748,20 @@ fn simulate(
     }
     for n in &simulation.notices {
         let _ = writeln!(err, "{}", n.format_with("notice"));
+    }
+    let mut keep = None;
+    if simulation.parts.is_none() {
+        // Unknown `--save`/`.save` signals before the run (with parts: after it, on the
+        // columns the parts show).
+        let c = &simulation.circuit;
+        let currents = c.current_names();
+        match save_columns(c.node_names(), &currents, &simulation, &written.save) {
+            Ok(columns) => keep = columns,
+            Err(failed) => {
+                let _ = writeln!(err, "{}", failed.1);
+                return RunOutcome::error(&failed.0, failed.1);
+            }
+        }
     }
     if !simulation.transient && !cosim.power.is_empty() {
         let text = format!("{}: --power needs a .tran analysis", cosim.power);
@@ -697,9 +811,12 @@ fn simulate(
         }
     } else if cosim.config.is_empty() {
         let mut warning = String::new();
-        let ran = simulation
-            .circuit
-            .run_table_with_warning(&simulation.settings, &mut warning);
+        let c = &simulation.circuit;
+        let ran = match keep.filter(|_| plain) {
+            // LoHuWiKa#165: without measurements the table keeps only the saved columns.
+            Some(keep) => c.run_table_keeping(&simulation.settings, &mut warning, keep),
+            None => c.run_table_with_warning(&simulation.settings, &mut warning),
+        };
         print_warnings(err, "", &warning);
         match ran {
             Ok(mut t) => {
@@ -716,6 +833,11 @@ fn simulate(
                 } else {
                     t.into_samples()
                 }
+            }
+            Err(e) if e.message().starts_with(OUT_OF_ROOM) => {
+                // LoHuWiKa#165: the results fit neither into RAM nor into the temporary file.
+                let _ = writeln!(err, "{netlist}: error: {}", e.message());
+                return RunOutcome::error(report::RUN, e.message().to_owned());
             }
             Err(e) => {
                 let _ = writeln!(err, "{netlist}: error: simulation failed: {}", e.message());
@@ -765,16 +887,36 @@ fn simulate(
     timing.newton_iterations = result.newton_iterations;
     let begin = Instant::now();
     let table = table.unwrap_or_else(|| Table::from_samples(&simulation.shown(&result)));
-    if output.is_empty() {
+    let mut options = written.output.clone();
+    if table.kept().is_none() {
+        match save_columns(
+            &table.result.nodes,
+            &table.result.currents,
+            &simulation,
+            &written.save,
+        ) {
+            Ok(columns) => options.save = columns,
+            Err(failed) => {
+                let _ = writeln!(err, "{}", failed.1);
+                return RunOutcome::error(&failed.0, failed.1);
+            }
+        }
+    }
+    let rows = if output.is_empty() {
         // Like the C++ tool, a failing standard output is not checked.
-        let _ = table_file::write(&table, simulation.start, format, threads, out);
+        table_file::write(&table, simulation.start, &options, threads, out).ok()
     } else {
         // The pieces are large: no buffer in between.
-        let written = File::create(output)
-            .and_then(|mut f| table_file::write(&table, simulation.start, format, threads, &mut f));
-        if written.is_err() {
-            return cannot_write(err, output);
+        let written = File::create(output).and_then(|mut f| {
+            table_file::write(&table, simulation.start, &options, threads, &mut f)
+        });
+        match written {
+            Ok(w) => Some(w),
+            Err(_) => return cannot_write(err, output),
         }
+    };
+    if let (Some(w), Some(_)) = (rows, options.thin) {
+        let _ = writeln!(err, "notice: --thin kept {} of {} rows", w.after, w.before);
     }
     timing.output = begin.elapsed();
     if !op_out.is_empty() {

@@ -3,23 +3,37 @@
 //! Output of `lohuwika run` from the finished table in memory, as CSV or as a binary file, and
 //! `lohuwika convert`, which turns the binary file into the same CSV.
 //!
-//! Binary file (docs/api/table-file.md), little endian: magic `LHWKTAB1`, rows `u64`, columns
-//! `u32`, header bytes `u32`, header (UTF-8, the CSV header line without line end, padded with
-//! spaces to a multiple of 8), then the rows as `f64`.
+//! Binary files (docs/api/table-file.md), little endian. Version 1: magic `LHWKTAB1`, rows
+//! `u64`, columns `u32`, header bytes `u32`, header (UTF-8, the CSV header line without line
+//! end, padded with spaces to a multiple of 8), then the rows as `f64`. Version 2
+//! (LoHuWiKa#165): magic `LHWKTAB2`, columns `u32`, header bytes `u32`, digits `u32`, zero
+//! `u32`, header, then packed blocks ([`lohuwika_core::sim::circuit::pack`]) of at most
+//! [`BIN_ROWS`] rows, each with rows `u32`, bytes `u32`, FNV-1a 64 of the bytes `u64`; at the
+//! end a block of 0 rows whose 8 bytes are the number of all rows.
 
-use std::io::{self, Read, Write};
+use std::borrow::Cow;
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::sync::mpsc::{sync_channel, Receiver};
 
+use lohuwika_core::sim::circuit::pack::{digits_to_bits, Packer};
 use lohuwika_core::sim::circuit::Table;
 
 use crate::cores::allowed_cores;
 use crate::csv::{header, write_g10};
 
 const MAGIC: &[u8; 8] = b"LHWKTAB1";
+/// Version 2: packed blocks (LoHuWiKa#165).
+const MAGIC2: &[u8; 8] = b"LHWKTAB2";
 /// Fixed part before the header text.
 const FIXED: usize = 24;
 /// Values formatted as one piece, about 200 KiB of text.
 const PIECE_VALUES: usize = 1 << 14;
+/// Rows of one packed block of a version 2 file.
+pub(crate) const BIN_ROWS: usize = 4096;
+/// Bytes before the data of a packed block.
+const BLOCK_HEAD: usize = 16;
+/// Rows that `--thin` keeps back at most before it writes one (bounds its work per row).
+const THIN_WINDOW: usize = 1000;
 
 /// Values that `convert` holds at once, 64 MiB.
 const PART_VALUES: usize = 1 << 23;
@@ -42,47 +56,330 @@ impl Format {
     }
 }
 
+/// What `run -o` writes (LoHuWiKa#165).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Output {
+    pub format: Format,
+    /// `--digits` of a binary file, 6 to 17.
+    pub digits: u32,
+    /// `--thin`: relative error of the dropped rows.
+    pub thin: Option<f64>,
+    /// `--save` and `.save`: columns to write, time first; `None`: all.
+    pub save: Option<Vec<usize>>,
+}
+
+impl Default for Output {
+    fn default() -> Self {
+        Self {
+            format: Format::Csv,
+            digits: 17,
+            thin: None,
+            save: None,
+        }
+    }
+}
+
+/// Rows written, and before `--thin`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Written {
+    pub before: usize,
+    pub after: usize,
+}
+
 /// Write the rows of `table` from time `start` on.
 pub(crate) fn write(
     table: &Table,
     start: f64,
-    format: Format,
+    output: &Output,
     threads: Option<usize>,
     out: &mut dyn Write,
-) -> io::Result<()> {
-    let columns = table.columns().max(1);
-    let head = header(&table.result.nodes, &table.result.currents);
-    // The times ascend: whole blocks and the beginning of one block are left out.
-    let blocks: Vec<&[f64]> = table
-        .blocks()
-        .map(|b| {
-            let early = b.chunks_exact(columns).take_while(|r| r[0] < start).count();
-            &b[early * columns..]
-        })
-        .collect();
-    match format {
+) -> io::Result<Written> {
+    let all = table.columns().max(1);
+    let full_head = header(&table.result.nodes, &table.result.currents);
+    // A table that kept only some columns has them already; else they are chosen here.
+    let keep = table
+        .kept()
+        .is_none()
+        .then_some(output.save.as_deref())
+        .flatten();
+    let named = table.kept().or(keep);
+    let (head, columns) = match named {
+        Some(named) => {
+            let names: Vec<&str> = full_head.trim_end().split(',').collect();
+            let picked: Vec<&str> = named
+                .iter()
+                .filter_map(|&k| names.get(k).copied())
+                .collect();
+            (format!("{}\n", picked.join(",")), named.len())
+        }
+        None => (full_head, all),
+    };
+
+    let mut thinner = output.thin.map(|e| {
+        // Largest magnitude of every written column, for the tolerance.
+        let mut top = vec![0.0_f64; columns];
+        for b in table.blocks() {
+            for r in chosen(after_start(b, all, start), all, keep).chunks_exact(columns) {
+                for (t, v) in top.iter_mut().zip(r) {
+                    if v.is_finite() {
+                        *t = t.max(v.abs());
+                    }
+                }
+            }
+        }
+        Thinner::new(top.iter().map(|t| e * t).collect())
+    });
+    let mut sink: Box<dyn Sink<'_> + '_> = match output.format {
         Format::Csv => {
             out.write_all(head.as_bytes())?;
-            write_csv_rows(&blocks, columns, threads, out)
+            Box::new(CsvSink {
+                columns,
+                threads,
+                batch: Vec::new(),
+                owned: 0,
+                out,
+            })
         }
         Format::Binary => {
-            let mut head = head.trim_end().to_owned();
-            while head.len() % 8 != 0 {
-                head.push(' ');
+            let mut text = head.trim_end().to_owned();
+            while text.len() % 8 != 0 {
+                text.push(' ');
             }
-            let rows = blocks.iter().map(|b| b.len()).sum::<usize>() / columns;
-            out.write_all(MAGIC)?;
-            out.write_all(&(rows as u64).to_le_bytes())?;
+            out.write_all(MAGIC2)?;
             out.write_all(&(columns as u32).to_le_bytes())?;
-            out.write_all(&(head.len() as u32).to_le_bytes())?;
-            out.write_all(head.as_bytes())?;
-            let mut bytes = Vec::with_capacity(PIECE_VALUES * 8);
-            for piece in blocks.iter().flat_map(|b| b.chunks(PIECE_VALUES)) {
-                bytes.clear();
-                bytes.extend(piece.iter().flat_map(|v| v.to_le_bytes()));
-                out.write_all(&bytes)?;
+            out.write_all(&(text.len() as u32).to_le_bytes())?;
+            out.write_all(&output.digits.to_le_bytes())?;
+            out.write_all(&0_u32.to_le_bytes())?;
+            out.write_all(text.as_bytes())?;
+            Box::new(BinSink {
+                columns,
+                bits: digits_to_bits(output.digits),
+                rows: Vec::new(),
+                total: 0,
+                packer: Packer::default(),
+                bytes: Vec::new(),
+                out,
+            })
+        }
+    };
+    let mut written = Written::default();
+    for b in table.blocks() {
+        let b = chosen(after_start(b, all, start), all, keep);
+        written.before += b.len() / columns;
+        let b = match &mut thinner {
+            None => b,
+            Some(t) => Cow::Owned(t.rows(&b, columns)),
+        };
+        written.after += b.len() / columns;
+        sink.take(b)?;
+    }
+    if let Some(t) = &mut thinner {
+        let last = t.finish();
+        written.after += last.len() / columns;
+        sink.take(Cow::Owned(last))?;
+    }
+    sink.finish()?;
+    Ok(written)
+}
+
+/// Rows from time `start` on: the times ascend, so whole blocks and the beginning of one
+/// block are left out.
+fn after_start(b: Cow<'_, [f64]>, all: usize, start: f64) -> Cow<'_, [f64]> {
+    let early = b.chunks_exact(all).take_while(|r| r[0] < start).count();
+    match b {
+        Cow::Borrowed(s) => Cow::Borrowed(&s[early * all..]),
+        Cow::Owned(mut v) => {
+            v.drain(..early * all);
+            Cow::Owned(v)
+        }
+    }
+}
+
+/// Only the columns `keep` of rows with `all` values.
+fn chosen<'t>(b: Cow<'t, [f64]>, all: usize, keep: Option<&[usize]>) -> Cow<'t, [f64]> {
+    match keep {
+        None => b,
+        Some(keep) => Cow::Owned(
+            b.chunks_exact(all)
+                .flat_map(|r| keep.iter().map(move |&k| r[k]))
+                .collect(),
+        ),
+    }
+}
+
+/// Receiver of the written rows.
+trait Sink<'t> {
+    fn take(&mut self, rows: Cow<'t, [f64]>) -> io::Result<()>;
+    fn finish(&mut self) -> io::Result<()>;
+}
+
+/// CSV: rows of borrowed blocks are formatted at the end in one go, as before LoHuWiKa#165;
+/// own rows (unpacked, chosen columns, thinned) at about 64 MiB.
+struct CsvSink<'t, 'w> {
+    columns: usize,
+    threads: Option<usize>,
+    batch: Vec<Cow<'t, [f64]>>,
+    owned: usize,
+    out: &'w mut dyn Write,
+}
+
+impl CsvSink<'_, '_> {
+    fn flush_batch(&mut self) -> io::Result<()> {
+        let parts: Vec<&[f64]> = self.batch.iter().map(|b| &b[..]).collect();
+        write_csv_rows(&parts, self.columns, self.threads, self.out)?;
+        self.batch.clear();
+        self.owned = 0;
+        Ok(())
+    }
+}
+
+impl<'t> Sink<'t> for CsvSink<'t, '_> {
+    fn take(&mut self, rows: Cow<'t, [f64]>) -> io::Result<()> {
+        // Only own rows count: the plain case (all in RAM, nothing chosen) stays one call as
+        // before LoHuWiKa#165.
+        if let Cow::Owned(v) = &rows {
+            self.owned += v.len();
+        }
+        if !rows.is_empty() {
+            self.batch.push(rows);
+        }
+        if self.owned >= PART_VALUES {
+            self.flush_batch()?;
+        }
+        Ok(())
+    }
+
+    fn finish(&mut self) -> io::Result<()> {
+        self.flush_batch()?;
+        self.out.flush()
+    }
+}
+
+/// Version 2 binary file: packed blocks of [`BIN_ROWS`] rows.
+struct BinSink<'w> {
+    columns: usize,
+    bits: u32,
+    rows: Vec<f64>,
+    total: u64,
+    packer: Packer,
+    bytes: Vec<u8>,
+    out: &'w mut dyn Write,
+}
+
+impl BinSink<'_> {
+    fn block(&mut self, values: usize) -> io::Result<()> {
+        let n = values / self.columns;
+        self.bytes.clear();
+        self.packer.pack(
+            &self.rows[..values],
+            self.columns,
+            self.bits,
+            &mut self.bytes,
+        );
+        write_block(self.out, n as u32, &self.bytes)?;
+        self.rows.drain(..values);
+        self.total += n as u64;
+        Ok(())
+    }
+}
+
+impl<'t> Sink<'t> for BinSink<'_> {
+    fn take(&mut self, rows: Cow<'t, [f64]>) -> io::Result<()> {
+        self.rows.extend_from_slice(&rows);
+        let full = BIN_ROWS * self.columns;
+        while self.rows.len() >= full {
+            self.block(full)?;
+        }
+        Ok(())
+    }
+
+    fn finish(&mut self) -> io::Result<()> {
+        if !self.rows.is_empty() {
+            self.block(self.rows.len())?;
+        }
+        write_block(self.out, 0, &self.total.to_le_bytes())?;
+        self.out.flush()
+    }
+}
+
+fn write_block(out: &mut dyn Write, rows: u32, bytes: &[u8]) -> io::Result<()> {
+    out.write_all(&rows.to_le_bytes())?;
+    out.write_all(&(bytes.len() as u32).to_le_bytes())?;
+    out.write_all(&fnv(bytes).to_le_bytes())?;
+    out.write_all(bytes)
+}
+
+/// FNV-1a, 64 bits.
+fn fnv(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// `--thin` (LoHuWiKa#165): a row is dropped when the straight line between the last written
+/// row and a later one misses none of the dropped rows by more than the tolerance of a
+/// column. First and last row stay; peaks and edges stay because they miss the line.
+struct Thinner {
+    tol: Vec<f64>,
+    anchor: Option<Vec<f64>>,
+    pending: Vec<f64>,
+}
+
+impl Thinner {
+    fn new(tol: Vec<f64>) -> Self {
+        Self {
+            tol,
+            anchor: None,
+            pending: Vec::new(),
+        }
+    }
+
+    /// Whether the line from the anchor to `r` covers every pending row.
+    fn covers(&self, a: &[f64], r: &[f64], columns: usize) -> bool {
+        let span = r[0] - a[0];
+        if span.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+            return false;
+        }
+        self.pending.chunks_exact(columns).all(|p| {
+            let f = (p[0] - a[0]) / span;
+            (1..columns).all(|j| {
+                let line = a[j] + (r[j] - a[j]) * f;
+                (p[j] - line).abs() <= self.tol[j]
+            })
+        })
+    }
+
+    /// The rows to write so far out of `rows`.
+    fn rows(&mut self, rows: &[f64], columns: usize) -> Vec<f64> {
+        let mut kept = Vec::new();
+        for r in rows.chunks_exact(columns) {
+            let Some(a) = self.anchor.clone() else {
+                kept.extend_from_slice(r);
+                self.anchor = Some(r.to_vec());
+                continue;
+            };
+            let waiting = self.pending.len() / columns;
+            if waiting == 0 || (waiting < THIN_WINDOW && self.covers(&a, r, columns)) {
+                self.pending.extend_from_slice(r);
+                continue;
             }
-            out.flush()
+            // The last pending row is kept; the ones before it lie on the line to it.
+            let last = self.pending.split_off(self.pending.len() - columns);
+            kept.extend_from_slice(&last);
+            self.anchor = Some(last);
+            self.pending.clear();
+            self.pending.extend_from_slice(r);
+        }
+        kept
+    }
+
+    /// The last row.
+    fn finish(&mut self) -> Vec<f64> {
+        let columns = self.tol.len();
+        if self.pending.len() >= columns {
+            self.pending.split_off(self.pending.len() - columns)
+        } else {
+            Vec::new()
         }
     }
 }
@@ -226,6 +523,160 @@ impl<R: Read> Stored<R> {
     }
 }
 
+/// An opened version 2 table (LoHuWiKa#165): every block was read and checked once.
+pub(crate) struct Packed<R> {
+    input: R,
+    header: String,
+    columns: usize,
+    bits: u32,
+    /// Offset of the first block.
+    first: u64,
+}
+
+impl<R: Read + Seek> Packed<R> {
+    /// Check a version 2 file of `length` bytes from its start: head, every block (length,
+    /// checksum, rows) and the end block.
+    ///
+    /// # Errors
+    /// `InvalidData` with a message for a file that is no complete table, else the error of the
+    /// reader.
+    pub(crate) fn open(mut input: R, length: u64) -> io::Result<Self> {
+        let bad = |text: &str| io::Error::new(io::ErrorKind::InvalidData, text);
+        let damaged = || bad("table file is damaged or incomplete");
+        let mut fixed = [0; FIXED];
+        if length < FIXED as u64 {
+            return Err(damaged());
+        }
+        input.read_exact(&mut fixed)?;
+        if &fixed[..8] != MAGIC2 {
+            return Err(bad("not a LoHuWiKa table file"));
+        }
+        let word = |at: usize| {
+            u32::from_le_bytes([fixed[at], fixed[at + 1], fixed[at + 2], fixed[at + 3]])
+        };
+        let (columns, head, digits) = (word(8) as usize, u64::from(word(12)), word(16));
+        if columns == 0 || !(6..=17).contains(&digits) || FIXED as u64 + head > length {
+            return Err(damaged());
+        }
+        let mut header = vec![0; head as usize];
+        input.read_exact(&mut header)?;
+        let header = String::from_utf8(header).map_err(|_| damaged())?;
+        let first = FIXED as u64 + head;
+        let mut at = first;
+        let mut rows = 0_u64;
+        let mut bytes = Vec::new();
+        loop {
+            let (n, size, sum) = read_block_head(&mut input, at, length).ok_or_else(damaged)?;
+            at += BLOCK_HEAD as u64;
+            bytes.resize(size, 0);
+            input.read_exact(&mut bytes)?;
+            at += size as u64;
+            if fnv(&bytes) != sum {
+                return Err(damaged());
+            }
+            if n == 0 {
+                let total = <[u8; 8]>::try_from(&bytes[..]).map_err(|_| damaged())?;
+                if u64::from_le_bytes(total) != rows || at != length {
+                    return Err(damaged());
+                }
+                break;
+            }
+            rows += u64::from(n);
+        }
+        input.seek(SeekFrom::Start(first))?;
+        Ok(Self {
+            input,
+            header,
+            columns,
+            bits: digits_to_bits(digits),
+            first,
+        })
+    }
+
+    /// Write the CSV `run` would have written. Holds a few blocks at a time.
+    pub(crate) fn write_csv(
+        mut self,
+        threads: Option<usize>,
+        out: &mut dyn Write,
+    ) -> io::Result<()> {
+        let damaged = || {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "table file is damaged or incomplete",
+            )
+        };
+        writeln!(out, "{}", self.header.trim_end())?;
+        self.input.seek(SeekFrom::Start(self.first))?;
+        let mut packer = Packer::default();
+        let (mut bytes, mut rows) = (Vec::new(), Vec::new());
+        loop {
+            let mut head = [0; BLOCK_HEAD];
+            self.input.read_exact(&mut head)?;
+            let n = u32::from_le_bytes([head[0], head[1], head[2], head[3]]) as usize;
+            let size = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
+            bytes.resize(size, 0);
+            self.input.read_exact(&mut bytes)?;
+            if n > 0 {
+                packer
+                    .unpack(&bytes, n, self.columns, self.bits, &mut rows)
+                    .ok_or_else(damaged)?;
+            }
+            if n == 0 || rows.len() >= PART_VALUES {
+                write_csv_rows(&[&rows], self.columns, threads, out)?;
+                rows.clear();
+            }
+            if n == 0 {
+                return out.flush();
+            }
+        }
+    }
+}
+
+/// Rows, bytes and checksum of the block at `at`; `None` when it does not fit into the file.
+fn read_block_head<R: Read>(input: &mut R, at: u64, length: u64) -> Option<(u32, usize, u64)> {
+    if at + BLOCK_HEAD as u64 > length {
+        return None;
+    }
+    let mut head = [0; BLOCK_HEAD];
+    input.read_exact(&mut head).ok()?;
+    let n = u32::from_le_bytes([head[0], head[1], head[2], head[3]]);
+    let size = u32::from_le_bytes([head[4], head[5], head[6], head[7]]);
+    let sum = u64::from_le_bytes(head[8..].try_into().ok()?);
+    if at + (BLOCK_HEAD as u64) + u64::from(size) > length || (n == 0 && size != 8) {
+        return None;
+    }
+    Some((n, size as usize, sum))
+}
+
+/// A table file of either version.
+pub(crate) enum AnyTable<R> {
+    V1(Stored<R>),
+    V2(Packed<R>),
+}
+
+impl<R: Read + Seek> AnyTable<R> {
+    /// Open a table file of `length` bytes by its magic.
+    ///
+    /// # Errors
+    /// As [`Stored::open`] and [`Packed::open`].
+    pub(crate) fn open(mut input: R, length: u64) -> io::Result<Self> {
+        let mut magic = [0; 8];
+        let n = input.read(&mut magic)?;
+        input.seek(SeekFrom::Start(0))?;
+        if n == 8 && &magic == MAGIC2 {
+            return Packed::open(input, length).map(Self::V2);
+        }
+        Stored::open(input, length).map(Self::V1)
+    }
+
+    pub(crate) fn write_csv(self, threads: Option<usize>, out: &mut dyn Write) -> io::Result<()> {
+        match self {
+            Self::V1(t) => t.write_csv(threads, out),
+            Self::V2(t) => t.write_csv(threads, out),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,5 +763,125 @@ mod tests {
             "not a LoHuWiKa table file"
         );
         assert_eq!(run(b"").expect_err("refused"), "not a LoHuWiKa table file");
+    }
+
+    /// A table of `rows` rows: time, two voltages with a peak at row 500, one current.
+    fn table(rows: usize) -> Table {
+        use lohuwika_core::sim::circuit::{Sample, SimResult};
+        let samples = (0..rows)
+            .map(|i| {
+                let t = i as f64 * 1e-6;
+                let peak = if i == 500 { 3.0 } else { 0.0 };
+                Sample {
+                    time: t,
+                    volts: vec![0.0, (t * 1e3).sin(), t * 2e3 + peak],
+                    amps: vec![-0.0],
+                }
+            })
+            .collect();
+        let r = SimResult {
+            nodes: vec!["0".into(), "a".into(), "b".into()],
+            currents: vec!["i(v1)".into()],
+            samples,
+            ..SimResult::default()
+        };
+        Table::from_samples(&r)
+    }
+
+    fn written(t: &Table, o: &Output) -> (Vec<u8>, Written) {
+        let mut out = Vec::new();
+        let w = write(t, 0.0, o, Some(2), &mut out).expect("memory");
+        (out, w)
+    }
+
+    fn converted(bin: &[u8]) -> io::Result<Vec<u8>> {
+        let mut out = Vec::new();
+        AnyTable::open(io::Cursor::new(bin), bin.len() as u64)?.write_csv(Some(2), &mut out)?;
+        Ok(out)
+    }
+
+    #[test]
+    fn packed_file_gives_the_same_csv() {
+        let t = table(10_000);
+        let (csv, w) = written(&t, &Output::default());
+        assert_eq!((w.before, w.after), (10_000, 10_000));
+        let bin = Output {
+            format: Format::Binary,
+            ..Output::default()
+        };
+        let (packed, _) = written(&t, &bin);
+        assert_eq!(&packed[..8], MAGIC2);
+        assert!(packed.len() < 10_000 * 4 * 8 / 2, "{}", packed.len());
+        assert!(converted(&packed).expect("valid") == csv);
+    }
+
+    #[test]
+    fn damaged_packed_files_are_refused() {
+        let bin = Output {
+            format: Format::Binary,
+            ..Output::default()
+        };
+        let (packed, _) = written(&table(5000), &bin);
+        let damaged = "table file is damaged or incomplete";
+        let cut = converted(&packed[..packed.len() - 1]).expect_err("cut");
+        assert_eq!(cut.to_string(), damaged);
+        // Every byte of the first block head and one inside its data.
+        let first = FIXED + u32::from_le_bytes(packed[12..16].try_into().expect("4")) as usize;
+        for at in (first..first + BLOCK_HEAD).chain([first + BLOCK_HEAD + 100]) {
+            let mut b = packed.clone();
+            b[at] ^= 0x10;
+            let e = converted(&b).expect_err("changed byte");
+            assert_eq!(e.to_string(), damaged, "byte {at}");
+        }
+    }
+
+    #[test]
+    fn saved_columns_and_digits() {
+        let t = table(3000);
+        let o = Output {
+            format: Format::Binary,
+            digits: 9,
+            save: Some(vec![0, 2]),
+            ..Output::default()
+        };
+        let (packed, _) = written(&t, &o);
+        let csv = String::from_utf8(converted(&packed).expect("valid")).expect("UTF-8");
+        let mut lines = csv.lines();
+        assert_eq!(lines.next(), Some("time,v(b)"));
+        for (i, line) in lines.enumerate() {
+            let (time, v) = line.split_once(',').expect("two columns");
+            let want = t.rows().nth(i).expect("row")[2];
+            assert_eq!(time, crate::csv::format_g10(i as f64 * 1e-6));
+            let v: f64 = v.parse().expect("number");
+            assert!(
+                (v - want).abs() <= 1e-9 * want.abs() + 1e-10,
+                "{i}: {v} {want}"
+            );
+        }
+    }
+
+    /// Straight lines go, the peak stays, the last row stays.
+    #[test]
+    fn thinning_keeps_peaks_and_ends() {
+        let t = table(2000);
+        let o = Output {
+            thin: Some(1e-3),
+            save: Some(vec![0, 2]),
+            ..Output::default()
+        };
+        let (csv, w) = written(&t, &o);
+        let csv = String::from_utf8(csv).expect("UTF-8");
+        assert_eq!(w.before, 2000);
+        assert_eq!(w.after, csv.lines().count() - 1);
+        assert!(w.after < 10, "{}", w.after);
+        let times: Vec<&str> = csv
+            .lines()
+            .skip(1)
+            .map(|l| l.split(',').next().expect("time"))
+            .collect();
+        for kept in ["0", "0.0005", "0.001999"] {
+            assert!(times.contains(&kept), "{kept} in {times:?}");
+        }
+        assert!(csv.contains("0.0005,4"), "peak value");
     }
 }

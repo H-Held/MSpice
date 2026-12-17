@@ -69,6 +69,7 @@ impl Importer<'_> {
                     }
                 }
                 ".ic" => self.initial_conditions(d)?,
+                ".save" => self.save(d)?,
                 ".op" => {
                     if let Some(extra) = d.tokens.get(1) {
                         return fail(&d.loc, format!(".op: unexpected argument '{extra}'"));
@@ -213,6 +214,28 @@ impl Importer<'_> {
             return fail(&d.loc, ".tran: tmax must be positive");
         }
         self.tran = tr;
+        Ok(())
+    }
+
+    /// `.save v(net) i(name) ...` (LoHuWiKa#165): the columns to write; `lohuwika run` checks
+    /// them against the result columns.
+    fn save(&mut self, d: &Directive) -> Result<()> {
+        let t = &d.tokens;
+        if t.len() < 2 {
+            return fail(&d.loc, ".save: expected v(net) or i(name)");
+        }
+        let mut k = 1;
+        while k < t.len() {
+            let kind = t[k].to_ascii_lowercase();
+            let token = |n: usize| t.get(k + n).map(String::as_str);
+            if !matches!(kind.as_str(), "v" | "i") || token(1) != Some("(") || token(3) != Some(")")
+            {
+                return fail(&d.loc, ".save: expected v(net) or i(name)");
+            }
+            let name = format!("{kind}({})", t[k + 2].to_ascii_lowercase());
+            self.sim.save.push((name, d.loc.clone()));
+            k += 4;
+        }
         Ok(())
     }
 

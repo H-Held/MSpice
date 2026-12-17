@@ -245,3 +245,55 @@ fn unwritable_op_out_is_an_error() {
         r.err
     );
 }
+
+/// LoHuWiKa#179: the helper conductance of 1e-12 S is no DC path.
+#[test]
+fn op_of_a_current_into_a_capacitor_is_an_error() {
+    let mut s = Scratch::new();
+    let net = s.write(
+        "op_no_path.cir",
+        "no dc path\nI1 0 x 1u\nC1 x 0 10n\n.op\n.end\n",
+    );
+    let r = cli(&["run", &net]);
+    assert_eq!(r.code, 1, "{}", r.err);
+    assert_eq!(r.out, "");
+    assert!(
+        r.err.ends_with(
+            "op_no_path.cir: error: simulation failed: operating point: a current flows into a node without a DC path\n"
+        ),
+        "{}",
+        r.err
+    );
+}
+
+/// LoHuWiKa#179: regulator with an ideal integrator, supply off at t = 0. Before, the
+/// integrator started at 8e8 V and the output stayed at the supply of 24 V.
+#[test]
+fn integrator_regulator_starts_from_zero_and_regulates() {
+    let mut s = Scratch::new();
+    let net = s.write(
+        "op_regulator.cir",
+        "regulator\n\
+         V1 in 0 pwl(0 0 0.1m 0 0.2m 24 10m 24)\n\
+         Vr ref 0 1\n\
+         Bi 0 ci i={ 2m*(v(ref) - v(fb)) }\n\
+         C1 ci 0 1u\n\
+         Bo o 0 v={ min(v(in), max(v(ci), 0)*10) }\n\
+         R1 o out 0.1\n\
+         C2 out 0 1u\n\
+         R2 out fb 40k\n\
+         R3 fb 0 10k\n\
+         .tran 1u 10m\n\
+         .end\n",
+    );
+    let r = cli(&["run", &net]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(
+        r.err,
+        "warning: Operating point not found; transient starts from 0 V.\n"
+    );
+    let t = Table::parse(&r.out);
+    assert_eq!(t.col("v(ci)")[0], 0.0);
+    let out = *t.col("v(out)").last().expect("rows");
+    assert!((out - 5.0).abs() < 0.05, "{out}");
+}

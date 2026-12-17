@@ -74,6 +74,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- A current into a node without a DC path (integrator of a regulator model) no longer
+  starts the transient from a voltage that only the helper conductance of 1e-12 S holds
+  (1 uA: 1e6 V). The run starts from 0 V with the known warning; `.op` fails with
+  `operating point: a current flows into a node without a DC path`. Other results
+  byte-identical (LoHuWiKa#179). (Z)
 - `lohuwika run --cosim`: a new `pwm` with `pin` and `pin_n` exchanged keeps the dead time; a
   new `pwm` with the other polarity and the same levels gives no pulse (LoHuWiKa#158). (Z)
 - `lohuwika run --cosim`, endpoints without `checkpoint`: an output event in the last ps

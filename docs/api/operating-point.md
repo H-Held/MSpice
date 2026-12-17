@@ -50,12 +50,26 @@ continuation converges, standard error gets:
 notice: op converged with pseudo-transient continuation
 ```
 
+### Nodes without a DC path
+
+Every node has a helper conductance of 1e-12 S to ground while the operating
+point is computed, so a node that only sees capacitors is solvable. It is no
+real DC path: 1 uA through it gives 1e6 V (LoHuWiKa#179). When a node is above
+1 kV and above 10 times the largest voltage source at t = 0, the engine solves
+once more with 1e-11 S. A node that moves by more than 10 % is held by the
+helper only: there is no operating point. `.op` is an error then, `.tran`
+starts from 0 V with the [warning](transient.md#warnings).
+
+Not detected: voltages below that limit (0.5 nA gives 500 V). Give such a node
+a resistor to ground or start with `uic`.
+
 ## Errors
 
 | Case | Text on standard error | Exit code | Report code |
 |---|---|---|---|
 | Newton does not converge | `<netlist>: error E1040: operating point did not converge (largest update <r> at node <n>)` | 1 | E1040 |
 | Singular matrix, e.g. two voltage sources in parallel | `<netlist>: error: simulation failed: <engine message>` (as for the transient) | 1 | E1013 |
+| A current flows into a node without a DC path, e.g. a current source into a capacitor | `<netlist>: error: simulation failed: operating point: a current flows into a node without a DC path` | 1 | E1013 |
 | `.op` with an argument | `<file>:<line>: error: .op: unexpected argument '<arg>'` | 1 | E1012 |
 | `--op-out` without file name | `lohuwika: error: option --op-out needs a file name` | 2 | - |
 | `--op-out` file not writable | `lohuwika: error: cannot write '<file>'` | 1 | E1013 |

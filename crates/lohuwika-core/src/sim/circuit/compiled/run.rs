@@ -8,7 +8,8 @@ use super::{Compiled, Formula, Stop, CA, GOP};
 use crate::error::Error;
 use crate::sim::circuit::device::NEWTON_STEP_LIMIT;
 use crate::sim::circuit::transient::{
-    behaviour, eval_with_gradient, partial, start_solution, Rows, Scratch, NO_OPERATING_POINT,
+    behaviour, eval_with_gradient, implausible, partial, start_solution, Rows, Scratch,
+    NO_OPERATING_POINT,
 };
 use crate::sim::circuit::{SimResult, Waveform};
 use crate::sim::linear_solver::{LinearBackend, LinearSolver};
@@ -421,6 +422,10 @@ impl<'a> Sim<'a> {
             std::mem::swap(&mut op, next);
             op.t = 0.0;
             hk *= 10f64.sqrt();
+        }
+        // The general solver decides whether such a solution is real.
+        if implausible(self.c.circuit, &op.x[1..=self.c.nodes]) {
+            return false;
         }
         state.x.copy_from_slice(&op.x);
         state.x2.copy_from_slice(&op.x);

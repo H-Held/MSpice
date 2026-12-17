@@ -1,6 +1,6 @@
 # 159 - `lohuwika robust` prints the warnings of the engine
 
-- Status: ready
+- Status: done
 - Difficulty: easy (one output)
 - Task: none
 - Requested by: cleanup LoHuWiKa#155

@@ -20,6 +20,14 @@ Do not simulate every repeat step by step. **The cache is approximate by
 design: results are within a tolerance, NOT bit-identical to a full run.**
 Henry wants this for recurring cycles.
 
+## Findings (2026-12-17)
+
+- Factors of the matrix repeat too rarely to be worth a cache (below 3 % in 18 of 25 circuits, details in 018). Only whole
+  periods are worth it.
+- The compiled solver (162) makes a period cheap: 1 to 40 us per step. The acceptance "3 times faster" (R6) must
+  be measured against it, not against the general solver.
+- Exact reuse of a whole unchanged run is another ticket: 166.
+
 ## Requirements
 
 - R1: Hit-rate study first (measured go/no-go): log the state at each rising edge of the clock net (#018), quantise `q * (abs_tol + rel_tol*|x_i|)` with q in {1, 3, 10}, count hits with and without linear correction on 1 s PWM and 30 s astable circuits. Result table in `SUMMARY.md`. **If the hit rate in the settled part is below 30 % for the best q, the cache is deferred**: only the study and the disabled option are merged, status of ENG-14 set to `deferred`, R2-R5 not delivered (the cache fields stay `enabled:false`). This decision is measured, not assumed.

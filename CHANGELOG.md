@@ -193,6 +193,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `lohuwika robust` prints the warnings of the engine per run on standard error, for example
+  `R1 open: warning: ...`; table, report and exit code unchanged (LoHuWiKa#159). (Y)
 - Supply current per power state: library parts with `[power]`, `[[power_states]]` and
   `[[peaks]]`; states from `lohuwika run --power <file.csv>` or from the `power` messages of a
   co-simulation endpoint (key `part`). New `.meas tran` functions `i_step` and `i_peak`; run

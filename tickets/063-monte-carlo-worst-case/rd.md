@@ -18,6 +18,12 @@
 Real parts differ from their nominal value. Show if the circuit still meets
 its checks with real tolerances.
 
+## Findings (2026-12-17)
+
+- All runs have the same structure, only values differ: plan once, calculate on all cores, see findings in 062.
+- For short runs four variants could be calculated at once in the four AVX2 lanes (same machine code, packed instead of scalar).
+  Condition: equal time steps for all four. Idea, not tried.
+
 ## Requirements
 
 - R1: `.tol <element|type> <percent> [dist=uniform|gauss]`; type defaults if

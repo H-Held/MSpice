@@ -18,6 +18,18 @@
 See how a circuit changes when one value changes. Base of Monte Carlo and
 worst case (063).
 
+## Findings (2026-12-17)
+
+- Several cores inside one run pay only from about 30 us per step (008). Small and medium circuits gain more from one run per
+  core: the steps are independent. Expected, not measured: nearly the number of cores. So `--jobs` default should be the number of
+  allowed cores instead of 1. Function for that number: `allowed_cores` in `crates/lohuwika-cli/src/table_file.rs` on
+  `ticket/162-compiled-solver--reference` (affinity, container and job limits).
+- With `--jobs` above 1 each run uses one core, output threads included.
+- Planning (0.4 to 11 ms per run) can be shared: if only values change, pivot order and machine code stay valid. Short runs
+  then start much faster. The residual check of 162 finds a pivot order that no longer fits. Values must then come from
+  memory, not from constants calculated in advance.
+- Stored results of unchanged steps: 166.
+
 ## Requirements
 
 - R1: `.step param <name> <start> <stop> <incr>`, `.step param <name> list <v1> <v2> ...`,

@@ -22,6 +22,24 @@ information from LoHuWiKa#018. It also fixes the schema for cache hits of the
 future period cache (ENG-14): fields exist now, values stay zero and
 `enabled` false until ENG-14.
 
+## Findings (2026-12-17)
+
+Measured 2026-12-16 on a Ryzen 9 9900X3D (2 x 6 cores), Windows 11, release build, with the
+compiled solver of 162. 25 long circuits, remaining time estimated as in R2
+(elapsed share of simulated time):
+
+| Simulated time done | estimate / real, 80 % of the circuits | worst |
+|---|---|---|
+| 1 % | 0.29 to 4.8 | 0.06 to 8.3 |
+| 5 % | 0.63 to 1.78 | 0.17 to 2.4 |
+| 20 % | 0.88 to 1.16 | 0.70 to 1.29 |
+
+- So `eta_s` from 1 % on (R2) is a guess. Suggested: from 5 % on, and an extra field `eta_quality` (`rough` below
+  20 %, then `good`).
+- Before the start only a lower limit is known: `tstop / tmax` steps. Real number of steps: 1 to 25 times more.
+- "With or without compiling" needs no estimate: translating costs at most 1.9 ms, see 162.
+- With 162 the loop exists twice: counters in both, or behind a common observer (018).
+
 ## Requirements
 
 - R1: `lohuwika run --progress=json` writes one JSON object per line to

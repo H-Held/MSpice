@@ -683,7 +683,8 @@ const WAITING: &str =
 /// succeeds, its read finds the end: on every system the text of a failed receive.
 #[test]
 fn close_after_advance_is_lost_while_waiting() {
-    for _ in 0..20 {
+    // Evidence only (LoHuWiKa#168 C1): 200 repeats. Never merged.
+    for _ in 0..200 {
         let e0 = Fake::start(Script {
             close_on_advance: Some(2),
             ..Script::default()
@@ -725,7 +726,8 @@ fn bye_before_a_failed_send_is_reported() {
 // 147 C3, C4 (negative): closed without `bye` or with broken data: E1028 as before.
 #[test]
 fn close_without_bye_is_a_lost_connection() {
-    for last_words in ["", "{\"type\":\"bye\"}\n", "{\"type\":\"b"] {
+    // Evidence only (LoHuWiKa#168 C1): 200 repeats. Never merged.
+    for last_words in ["", "{\"type\":\"bye\"}\n", "{\"type\":\"b"].repeat(200) {
         let r = run_with_last_words(last_words);
         if cfg!(target_os = "linux") {
             assert_eq!(r.err, format!("{LOST}Broken pipe (os error 32)\n"));

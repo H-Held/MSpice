@@ -16,8 +16,9 @@ pub const PROTOCOL_MAX: u64 = 0;
 /// Capabilities offered by the engine (R2 of LoHuWiKa#057).
 pub const ENGINE_CAPABILITIES: [&str; 5] = ["pwm", "pulses", "uart", "sample", "checkpoint"];
 
-/// Capabilities the engine offers an endpoint; `power` only when it is tied to a part with
-/// supply current data (LoHuWiKa#106): the firmware would stop the engine for nothing else.
+/// Capabilities the engine offers an endpoint; `power` only when it is tied to a library
+/// part (LoHuWiKa#106): the firmware would stop the engine for nothing else. A part without
+/// `[[power_states]]` gets `power` too, so its messages give the "no power_states" notice.
 #[must_use]
 pub fn offered(power: bool) -> Vec<&'static str> {
     let mut list = ENGINE_CAPABILITIES.to_vec();

@@ -272,13 +272,14 @@ impl LinearSolver {
             }
             return self.factor_impl(&matrix, n, &stamped, backend);
         }
+        debug_assert!(
+            at.windows(2).all(|w| w[0] < w[1]),
+            "positions must be strictly ascending"
+        );
         if !all_finite(values) {
             return Err(Error::Solver("MNA has NaN or infinite coefficients".into()));
         }
-        self.has_original = false;
-        self.size = 0;
-        self.plan_active = false;
-        self.sparse.active = false;
+        self.forget();
         self.original_index.clear();
         self.original_index.extend_from_slice(at);
         self.original_value.clear();
@@ -288,17 +289,12 @@ impl LinearSolver {
         if use_sparse {
             if self.sparse.factor(values, n, Stamps::Entries(at)) {
                 self.sparse.active = true;
-                self.has_original = true;
-                self.size = n;
+                self.keep(n);
                 return Ok(());
             }
             self.sparse.fallbacks += 1;
         }
-        self.restore_lu(n);
-        self.dense_factor(n)?;
-        self.has_original = true;
-        self.size = n;
-        Ok(())
+        self.dense_from_original(n)
     }
 
     /// [`factor_entries`](Self::factor_entries) from the full matrix.
@@ -328,12 +324,7 @@ impl LinearSolver {
         if !all_finite(matrix) {
             return Err(Error::Solver("MNA has NaN or infinite coefficients".into()));
         }
-        // Forget the old matrix first: a throwing factorization must never leave `matches`
-        // true for a matrix whose LU was not completed.
-        self.has_original = false;
-        self.size = 0;
-        self.plan_active = false;
-        self.sparse.active = false;
+        self.forget();
         let use_sparse = match backend {
             LinearBackend::Klu => true,
             LinearBackend::Auto => sparse_pays_off(n, stamped.iter().filter(|&&s| s).count()),
@@ -343,8 +334,7 @@ impl LinearSolver {
             if self.sparse.factor(matrix, n, Stamps::Mask(stamped)) {
                 self.sparse.active = true;
                 self.capture_original(matrix);
-                self.has_original = true;
-                self.size = n;
+                self.keep(n);
                 return Ok(());
             }
             self.sparse.fallbacks += 1;
@@ -353,17 +343,35 @@ impl LinearSolver {
             if self.plan_factor(matrix, n, stamped) {
                 self.plan_active = true;
                 self.capture_original(matrix);
-                self.has_original = true;
-                self.size = n;
+                self.keep(n);
                 return Ok(());
             }
             self.plan.fallbacks += 1;
         }
         self.capture_original(matrix);
-        self.restore_lu(n);
-        self.dense_factor(n)?;
+        self.dense_from_original(n)
+    }
+
+    /// Forget the old matrix first: a throwing factorization must never leave `matches`
+    /// true for a matrix whose LU was not completed.
+    fn forget(&mut self) {
+        self.has_original = false;
+        self.size = 0;
+        self.plan_active = false;
+        self.sparse.active = false;
+    }
+
+    /// Mark the factorization of the captured `n`-by-`n` matrix as complete.
+    fn keep(&mut self, n: usize) {
         self.has_original = true;
         self.size = n;
+    }
+
+    /// Dense LU of the captured original matrix (the fallback of every backend).
+    fn dense_from_original(&mut self, n: usize) -> Result<()> {
+        self.restore_lu(n);
+        self.dense_factor(n)?;
+        self.keep(n);
         Ok(())
     }
 
@@ -533,10 +541,7 @@ impl LinearSolver {
             let n = self.size;
             self.size = 0;
             self.has_original = false;
-            self.restore_lu(n);
-            self.dense_factor(n)?;
-            self.has_original = true;
-            self.size = n;
+            self.dense_from_original(n)?;
         }
         let n = self.size;
         // Apply the complete final row permutation BEFORE forward substitution.

@@ -90,6 +90,12 @@ pub(super) struct Sim<'a> {
     events: Vec<NextEvent>,
     iterations: u32,
     pivoted: u32,
+    /// Trial: fewest points per period of an oscillation, 0: no limit.
+    ring_points: f64,
+    /// Trial: periods an oscillation must last before it limits the step.
+    ring_gate: f64,
+    /// Begin and last sight of an oscillation, per half octave of its period.
+    rings: Vec<(f64, f64)>,
 }
 
 fn max(a: f64, b: f64) -> f64 {
@@ -129,6 +135,13 @@ fn linearise(f: &Formula<'_>, x: &[f64], t: f64, memory: &mut [f64], scratch: &m
     memory[f.j] = total - f0;
 }
 
+fn trial(name: &str, default: f64) -> f64 {
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
 impl<'a> Sim<'a> {
     pub(super) fn new(c: Compiled<'a>) -> Self {
         Self {
@@ -143,6 +156,9 @@ impl<'a> Sim<'a> {
             events: vec![NextEvent::default(); c.sources.len()],
             iterations: 0,
             pivoted: 0,
+            ring_points: trial("LOHUWIKA_RING", 0.0),
+            ring_gate: trial("LOHUWIKA_GATE", 2.0),
+            rings: vec![(0.0, f64::NEG_INFINITY); 184],
             c,
         }
     }
@@ -498,6 +514,57 @@ impl<'a> Sim<'a> {
         worst * scale / cfg.trtol
     }
 
+    /// Largest step that still resolves the fastest visible oscillation, infinity without one.
+    ///
+    /// Over four points the third difference of a sampled sine is `-(w h)^2` times its first
+    /// difference in the middle, at every phase. A decay `exp(-t/tau)` gives the same with a
+    /// plus sign and does not limit the step. The trapezoid rule makes a period too long by
+    /// `(w h)^2 / 12`, so the points per period bound the frequency error.
+    fn oscillation_limit(&mut self, s: &State, next: &State, dt: f64) -> f64 {
+        let points = self.ring_points;
+        if points <= 0.0 {
+            return f64::INFINITY;
+        }
+        let (h1, h2) = (s.h, s.h2);
+        let cfg = self.c.cfg;
+        let (p0, p1) = (dt + h1, dt + h1 + h2);
+        let len = self.c.n + 1;
+        let (y, a) = (&next.x[..len], &s.x[..len]);
+        let (b, c) = (&s.x2[..len], &s.x3[..len]);
+        let square = self.largest(|i| {
+            // Divided differences: f[t0,t1], f[t1,t2], f[t2,t3].
+            let d01 = (y[i] - a[i]) / dt;
+            let d12 = (a[i] - b[i]) / h1;
+            let d23 = (b[i] - c[i]) / h2;
+            let third = 6.0 * ((d01 - d12) / p0 - (d12 - d23) / (h1 + h2)) / p1;
+            let visible = cfg.abs_tol + cfg.rel_tol * a[i].abs();
+            if third * d12 < 0.0 && d12.abs() * h1 > visible {
+                -third / d12
+            } else {
+                0.0
+            }
+        });
+        if square <= 0.0 {
+            return f64::INFINITY;
+        }
+        // Only an oscillation that lasts: a single edge has the same local form.
+        let period = std::f64::consts::TAU / square.sqrt();
+        let octave = (-period.log2() * 2.0).round().clamp(-60.0, 120.0) as i32 + 62;
+        for k in octave - 1..=octave + 1 {
+            let (since, last) = &mut self.rings[k as usize];
+            if s.t - *last > period {
+                *since = s.t;
+            }
+            *last = s.t;
+        }
+        let (since, _) = self.rings[octave as usize];
+        if s.t - since >= self.ring_gate * period {
+            period / points
+        } else {
+            f64::INFINITY
+        }
+    }
+
     /// Largest `value(i)` over the unknowns of the local error estimate.
     #[inline(always)]
     fn largest(&self, value: impl Fn(usize) -> f64) -> f64 {
@@ -586,6 +653,9 @@ impl<'a> Sim<'a> {
             let mut wave_step = f64::INFINITY;
             for (src, event) in self.c.sources.iter().zip(&mut self.events) {
                 limit = min(limit, event.after(src.wave, s.t) - s.t);
+                if self.ring_points > 0.0 && src.wave.sine && src.wave.freq > 0.0 {
+                    wave_step = min(wave_step, 0.1 / src.wave.freq);
+                }
                 if src.wave.special.is_some() {
                     wave_step = min(wave_step, src.wave.step_limit(s.t));
                 }
@@ -618,6 +688,7 @@ impl<'a> Sim<'a> {
                     h = (tsw - s.t) * (1.0 + 1e-6);
                     continue;
                 }
+                let ring = self.oscillation_limit(&s, &next, dt);
                 std::mem::swap(&mut s, &mut next);
                 s.restart = hits_event;
                 h = if ratio > 1.0 {
@@ -626,6 +697,10 @@ impl<'a> Sim<'a> {
                     let f = 0.9 / lohuwika_math::cbrt(max(ratio, 1e-6));
                     min(max_step, dt * f.clamp(0.2, 2.0))
                 };
+                // Never finer than the error control at the normal tolerance.
+                let normal = ratio * cfg.rel_tol / 1e-4;
+                let usual = dt * (0.9 / lohuwika_math::cbrt(max(normal, 1e-6))).clamp(0.2, 2.0);
+                h = min(h, max(ring, usual));
             } else {
                 let solved = self.step(&s, dt, &mut next, false)
                     && self.step(&s, dt / 2.0, &mut half, false)

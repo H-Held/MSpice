@@ -23,3 +23,12 @@
   to base `7ae4f29` (CSV, stderr without the timing line, exit); reasons "fixed step",
   "integration method"; the 24 runs that fail do so on both. Repository netlists: 105 compiled,
   1 fallback ("breakpoints"), identical to base.
+- 2026-12-17: R5 (Linux, 5 runs, median): against `ee0ae70` long 9.07 (geometric mean,
+  minimum 5.00), short 4.71; against `dev` `7ae4f29` long 3.14, short 2.02, no netlist
+  slower (minimum 1.23).
+- 2026-12-17: R4, 48 netlists (without `smps_l1`, `smps_l2`), `accuracy --same-times` with the
+  old engine of `--check-old-engine` on the time points of the new run: worst ratio 1.0046.
+- 2026-12-17: C1/C2 in `ubuntu:24.04` without any compiler: 50 of 50 machine code, no fallback.
+  C5 (operands of one subtraction swapped) and C7 (one signal times 1.001) detected. C9: new
+  test `compiled_fallback.rs`. C10: empty circuit, singular matrix: same text; step limit:
+  same code and exit, the time in the text differs (other steps).

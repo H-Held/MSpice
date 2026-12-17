@@ -237,6 +237,8 @@ mod os {
 mod tests {
     use super::*;
 
+    // TC-165-1: replaces `file_pages_keep_rows_and_refuse_more_than_their_size` and
+    // `impossible_sizes_give_no_pages`, removed with the mapped pages (LoHuWiKa#165).
     #[test]
     #[cfg(any(windows, unix))]
     fn spill_file_gives_back_what_was_appended() {

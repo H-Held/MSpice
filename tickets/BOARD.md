@@ -85,7 +85,6 @@ counts.
 | 165 | [Results of long runs: less memory, less disk space](165-compact-results/rd.md) | blocked | hard | - | dev | 162 |
 | 166 | [Reuse stored results when nothing changed](166-reuse-results/rd.md) | blocked | hard | - | dev | 165 |
 | 167 | [Equal subcircuits: plan once, calculate side by side](167-repeated-subcircuits/rd.md) | blocked | expert | - | dev | 162 |
-| 168 | [Tests: sporadic co-simulation failure on Windows, path with spaces](168-windows-test-fixes/rd.md) | in-progress | easy | DennisPockrandt | dev | none |
 | 169 | [Transient: Newton fails at t=0 with a current source on a diode string](169-newton-fail-t0-current-source-diode-string/rd.md) | ready | medium | - | dev | none |
 | 170 | [Transient: Newton fails on a hard short on an inductive line](170-newton-fail-hard-short-inductive-line/rd.md) | ready | expert | - | dev | none |
 | 171 | [Classic SPICE device bypassing in Newton iterations](171-device-bypassing/rd.md) | ready | medium | - | dev | none |
@@ -109,7 +108,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 ## Can start now
 
 - 161: faster CSV and general solver, same bytes (Henry, 2026-12-17). Start of the speed chain 161 → 162 → 163, 164, 165, 167;
-  166 after 165. Finished code on reference branches. 168: two tests that fail without a fault, any time.
+  166 after 165. Finished code on reference branches.
 - 160: PWM power stage with cable stops after 1 us to 46 us (Lucas, 2026-12-16).
 - 149: found by 145. 153: found by 148 (sporadic test failure). 154: found by cleanup 152 (wrong UART bytes). 149 and 154 share `crates/lohuwika-cosim/src/run.rs`: one after the other. 144 to 148 merged (2026-12-15, 2026-12-16).
 - 124 to 132: bugs found by cleanup 116 (2026-12-11), all `Needs: none`. 125 and 126 share `lohuwika-route`; 128 and 129 share the interference code.
@@ -215,4 +214,4 @@ Entries stay after archiving.
 - 142: TC-142-1, report test c1 expects `report_version` "1.1". Row in `docs/TEST_CHANGES.md`.
 - 058: TC-058-1, `examples_run` runs a folder with `cosim.toml` up to E1020 (no endpoint there), see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)
 - 010: TC-010-1, reference test `esr_step` of `generic_capacitor` uses 100 uF, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
-- 168: TC-168-1, `close_without_bye_is_a_lost_connection` takes the send text or the receive text of its last words, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)
+- 168: TC-168-1, `close_without_bye_is_a_lost_connection` takes the send text or the receive text of its last words, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)

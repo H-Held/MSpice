@@ -703,7 +703,8 @@ fn bye_before_a_failed_send_is_reported() {
 // 147 C3, C4 (negative): closed without `bye` or with broken data: E1028 as before.
 #[test]
 fn close_without_bye_is_a_lost_connection() {
-    for last_words in ["", "{\"type\":\"bye\"}\n", "{\"type\":\"b"] {
+    // Evidence only (LoHuWiKa#168 C2): 40 repeats on Base. Never merged.
+    for last_words in ["", "{\"type\":\"bye\"}\n", "{\"type\":\"b"].repeat(40) {
         let r = run_with_last_words(last_words);
         if cfg!(target_os = "linux") {
             assert_eq!(r.err, format!("{LOST}Broken pipe (os error 32)\n"));

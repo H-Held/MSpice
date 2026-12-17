@@ -74,6 +74,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- The check of LoHuWiKa#179 (current into a node without a DC path) also finds voltages below
+  1 kV: 0.5 nA into a capacitor started at 500 V, now at 0 V with the known warning. Nodes
+  that only see leakage of blocking parts unchanged (LoHuWiKa#181). (Z)
 - A DC voltage across an inductor without resistance no longer starts the transient from a
   meaningless current (1 V across 1 mH: 1.46e9 A). The run starts from 0 V and 0 A with the
   known warning; `.op` fails with `operating point: a DC voltage across an inductor without

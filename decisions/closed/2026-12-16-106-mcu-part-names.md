@@ -2,7 +2,7 @@
 
 - Ticket: 106
 - Asked: 2026-12-16, DennisPockrandt
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -35,4 +35,7 @@ Format, engine, stimulus file, measurements and report of 106.
 
 ## Answer
 
-Only Henry's explicit answer, with date. Filled in by Henry's AI.
+2026-12-17, Henry (reply to Dennis's mail, passed on by Dennis): option A. Neutral ids of the
+form `generic_mcu_...`; the real names go in `compatible`; the rule in `library/SPEC.md` stays
+as it is. The search in the library must also search `compatible`, so that parts are found by
+their real name.

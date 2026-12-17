@@ -91,6 +91,7 @@ counts.
 | 169 | [Transient: Newton fails at t=0 with a current source on a diode string](169-newton-fail-t0-current-source-diode-string/rd.md) | ready | medium | - | dev | none |
 | 170 | [Transient: Newton fails on a hard short on an inductive line](170-newton-fail-hard-short-inductive-line/rd.md) | ready | expert | - | dev | none |
 | 171 | [Classic SPICE device bypassing in Newton iterations](171-device-bypassing/rd.md) | ready | medium | - | dev | none |
+| 172 | [ESP32-S3 power example: light sleep and radio from real firmware](172-esp32s3-power-example-real-firmware/rd.md) | blocked | medium | - | dev | 106, emu#063, emu#064 |
 
 ## Releases
 
@@ -150,6 +151,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Waiting (and why)
 
+- 172: needs 106 and emu#063, emu#064 (light sleep and radio states in the emulator) (Henry, 2026-12-17).
 - 162: needs 161. 163, 164, 165, 167: need 162. 166: needs 165 (Henry, 2026-12-17). 008 is ready, but should come after 162
   (findings in its `rd.md`).
 - 112: needs 063. 113: needs 112. 114: needs 021 and 101 (Henry, 2026-12-11).

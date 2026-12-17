@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none (010, 057, 097 done)
 - Related: emu#028 (endpoints send `power`), 034/101 (decoupling), 049/080 (board PDN), 070 (ratings)
-- Decision: [example](../../decisions/open/2026-12-16-106-esp32s3-power-example.md), [part names](../../decisions/open/2026-12-16-106-mcu-part-names.md)
+- Decision: [example](../../decisions/closed/2026-12-16-106-esp32s3-power-example.md) (closed: A), [part names](../../decisions/closed/2026-12-16-106-mcu-part-names.md) (closed: A)
 - Version impact: Y
 
 ## Goal
@@ -66,3 +66,8 @@ that the supply stays inside limits with the decoupling caps as placed.
 - 2026-12-11: E1400 to E1409 reserved (assumed).
 - 2026-12-11: Decoupling distance is checked by 034/101; this ticket checks the electrical result at the pin.
 - 2026-12-15: blocked by 010: R2 needs MCU parts as instances, the engine cannot instantiate library parts yet.
+- 2026-12-17: Henry: example split (A). Firmware run: `active`, `idle`, CPU clock; stimulus
+  file: light sleep, TX pulse, 3.0 V. Real firmware for the rest: 172 (needs emu#063,
+  emu#064).
+- 2026-12-17: Henry: part ids `generic_mcu_...`, real names in `compatible` (A). The library
+  search also searches `compatible`.

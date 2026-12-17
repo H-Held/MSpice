@@ -2,7 +2,7 @@
 
 - Ticket: 106
 - Asked: 2026-12-16, DennisPockrandt
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -37,4 +37,11 @@ Everything else in 106.
 
 ## Answer
 
-Only Henry's explicit answer, with date. Filled in by Henry's AI.
+2026-12-17, Henry (reply to Dennis's mail, passed on by Dennis): option A, with two
+additions. Real firmware checks `active`, `idle` and the CPU clock. Light sleep, the TX pulse
+and the 3.0 V at the chip are checked with the stimulus file. Also:
+
+- tickets in lohuwika-emu, so that the emulator reports light sleep and the radio states of
+  the ESP32-S3: emu#063, emu#064;
+- a follow-up ticket in lohuwika that moves the example of 106 to real firmware once the emu
+  tickets are done: 172.

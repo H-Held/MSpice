@@ -694,7 +694,8 @@ const LAST_WORDS: [(&str, &str); 3] = [
 /// on every system the text of a failed receive.
 #[test]
 fn close_after_advance_gives_the_receive_text() {
-    for _ in 0..20 {
+    // Evidence only (LoHuWiKa#168 C1): 200 repeats. Never merged.
+    for _ in 0..200 {
         for (last_words, want) in LAST_WORDS {
             let e0 = Fake::start(Script {
                 last_words: Some((last_words.to_owned(), std::sync::Arc::default())),
@@ -739,7 +740,8 @@ fn bye_before_a_failed_send_is_reported() {
 // 147 C3, C4 (negative): closed without `bye` or with broken data: E1028 as before.
 #[test]
 fn close_without_bye_is_a_lost_connection() {
-    for (last_words, received) in LAST_WORDS {
+    // Evidence only (LoHuWiKa#168 C1): 200 repeats. Never merged.
+    for (last_words, received) in LAST_WORDS.repeat(200) {
         let r = run_with_last_words(last_words);
         // TC-168-1: the send after the close may still succeed, the OS decides (Windows: 11 of
         // 40 runs, Linux: 1 of 600 in CI, LoHuWiKa#168); then the read finds the last words

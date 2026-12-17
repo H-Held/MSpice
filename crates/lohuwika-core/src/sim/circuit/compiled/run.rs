@@ -8,15 +8,14 @@ use super::{Compiled, Formula, Stop, CA, GOP};
 use crate::error::Error;
 use crate::sim::circuit::device::NEWTON_STEP_LIMIT;
 use crate::sim::circuit::transient::{
-    behaviour, doubtful, eval_with_gradient, partial, refuted, start_solution, Rows, Scratch,
-    NO_OPERATING_POINT, OP_CHECK_LEAK, OP_CHECK_STEP, OP_LEAK,
+    behaviour, doubtful, eval_with_gradient, partial, refuted, smax as max, smin as min,
+    start_solution, Rows, Scratch, NO_OPERATING_POINT, OP_CHECK_LEAK, OP_CHECK_STEP, OP_LEAK,
+    OP_NEWTON_MAX,
 };
 use crate::sim::circuit::{SimResult, Waveform, NORMAL_REL_TOL};
 use crate::sim::linear_solver::{LinearBackend, LinearSolver};
 use crate::sim::sparse_lu::PIVOT_MIN;
 
-/// Newton iterations per step of the operating point.
-const OP_NEWTON_MAX: usize = 200;
 /// Largest residual of a row, relative to the sum of its summands. Above it the solution is
 /// computed again with a pivot search.
 const RESIDUAL_MAX: f64 = 1e-9;
@@ -99,22 +98,6 @@ pub(super) struct Sim<'a> {
     ring_points: f64,
     /// Begin and last sight of an oscillation, per half octave of its period.
     rings: Vec<(f64, f64)>,
-}
-
-fn max(a: f64, b: f64) -> f64 {
-    if b > a {
-        b
-    } else {
-        a
-    }
-}
-
-fn min(a: f64, b: f64) -> f64 {
-    if b < a {
-        b
-    } else {
-        a
-    }
 }
 
 /// Derivatives and companion current of a behavioural source at `x` (ground first).

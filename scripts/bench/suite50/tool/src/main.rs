@@ -546,7 +546,7 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::tighten;
+    use super::*;
 
     #[test]
     fn options_go_before_end_and_not_into_a_subcircuit() {
@@ -557,11 +557,6 @@ mod tests {
         );
         assert_eq!(tighten("t\n.ends\n", 100), None);
     }
-}
-
-#[cfg(test)]
-mod tests_161 {
-    use super::*;
 
     // LoHuWiKa#161 C2: one changed digit is found with its line.
     #[test]

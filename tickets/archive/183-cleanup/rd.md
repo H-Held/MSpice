@@ -1,6 +1,6 @@
 # 183 - Cleanup after 162, 168, 179, 180, 181, 182
 
-- Status: ready
+- Status: done
 - Difficulty: medium (review and refactor of 5 tickets, behaviour must stay the same)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket")

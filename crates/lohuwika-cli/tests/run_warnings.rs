@@ -8,11 +8,10 @@ mod fake;
 mod support;
 
 use fake::{Fake, Script};
-use support::{cli, Scratch};
+use support::{cli, Scratch, NO_OP_WARNING as NO_OP};
 
 const COARSE: &str =
     "warning: Coarse fixed step: fast dynamics may be lost; use adaptive mode or smaller step.\n";
-const NO_OP: &str = "warning: Operating point not found; transient starts from 0 V.\n";
 
 /// RC low pass; `tran` with a maximum step above a fifth of the stop time is coarse.
 fn rc(tran: &str) -> String {

@@ -5,11 +5,7 @@
 
 mod support;
 
-use support::{cli, Scratch, Table};
-
-const WARNING: &str = "warning: Operating point not found; transient starts from 0 V.\n";
-/// `gear` runs on the general solver.
-const SOLVERS: [&str; 2] = ["", ".options method=gear\n"];
+use support::{cli, Scratch, Table, NO_OP_WARNING, SOLVERS};
 
 /// First and last `v(x)`, and standard error.
 fn run(elements: &str, options: &str) -> (f64, f64, String) {
@@ -41,7 +37,7 @@ fn small_currents_into_capacitors_start_from_zero() {
     for options in SOLVERS {
         for (net, want) in cases {
             let (first, last, err) = run(net, options);
-            assert_eq!(err, WARNING, "{net}");
+            assert_eq!(err, NO_OP_WARNING, "{net}");
             assert_eq!(first, 0.0, "{net}");
             assert!((last / want - 1.0).abs() < 0.01, "{net}: {last}");
         }

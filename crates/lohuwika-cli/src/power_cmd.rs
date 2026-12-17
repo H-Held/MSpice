@@ -13,7 +13,7 @@ use lohuwika_spice::parts::power::{
     parse_stimulus, PowerEvent, PowerPart, PowerRun, StateUse, StimulusError,
 };
 
-use crate::{report, RunOutcome};
+use crate::RunOutcome;
 
 /// Events of the stimulus file `path`; none without a path.
 pub(crate) fn read(path: &str) -> Result<Vec<PowerEvent>, StimulusError> {
@@ -60,11 +60,7 @@ pub(crate) fn run(
     crate::print_warnings(err, "", &result.warning);
     match outcome {
         Ok(()) => Ok(result),
-        Err(e) => {
-            let text = format!("simulation failed: {}", e.message());
-            let _ = writeln!(err, "{netlist}: error: {text}");
-            Err(RunOutcome::error(report::RUN, text))
-        }
+        Err(e) => Err(crate::simulation_failed(err, netlist, &e)),
     }
 }
 

@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: CC-BY-4.0
+format_version = "0.1"
+
+[part]
+id = "generic_test_mcu"
+name = "Test microcontroller"
+version = "0.1.0"
+category = "load/mcu"
+description = "Fixture for validator tests."
+author = "The LoHuWiKa Authors"
+license = "CC-BY-4.0"
+quality = "draft"
+
+[part.source]
+kind = "estimate"
+title = "Validator test fixture, no real part"
+
+[[pins]]
+name = "vdd"
+role = "power"
+
+[[pins]]
+name = "gnd"
+role = "ground"
+
+[power]
+nodes = ["vdd", "gnd"]
+
+[[power_states]]
+domain = "cpu"
+state = "active"
+current_a = "10 mA"
+clock_scaling_a_per_mhz = 0.0005
+clock_hz = "80 MHz"
+default = true
+
+[[power_states]]
+domain = "cpu"
+state = "light_sleep"
+current_a = -1
+
+[[power_states]]
+domain = "radio"
+state = "off"
+current_a = 0
+
+[[power_states]]
+domain = "radio"
+state = "tx"
+current_a = 0.1
+
+[[peaks]]
+domain = "radio"
+state = "tx"
+shape = "burst"
+peak_a = 0.25
+width_s = "100 us"
+repetition_hz = 1000
+count = 4
+
+[[peaks]]
+shape = "pulse"
+peak_a = "20 mA"
+width_s = "50 ns"
+repetition_hz = "100 kHz"
+
+[model]
+kind = "subcircuit"
+
+[[model.elements]]
+name = "r_leak"
+type = "R"
+nodes = ["vdd", "gnd"]
+params = { r = "100 MOhm" }
+
+[[tests]]
+name = "default_state"
+analysis = "op"
+
+[[tests.stimulus]]
+name = "v1"
+nodes = ["vdd", "gnd"]
+source = "voltage"
+waveform = "dc"
+value = "3.3 V"
+
+[[tests.expect]]
+probe = "I(vdd)"
+value = "50 mA"
+rel_tol = 0.01

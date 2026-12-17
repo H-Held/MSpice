@@ -1,0 +1,4 @@
+code: E0005
+message: `[[power_states]]` and `[[peaks]]` need the table `[power]`
+file: tests/invalid/E0005_power_nodes.toml
+line: 26

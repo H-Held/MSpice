@@ -54,7 +54,7 @@ fn receive(
         }
     }
     match decode(ty, m)? {
-        Incoming::Power { t } => check_time(t, t_acc, until),
+        Incoming::Power { t, .. } => check_time(t, t_acc, until),
         other => panic!("unexpected {other:?}"),
     }
 }

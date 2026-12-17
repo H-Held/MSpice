@@ -52,20 +52,21 @@ Schema: [report.schema.json](report.schema.json) (JSON Schema 2020-12).
   ],
   "lohuwika": "0.1.0-dev",
   "netlist": "rc.cir",
-  "report_version": "1.1",
+  "report_version": "1.2",
   "status": "ok"
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `report_version` | `"1.1"` |
+| `report_version` | `"1.2"` |
 | `lohuwika` | version of LoHuWiKa |
 | `netlist` | netlist path as given on the command line |
 | `status` | `ok` (exit 0), `failed` (exit 3, a check failed), `error` (exit 1) |
 | `duration_ms` | wall time of reading, simulating and measuring, whole ms |
 | `measurements` | one entry per `.meas` in netlist order: `name`, `value` (full precision; `null` when undefined), `time` (s, full precision, or `null`; [below](#time-of-a-measurement)), `unit`, `min`, `max` (limits of its `.check` or `null`), `result` (`PASS`, `FAIL`, `-` without check) |
 | `errors` | `{code, message}`: E1001 when checks failed, the netlist errors, or the simulation error |
+| `power_states` | only with library parts that have power states ([power.md](power.md)): one entry per part, domain and state with `part`, `domain`, `state`, `time_s` (s), `energy_j` (J, from the supply pins into this domain) |
 
 Keys are sorted by name. Numbers are JSON numbers with full precision.
 
@@ -81,6 +82,8 @@ cursor there.
 | `max`, `min` | first point of the window with that value; a window end is interpolated as the value is. Flat signal: start of the window |
 | `trig ... targ ...` | time of the `targ` crossing (end of the measured interval), interpolated between samples as the value |
 | `avg`, `rms`, `pp`, `integ`, `duty` | `null` (value of a window, no single time) |
+| `i_step` | `at` |
+| `i_peak` | first point of the window with that absolute value |
 | any, value `null` (e.g. `targ not reached`) | `null` |
 
 ### Version history
@@ -89,9 +92,10 @@ cursor there.
 |---|---|
 | 1.0 | first version (LoHuWiKa#055) |
 | 1.1 | new field `time` in every entry of `measurements` (LoHuWiKa#142); all 1.0 fields unchanged |
+| 1.2 | new optional field `power_states` (LoHuWiKa#106); all 1.1 fields unchanged |
 
-The schema describes the current version (1.1); a 1.0 report has no `time`.
-`lohuwika report` reads both.
+The schema describes the current version (1.2); a 1.0 report has no `time`.
+`lohuwika report` reads all.
 
 ## JUnit XML
 
@@ -145,7 +149,7 @@ lohuwika report circuit.cir --pdf report.pdf --watch
 
 ```text
 lohuwika report <project|netlist|folder> --pdf <file> [--checks <list>]
-              [--exclude <list>] [--date <ISO>] [--watch]
+              [--exclude <list>] [--date <ISO>] [--watch] [--library <dir>]
 lohuwika report <project|netlist|folder> --list-checks
 ```
 
@@ -159,6 +163,7 @@ lohuwika report <project|netlist|folder> --list-checks
 | `--exclude <list>` | comma separated names or patterns; wins over `[report] exclude` |
 | `--date <ISO>` | date on the title page, `YYYY-MM-DDTHH:MM:SSZ`; default now (UTC) |
 | `--watch` | after the first report, write it again when an input changes (below) |
+| `--library <dir>` | part library of the netlist, as for [`run`](library.md); may repeat (LoHuWiKa#106) |
 | `--list-checks` | print every selectable check, sorted by name: `<name><TAB><source file>`. Not with `--pdf` or `--watch` |
 
 Exit codes: 0 report written (also when checks FAIL), 1 error (codes below),
@@ -198,7 +203,7 @@ time (UTC).
 
 | Source | Made by | Checks |
 |---|---|---|
-| run report | `lohuwika run --report json <file>` ([above](#json)) | one per `.meas`: name as in the netlist; result `PASS`, `FAIL` or `-` (no `.check`); kind = function (`max`, `find`, `trig/targ`, ...), `meas` when the netlist is not readable. A run that stopped with an error: one check `run`, FAIL |
+| run report | `lohuwika run --report json <file>` ([above](#json)) | one per `.meas`: name as in the netlist; result `PASS`, `FAIL` or `-` (no `.check`); kind = function (`max`, `find`, `trig/targ`, ...), `meas` when the netlist is not readable. A run that stopped with an error: one check `run`, FAIL. Checks of the supply current (`i_step`, `i_peak`, [power.md](power.md)) like any other |
 | waveforms | `lohuwika run -o <file>`: `<report stem>.csv` next to the run report, else `<netlist stem>.csv` next to the netlist | none; curves of the plots |
 | layout result | `lohuwika layout <tool> <board> --json > <file>.json` ([layout.md](layout.md#json---json)) | `layout.<tool>`: number of findings, limit 0; one `layout.<tool>.<kind>.<item>` per finding, FAIL. With `--group`: `layout.<tool>.<group>...` |
 

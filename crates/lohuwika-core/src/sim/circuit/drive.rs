@@ -16,6 +16,8 @@
 //! Newton without a solution at any step size, a ramp cannot (057). Boundaries and ramp
 //! ends are breakpoints of the run.
 
+use super::load::{LoadSchedule, LoadSegment};
+
 /// Levels and output resistance of a [`Circuit::pin_driver`](super::Circuit::pin_driver).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PinDrive {
@@ -207,10 +209,12 @@ impl DriveSegment {
 }
 
 /// Schedule of one driver: start level and segments with non-decreasing starts.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Schedule {
     initial: bool,
     segments: Vec<DriveSegment>,
+    /// Set for a load driver: its schedule, instead of the levels.
+    pub(super) load: Option<LoadSchedule>,
 }
 
 impl Schedule {
@@ -218,6 +222,16 @@ impl Schedule {
         Self {
             initial,
             segments: Vec::new(),
+            load: None,
+        }
+    }
+
+    /// Schedule at the start of a run.
+    pub(crate) fn of(d: &Driver) -> Self {
+        let load = d.load.clone().map(|first| LoadSchedule::new(first, d.edge));
+        Self {
+            load,
+            ..Self::new(d.high_at_start)
         }
     }
 
@@ -278,16 +292,19 @@ impl Schedule {
                 .iter()
                 .map(|s| std::mem::size_of_val(s.items.as_slice()))
                 .sum::<usize>()
+            + self.load.as_ref().map_or(0, LoadSchedule::heap_bytes)
     }
 }
 
-/// One pin driver of a circuit: its levels in amperes, start level and edge length.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// One driver of a circuit: levels of a pin in amperes, start level and edge length.
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Driver {
     pub amps_low: f64,
     pub amps_high: f64,
     pub high_at_start: bool,
     pub edge: f64,
+    /// Load driver: current from the start on.
+    pub load: Option<LoadSegment>,
 }
 
 /// Most boundaries looked at to find the ramp at a time; more inside one edge length
@@ -327,8 +344,11 @@ impl Driver {
         (t <= b + len && len > 0.0).then_some((b, len))
     }
 
-    /// Current into the net at `t` with schedule `s`.
+    /// Current into the net (load driver: through the source) at `t` with schedule `s`.
     pub(crate) fn amps(&self, s: &Schedule, t: f64) -> f64 {
+        if let Some(load) = &s.load {
+            return load.amps(t);
+        }
         let to = self.level_amps(s.level(t));
         match self.ramp_at(s, t) {
             Some((b, len)) => {
@@ -341,6 +361,9 @@ impl Driver {
 
     /// Next breakpoint after `after`: a boundary or the end of the ramp running then.
     pub(crate) fn next_break(&self, s: &Schedule, after: f64) -> f64 {
+        if let Some(load) = &s.load {
+            return load.next_break(after);
+        }
         let next = s.next_event(after);
         match self.ramp_at(s, after) {
             Some((b, len)) if b + len > after => next.min(b + len),

@@ -130,7 +130,8 @@ impl Session {
             mapped: Vec::new(),
             log: Vec::new(),
         };
-        s.send(&protocol::hello(version, cfg.timeout_ms))?;
+        let offered = protocol::offered(cfg.part.is_some());
+        s.send(&protocol::hello(version, cfg.timeout_ms, &offered))?;
         let hello = match s.recv(Some(Instant::now() + T_HELLO), "hello")? {
             Incoming::Hello(h) => h,
             other => {
@@ -181,7 +182,7 @@ impl Session {
                 format!("must equal {high}"),
             )));
         }
-        s.agreed = protocol::agree(&protocol::ENGINE_CAPABILITIES, &hello.capabilities);
+        s.agreed = protocol::agree(&offered, &hello.capabilities);
         let target = match &cfg.target {
             Some(id) => hello.targets.iter().find(|t| &t.id == id),
             None => hello.targets.first(),
@@ -474,7 +475,7 @@ impl Session {
                 Incoming::Uart(u) => self
                     .check_pin("uart", &u.pin, Mode::Out)
                     .and_then(|()| self.check_time(u.t, until)),
-                Incoming::Power { t } => self.check_time(*t, until),
+                Incoming::Power { t, .. } => self.check_time(*t, until),
                 Incoming::Sample { t, pin, .. } => self
                     .check_pin("sample", pin, Mode::Adc)
                     .and_then(|()| self.check_time(*t, until)),

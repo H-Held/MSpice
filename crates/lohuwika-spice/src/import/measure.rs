@@ -293,16 +293,20 @@ fn parse_meas(d: &Directive, start: f64, stop: f64) -> Result<Measure> {
         Ok((from, to))
     };
     let (spec, unit) = match func.as_deref() {
-        Some(f @ ("max" | "min" | "avg" | "rms" | "pp" | "integ")) => {
+        Some(f @ ("max" | "min" | "avg" | "rms" | "pp" | "integ" | "i_peak")) => {
             let f = match f {
                 "max" => Stat::Max,
                 "min" => Stat::Min,
                 "avg" => Stat::Avg,
                 "rms" => Stat::Rms,
                 "pp" => Stat::Pp,
+                "i_peak" => Stat::Peak,
                 _ => Stat::Integ,
             };
             let sig = c.signal()?;
+            if f == Stat::Peak && sig.volts {
+                return c.err("i_peak needs a current i(<element>)");
+            }
             let p = c.pairs()?;
             c.only(&p, &["from", "to"])?;
             let (from, to) = window(&c, &p)?;
@@ -324,6 +328,21 @@ fn parse_meas(d: &Directive, start: f64, stop: f64) -> Result<Measure> {
             }
             let unit = unit_of(&sig).to_owned();
             (Spec::Find { sig, at }, unit)
+        }
+        Some("i_step") => {
+            let sig = c.signal()?;
+            if sig.volts {
+                return c.err("i_step needs a current i(<element>)");
+            }
+            let p = c.pairs()?;
+            c.only(&p, &["at", "window"])?;
+            let (Some(at), Some(span)) = (get(&p, "at"), get(&p, "window")) else {
+                return c.err("i_step needs at=<t> and window=<t>");
+            };
+            if span <= 0.0 || at - span < start || at + span > stop {
+                return c.err("empty window");
+            }
+            (Spec::Step { sig, at, span }, "A".to_owned())
         }
         Some("trig") => {
             let trig = c.edge("trig")?;
@@ -351,7 +370,8 @@ fn parse_meas(d: &Directive, start: f64, stop: f64) -> Result<Measure> {
         }
         Some(other) => {
             return c.err(format!(
-                "unknown function '{other}' (max, min, avg, rms, pp, integ, find, trig, duty)"
+                "unknown function '{other}' (max, min, avg, rms, pp, integ, find, trig, duty, \
+                 i_step, i_peak)"
             ))
         }
         None => return c.err("function missing"),

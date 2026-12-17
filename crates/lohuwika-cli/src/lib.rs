@@ -26,6 +26,7 @@ mod mech_cmd;
 mod op_cmd;
 mod parts_cmd;
 mod pdf_report;
+mod power_cmd;
 mod report;
 mod robust_cmd;
 mod route_cmd;
@@ -78,6 +79,7 @@ const USAGE_TEXT: &str = "Usage:
                                    PDF report of the check results (docs/api/report.md)
   lohuwika report <project|netlist|folder> --list-checks
                                    print the selectable checks with their source
+                                   (--library <dir>: part library of the netlist)
   lohuwika test <project|folder> [--test <name>]... [--json] [-o <csv>]
                                    run the [[tests]] of the project file (docs/api/test.md)
   lohuwika library-test <dir> [--part <id>]
@@ -112,6 +114,7 @@ Options of run:
                         repeat, later ones build on earlier ones (docs/api/library.md)
   --cosim <file.toml>   co-simulation with firmware endpoints (docs/api/cosim.md)
   --events <file>       with --cosim: write every pin event as a JSON line
+  --power <file.csv>    power states of library parts over time (docs/api/power.md)
   Measurements in the netlist (docs/api/measurements.md): .meas tran <name> ...
   (max, min, avg, rms, pp, integ, find, trig/targ, duty) and .check <name>
   [min=<v>] [max=<v>]; table on standard error, exit code 3 when a .check fails.
@@ -367,6 +370,12 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             } else {
                 cosim.events = file.clone();
             }
+        } else if a == "--power" {
+            k += 1;
+            match args.get(k) {
+                Some(file) => cosim.power = file.clone(),
+                None => return usage_error(err, "option --power needs a file name"),
+            }
         } else if a == "--library" {
             k += 1;
             match args.get(k) {
@@ -430,6 +439,8 @@ pub(crate) struct RunOutcome {
     pub code: i32,
     pub outcomes: Vec<lohuwika_spice::measure::Outcome>,
     pub errors: Vec<(String, String)>,
+    /// Time and energy per power state (LoHuWiKa#106).
+    pub power: Vec<lohuwika_spice::parts::power::StateUse>,
 }
 
 impl RunOutcome {
@@ -439,6 +450,7 @@ impl RunOutcome {
             code: EXIT_INPUT,
             outcomes: Vec::new(),
             errors,
+            power: Vec::new(),
         }
     }
 
@@ -458,6 +470,8 @@ fn cannot_write(err: &mut dyn Write, path: &str) -> RunOutcome {
 pub(crate) struct Cosim {
     config: String,
     events: String,
+    /// `--power` (LoHuWiKa#106).
+    pub power: String,
 }
 
 /// Print the engine warnings (one per line of `warnings`) as `<prefix>warning: <text>`.
@@ -508,6 +522,11 @@ fn simulate(
     for n in &simulation.notices {
         let _ = writeln!(err, "{}", n.format_with("notice"));
     }
+    if !simulation.transient && !cosim.power.is_empty() {
+        let text = format!("{}: --power needs a .tran analysis", cosim.power);
+        let _ = writeln!(err, "lohuwika: error E1401: {text}");
+        return RunOutcome::error("E1401", text);
+    }
     if !simulation.transient && !cosim.config.is_empty() {
         let text = format!("{}: --cosim needs a .tran analysis", cosim.config);
         let _ = writeln!(err, "lohuwika: error E1027: {text}");
@@ -532,10 +551,20 @@ fn simulate(
             code: EXIT_OK,
             outcomes: Vec::new(),
             errors: Vec::new(),
+            power: Vec::new(),
         };
     }
 
-    let result = if cosim.config.is_empty() {
+    let power = match power_cmd::read(&cosim.power) {
+        Ok(p) => p,
+        Err(e) => return power_cmd::stop(&e, err),
+    };
+    let result = if cosim.config.is_empty() && !power.is_empty() {
+        match power_cmd::run(netlist, &mut simulation, &power, err) {
+            Ok(r) => r,
+            Err(failed) => return failed,
+        }
+    } else if cosim.config.is_empty() {
         let mut warning = String::new();
         let run = simulation
             .circuit
@@ -552,7 +581,7 @@ fn simulate(
             }
         }
     } else {
-        match cosim_cmd::run(netlist, &mut simulation, &cosim.config, &cosim.events, err) {
+        match cosim_cmd::run(netlist, &mut simulation, cosim, &power, err) {
             cosim_cmd::Ran::Done(r) => r,
             cosim_cmd::Ran::Failed(failed) => return failed,
             cosim_cmd::Ran::Stopped { result, at, failed } => {
@@ -613,5 +642,6 @@ fn simulate(
         code,
         outcomes,
         errors,
+        power: power_cmd::usage(&simulation.power, &result),
     }
 }

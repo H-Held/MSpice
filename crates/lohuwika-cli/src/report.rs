@@ -10,13 +10,14 @@ use std::time::Duration;
 
 use lohuwika_spice::import::Diagnostic;
 use lohuwika_spice::measure::{Outcome, Verdict};
+use lohuwika_spice::parts::power::StateUse;
 use serde_json::{json, Value};
 
 use crate::measure_cmd::{num, value_text};
 use crate::{RunOutcome, EXIT_CHECK, EXIT_OK, EXIT_USAGE};
 
 /// Version of the report format.
-pub(crate) const REPORT_VERSION: &str = "1.1";
+pub(crate) const REPORT_VERSION: &str = "1.2";
 /// Code of netlist errors that have no own code (file not readable, invalid line).
 pub(crate) const INPUT: &str = "E1012";
 /// Code of a failed simulation or an unwritable CSV file.
@@ -75,6 +76,7 @@ pub(crate) struct Report {
     duration_ms: u64,
     outcomes: Vec<Outcome>,
     errors: Vec<(String, String)>,
+    power: Vec<StateUse>,
 }
 
 impl Report {
@@ -90,6 +92,7 @@ impl Report {
             duration_ms: u64::try_from(took.as_millis()).unwrap_or(u64::MAX),
             outcomes: run.outcomes.clone(),
             errors: run.errors.clone(),
+            power: run.power.clone(),
         }
     }
 
@@ -115,7 +118,7 @@ impl Report {
             .iter()
             .map(|(code, message)| json!({ "code": code, "message": message }))
             .collect();
-        json!({
+        let mut doc = json!({
             "report_version": REPORT_VERSION,
             "lohuwika": lohuwika_core::version::version(),
             "netlist": self.netlist,
@@ -123,7 +126,21 @@ impl Report {
             "duration_ms": self.duration_ms,
             "measurements": measurements,
             "errors": errors,
-        })
+        });
+        // Only with parts that have power states (LoHuWiKa#106).
+        if !self.power.is_empty() {
+            let row = |u: &StateUse| {
+                json!({
+                    "part": u.part,
+                    "domain": u.domain,
+                    "state": u.state,
+                    "time_s": u.seconds,
+                    "energy_j": u.joules,
+                })
+            };
+            doc["power_states"] = self.power.iter().map(row).collect();
+        }
+        doc
     }
 
     /// JUnit XML (R2): one testcase per `.check`, or one testcase `simulation` with the
@@ -315,6 +332,7 @@ mod tests {
                 outcome("c", Some(0.5), None, Verdict::Unchecked),
             ],
             errors: Vec::new(),
+            power: Vec::new(),
         };
         assert_eq!(
             report.junit(),
@@ -335,6 +353,7 @@ mod tests {
                 ("E1012".into(), "x: y".into()),
                 ("E1013".into(), "z".into()),
             ],
+            power: Vec::new(),
         };
         assert_eq!(
             report.junit(),

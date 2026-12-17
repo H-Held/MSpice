@@ -56,7 +56,7 @@ pub struct SignalRef {
 
 impl Measure {
     /// The function of the `.meas` line: `max`, `min`, `avg`, `rms`, `pp`, `integ`, `find`,
-    /// `trig/targ` or `duty`.
+    /// `trig/targ`, `duty`, `i_step` or `i_peak`.
     #[must_use]
     pub fn function(&self) -> &'static str {
         match &self.spec {
@@ -67,10 +67,12 @@ impl Measure {
                 Stat::Rms => "rms",
                 Stat::Pp => "pp",
                 Stat::Integ => "integ",
+                Stat::Peak => "i_peak",
             },
             Spec::Find { .. } => "find",
             Spec::Trig { .. } => "trig/targ",
             Spec::Duty { .. } => "duty",
+            Spec::Step { .. } => "i_step",
         }
     }
 
@@ -96,7 +98,10 @@ impl Measure {
     #[must_use]
     pub fn signals(&self) -> Vec<SignalRef> {
         let sigs: Vec<&Sig> = match &self.spec {
-            Spec::Stat { sig, .. } | Spec::Find { sig, .. } | Spec::Duty { sig, .. } => vec![sig],
+            Spec::Stat { sig, .. }
+            | Spec::Find { sig, .. }
+            | Spec::Duty { sig, .. }
+            | Spec::Step { sig, .. } => vec![sig],
             Spec::Trig { trig, targ, .. } => vec![&trig.sig, &targ.sig],
         };
         let mut out: Vec<SignalRef> = Vec::new();
@@ -183,6 +188,8 @@ pub(crate) enum Stat {
     Rms,
     Pp,
     Integ,
+    /// Largest absolute value (LoHuWiKa#106).
+    Peak,
 }
 
 /// Direction of a threshold crossing.
@@ -251,13 +258,22 @@ pub(crate) enum Spec {
         from: f64,
         to: f64,
     },
+    /// Mean in `span` after `at` minus the mean in `span` before (LoHuWiKa#106).
+    Step {
+        sig: Sig,
+        at: f64,
+        span: f64,
+    },
 }
 
 impl Spec {
     /// Every signal, for the lookup at the end of the import.
     pub(crate) fn signals_mut(&mut self) -> Vec<&mut Sig> {
         match self {
-            Spec::Stat { sig, .. } | Spec::Find { sig, .. } | Spec::Duty { sig, .. } => vec![sig],
+            Spec::Stat { sig, .. }
+            | Spec::Find { sig, .. }
+            | Spec::Duty { sig, .. }
+            | Spec::Step { sig, .. } => vec![sig],
             Spec::Trig { trig, targ, .. } => vec![&mut trig.sig, &mut targ.sig],
         }
     }
@@ -300,6 +316,7 @@ fn compute(spec: &Spec, r: &SimResult) -> Result<(f64, Option<f64>), String> {
             let v = stat(*f, &w, to - from);
             let time = match f {
                 Stat::Max | Stat::Min => first_time_of(&w, v),
+                Stat::Peak => w.iter().find(|p| p.1.abs() == v).map(|p| p.0),
                 Stat::Avg | Stat::Rms | Stat::Pp | Stat::Integ => None,
             };
             Ok((v, time))
@@ -316,6 +333,11 @@ fn compute(spec: &Spec, r: &SimResult) -> Result<(f64, Option<f64>), String> {
             let t1 = crossing(&window(&curve(&targ.sig.probe, r), *from, *to), targ)
                 .ok_or("targ not reached")?;
             Ok((t1 - t0, Some(t1)))
+        }
+        Spec::Step { sig, at, span } => {
+            let c = curve(&sig.probe, r);
+            let mean = |from: f64, to: f64| stat(Stat::Avg, &window(&c, from, to), to - from);
+            Ok((mean(*at, at + span) - mean(at - span, *at), Some(*at)))
         }
         Spec::Duty { sig, val, from, to } => {
             let w = window(&curve(&sig.probe, r), *from, *to);
@@ -388,6 +410,7 @@ fn stat(f: Stat, w: &[(f64, f64)], span: f64) -> f64 {
         Stat::Min => min,
         Stat::Pp => max - min,
         Stat::Integ => integ,
+        Stat::Peak => max.max(-min),
         Stat::Avg => integ / span,
         Stat::Rms => (square / span).sqrt(),
     }

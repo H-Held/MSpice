@@ -317,7 +317,14 @@ impl PartChecker<'_> {
         let Some(n) = t.get(key) else { return };
         let loc = self.ctx.at(n);
         let len = self.ctx.value_len(n);
-        let range = if matches!(key, "gap_width_mm" | "stray_dipole" | "inner_diameter") {
+        let range = if matches!(
+            key,
+            "gap_width_mm"
+                | "stray_dipole"
+                | "inner_diameter"
+                | "current_a"
+                | "clock_scaling_a_per_mhz"
+        ) {
             "must not be negative"
         } else {
             "must be positive"
@@ -331,7 +338,13 @@ impl PartChecker<'_> {
         );
     }
 
-    fn positive_quantity(&mut self, t: &Table, key: &str, unit: &str, where_: &str) -> Option<f64> {
+    pub(super) fn positive_quantity(
+        &mut self,
+        t: &Table,
+        key: &str,
+        unit: &str,
+        where_: &str,
+    ) -> Option<f64> {
         let n = t.get(key)?;
         let v = self.node_quantity(n, unit, &format!("`{key}` in {where_}"))?;
         if v > 0.0 && v.is_finite() {
@@ -342,7 +355,7 @@ impl PartChecker<'_> {
         }
     }
 
-    fn nonnegative_quantity(
+    pub(super) fn nonnegative_quantity(
         &mut self,
         t: &Table,
         key: &str,

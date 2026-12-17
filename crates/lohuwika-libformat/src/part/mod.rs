@@ -16,6 +16,7 @@ mod model;
 mod params;
 mod partset;
 mod pins;
+mod power;
 mod resolve;
 mod spec;
 mod state;
@@ -26,3 +27,4 @@ pub use inductor::{
 };
 pub use info::{InductorInfo, NamedLoc, ParamInfo, PartInfo, PartRef, SpiralGeometry};
 pub use partset::check_part_set;
+pub use power::PEAK_SHAPES;

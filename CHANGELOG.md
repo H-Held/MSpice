@@ -195,6 +195,14 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 - `lohuwika robust` prints the warnings of the engine per run on standard error, for example
   `R1 open: warning: ...`; table, report and exit code unchanged (LoHuWiKa#159). (Y)
+- Supply current per power state: library parts with `[power]`, `[[power_states]]` and
+  `[[peaks]]`; states from `lohuwika run --power <file.csv>` or from the `power` messages of a
+  co-simulation endpoint (key `part`). New `.meas tran` functions `i_step` and `i_peak`; run
+  report 1.2 with time and energy per state. Microcontroller parts
+  `generic_mcu_dual_core_wifi_ble` (ESP32-S3), `generic_mcu_cortex_m4_168mhz` (STM32F4),
+  `generic_mcu_cortex_m0plus_64mhz` (STM32G0), `generic_mcu_avr8_20mhz` (ATmega328P) with
+  datasheet values; example `examples/esp32s3-power`; `lohuwika report --library <dir>` for
+  netlists with library parts (LoHuWiKa#106). (Y)
 - `lohuwika run` (also with `--cosim`) and `lohuwika test` print the warnings of the
   engine on standard error as `warning: <text>`: coarse fixed step, transient
   started from 0 V without an operating point. Exit code and CSV unchanged.

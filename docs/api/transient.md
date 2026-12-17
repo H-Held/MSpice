@@ -116,6 +116,14 @@ its own.
   A segment replaces the ones that start at or after its start. The level
   changes just after each boundary (at the boundary time the old level
   holds); boundaries are breakpoints. Snapshots hold the schedule.
+- `Circuit::load_driver(a, b, first, edge)` (LoHuWiKa#106): current source from `a`
+  through the source to `b`, `LoadSegment` `first` from t = 0 on. `Transient::load(driver,
+  LoadSegment {start_ps, amps, peaks})` changes it: constant current plus peaks
+  that add up, reached over `edge` seconds. `LoadPeak {shape, amps, width_ps,
+  period_ps}`: `Triangle`, `Pulse` (rise and fall 5 % of the width each) or
+  `Burst(n)` (n triangles in the width); without `period_ps` one peak at the start
+  of the segment. The current has no steps, all corners are breakpoints. Pin and
+  load drivers share the index. Snapshots hold the schedule.
 - `Transient::advance_past(t)`: run until the time reaches `t`, without a
   breakpoint at `t`; returns the time reached (the end of the last step).
   Pieces give the same samples, bit for bit, as one run without pieces.
@@ -126,3 +134,8 @@ its own.
 | E0355 | `E0355: drive: unknown pin driver <k>, the circuit has <n>` |
 | E0356 | `E0356: drive: start <t> is before current time <t0>` |
 | E0357 | `E0357: drive: <problem>`; problems: `item duration must be at least 1 ps`, `repeat needs at least one item`, `end of the items is beyond the time range` |
+
+E0355 to E0357 also with `load` for `drive`; E0355: `E0355: load: unknown load driver <k>, the
+circuit has <n> drivers`. E0357 problems there: `current must be finite`, `peak current must be
+finite`, `a burst needs at least one peak`, `peak width is too short for its shape`, `peak period
+must not be shorter than its width`.

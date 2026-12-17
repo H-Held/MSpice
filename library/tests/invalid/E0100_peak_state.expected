@@ -1,0 +1,4 @@
+code: E0100
+message: no `[[power_states]]` entry `radio` / `rx`
+file: tests/invalid/E0100_peak_state.toml
+line: 54

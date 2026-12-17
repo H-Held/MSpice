@@ -14,6 +14,9 @@
     "features": { "type": "array", "items": { "$ref": "#/$defs/feature" } },
     "curves": { "type": "array", "items": { "$ref": "#/$defs/curve" } },
     "inductor": { "$ref": "#/$defs/inductor" },
+    "power": { "$ref": "#/$defs/power" },
+    "power_states": { "type": "array", "items": { "$ref": "#/$defs/power_state" } },
+    "peaks": { "type": "array", "items": { "$ref": "#/$defs/peak" } },
     "model": { "$ref": "#/$defs/model" },
     "tests": { "type": "array", "items": { "$ref": "#/$defs/test" } }
   },
@@ -144,6 +147,45 @@
     "xy_pairs": {
       "type": "array", "minItems": 1,
       "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/fixed_value" } }
+    },
+    "power_name": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "power": {
+      "type": "object",
+      "required": ["nodes"],
+      "additionalProperties": false,
+      "properties": {
+        "nodes": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/pin_name" } }
+      }
+    },
+    "power_state": {
+      "type": "object",
+      "required": ["domain", "state", "current_a"],
+      "additionalProperties": false,
+      "properties": {
+        "domain": { "$ref": "#/$defs/power_name" },
+        "state": { "$ref": "#/$defs/power_name" },
+        "current_a": { "$ref": "#/$defs/fixed_value" },
+        "clock_scaling_a_per_mhz": { "type": "number", "minimum": 0 },
+        "clock_hz": { "$ref": "#/$defs/fixed_value" },
+        "default": { "type": "boolean" },
+        "description": { "type": "string" }
+      }
+    },
+    "peak": {
+      "type": "object",
+      "required": ["shape", "peak_a", "width_s"],
+      "additionalProperties": false,
+      "dependentRequired": { "domain": ["state"], "state": ["domain"] },
+      "properties": {
+        "domain": { "$ref": "#/$defs/power_name" },
+        "state": { "$ref": "#/$defs/power_name" },
+        "shape": { "enum": ["triangle", "pulse", "burst"] },
+        "peak_a": { "$ref": "#/$defs/fixed_value" },
+        "width_s": { "$ref": "#/$defs/fixed_value" },
+        "repetition_hz": { "$ref": "#/$defs/fixed_value" },
+        "count": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "description": { "type": "string" }
+      }
     },
     "inductor": {
       "description": "SPEC 13.4 (LoHuWiKa#109). Keys per construction are checked by the validator.",

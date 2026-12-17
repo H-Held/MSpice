@@ -867,3 +867,49 @@ mod watch {
         assert!(w.0.try_wait().expect("state").is_none(), "still watching");
     }
 }
+
+/// LoHuWiKa#106 R7: a run report 1.2 with `power_states` (example `esp32s3-power`) is a
+/// check source; its checks of the supply current are listed.
+#[test]
+fn power_checks_of_a_run_report_1_2() {
+    let d = example("esp32s3-power");
+    let power = fs::read_to_string(Path::new(ROOT).join("examples/esp32s3-power/power.csv"))
+        .expect("power.csv");
+    d.write("power.csv", &power);
+    let library = Path::new(ROOT).join("library");
+    let mut run = vec!["run", "--library", library.to_str().expect("path")];
+    let (cir, csv, json, states) = (
+        d.path("circuit.cir"),
+        d.path("circuit.csv"),
+        d.path("circuit.json"),
+        d.path("power.csv"),
+    );
+    run.extend([
+        cir.as_str(),
+        "-o",
+        &csv,
+        "--report",
+        "json",
+        &json,
+        "--power",
+        &states,
+    ]);
+    let r = cli(&run);
+    assert_eq!(r.code, 0, "{}", r.err);
+    let lib = library.to_str().expect("path");
+    // Without the library the netlist cannot be read.
+    let r = report(&[&cir, "--list-checks"]);
+    assert_eq!(r.code, 1);
+    assert!(r.err.contains("xu1: subcircuit not defined"), "{}", r.err);
+    let r = report(&[&cir, "--list-checks", "--library", lib]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(
+        r.out,
+        "drop\tcircuit.json\nipeak\tcircuit.json\nvmin\tcircuit.json\n"
+    );
+    let pdf = d.path("r.pdf");
+    let r = report(&[&cir, "--pdf", &pdf, "--library", lib]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    let text = read_pdf(&pdf);
+    assert!(text.has("ipeak") && text.has("PASS"), "{:?}", text.texts);
+}

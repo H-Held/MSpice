@@ -1,0 +1,19 @@
+* ESP32-S3 supply: light sleep and Wi-Fi TX from a stimulus file (LoHuWiKa#106)
+* lohuwika run --library library --power examples/esp32s3-power/power.csv examples/esp32s3-power/circuit.cir
+* Supply: 3.3 V regulator, 50 mOhm and 1 uH of the supply line, 22 uF and 100 nF at the chip.
+V1 in 0 3.3
+R1 in a 0.05
+L1 a vdd 1u
+C1 vdd 0 22u
+C2 vdd 0 100n
+XU1 vdd 0 generic_mcu_dual_core_wifi_ble
+.tran 10u 80m
+* Light sleep at 50 ms: the current drops by at least 80 % of 39.9 mA.
+.meas tran drop i_step i(XU1) at=50m window=5m
+* Wi-Fi TX from 60 to 61 ms.
+.meas tran ipeak i_peak i(XU1) from=59m to=63m
+.meas tran vmin min v(vdd) from=1m
+.check drop max=-32m
+.check ipeak min=300m
+.check vmin min=3.0
+.end

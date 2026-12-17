@@ -79,8 +79,8 @@ fn c1_passing_run_json_validates() {
     let v = read_json(&d.file("r.json"));
     assert_eq!(validate(&v), Vec::<String>::new());
     assert_eq!(v["status"], "ok");
-    // TC-142-1: report 1.1 (LoHuWiKa#142), was "1.0".
-    assert_eq!(v["report_version"], "1.1");
+    // TC-106-1: report 1.2 (LoHuWiKa#106), was "1.1" (TC-142-1).
+    assert_eq!(v["report_version"], "1.2");
     assert_eq!(v["netlist"], data("rc_check_pass.cir"));
     assert_eq!(v["measurements"][0]["name"], "vmax");
     assert_eq!(v["measurements"][0]["result"], "PASS");
@@ -456,7 +456,7 @@ fn meas<'a>(v: &'a Value, name: &str) -> &'a Value {
 fn t142_c1_version_1_1_and_every_measurement_has_time() {
     let d = Dir::new();
     let (_, v) = times_report(&d);
-    assert_eq!(v["report_version"], "1.1");
+    assert_eq!(v["report_version"], "1.2");
     assert_eq!(validate(&v), Vec::<String>::new());
     let all = v["measurements"].as_array().expect("list");
     assert_eq!(all.len(), 7);

@@ -1,0 +1,4 @@
+code: E0033
+message: `width_s` in [[peaks]] is longer than the time between two peaks
+file: tests/invalid/E0033_peak_width.toml
+line: 64

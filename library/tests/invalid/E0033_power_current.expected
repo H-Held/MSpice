@@ -1,0 +1,4 @@
+code: E0033
+message: `current_a` (-1) in [[power_states]] must not be negative
+file: tests/invalid/E0033_power_current.toml
+line: 40

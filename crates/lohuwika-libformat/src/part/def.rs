@@ -414,6 +414,53 @@ pub struct PartDef {
     pub model: ModelDef,
     /// Reference tests in file order.
     pub tests: Vec<TestDef>,
+    /// Supply current per power state (LoHuWiKa#106), with `[power]`.
+    pub power: Option<PowerDef>,
+}
+
+/// `[power]`, `[[power_states]]` and `[[peaks]]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PowerDef {
+    /// Pins: the current flows from the first into the part and out of the second.
+    pub nodes: [String; 2],
+    /// States in file order.
+    pub states: Vec<PowerStateDef>,
+    /// Peaks in file order.
+    pub peaks: Vec<PeakDef>,
+}
+
+/// `[[power_states]]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PowerStateDef {
+    /// Part of the chip with its own state, for example `cpu`.
+    pub domain: String,
+    /// State name.
+    pub state: String,
+    /// Current in A without the clock share.
+    pub amps: f64,
+    /// Current per clock in A/MHz.
+    pub amps_per_mhz: f64,
+    /// Clock in Hz while no message gives one.
+    pub clock_hz: Option<f64>,
+    /// State at the start of a run.
+    pub default: bool,
+}
+
+/// `[[peaks]]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PeakDef {
+    /// Domain and state with the peaks; `None`: always there.
+    pub state: Option<(String, String)>,
+    /// `triangle`, `pulse` or `burst`.
+    pub shape: String,
+    /// Extra current in A.
+    pub amps: f64,
+    /// Length of one peak in s.
+    pub width: f64,
+    /// Peaks per second; `None`: one at the start of the state.
+    pub rate: Option<f64>,
+    /// Triangles in one `burst`.
+    pub count: u32,
 }
 
 impl PartDef {
@@ -439,6 +486,7 @@ impl PartDef {
             curves: tables(&root, "curves").map(|t| text(t, "name")).collect(),
             model,
             tests: tables(&root, "tests").map(|t| test(t, dir)).collect(),
+            power: power(&root),
         })
     }
 
@@ -447,6 +495,31 @@ impl PartDef {
     pub fn param(&self, name: &str) -> Option<&ParamDef> {
         self.params.iter().find(|p| p.name == name)
     }
+}
+
+fn power(root: &Table) -> Option<PowerDef> {
+    let nodes = words(root.get("power")?.as_table()?.get("nodes"));
+    let states = tables(root, "power_states").map(|t| PowerStateDef {
+        domain: text(t, "domain"),
+        state: text(t, "state"),
+        amps: num(t, "current_a").unwrap_or(0.0),
+        amps_per_mhz: num(t, "clock_scaling_a_per_mhz").unwrap_or(0.0),
+        clock_hz: num(t, "clock_hz"),
+        default: t.get("default").and_then(Node::as_bool) == Some(true),
+    });
+    let peaks = tables(root, "peaks").map(|t| PeakDef {
+        state: word(t, "domain").zip(word(t, "state")),
+        shape: text(t, "shape"),
+        amps: num(t, "peak_a").unwrap_or(0.0),
+        width: num(t, "width_s").unwrap_or(0.0),
+        rate: num(t, "repetition_hz"),
+        count: num(t, "count").unwrap_or(1.0) as u32,
+    });
+    Some(PowerDef {
+        nodes: nodes.try_into().ok()?,
+        states: states.collect(),
+        peaks: peaks.collect(),
+    })
 }
 
 fn tables<'a>(t: &'a Table, key: &str) -> impl Iterator<Item = &'a Table> {

@@ -26,6 +26,7 @@ mod expand;
 mod expr;
 mod instance;
 mod library;
+pub mod power;
 mod view;
 
 use std::fmt;

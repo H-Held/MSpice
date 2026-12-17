@@ -43,13 +43,15 @@ with LoHuWiKa#065 and LoHuWiKa#064).
 | `.meas tran <name> find <signal> at=<t>` | value at time `t` | V or A |
 | `.meas tran <name> trig <signal> val=<v> rise\|fall\|cross=<n> targ <signal> val=<v> rise\|fall\|cross=<n>` | target time − trigger time (rise time, delay, period) | s |
 | `.meas tran <name> duty <signal> val=<v> [from] [to]` | time above `val` in % between the first and the last rise through `val` (whole periods) | % |
+| `.meas tran <name> i_step i(<element>) at=<t> window=<w>` | mean current in `w` after `t` minus the mean in `w` before `t`: change after an event, negative for a drop | A |
+| `.meas tran <name> i_peak i(<element>) [from] [to]` | largest absolute current | A |
 
 Function names for search: `max`, `min`, `avg`, `rms`, `pp`, `integ`, `find`,
-`trig`, `duty`.
+`trig`, `duty`, `i_step`, `i_peak`.
 
 - Signals: `v(<net>)`, `v(<a>,<b>)` (= `v(a) − v(b)`), `i(<element>)`.
   Currents: the currents of the CSV (voltage sources, inductors, B sources,
-  LEDs) and resistors (`(v(a) − v(b)) / R`). Other currents (e.g. of a
+  LEDs, supply of parts with [power states](power.md)) and resistors (`(v(a) − v(b)) / R`). Other currents (e.g. of a
   capacitor) are E1000.
 - Window: default the whole `.tran` range (`tstart` to `tstop`); `from` and
   `to` must lie inside it, `from` < `to`. `trig`/`targ` always look at the

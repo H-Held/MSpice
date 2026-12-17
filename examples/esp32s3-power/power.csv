@@ -1,0 +1,7 @@
+time_s,part,domain,state,clock_hz
+0,XU1,cpu,active,160e6
+0.05,XU1,cpu,light_sleep,
+0.06,XU1,cpu,active,
+0.06,XU1,radio,tx,
+0.061,XU1,radio,off,
+0.062,XU1,cpu,light_sleep,

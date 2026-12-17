@@ -15,6 +15,17 @@ pub const PROTOCOL_MIN: u64 = 0;
 pub const PROTOCOL_MAX: u64 = 0;
 /// Capabilities offered by the engine (R2 of LoHuWiKa#057).
 pub const ENGINE_CAPABILITIES: [&str; 5] = ["pwm", "pulses", "uart", "sample", "checkpoint"];
+
+/// Capabilities the engine offers an endpoint; `power` only when it is tied to a part with
+/// supply current data (LoHuWiKa#106): the firmware would stop the engine for nothing else.
+#[must_use]
+pub fn offered(power: bool) -> Vec<&'static str> {
+    let mut list = ENGINE_CAPABILITIES.to_vec();
+    if power {
+        list.push("power");
+    }
+    list
+}
 /// Largest time on the wire, ps (2^63 - 1).
 pub const MAX_TIME: u64 = i64::MAX as u64;
 
@@ -223,6 +234,9 @@ pub enum Incoming {
     },
     Power {
         t: u64,
+        domain: String,
+        state: String,
+        clock_hz: Option<u64>,
     },
     /// `None`: `done`; else code and text.
     Bye(Option<(String, String)>),
@@ -233,7 +247,7 @@ impl Incoming {
     #[must_use]
     pub fn event_time(&self) -> Option<u64> {
         match self {
-            Self::Edge { t, .. } | Self::Power { t } => Some(*t),
+            Self::Edge { t, .. } | Self::Power { t, .. } => Some(*t),
             Self::Pwm(p) => Some(p.t),
             Self::Pulses(p) => Some(p.t),
             Self::Uart(u) => Some(u.t),
@@ -494,7 +508,12 @@ pub fn decode(ty: &str, v: &Value) -> Result<Incoming, ProtocolError> {
                 obj.text_len("detail", d, 0, 64)?;
             }
             obj.range("t", t, 0, MAX_TIME)?;
-            Ok(Incoming::Power { t })
+            Ok(Incoming::Power {
+                t,
+                domain,
+                state,
+                clock_hz: clock,
+            })
         }
         "bye" => decode_bye(&obj),
         // Types only the engine sends: the caller's state check rejects them first.
@@ -816,7 +835,7 @@ fn decode_bye(obj: &Obj<'_>) -> Result<Incoming, ProtocolError> {
 
 /// Engine `hello`.
 #[must_use]
-pub fn hello(version: &str, timeout_ms: u64) -> Value {
+pub fn hello(version: &str, timeout_ms: u64, capabilities: &[&str]) -> Value {
     Value::map(vec![
         ("type", Value::text("hello")),
         ("role", Value::text("engine")),
@@ -836,7 +855,7 @@ pub fn hello(version: &str, timeout_ms: u64) -> Value {
         ),
         (
             "capabilities",
-            Value::List(ENGINE_CAPABILITIES.iter().map(|c| Value::text(c)).collect()),
+            Value::List(capabilities.iter().map(|c| Value::text(c)).collect()),
         ),
         ("timeout_ms", Value::Uint(timeout_ms)),
     ])
@@ -1099,7 +1118,7 @@ mod tests {
     #[test]
     fn engine_messages_have_the_draft_form() {
         assert_eq!(
-            crate::value::to_json(&hello("0.4.0", 10000)),
+            crate::value::to_json(&hello("0.4.0", 10000, &offered(false))),
             r#"{"capabilities":["pwm","pulses","uart","sample","checkpoint"],"protocol":{"max":0,"min":0},"role":"engine","software":{"name":"lohuwika","version":"0.4.0"},"timeout_ms":10000,"type":"hello"}"#
         );
         assert_eq!(

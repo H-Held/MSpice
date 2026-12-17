@@ -1057,11 +1057,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         predict_guess: cfg.predict_guess,
         lte_hits: vec![0; n],
         newton_failure: None,
-        drives: c
-            .drivers
-            .iter()
-            .map(|d| Schedule::new(d.high_at_start))
-            .collect(),
+        drives: c.drivers.iter().map(Schedule::of).collect(),
     };
     let result = SimResult {
         nodes: c.names.clone(),
@@ -1487,6 +1483,18 @@ impl<'a> Run<'a> {
     /// Take the result out of the run.
     pub(super) fn into_result(self) -> SimResult {
         self.result
+    }
+
+    /// Whether driver `k` is a load driver (LoHuWiKa#106).
+    pub(super) fn is_load(&self, k: usize) -> bool {
+        self.engine.drives[k].load.is_some()
+    }
+
+    /// Add `seg` to the schedule of load driver `k`; the caller checked both.
+    pub(super) fn load(&mut self, k: usize, seg: super::load::LoadSegment, now: f64) {
+        if let Some(load) = self.engine.drives[k].load.as_mut() {
+            load.push(seg, now);
+        }
     }
 
     /// Add `seg` to the schedule of pin driver `k` (LoHuWiKa#057); the caller checked both.

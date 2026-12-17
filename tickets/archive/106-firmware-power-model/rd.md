@@ -1,10 +1,10 @@
 # 106 - Supply current follows the firmware: MCU power states, current peaks, tests
 
-- Status: in-progress
+- Status: done
 - Difficulty: expert (engine side of a new protocol message, current profiles with ns-scale peaks, interaction with decoupling and PDN)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt
+- Locked by: none
 - Base: dev
 - Branch: ticket/106-firmware-power-model
 - Merge into: dev

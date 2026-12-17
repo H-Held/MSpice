@@ -26,6 +26,9 @@ pub struct Table {
     pub plan: Duration,
     /// Why the general solver did the run although [`Settings::compiled`] was set.
     pub fallback: Option<&'static str>,
+    /// Fast level of the result (LoHuWiKa#164); `None`: normal mode. Lower than asked for
+    /// after a Newton failure, `None` also when the general solver did the run.
+    pub fast: Option<u8>,
     columns: usize,
     blocks: Vec<Buffer>,
     /// The RAM is used up: new blocks go to temporary files.
@@ -125,29 +128,63 @@ impl Table {
     }
 }
 
+/// Newton failure of the compiled solver, the cue to try the next finer fast level.
+const NEWTON_FAILED: &str = "Newton iteration failed";
+
+/// Hint after an error of a run in fast mode (LoHuWiKa#164).
+const FAST_HINT: &str = "; try without --fast or a lower level";
+
 pub(super) fn run(c: &Circuit, cfg: &Settings, warning: &mut String) -> Result<Table> {
     let mut table = Table::default();
     let mut fallback = None;
+    let mut cfg = std::borrow::Cow::Borrowed(cfg);
     if cfg.compiled {
-        let mut sink = |row: &[f64]| table.push(row);
-        let mut rows = Rows {
-            sink: &mut sink,
-            row: Vec::new(),
-        };
-        match compiled::run(c, cfg, warning, &mut rows) {
-            Ok((result, plan)) => {
-                table.result = result;
-                table.plan = plan;
-                return Ok(table);
+        loop {
+            let mut sink = |row: &[f64]| table.push(row);
+            let mut rows = Rows {
+                sink: &mut sink,
+                row: Vec::new(),
+            };
+            let level = cfg.fast.map(|f| f.level);
+            match compiled::run(c, &cfg, warning, &mut rows) {
+                Ok((result, plan)) => {
+                    table.result = result;
+                    table.plan = plan;
+                    table.fast = level;
+                    return Ok(table);
+                }
+                Err(Stop::Failed(e)) => return Err(with_hint(e, level)),
+                // Fast mode: after a Newton failure the next finer level, then the normal
+                // mode, before the general solver (the general solver at the same loose
+                // tolerances was 8 % off on `smps_s2`).
+                Err(Stop::Unsupported(why)) if why == NEWTON_FAILED && level.is_some() => {
+                    table = Table::default();
+                    let finer = level.unwrap_or(0) - 1;
+                    cfg = std::borrow::Cow::Owned(cfg.fast_level(finer));
+                }
+                Err(Stop::Unsupported(why)) => {
+                    fallback = Some(why);
+                    break;
+                }
             }
-            Err(Stop::Failed(e)) => return Err(e),
-            Err(Stop::Unsupported(why)) => fallback = Some(why),
         }
         table = Table::default();
     }
-    table.result = transient::run_rows(c, cfg, warning, &mut |row| table.push(row))?;
+    // The general solver has no guard against drifting oscillations: normal mode.
+    let cfg = cfg.fast_level(0);
+    table.result = transient::run_rows(c, &cfg, warning, &mut |row| table.push(row))?;
     table.fallback = fallback;
     Ok(table)
+}
+
+/// `e` with [`FAST_HINT`] when it happened at a fast level.
+fn with_hint(e: crate::error::Error, level: Option<u8>) -> crate::error::Error {
+    use crate::error::Error;
+    match (e, level) {
+        (Error::Solver(m), Some(_)) => Error::Solver(m + FAST_HINT),
+        (Error::InvalidArgument(m), Some(_)) => Error::InvalidArgument(m + FAST_HINT),
+        (e, None) => e,
+    }
 }
 
 #[cfg(test)]

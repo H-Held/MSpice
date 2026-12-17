@@ -116,6 +116,14 @@ Options of run:
   --format csv|bin      format of the -o file (default: csv); bin keeps every bit and is
                         turned into CSV by 'lohuwika convert'
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
+  --fast[=1|2|3]        fast mode, level 2 without a number: looser tolerances, larger
+                        errors than normal (docs/api/fast-mode.md). Level 1 about 2.2,
+                        level 2 about 2.5, level 3 about 2.9 times faster on long runs;
+                        worst node error up to a few percent. A guard keeps oscillations
+                        at 200, 100 or 50 points per period, yet resonators and
+                        oscillators may drift. Not for oscillator frequencies, high-Q
+                        filters or the final verification. Also .options fast=1|2|3
+  --max-step <seconds>  largest time step, also with a unit (2u); wins over the .tran tmax
   --max-steps <n>       stop after n step attempts, n >= 1 (default: the larger of
                         3000000 and 100 * tstop / maximum step)
   --threads <n|auto>    at most n threads, never more than cores allowed for the process
@@ -486,6 +494,22 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             show_timing = true;
         } else if a == "--fixed-step" {
             opt.adaptive = false;
+        } else if a == "--fast" || a.starts_with("--fast=") {
+            opt.fast = match a.strip_prefix("--fast=").unwrap_or("2") {
+                "1" => Some(1),
+                "2" => Some(2),
+                "3" => Some(3),
+                _ => return usage_error(err, "option --fast needs 1, 2 or 3"),
+            };
+        } else if a == "--max-step" {
+            k += 1;
+            let seconds = args
+                .get(k)
+                .and_then(|v| lohuwika_spice::expr::parse_spice_number(v));
+            match seconds {
+                Some(v) if v > 0.0 && v.is_finite() => opt.max_step = Some(v),
+                _ => return usage_error(err, "option --max-step needs a positive time in seconds"),
+            }
         } else if a == "--max-steps" {
             k += 1;
             let Some(v) = args.get(k) else {
@@ -512,6 +536,9 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     if netlist.is_empty() {
         return usage_error(err, "run needs a netlist file");
     }
+    if opt.fast.is_some() && !opt.adaptive {
+        return usage_error(err, "--fast cannot be used with --fixed-step");
+    }
     if !cosim.events.is_empty() && cosim.config.is_empty() {
         return usage_error(err, "option --events needs --cosim");
     }
@@ -520,6 +547,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     }
     let started = Instant::now();
     let mut timing = timing::Timing::default();
+    let mut mode = FastMode::default();
     let run = simulate(
         &netlist,
         &output,
@@ -531,6 +559,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         &cosim,
         &libraries,
         &mut timing,
+        &mut mode,
         out,
         err,
     );
@@ -540,7 +569,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     if reports.is_empty() {
         return run.code;
     }
-    let doc = report::Report::new(&netlist, &run, started.elapsed());
+    let doc = report::Report::new(&netlist, &run, mode, started.elapsed());
     let mut code = run.code;
     for (format, path) in &reports {
         if let Err(e) = report::write(&doc, *format, path) {
@@ -552,6 +581,15 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         }
     }
     code
+}
+
+/// Fast mode of one `run` (LoHuWiKa#164): level asked for and level of the result.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub(crate) struct FastMode {
+    /// From `--fast` or `.options fast`; `None`: normal mode.
+    pub asked: Option<u8>,
+    /// Level of the result: lower after a Newton failure, `None` on the general solver.
+    pub used: Option<u8>,
 }
 
 /// Outcome of one `run`: exit code, measurements, errors with their codes (report files).
@@ -594,6 +632,26 @@ pub(crate) struct Cosim {
     pub power: String,
 }
 
+/// Notice when a fast run ended at another level than asked for (LoHuWiKa#164).
+fn fast_changed(err: &mut dyn Write, used: Option<u8>, fallback: Option<&str>) {
+    let _ = match (used, fallback) {
+        (Some(level), _) => writeln!(
+            err,
+            "notice: fast mode: Newton iteration failed, result computed at level {level}"
+        ),
+        (None, None) => writeln!(
+            err,
+            "notice: fast mode off: Newton iteration failed at every level, result computed \
+             in normal mode"
+        ),
+        (None, Some(why)) => writeln!(
+            err,
+            "notice: fast mode off: the general solver ({why}) has no guard against \
+             drifting oscillations, result computed in normal mode"
+        ),
+    };
+}
+
 /// Print the engine warnings (one per line of `warnings`) as `<prefix>warning: <text>`.
 pub(crate) fn print_warnings(err: &mut dyn Write, prefix: &str, warnings: &str) {
     for w in warnings.lines() {
@@ -614,6 +672,7 @@ fn simulate(
     cosim: &Cosim,
     libraries: &[String],
     timing: &mut timing::Timing,
+    mode: &mut FastMode,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> RunOutcome {
@@ -648,6 +707,28 @@ fn simulate(
     }
     for n in &simulation.notices {
         let _ = writeln!(err, "{}", n.format_with("notice"));
+    }
+    if let Some(fast) = simulation.settings.fast.filter(|_| simulation.transient) {
+        mode.asked = Some(fast.level);
+        mode.used = Some(fast.level);
+        if cosim.config.is_empty() && cosim.power.is_empty() {
+            let rel = format!("{:e}", simulation.settings.rel_tol);
+            let _ = writeln!(
+                err,
+                "notice: fast mode, level {}: reltol {rel}, larger errors than normal; \
+                 resonators and oscillators may drift",
+                fast.level
+            );
+        } else {
+            // The general solver of --cosim and --power has no oscillation guard.
+            simulation.settings = simulation.settings.fast_level(0);
+            mode.used = None;
+            let _ = writeln!(
+                err,
+                "notice: fast mode off: --cosim and --power run on the general solver, \
+                 which has no guard against drifting oscillations"
+            );
+        }
     }
     if !simulation.transient && !cosim.power.is_empty() {
         let text = format!("{}: --power needs a .tran analysis", cosim.power);
@@ -703,6 +784,10 @@ fn simulate(
         print_warnings(err, "", &warning);
         match ran {
             Ok(mut t) => {
+                if mode.asked.is_some() && t.fast != mode.used {
+                    fast_changed(err, t.fast, t.fallback);
+                    mode.used = t.fast;
+                }
                 timing.plan = t.plan;
                 timing.solve = begin.elapsed().saturating_sub(t.plan);
                 timing.samples = t.len();

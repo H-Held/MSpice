@@ -11,7 +11,7 @@ use crate::sim::circuit::transient::{
     behaviour, eval_with_gradient, implausible, partial, start_solution, Rows, Scratch,
     NO_OPERATING_POINT,
 };
-use crate::sim::circuit::{SimResult, Waveform};
+use crate::sim::circuit::{SimResult, Waveform, NORMAL_REL_TOL};
 use crate::sim::linear_solver::{LinearBackend, LinearSolver};
 use crate::sim::sparse_lu::PIVOT_MIN;
 
@@ -20,6 +20,8 @@ const OP_NEWTON_MAX: usize = 200;
 /// Largest residual of a row, relative to the sum of its summands. Above it the solution is
 /// computed again with a pivot search.
 const RESIDUAL_MAX: f64 = 1e-9;
+/// Fast mode: periods an oscillation must last before it limits the step (LoHuWiKa#164).
+const RING_PERIODS: f64 = 2.0;
 
 /// Next event of a waveform. [`Waveform::next_event`] may name a later event when it is asked
 /// within its tolerance before the end of a period, so a value is kept only after two different
@@ -90,10 +92,9 @@ pub(super) struct Sim<'a> {
     events: Vec<NextEvent>,
     iterations: u32,
     pivoted: u32,
-    /// Trial: fewest points per period of an oscillation, 0: no limit.
+    /// Fast mode (LoHuWiKa#164): fewest points per period of a lasting oscillation; 0 in
+    /// normal mode, where nothing of the guard runs.
     ring_points: f64,
-    /// Trial: periods an oscillation must last before it limits the step.
-    ring_gate: f64,
     /// Begin and last sight of an oscillation, per half octave of its period.
     rings: Vec<(f64, f64)>,
 }
@@ -135,13 +136,6 @@ fn linearise(f: &Formula<'_>, x: &[f64], t: f64, memory: &mut [f64], scratch: &m
     memory[f.j] = total - f0;
 }
 
-fn trial(name: &str, default: f64) -> f64 {
-    std::env::var(name)
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(default)
-}
-
 impl<'a> Sim<'a> {
     pub(super) fn new(c: Compiled<'a>) -> Self {
         Self {
@@ -156,8 +150,7 @@ impl<'a> Sim<'a> {
             events: vec![NextEvent::default(); c.sources.len()],
             iterations: 0,
             pivoted: 0,
-            ring_points: trial("LOHUWIKA_RING", 0.0),
-            ring_gate: trial("LOHUWIKA_GATE", 2.0),
+            ring_points: c.cfg.fast.map_or(0.0, |f| f.points()),
             rings: vec![(0.0, f64::NEG_INFINITY); 184],
             c,
         }
@@ -522,9 +515,6 @@ impl<'a> Sim<'a> {
     /// `(w h)^2 / 12`, so the points per period bound the frequency error.
     fn oscillation_limit(&mut self, s: &State, next: &State, dt: f64) -> f64 {
         let points = self.ring_points;
-        if points <= 0.0 {
-            return f64::INFINITY;
-        }
         let (h1, h2) = (s.h, s.h2);
         let cfg = self.c.cfg;
         let (p0, p1) = (dt + h1, dt + h1 + h2);
@@ -547,7 +537,8 @@ impl<'a> Sim<'a> {
         if square <= 0.0 {
             return f64::INFINITY;
         }
-        // Only an oscillation that lasts: a single edge has the same local form.
+        // Only an oscillation that lasts at least two periods: a single edge has the same
+        // local form (first trial: digital circuits became slower).
         let period = std::f64::consts::TAU / square.sqrt();
         let octave = (-period.log2() * 2.0).round().clamp(-60.0, 120.0) as i32 + 62;
         for k in octave - 1..=octave + 1 {
@@ -558,7 +549,7 @@ impl<'a> Sim<'a> {
             *last = s.t;
         }
         let (since, _) = self.rings[octave as usize];
-        if s.t - since >= self.ring_gate * period {
+        if s.t - since >= RING_PERIODS * period {
             period / points
         } else {
             f64::INFINITY
@@ -653,6 +644,7 @@ impl<'a> Sim<'a> {
             let mut wave_step = f64::INFINITY;
             for (src, event) in self.c.sources.iter().zip(&mut self.events) {
                 limit = min(limit, event.after(src.wave, s.t) - s.t);
+                // Fast mode: no period of a sine source is skipped.
                 if self.ring_points > 0.0 && src.wave.sine && src.wave.freq > 0.0 {
                     wave_step = min(wave_step, 0.1 / src.wave.freq);
                 }
@@ -688,7 +680,11 @@ impl<'a> Sim<'a> {
                     h = (tsw - s.t) * (1.0 + 1e-6);
                     continue;
                 }
-                let ring = self.oscillation_limit(&s, &next, dt);
+                let ring = if self.ring_points > 0.0 {
+                    self.oscillation_limit(&s, &next, dt)
+                } else {
+                    f64::INFINITY
+                };
                 std::mem::swap(&mut s, &mut next);
                 s.restart = hits_event;
                 h = if ratio > 1.0 {
@@ -697,10 +693,14 @@ impl<'a> Sim<'a> {
                     let f = 0.9 / lohuwika_math::cbrt(max(ratio, 1e-6));
                     min(max_step, dt * f.clamp(0.2, 2.0))
                 };
-                // Never finer than the error control at the normal tolerance.
-                let normal = ratio * cfg.rel_tol / 1e-4;
-                let usual = dt * (0.9 / lohuwika_math::cbrt(max(normal, 1e-6))).clamp(0.2, 2.0);
-                h = min(h, max(ring, usual));
+                if self.ring_points > 0.0 {
+                    // Never finer than the error control at the normal tolerance: without
+                    // this four circuits were slower than in normal mode.
+                    let normal = ratio * cfg.rel_tol / NORMAL_REL_TOL;
+                    let f = 0.9 / lohuwika_math::cbrt(max(normal, 1e-6));
+                    let usual = dt * f.clamp(0.2, 2.0);
+                    h = min(h, max(ring, usual));
+                }
             } else {
                 let solved = self.step(&s, dt, &mut next, false)
                     && self.step(&s, dt / 2.0, &mut half, false)

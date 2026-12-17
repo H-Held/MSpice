@@ -82,6 +82,9 @@ pub struct Settings {
     /// exact device derivatives. Needs the settings of `lohuwika run` (adaptive trapezoid with
     /// predictor); a circuit the compiled solver does not know uses the general one.
     pub compiled: bool,
+    /// Fast mode (LoHuWiKa#164): looser tolerances, guarded against drifting oscillations.
+    /// `None`: normal mode. Set it with [`Settings::set_fast`].
+    pub fast: Option<Fast>,
 }
 
 impl Default for Settings {
@@ -108,7 +111,38 @@ impl Default for Settings {
             steplog: String::new(),
             max_steps: None,
             compiled: false,
+            fast: None,
         }
+    }
+}
+
+/// `reltol`, `abstol` and points per period of an oscillation of the fast levels 1 to 3
+/// (LoHuWiKa#164, measured on suite50: `docs/api/fast-mode.md`). Looser than level 3 is not
+/// offered: with `reltol = 1e-2` two of 25 long circuits ended with a Newton failure.
+pub const FAST_LEVELS: [(f64, f64, f64); 3] =
+    [(3e-4, 1e-6, 200.0), (1e-3, 1e-6, 100.0), (3e-3, 1e-6, 50.0)];
+
+/// `reltol` of the normal mode: the fast mode never steps finer than the normal mode would.
+pub const NORMAL_REL_TOL: f64 = 1e-4;
+
+/// Fast mode of [`Settings::fast`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fast {
+    /// 1 (closest to normal) to 3 (fastest), see [`FAST_LEVELS`].
+    pub level: u8,
+    /// `reltol` and `abstol` given by the user: they win over the level.
+    pub rel_tol: Option<f64>,
+    /// See `rel_tol`.
+    pub abs_tol: Option<f64>,
+    /// Largest step of the normal mode, for a run that has to go back to it.
+    pub normal_max_step: f64,
+}
+
+impl Fast {
+    /// Fewest points per period of a lasting oscillation at this level.
+    #[must_use]
+    pub fn points(&self) -> f64 {
+        FAST_LEVELS[usize::from(self.level.clamp(1, 3)) - 1].2
     }
 }
 
@@ -116,6 +150,65 @@ impl Default for Settings {
 pub const MIN_DEFAULT_STEPS: u64 = 3_000_000;
 
 impl Settings {
+    /// Fast level `level` (1 to 3) with largest step `max_step`; `0` back to the normal mode.
+    /// `reltol` and `abstol` the user gave (`Some`) stay; the others are the level's
+    /// values, or the defaults in normal mode.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::Settings;
+    /// let mut s = Settings { max_step: 1e-6, ..Settings::default() };
+    /// s.set_fast(3, 2e-5, Some(1e-5), None, 1e-6);
+    /// assert_eq!((s.rel_tol, s.abs_tol, s.max_step), (1e-5, 1e-6, 2e-5));
+    /// let finer = s.fast_level(2);
+    /// assert_eq!(finer.fast.map(|f| f.level), Some(2));
+    /// let normal = s.fast_level(0);
+    /// assert_eq!((normal.fast, normal.rel_tol, normal.abs_tol, normal.max_step), (None, 1e-5, 1e-8, 1e-6));
+    /// ```
+    pub fn set_fast(
+        &mut self,
+        level: u8,
+        max_step: f64,
+        rel_tol: Option<f64>,
+        abs_tol: Option<f64>,
+        normal_max_step: f64,
+    ) {
+        let normal = Self::default();
+        if level == 0 {
+            self.fast = None;
+            self.rel_tol = rel_tol.unwrap_or(normal.rel_tol);
+            self.abs_tol = abs_tol.unwrap_or(normal.abs_tol);
+            self.max_step = normal_max_step;
+            return;
+        }
+        let level = level.min(3);
+        let (rel, abs, _) = FAST_LEVELS[usize::from(level) - 1];
+        self.fast = Some(Fast {
+            level,
+            rel_tol,
+            abs_tol,
+            normal_max_step,
+        });
+        self.rel_tol = rel_tol.unwrap_or(rel);
+        self.abs_tol = abs_tol.unwrap_or(abs);
+        self.max_step = max_step;
+    }
+
+    /// These settings at another fast level, `0`: normal mode. Without fast mode: a copy.
+    #[must_use]
+    pub fn fast_level(&self, level: u8) -> Self {
+        let mut s = self.clone();
+        if let Some(f) = self.fast {
+            s.set_fast(
+                level,
+                self.max_step,
+                f.rel_tol,
+                f.abs_tol,
+                f.normal_max_step,
+            );
+        }
+        s
+    }
+
     /// Step attempts a transient run may make: `max_steps`, or else the larger of
     /// [`MIN_DEFAULT_STEPS`] and `100 * stop / max_step` (saturating, LoHuWiKa#118).
     ///

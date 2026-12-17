@@ -208,6 +208,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `lohuwika run --fast[=1|2|3]` and `.options fast=1|2|3`: fast mode with looser
+  tolerances, about 2 to 3 times faster on long runs, larger errors. Never on by
+  itself; every fast run prints a notice, the run report names mode and level (report
+  1.3). A guard keeps lasting oscillations at 200, 100 or 50 points per period. After
+  a Newton failure the run repeats at the next finer level. New option `--max-step
+  <seconds>` in both modes, wins over the `.tran` tmax. docs/api/fast-mode.md
+  (LoHuWiKa#164). (Y)
 - Transient runs of the CLI compile the circuit to machine code (x86-64; other
   systems use the same plan as a table). No compiler needed. Circuits with
   parts outside the fast path run on the general solver; `--timing` names the

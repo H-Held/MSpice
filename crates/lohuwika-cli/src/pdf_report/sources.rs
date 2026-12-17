@@ -48,6 +48,30 @@ pub(crate) struct Source {
     pub time: Option<Utc>,
     /// Run report older than its netlist.
     pub stale: bool,
+    /// Run report of a fast run (LoHuWiKa#164): `fast <level>`, or `fast off` when the
+    /// run went back to the normal mode.
+    pub fast: Option<String>,
+}
+
+impl Source {
+    /// Kind, with the fast mode of a run report.
+    pub(crate) fn kind_text(&self) -> String {
+        match &self.fast {
+            Some(f) => format!("{}, {f}", self.kind.label()),
+            None => self.kind.label().to_owned(),
+        }
+    }
+}
+
+/// Fast mode of a run report 1.3 (LoHuWiKa#164).
+fn fast_text(v: &Value) -> Option<String> {
+    if v.get("mode").and_then(Value::as_str) != Some("fast") {
+        return None;
+    }
+    Some(match v.get("fast_level").and_then(Value::as_u64) {
+        Some(level) => format!("fast {level}"),
+        None => "fast off".to_owned(),
+    })
 }
 
 /// Curve data of one check: `(label, points)`, the unit of the y axis, and whether the
@@ -265,6 +289,7 @@ pub(crate) fn collect(project: &Project) -> Result<Results, Failure> {
                     file: shown.clone(),
                     time,
                     stale,
+                    fast: fast_text(&v),
                 });
                 let csv = waveform_file(&path, netlist.clone());
                 let table = csv.as_ref().and_then(|c| read_csv(c));
@@ -275,6 +300,7 @@ pub(crate) fn collect(project: &Project) -> Result<Results, Failure> {
                         file: display(&project.dir, c),
                         time: Utc::modified(c),
                         stale: false,
+                        fast: None,
                     });
                 }
                 run_checks(&v, index, info, table.as_ref(), &mut res.checks);
@@ -286,6 +312,7 @@ pub(crate) fn collect(project: &Project) -> Result<Results, Failure> {
                     file: shown,
                     time: Utc::modified(&path),
                     stale: false,
+                    fast: None,
                 });
                 layout_checks(&v, index, &mut res.checks);
             }
@@ -707,6 +734,7 @@ mod tests {
             file: f.to_owned(),
             time: None,
             stale: false,
+            fast: None,
         };
         let sources = vec![src("a.json"), src("b.json")];
         let check = |name: &str, source| Check {

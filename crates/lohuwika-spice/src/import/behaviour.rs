@@ -38,14 +38,3 @@ fn dual<const K: usize>(tape: Tape) -> BehaviourGrad {
         r.v
     })
 }
-
-/// Gradient of the linear controlled source `gain * (v[0] - v[1])`.
-pub(super) fn linear_difference(gain: f64) -> BehaviourGrad {
-    Box::new(move |x: &[f64], g: &mut [f64]| -> f64 {
-        let vars = make_variables::<2>(x);
-        let r = Dual::<2>::from(gain) * (vars[0] - vars[1]);
-        g[0] = r.d[0];
-        g[1] = r.d[1];
-        r.v
-    })
-}

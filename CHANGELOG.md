@@ -203,6 +203,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Transient runs of the CLI compile the circuit to machine code (x86-64; other
+  systems use the same plan as a table). No compiler needed. Circuits with
+  parts outside the fast path run on the general solver; `--timing` names the
+  reason (LoHuWiKa#162). (Y)
+- `lohuwika run --format bin` and `lohuwika convert`: binary result file, see
+  [docs/api/table-file.md](docs/api/table-file.md). `--threads` limits the
+  cores. The output file is written after the run (LoHuWiKa#162). (Y)
 - `lohuwika robust` prints the warnings of the engine per run on standard error, for example
   `R1 open: warning: ...`; table, report and exit code unchanged (LoHuWiKa#159). (Y)
 - Supply current per power state: library parts with `[power]`, `[[power_states]]` and

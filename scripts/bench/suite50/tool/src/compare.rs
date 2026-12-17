@@ -65,75 +65,158 @@ impl Rows {
     }
 }
 
-/// Compare `test` with `reference` at every time of the reference; `test` is interpolated
-/// linearly between its rows.
-pub fn compare(test: &Path, reference: &Path) -> Result<Vec<SignalError>, String> {
-    let (test_header, mut test_rows) = Rows::open(test)?;
-    let (header, mut rows) = Rows::open(reference)?;
-    if test_header != header {
-        return Err(format!(
-            "{}: other signals than the reference",
-            test.display()
-        ));
+/// Relative resolution of the time column (`%.10g`): a jump shows as two rows whose times
+/// may be equal, so a value counts as reached anywhere within this distance.
+const TIME_RESOLUTION: f64 = 1e-9;
+
+/// The polyline through the rows of a file, read forwards.
+struct Line {
+    rows: Rows,
+    /// Rows around the current window, at least one before it.
+    near: std::collections::VecDeque<Vec<f64>>,
+    ended: bool,
+}
+
+impl Line {
+    fn open(path: &Path) -> Result<(Vec<String>, Self), String> {
+        let (header, rows) = Rows::open(path)?;
+        let line = Self {
+            rows,
+            near: std::collections::VecDeque::new(),
+            ended: false,
+        };
+        Ok((header, line))
+    }
+
+    /// Lowest and highest value of every column between `t0` and `t1`. Calls with rising
+    /// times only.
+    fn range(
+        &mut self,
+        t0: f64,
+        t1: f64,
+        low: &mut Vec<f64>,
+        high: &mut Vec<f64>,
+    ) -> Result<(), String> {
+        while !self.ended && self.near.back().is_none_or(|r| r[0] <= t1) {
+            let mut row = Vec::new();
+            if self.rows.next(&mut row)? {
+                self.near.push_back(row);
+            } else {
+                self.ended = true;
+            }
+        }
+        while self.near.len() > 2 && self.near[1][0] < t0 {
+            self.near.pop_front();
+        }
+        let first = self
+            .near
+            .front()
+            .ok_or_else(|| format!("{}: no samples", self.rows.path))?;
+        low.clear();
+        low.resize(first.len(), f64::INFINITY);
+        high.clear();
+        high.resize(first.len(), f64::NEG_INFINITY);
+        let mut found = false;
+        let mut take = |values: &mut dyn Iterator<Item = f64>| {
+            found = true;
+            for (i, v) in values.enumerate() {
+                low[i] = low[i].min(v);
+                high[i] = high[i].max(v);
+            }
+        };
+        for (a, b) in self.near.iter().zip(self.near.iter().skip(1)) {
+            for t in [t0, t1] {
+                if a[0] <= t && t <= b[0] && b[0] > a[0] {
+                    let f = (t - a[0]) / (b[0] - a[0]);
+                    take(&mut a.iter().zip(b).map(|(a, b)| a + f * (b - a)));
+                }
+            }
+        }
+        for row in self.near.iter().filter(|r| t0 <= r[0] && r[0] <= t1) {
+            take(&mut row.iter().copied());
+        }
+        if !found {
+            // Before the first or after the last row: hold its value.
+            let last = self.near.back().unwrap_or(first);
+            let hold = if t1 < first[0] { first } else { last };
+            low.clone_from(hold);
+            high.clone_from(hold);
+        }
+        Ok(())
+    }
+}
+
+/// What [`one_way`] measures per column.
+struct Distance {
+    square: Vec<f64>,
+    peak: Vec<f64>,
+    amplitude: Vec<f64>,
+    span: f64,
+}
+
+/// Distance of the rows of `points` from the polyline of `line`.
+fn one_way(points: &Path, line: &Path) -> Result<(Vec<String>, Distance), String> {
+    let (header, mut rows) = Rows::open(points)?;
+    let (other, mut line) = Line::open(line)?;
+    if other != header {
+        return Err(format!("{}: other signals", points.display()));
     }
     let n = header.len();
-    let (mut a, mut b) = (Vec::new(), Vec::new());
-    if !test_rows.next(&mut a)? {
-        return Err(format!("{}: no samples", test.display()));
-    }
-    b.clone_from(&a);
-    let mut more = true;
-    let mut r = Vec::new();
-    let mut sum = vec![0.0; n];
-    let mut peak = vec![0.0_f64; n];
-    let mut low = vec![f64::INFINITY; n];
-    let mut high = vec![f64::NEG_INFINITY; n];
+    let mut d = Distance {
+        square: vec![0.0; n],
+        peak: vec![0.0; n],
+        amplitude: vec![0.0; n],
+        span: 0.0,
+    };
+    let (mut lowest, mut highest) = (vec![f64::INFINITY; n], vec![f64::NEG_INFINITY; n]);
+    let (mut r, mut low, mut high) = (Vec::new(), Vec::new(), Vec::new());
     let mut before = vec![0.0; n];
     let mut last_t = None;
-    let mut span = 0.0;
     while rows.next(&mut r)? {
         let t = r[0];
-        while more && b[0] < t {
-            std::mem::swap(&mut a, &mut b);
-            if !test_rows.next(&mut b)? {
-                b.clone_from(&a);
-                more = false;
-            }
-        }
-        let f = if b[0] > a[0] {
-            ((t - a[0]) / (b[0] - a[0])).clamp(0.0, 1.0)
-        } else {
-            1.0
-        };
+        let w = TIME_RESOLUTION * t.abs();
+        line.range(t - w, t + w, &mut low, &mut high)?;
         let dt = last_t.map_or(0.0, |l| t - l);
         for i in 1..n {
-            let e = a[i] + f * (b[i] - a[i]) - r[i];
-            if !e.is_finite() {
-                return Err(format!("{}: value not finite at t = {t}", test.display()));
+            let e = (low[i] - r[i]).max(r[i] - high[i]).max(0.0);
+            if !(low[i].is_finite() && high[i].is_finite() && r[i].is_finite()) {
+                return Err(format!("{}: value not finite at t = {t}", points.display()));
             }
-            // Trapezoid rule of e^2 over the reference times.
-            sum[i] += 0.5 * (before[i] * before[i] + e * e) * dt;
+            // Trapezoid rule of e^2.
+            d.square[i] += 0.5 * (before[i] * before[i] + e * e) * dt;
             before[i] = e;
-            peak[i] = peak[i].max(e.abs());
-            low[i] = low[i].min(r[i]);
-            high[i] = high[i].max(r[i]);
+            d.peak[i] = d.peak[i].max(e);
+            lowest[i] = lowest[i].min(r[i]);
+            highest[i] = highest[i].max(r[i]);
         }
-        span += dt;
+        d.span += dt;
         last_t = Some(t);
     }
-    if span <= 0.0 {
+    for i in 1..n {
+        d.amplitude[i] = (highest[i] - lowest[i]).max(AMPLITUDE_FLOOR);
+    }
+    Ok((header, d))
+}
+
+/// Compare `test` with `reference`, linear between the rows of each. The RMS error is taken
+/// at the times of the reference; the peak also at the times of `test`, so a spike that only
+/// one of the two has is found in both directions.
+pub fn compare(test: &Path, reference: &Path) -> Result<Vec<SignalError>, String> {
+    let (header, at_reference) = one_way(reference, test)?;
+    let (_, at_test) = one_way(test, reference)?;
+    if at_reference.span <= 0.0 {
         return Err(format!(
             "{}: reference has no time span",
             reference.display()
         ));
     }
-    Ok((1..n)
+    Ok((1..header.len())
         .map(|i| {
-            let amplitude = (high[i] - low[i]).max(AMPLITUDE_FLOOR);
+            let amplitude = at_reference.amplitude[i];
             SignalError {
                 name: header[i].clone(),
-                nrms: (sum[i] / span).sqrt() / amplitude,
-                peak: peak[i] / amplitude,
+                nrms: (at_reference.square[i] / at_reference.span).sqrt() / amplitude,
+                peak: at_reference.peak[i].max(at_test.peak[i]) / amplitude,
             }
         })
         .collect())
@@ -155,7 +238,11 @@ mod tests {
         let t = file("t.csv", "time,v(a),v(b)\n0,0,0.2\n2,2,2.2\n");
         let e = compare(&t, &r).unwrap();
         assert!(e[0].nrms < 1e-15 && e[0].peak < 1e-15, "{e:?}");
-        assert!((e[1].nrms - 0.1).abs() < 1e-12, "{e:?}");
+        // On a slope of 1 the time resolution takes up to 2 * 1e-9 off the distance.
+        assert!(
+            (e[1].nrms - 0.1).abs() < 2.0 * super::TIME_RESOLUTION,
+            "{e:?}"
+        );
         assert!((e[1].peak - 0.1).abs() < 1e-12, "{e:?}");
     }
 
@@ -164,5 +251,24 @@ mod tests {
         let r = file("r2.csv", "time,v(a)\n0,0\n1,1\n");
         let t = file("t2.csv", "time,v(b)\n0,0\n1,1\n");
         assert!(compare(&t, &r).unwrap_err().contains("other signals"));
+    }
+
+    #[test]
+    fn a_jump_at_the_same_time_is_no_error_but_a_late_one_is() {
+        let r = file("r3.csv", "time,v(a)\n0,0\n1,0\n1,5\n2,5\n");
+        let same = file("t3.csv", "time,v(a)\n0,0\n0.5,0\n1,0\n1,5\n2,5\n");
+        let e = compare(&same, &r).unwrap();
+        assert!(e[0].peak < 1e-12 && e[0].nrms < 1e-12, "{e:?}");
+        let late = file("t4.csv", "time,v(a)\n0,0\n1.1,0\n1.1,5\n2,5\n");
+        let e = compare(&late, &r).unwrap();
+        assert!((e[0].peak - 1.0).abs() < 1e-12, "{e:?}");
+    }
+
+    #[test]
+    fn a_spike_of_either_side_is_found() {
+        let flat = file("t5.csv", "time,v(a)\n0,0\n1,1\n4,1\n");
+        let spike = file("t6.csv", "time,v(a)\n0,0\n1,1\n2,1\n2.1,9\n2.2,1\n4,1\n");
+        assert!((compare(&spike, &flat).unwrap()[0].peak - 8.0).abs() < 1e-9);
+        assert!((compare(&flat, &spike).unwrap()[0].peak - 8.0 / 9.0).abs() < 1e-9);
     }
 }

@@ -128,6 +128,8 @@ pub(crate) struct Device {
     /// The state of an `Sw` follows its control voltage in the operating point
     /// (LoHuWiKa#010); otherwise it keeps `initial` there.
     pub settles: bool,
+    /// Controlled source (SPICE E, G): gain from `terms[0]` minus `terms[1]` to the output.
+    pub gain: Option<f64>,
 }
 
 impl Device {

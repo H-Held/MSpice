@@ -91,3 +91,4 @@
 | 161 | Fast output and solver base | done | 2026-12-17 | dev | [SUMMARY](161-fast-output-and-solver-base/SUMMARY.md) |
 | 174 | Cleanup after 157, 158, 159, 106, 161 | done | 2026-12-17 | dev | [SUMMARY](174-cleanup/SUMMARY.md) |
 | 168 | Tests: sporadic co-simulation failure on Windows, path with spaces | done | 2026-12-17 | dev | [SUMMARY](168-windows-test-fixes/SUMMARY.md) |
+| 162 | Compiled solver: netlist to machine code, always on | done | 2026-12-17 | dev | [SUMMARY](162-compiled-solver/SUMMARY.md) |

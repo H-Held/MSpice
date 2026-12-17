@@ -1000,7 +1000,7 @@ pub(super) const OP_LEAK: f64 = 1e-12;
 /// Conductance that holds a net at its initial voltage in the operating point.
 const OP_HOLD: f64 = 1e9;
 /// Node voltage up to which an operating point is taken without a further check, in V.
-const OP_PLAUSIBLE: f64 = 1e3;
+const OP_SMALL: f64 = 1e-3;
 /// Voltage across an inductor up to which its current counts as settled, in V.
 const OP_INDUCTOR: f64 = 1e-6;
 /// Second solve of a doubtful operating point: [`OP_LEAK`] times ten, and so long a step that
@@ -1008,12 +1008,37 @@ const OP_INDUCTOR: f64 = 1e-6;
 pub(super) const OP_CHECK_LEAK: f64 = 10.0 * OP_LEAK;
 pub(super) const OP_CHECK_STEP: f64 = 1e12;
 
-/// Nodes of the operating point `x` (unknowns without ground) far above every voltage source:
-/// [`OP_LEAK`] may carry a real current there.
-fn high_nodes<'a>(c: &'a Circuit, x: &'a [f64]) -> impl Iterator<Item = usize> + 'a {
-    let sources = c.devices.iter().filter(|d| d.kind() == Kind::V);
-    let limit = sources.fold(OP_PLAUSIBLE, |m, d| smax(m, 10.0 * d.wave.at(0.0).abs()));
-    (1..c.names.len()).filter(move |&k| v_at(x, k).abs() > limit)
+/// Nodes of the operating point `x` (unknowns without ground) where the current sources and
+/// behavioural current sources alone could explain the voltage across [`OP_LEAK`]. A node fed
+/// by the leakage of blocking junctions is none of them.
+fn fed_nodes<'a>(c: &'a Circuit, x: &'a [f64]) -> impl Iterator<Item = usize> + 'a {
+    let mut into = vec![0.0; c.names.len()];
+    let mut values = Vec::new();
+    for d in &c.devices {
+        let amps = match d.kind() {
+            Kind::I if d.drive.is_some() => continue,
+            Kind::I if d.shaped => d.wave.at(0.0),
+            Kind::I => d.v,
+            Kind::Bi => {
+                let branches =
+                    |k: &usize| matches!(c.devices[*k].kind(), Kind::L | Kind::V | Kind::Bv);
+                values.clear();
+                values.extend(d.terms.iter().map(|t| match *t {
+                    Term::Node(k) => v_at(x, k),
+                    Term::Current(k) => x[c.names.len() - 1 + (0..k).filter(branches).count()],
+                    Term::Time => 0.0,
+                }));
+                behaviour(d)(&values)
+            }
+            _ => continue,
+        };
+        into[d.a] -= amps;
+        into[d.b] += amps;
+    }
+    (1..into.len()).filter(move |&k| {
+        let v = v_at(x, k);
+        v.abs() > OP_SMALL && into[k] * v.signum() > 0.5 * OP_LEAK * v.abs()
+    })
 }
 
 /// Voltages across the inductors whose current still grows in the operating point `x`, with
@@ -1030,7 +1055,7 @@ fn rising_inductors<'a>(
 
 /// The operating point `x` needs the second solve and [`refuted`].
 pub(super) fn doubtful(c: &Circuit, x: &[f64]) -> bool {
-    high_nodes(c, x).next().is_some() || rising_inductors(c, x).next().is_some()
+    fed_nodes(c, x).next().is_some() || rising_inductors(c, x).next().is_some()
 }
 
 /// Why the doubtful operating point `x` is none, from the second solve `check` (`None`: it
@@ -1042,7 +1067,7 @@ pub(super) fn refuted(c: &Circuit, x: &[f64], check: Option<&[f64]>) -> Option<&
         let a = v_at(x, k);
         check.is_some_and(|y| (a - v_at(y, k)).abs() > 0.1 * a.abs())
     };
-    if high_nodes(c, x).any(moved) {
+    if fed_nodes(c, x).any(moved) {
         return Some("operating point: a current flows into a node without a DC path");
     }
     let keeps = |(v, d): (f64, &Device)| {

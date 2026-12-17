@@ -87,3 +87,4 @@
 | 157 | Co-simulation: inputs and outputs in the last window | done | 2026-12-16 | dev | [SUMMARY](157-cosim-inputs-in-last-window/SUMMARY.md) |
 | 158 | Co-simulation: dead time when polarity or pin order of a PWM changes | done | 2026-12-16 | dev | [SUMMARY](158-cosim-pwm-polarity-and-swap/SUMMARY.md) |
 | 159 | `lohuwika robust` prints the warnings of the engine | done | 2026-12-16 | dev | [SUMMARY](159-robust-prints-engine-warnings/SUMMARY.md) |
+| 106 | Supply current follows the firmware: MCU power states, current peaks, tests | done | 2026-12-16 | dev | [SUMMARY](106-firmware-power-model/SUMMARY.md) |

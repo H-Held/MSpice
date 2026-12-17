@@ -93,3 +93,5 @@
 | 168 | Tests: sporadic co-simulation failure on Windows, path with spaces | done | 2026-12-17 | dev | [SUMMARY](168-windows-test-fixes/SUMMARY.md) |
 | 162 | Compiled solver: netlist to machine code, always on | done | 2026-12-17 | dev | [SUMMARY](162-compiled-solver/SUMMARY.md) |
 | 179 | Operating point: voltage held only by the helper conductance is taken as real | done | 2026-12-17 | dev | [SUMMARY](179-operating-point-without-dc-path/SUMMARY.md) |
+| 182 | `.ic` without `uic` is ignored | done | 2026-12-17 | dev | [SUMMARY](182-ic-ignored-without-uic/SUMMARY.md) |
+| 180 | Operating point: DC voltage across an ideal inductor gives 1e9 A | done | 2026-12-17 | dev | [SUMMARY](180-operating-point-ideal-inductor-dc/SUMMARY.md) |

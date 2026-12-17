@@ -74,6 +74,14 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- A DC voltage across an inductor without resistance no longer starts the transient from a
+  meaningless current (1 V across 1 mH: 1.46e9 A). The run starts from 0 V and 0 A with the
+  known warning; `.op` fails with `operating point: a DC voltage across an inductor without
+  resistance`. Other results byte-identical (LoHuWiKa#180). (Z)
+- `.ic v(<net>)=<value>` without `uic` holds the net while the operating point of `.tran` is
+  computed. Before, it had no effect and gave no message: an RC charged to 5 V started at
+  0 V. Results of such netlists change; with `uic` and without `.ic` byte-identical. `.ic`
+  at a net fixed by a voltage source gives a notice (LoHuWiKa#182). (Z)
 - A current into a node without a DC path (integrator of a regulator model) no longer
   starts the transient from a voltage that only the helper conductance of 1e-12 S holds
   (1 uA: 1e6 V). The run starts from 0 V with the known warning; `.op` fails with

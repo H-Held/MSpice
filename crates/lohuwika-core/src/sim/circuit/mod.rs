@@ -568,8 +568,11 @@ impl Circuit {
         self.probe_current(&format!("#I{k}"), probe)
     }
 
-    /// Initial potential of a net for a transient started with `uic` (SPICE `.ic`). Nets
-    /// without a value start at 0 V.
+    /// Initial potential of a net (SPICE `.ic`). Without [`Settings::operating_point`] (`uic`)
+    /// the transient starts from these values, other nets from 0 V. With it the net is held
+    /// at the value while the operating point of the transient is computed, and released
+    /// from the first time step on (LoHuWiKa#182). [`Circuit::operating_point`] does not
+    /// hold it.
     ///
     /// # Errors
     /// Ground or non-finite value.
@@ -580,6 +583,42 @@ impl Circuit {
         let n = self.node(net);
         self.initial.insert(n, volts);
         Ok(())
+    }
+
+    /// Voltage sources alone fix the net to ground at t = 0, and not at `volts`: an
+    /// [`initial_voltage`](Self::initial_voltage) there has no effect. The value of a
+    /// behavioural source is not known here and counts as different.
+    #[must_use]
+    pub fn fixed_by_source(&self, net: &str, volts: f64) -> bool {
+        let mut net = net;
+        while let Some(target) = self.aliases.get(net) {
+            net = target;
+        }
+        let Some(&goal) = self.mapping.get(net) else {
+            return false;
+        };
+        // Potentials reached from ground through voltage sources only; NaN: not known.
+        let mut known = BTreeMap::from([(0, 0.0)]);
+        loop {
+            let before = known.len();
+            for d in &self.devices {
+                let rise = match d.kind() {
+                    Kind::V => d.wave.at(0.0),
+                    Kind::Bv => f64::NAN,
+                    _ => continue,
+                };
+                match (known.get(&d.a).copied(), known.get(&d.b).copied()) {
+                    (Some(a), None) => drop(known.insert(d.b, a - rise)),
+                    (None, Some(b)) => drop(known.insert(d.a, b + rise)),
+                    _ => {}
+                }
+            }
+            if known.len() == before {
+                break;
+            }
+        }
+        let same = |v: f64| (v - volts).abs() <= 1e-9 * volts.abs().max(1.0);
+        known.get(&goal).is_some_and(|&v| !same(v))
     }
 
     /// Finite-impedance event-trace driver on an analog net: a voltage source to a driver node

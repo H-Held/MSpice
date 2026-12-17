@@ -416,6 +416,8 @@ struct Engine<'a> {
     frozen: Option<f64>,
     /// Conductance from every node to ground while `frozen`.
     leak: f64,
+    /// Hold the nets of [`Circuit::initial_voltage`] at their value while `frozen`.
+    hold: bool,
     cache: LinearSolver,
     reused: u32,
     matrix: Matrix,
@@ -579,6 +581,12 @@ impl<'a> Engine<'a> {
                 for k in 1..=self.nodes {
                     if c.meter_nodes.is_empty() || !c.meter_nodes.contains(&k) {
                         mna.conduct(k, 0, self.leak);
+                    }
+                }
+                if self.hold {
+                    for (&k, &volts) in &c.initial {
+                        mna.conduct(k, 0, OP_HOLD);
+                        mna.inject(k, 0, OP_HOLD * volts);
                     }
                 }
             }
@@ -988,15 +996,63 @@ struct Setup<'a> {
 
 /// Conductance from every node to ground in the operating point: keeps capacitor-only nodes
 /// solvable.
-const OP_LEAK: f64 = 1e-12;
+pub(super) const OP_LEAK: f64 = 1e-12;
+/// Conductance that holds a net at its initial voltage in the operating point.
+const OP_HOLD: f64 = 1e9;
 /// Node voltage up to which an operating point is taken without a further check, in V.
 const OP_PLAUSIBLE: f64 = 1e3;
+/// Voltage across an inductor up to which its current counts as settled, in V.
+const OP_INDUCTOR: f64 = 1e-6;
+/// Second solve of a doubtful operating point: [`OP_LEAK`] times ten, and so long a step that
+/// no capacitor holds its voltage.
+pub(super) const OP_CHECK_LEAK: f64 = 10.0 * OP_LEAK;
+pub(super) const OP_CHECK_STEP: f64 = 1e12;
 
-/// A node is far above every voltage source, so [`OP_LEAK`] may carry a real current there.
-pub(super) fn implausible(circuit: &Circuit, nodes: &[f64]) -> bool {
-    let sources = circuit.devices.iter().filter(|d| d.kind() == Kind::V);
+/// Nodes of the operating point `x` (unknowns without ground) far above every voltage source:
+/// [`OP_LEAK`] may carry a real current there.
+fn high_nodes<'a>(c: &'a Circuit, x: &'a [f64]) -> impl Iterator<Item = usize> + 'a {
+    let sources = c.devices.iter().filter(|d| d.kind() == Kind::V);
     let limit = sources.fold(OP_PLAUSIBLE, |m, d| smax(m, 10.0 * d.wave.at(0.0).abs()));
-    nodes.iter().any(|v| v.abs() > limit)
+    (1..c.names.len()).filter(move |&k| v_at(x, k).abs() > limit)
+}
+
+/// Voltages across the inductors whose current still grows in the operating point `x`, with
+/// the terminals.
+fn rising_inductors<'a>(
+    c: &'a Circuit,
+    x: &'a [f64],
+) -> impl Iterator<Item = (f64, &'a Device)> + 'a {
+    let inductors = c.devices.iter().filter(|d| d.kind() == Kind::L);
+    inductors
+        .map(|d| (v_at(x, d.a) - v_at(x, d.b), d))
+        .filter(|(v, _)| v.abs() > OP_INDUCTOR)
+}
+
+/// The operating point `x` needs the second solve and [`refuted`].
+pub(super) fn doubtful(c: &Circuit, x: &[f64]) -> bool {
+    high_nodes(c, x).next().is_some() || rising_inductors(c, x).next().is_some()
+}
+
+/// Why the doubtful operating point `x` is none, from the second solve `check` (`None`: it
+/// failed). A node held only by [`OP_LEAK`] moves with it (1 uA into a capacitor gives
+/// 1e6 V), one with a DC path does not. An inductor with a DC voltage and no resistance
+/// keeps the voltage however long the step is.
+pub(super) fn refuted(c: &Circuit, x: &[f64], check: Option<&[f64]>) -> Option<&'static str> {
+    let moved = |k: usize| {
+        let a = v_at(x, k);
+        check.is_some_and(|y| (a - v_at(y, k)).abs() > 0.1 * a.abs())
+    };
+    if high_nodes(c, x).any(moved) {
+        return Some("operating point: a current flows into a node without a DC path");
+    }
+    let keeps = |(v, d): (f64, &Device)| {
+        check.map_or(true, |y| {
+            (v_at(y, d.a) - v_at(y, d.b)).abs() > 0.5 * v.abs()
+        })
+    };
+    rising_inductors(c, x)
+        .any(keeps)
+        .then_some("operating point: a DC voltage across an inductor without resistance")
 }
 
 /// Warning of a transient that starts without its operating point.
@@ -1096,7 +1152,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
             state.on[p] = d.initial;
         }
     }
-    // Initial potentials (initial_voltage / .ic with uic).
+    // Initial potentials: start values, or the first guess of the operating point.
     for (&node_id, &volts) in &c.initial {
         state.x[node_id - 1] = volts;
         state.x2[node_id - 1] = volts;
@@ -1136,6 +1192,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         linear,
         frozen: None,
         leak: OP_LEAK,
+        hold: false,
         cache: LinearSolver::new(),
         reused: 0,
         matrix: Matrix::new(n, Vec::new()),
@@ -1184,9 +1241,14 @@ fn find_operating_point(
     if let Some(e) = settle_op_switches(engine, &mut op, &mut next, result)? {
         return Ok(Err(e));
     }
-    if held_by_leak(engine, &op, &mut next, result) {
+    if let Some(why) = check_operating_point(engine, &op, &mut next) {
+        return Ok(Err(Error::Solver(why.into())));
+    }
+    let initial = &engine.circuit.initial;
+    let missed = |(&k, &v): (&usize, &f64)| (v_at(&op.x, k) - v).abs() > 1e-3 * smax(1.0, v.abs());
+    if engine.hold && initial.iter().any(missed) {
         return Ok(Err(Error::Solver(
-            "operating point: a current flows into a node without a DC path".into(),
+            "operating point: the circuit does not allow an initial voltage".into(),
         )));
     }
     state.on.clone_from(&op.on);
@@ -1200,33 +1262,28 @@ fn find_operating_point(
     Ok(Ok(()))
 }
 
-/// The solution in `op` exists only because of [`OP_LEAK`], for example the output of an
-/// integrator with a constant input: 1 uA into a capacitor gives 1e6 V. Ten times the leak
-/// moves such a node, and no node with a DC path.
-fn held_by_leak(
+/// Second look at a doubtful solution: why `op` is no operating point. The engine stays as it
+/// was, so the run after it keeps its bits.
+fn check_operating_point(
     engine: &mut Engine<'_>,
     op: &State,
     next: &mut State,
-    result: &mut SimResult,
-) -> bool {
-    let nodes = engine.nodes;
-    if !implausible(engine.circuit, &op.x[..nodes]) {
-        return false;
+) -> Option<&'static str> {
+    if !doubtful(engine.circuit, &op.x) {
+        return None;
     }
+    let (cache, reused) = (engine.cache.clone(), engine.reused);
     let mut start = op.clone();
     start.restart = true;
     start.steps = 0;
     engine.frozen = Some(0.0);
-    engine.leak = 10.0 * OP_LEAK;
-    // So long a step that no capacitor holds its voltage.
-    let solved = engine.step(&start, 1e12, &mut result.newton_iterations, next);
+    engine.leak = OP_CHECK_LEAK;
+    let solved = engine.step(&start, OP_CHECK_STEP, &mut 0, next).is_ok();
     engine.leak = OP_LEAK;
     engine.frozen = None;
-    let pairs = op.x[..nodes].iter().zip(&next.x);
-    solved.is_ok()
-        && pairs
-            .into_iter()
-            .any(|(a, b)| a.abs() > OP_PLAUSIBLE && (a - b).abs() > 0.1 * a.abs())
+    engine.newton_failure = None;
+    (engine.cache, engine.reused) = (cache, reused);
+    refuted(engine.circuit, &op.x, solved.then_some(&next.x[..]))
 }
 
 /// Unknowns of the DC operating point every transient starts from, `None` if not found.
@@ -1237,6 +1294,7 @@ pub(super) fn start_solution(circuit: &Circuit, cfg: &Settings) -> Result<Option
         mut result,
         ..
     } = setup(circuit, cfg)?;
+    engine.hold = true;
     let found = find_operating_point(&mut engine, &mut state, &mut result)?;
     Ok(found.is_ok().then_some(state.x))
 }
@@ -1569,6 +1627,7 @@ impl<'a> Run<'a> {
             lte_unknown,
             lte_floor,
         } = setup(circuit, cfg)?;
+        engine.hold = true;
         if cfg.operating_point
             && find_operating_point(&mut engine, &mut state, &mut result)?.is_err()
         {

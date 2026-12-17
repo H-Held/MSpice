@@ -2,6 +2,7 @@
 // Copyright 2026 The LoHuWiKa Authors
 //! Directives: `.tran`, `.op`, `.options`, `.ic`; `.meas` and `.check` in [`super::measure`].
 
+use lohuwika_core::sim::circuit::interference::format_g6;
 use lohuwika_core::sim::circuit::{LteMethod, Method, Settings};
 
 use super::diagnostic::{fail, Diagnostic, ImportError, Result};
@@ -295,6 +296,18 @@ impl Importer<'_> {
         for ic in &self.ic {
             if !self.nets.knows(&ic.net) {
                 return fail(&ic.loc, format!(".ic: unknown node '{}'", ic.net));
+            }
+            let sim = &mut self.sim;
+            if sim.settings.operating_point && sim.circuit.fixed_by_source(&ic.net, ic.volts) {
+                sim.notices.push(Diagnostic::new(
+                    &ic.loc,
+                    format!(
+                        ".ic v({})={} ignored: the net is held by a voltage source",
+                        ic.net,
+                        format_g6(ic.volts)
+                    ),
+                ));
+                continue;
             }
             if let Err(e) = self.sim.circuit.initial_voltage(&ic.net, ic.volts) {
                 return fail(&ic.loc, format!(".ic v({}): {}", ic.net, e.message()));

@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
 // Copyright 2026 The LoHuWiKa Authors
 //! CSV output of `lohuwika run`: numbers are written with C's `%.10g`.
-//!
-//! Rows are formatted in blocks by several threads and written in order; the number of
-//! blocks in flight is bounded. The text does not depend on the number of threads.
 
 use std::fmt::{self, Write as _};
 use std::io::{self, Write};
-use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::Mutex;
 
 use lohuwika_core::sim::circuit::SimResult;
 
@@ -145,7 +140,7 @@ fn ten_digits(v: f64) -> Option<(u64, i32)> {
 }
 
 /// [`push_g10`] for a byte buffer: the same text, about ten times faster for ordinary values.
-fn write_g10(out: &mut Vec<u8>, v: f64) {
+pub(crate) fn write_g10(out: &mut Vec<u8>, v: f64) {
     if v == 0.0 {
         out.extend_from_slice(if v.is_sign_negative() { b"-0" } else { b"0" });
         return;
@@ -256,199 +251,6 @@ pub fn write_csv(r: &SimResult, start: f64, out: &mut dyn Write) -> io::Result<(
     Ok(())
 }
 
-/// Values per block: about 100 KiB of text.
-const BLOCK_VALUES: usize = 8192;
-
-/// Rows of equal length, flat, and their text.
-#[derive(Default)]
-struct Block {
-    index: usize,
-    columns: usize,
-    values: Vec<f64>,
-    text: Vec<u8>,
-}
-
-impl Block {
-    /// Fill `text`, unless another thread did it already.
-    fn format(&mut self) {
-        if !self.text.is_empty() {
-            return;
-        }
-        for row in self.values.chunks_exact(self.columns.max(1)) {
-            for (i, v) in row.iter().enumerate() {
-                if i > 0 {
-                    self.text.push(b',');
-                }
-                write_g10(&mut self.text, *v);
-            }
-            self.text.push(b'\n');
-        }
-    }
-}
-
-/// Collects rows into blocks; `deliver` takes a full block and gives an empty one back.
-pub(crate) struct RowSender<'s> {
-    start: f64,
-    block: Block,
-    deliver: &'s mut dyn FnMut(Block) -> Block,
-}
-
-impl RowSender<'_> {
-    /// Add a row (`row[0]` is the time); rows before `start` are skipped.
-    pub(crate) fn push(&mut self, row: &[f64]) {
-        if row.first().is_some_and(|&t| t < self.start) {
-            return;
-        }
-        self.block.columns = row.len();
-        self.block.values.extend_from_slice(row);
-        if self.block.values.len() >= BLOCK_VALUES {
-            let index = self.block.index;
-            self.block = (self.deliver)(std::mem::take(&mut self.block));
-            self.block.values.clear();
-            self.block.text.clear();
-            self.block.index = index + 1;
-        }
-    }
-}
-
-/// Run `produce` with a [`RowSender`] and write its rows to `out` in order, with at most
-/// `threads` threads: the caller, one that writes and the others that format. They start when
-/// a block is full and none is free, so a small run starts none. Waits only when every block
-/// is in flight. Returns the value of `produce` and the result of the writer.
-pub(crate) fn stream_rows<T>(
-    out: &mut (dyn Write + Send),
-    start: f64,
-    threads: usize,
-    produce: impl FnOnce(&mut RowSender<'_>) -> T,
-) -> (T, io::Result<()>) {
-    if threads <= 1 {
-        return write_rows(out, start, produce);
-    }
-    let (full_tx, full_rx) = channel::<Block>();
-    let (text_tx, text_rx) = channel::<Block>();
-    let (free_tx, free_rx) = channel::<Block>();
-    let full_rx = &Mutex::new(full_rx);
-    let mut target = Some((out, text_rx, free_tx));
-    std::thread::scope(|scope| {
-        let mut writer = None;
-        // Threads that may still start, without the caller and the writer.
-        let mut idle = threads - 2;
-        // Blocks that may still be created: bounds the memory.
-        let mut spare = 4 * threads;
-        let mut deliver = |full: Block| {
-            let free = free_rx.try_recv().ok();
-            if free.is_none() {
-                if let Some((out, text, free)) = target.take() {
-                    writer = Some(scope.spawn(move || write_in_order(out, &text, &free)));
-                }
-                if idle > 0 {
-                    idle -= 1;
-                    let tx = text_tx.clone();
-                    scope.spawn(move || format_blocks(full_rx, &tx));
-                }
-            }
-            // With two threads the writer formats too.
-            let next = if threads == 2 { &text_tx } else { &full_tx };
-            let _ = next.send(full);
-            free.unwrap_or_else(|| {
-                if spare > 0 {
-                    spare -= 1;
-                    Block::default()
-                } else {
-                    free_rx.recv().unwrap_or_default()
-                }
-            })
-        };
-        let mut rows = RowSender {
-            start,
-            block: Block::default(),
-            deliver: &mut deliver,
-        };
-        let value = produce(&mut rows);
-        let mut last = rows.block;
-        // Ends the formatting threads, and with them the writer.
-        drop(full_tx);
-        last.format();
-        let written = match (writer, target) {
-            (Some(writer), _) => {
-                let _ = text_tx.send(last);
-                drop(text_tx);
-                writer
-                    .join()
-                    .unwrap_or_else(|_| Err(io::Error::other("CSV writer thread failed")))
-            }
-            (None, Some((out, ..))) => out.write_all(&last.text).and_then(|()| out.flush()),
-            (None, None) => Ok(()),
-        };
-        (value, written)
-    })
-}
-
-/// [`stream_rows`] on the calling thread alone.
-fn write_rows<T>(
-    out: &mut (dyn Write + Send),
-    start: f64,
-    produce: impl FnOnce(&mut RowSender<'_>) -> T,
-) -> (T, io::Result<()>) {
-    let mut written = Ok(());
-    let mut deliver = |mut block: Block| {
-        if written.is_ok() {
-            block.format();
-            written = out.write_all(&block.text);
-        }
-        block
-    };
-    let mut rows = RowSender {
-        start,
-        block: Block::default(),
-        deliver: &mut deliver,
-    };
-    let value = produce(&mut rows);
-    let last = rows.block;
-    deliver(last);
-    (value, written.and_then(|()| out.flush()))
-}
-
-/// Body of a formatting thread.
-fn format_blocks(full: &Mutex<Receiver<Block>>, text: &Sender<Block>) {
-    loop {
-        let next = match full.lock() {
-            Ok(rx) => rx.recv(),
-            Err(_) => return,
-        };
-        let Ok(mut block) = next else { return };
-        block.format();
-        if text.send(block).is_err() {
-            return;
-        }
-    }
-}
-
-/// Write the blocks of `text` to `out` by index and hand them back. After a write error the
-/// remaining blocks are only handed back, so the sender never waits for ever.
-fn write_in_order(
-    out: &mut (dyn Write + Send),
-    text: &Receiver<Block>,
-    free: &Sender<Block>,
-) -> io::Result<()> {
-    let mut waiting: Vec<Block> = Vec::new();
-    let mut next = 0;
-    let mut result = Ok(());
-    for block in text {
-        waiting.push(block);
-        while let Some(at) = waiting.iter().position(|b| b.index == next) {
-            let mut block = waiting.swap_remove(at);
-            if result.is_ok() {
-                block.format();
-                result = out.write_all(&block.text);
-            }
-            next += 1;
-            let _ = free.send(block);
-        }
-    }
-    result.and_then(|()| out.flush())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -512,56 +314,5 @@ mod tests {
         ] {
             check(v);
         }
-    }
-
-    // Test inputs only: both sides get the same value (LoHuWiKa#009 R3).
-    #[allow(clippy::disallowed_methods)]
-    fn rows(n: usize) -> Vec<[f64; 3]> {
-        (0..n)
-            .map(|i| [i as f64 * 1e-6, (i as f64 * 0.1).sin(), -(i as f64) * 1e-9])
-            .collect()
-    }
-
-    /// Every thread count writes the same text, in order, without the rows before `start`.
-    #[test]
-    fn streamed_text_does_not_depend_on_threads() {
-        let rows = rows(50_000);
-        let mut want = String::new();
-        for r in rows.iter().filter(|r| r[0] >= 1e-3) {
-            let cells: Vec<String> = r.iter().map(|&v| format_g10(v)).collect();
-            want.push_str(&cells.join(","));
-            want.push('\n');
-        }
-        for threads in [1, 2, 3, 4, 12] {
-            let mut out = Vec::new();
-            let ((), done) = stream_rows(&mut out, 1e-3, threads, |s| {
-                rows.iter().for_each(|r| s.push(r));
-            });
-            done.expect("write to memory");
-            assert!(out == want.as_bytes(), "threads {threads}");
-        }
-    }
-
-    /// A failing writer ends with its error; the sender does not hang on full buffers.
-    #[test]
-    fn write_error_is_returned_without_hanging() {
-        struct Full(usize);
-        impl Write for Full {
-            fn write(&mut self, b: &[u8]) -> io::Result<usize> {
-                self.0 += 1;
-                if self.0 > 2 {
-                    return Err(io::Error::other("disk full"));
-                }
-                Ok(b.len())
-            }
-            fn flush(&mut self) -> io::Result<()> {
-                Ok(())
-            }
-        }
-        let rows = rows(200_000);
-        let ((), done) = stream_rows(&mut Full(0), 0.0, 2, |s| {
-            rows.iter().for_each(|r| s.push(r));
-        });
-        assert_eq!(done.expect_err("write error").to_string(), "disk full");
     }
 }

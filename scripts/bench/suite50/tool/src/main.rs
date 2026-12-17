@@ -118,6 +118,11 @@ fn stem(netlist: &Path) -> String {
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
 }
 
+/// Tolerances of the reference run, times tighter than the default.
+const REFERENCE_FACTORS: [u32; 2] = [100, 10];
+/// Step limit of a reference run.
+const REFERENCE_STEPS: &str = "5000000";
+
 /// Reference run: the baseline engine with 100 times tighter tolerances. Kept in `ref/`;
 /// made again when the netlist is newer.
 fn reference(baseline: &Path, netlist: &Path, data: &Path) -> Result<PathBuf, String> {
@@ -137,22 +142,38 @@ fn reference(baseline: &Path, netlist: &Path, data: &Path) -> Result<PathBuf, St
             netlist.display()
         ));
     }
-    let tight = tighten(&text).ok_or_else(|| format!("{}: no .end line", netlist.display()))?;
     let cir = dir.join(format!("{}.cir", stem(netlist)));
-    std::fs::write(&cir, tight).map_err(|e| e.to_string())?;
     let part = dir.join(format!("{}.part", stem(netlist)));
-    run_engine(baseline, &cir, &part, &["--max-steps", "1000000000"])?;
-    std::fs::rename(&part, &csv).map_err(|e| e.to_string())?;
-    Ok(csv)
+    let mut failed = String::new();
+    // The baseline keeps all samples in memory. Where its step control ends in rounding noise
+    // the tightest tolerance needs billions of steps: then the next one counts.
+    for factor in REFERENCE_FACTORS {
+        let tight =
+            tighten(&text, factor).ok_or_else(|| format!("{}: no .end line", netlist.display()))?;
+        std::fs::write(&cir, tight).map_err(|e| e.to_string())?;
+        match run_engine(baseline, &cir, &part, &["--max-steps", REFERENCE_STEPS]) {
+            Ok(_) => {
+                if factor != REFERENCE_FACTORS[0] {
+                    eprintln!("{}: reference {factor} times tighter", stem(netlist));
+                }
+                std::fs::rename(&part, &csv).map_err(|e| e.to_string())?;
+                return Ok(csv);
+            }
+            Err(e) => failed = e,
+        }
+    }
+    Err(failed)
 }
 
 /// The netlist with the tolerances of the reference run before its `.end` line (not `.ends`).
-fn tighten(text: &str) -> Option<String> {
+fn tighten(text: &str, factor: u32) -> Option<String> {
     let mut lines: Vec<&str> = text.lines().collect();
     let end = lines
         .iter()
         .rposition(|l| l.trim().eq_ignore_ascii_case(".end"))?;
-    lines.insert(end, ".options reltol=1e-6 abstol=1e-10");
+    let f = f64::from(factor);
+    let options = format!(".options reltol={:e} abstol={:e}", 1e-4 / f, 1e-8 / f);
+    lines.insert(end, &options);
     Some(lines.join("\n") + "\n")
 }
 
@@ -417,7 +438,84 @@ fn speed(args: &[String]) -> Result<bool, String> {
     Ok(long >= 2.0 && slow.is_empty())
 }
 
-const USAGE: &str = "usage: suite50 case <baseline> <netlist>... | same <base> <new> [--threads <n>] <netlist>... | speed <base> <new> [--runs <n>] <netlist>...";
+const USAGE: &str = "usage: suite50 case <baseline> <netlist>... | same <base> <new> [--threads <n>] <netlist>... | speed <base> <new> [--runs <n>] <netlist>... | accuracy <baseline> <engine> [--same-times <old>] <netlist>... | compare <csv> <reference csv>";
+
+/// Error the CSV cannot show: ten digits, relative to the amplitude of the signal.
+const RESOLUTION: f64 = 1e-9;
+
+/// `accuracy <baseline> <engine> <netlist>...`: error of both against the reference run. Per
+/// signal the error of the engine may be 5 % above that of the baseline, nRMS at most 1e-3.
+/// With `--same-times <old>` the old formulas are evaluated on the time points of the engine
+/// (`run --at-times` of the check branch): a step that only lies elsewhere is then no error.
+/// An error below [`RESOLUTION`] is below the ten digits of the CSV and counts as none.
+fn accuracy(args: &[String]) -> Result<bool, String> {
+    let [baseline, engine, rest @ ..] = args else {
+        return Err(
+            "usage: suite50 accuracy <baseline> <engine> [--same-times <old>] <netlist>...".into(),
+        );
+    };
+    let (old, netlists) = match rest {
+        [flag, old, rest @ ..] if flag == "--same-times" => (Some(old), rest),
+        _ => (None, rest),
+    };
+    let data = data_dir()?;
+    let dir = data.join("accuracy");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut good = true;
+    for n in netlists {
+        let netlist = Path::new(n);
+        let name = stem(netlist);
+        let reference = reference(Path::new(baseline), netlist, &data)?;
+        let mut errors = Vec::new();
+        let table = dir.join(format!("{name}.bin"));
+        let at = table.to_string_lossy().into_owned();
+        let runs = match old {
+            Some(old) => {
+                run_engine(Path::new(engine), netlist, &table, &["--format", "bin"])?;
+                [
+                    (old, "base", vec!["--at-times", &at]),
+                    (engine, "new", vec![]),
+                ]
+            }
+            None => [(baseline, "base", vec![]), (engine, "new", vec![])],
+        };
+        for (engine, tag, extra) in runs {
+            let out = dir.join(format!("{name}.{tag}.csv"));
+            run_engine(Path::new(engine), netlist, &out, &extra)?;
+            errors.push(compare::compare(&out, &reference)?);
+            let _ = std::fs::remove_file(&out);
+        }
+        let _ = std::fs::remove_file(&table);
+        let ratio = |new: f64, old: f64| {
+            if new <= old.max(RESOLUTION) {
+                0.0
+            } else {
+                new / old
+            }
+        };
+        let (mut bad, mut worst) = (0, (0.0, String::new()));
+        for (old, new) in errors[0].iter().zip(&errors[1]) {
+            let r = ratio(new.nrms, old.nrms).max(ratio(new.peak, old.peak));
+            if r > 1.05 || new.nrms > 1e-3 {
+                bad += 1;
+            }
+            if r > worst.0 {
+                worst = (r, new.name.clone());
+            }
+        }
+        let top = |e: &[compare::SignalError]| e.iter().map(|e| e.nrms).fold(0.0, f64::max);
+        println!(
+            "{name}: nRMS {:.3e} -> {:.3e}, {bad} of {} signals worse, worst ratio {:.4} {}",
+            top(&errors[0]),
+            top(&errors[1]),
+            errors[0].len(),
+            worst.0,
+            worst.1
+        );
+        good &= bad == 0;
+    }
+    Ok(good)
+}
 
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -425,6 +523,15 @@ fn main() -> std::process::ExitCode {
         Some((cmd, rest)) if cmd == "case" => case(rest),
         Some((cmd, rest)) if cmd == "same" => same(rest),
         Some((cmd, rest)) if cmd == "speed" => speed(rest),
+        Some((cmd, [test, reference])) if cmd == "compare" => {
+            compare::compare(Path::new(test), Path::new(reference)).map(|errors| {
+                for e in errors {
+                    println!("{},{:e},{:e}", e.name, e.nrms, e.peak);
+                }
+                true
+            })
+        }
+        Some((cmd, rest)) if cmd == "accuracy" => accuracy(rest),
         _ => Err(USAGE.into()),
     };
     match result {
@@ -443,12 +550,12 @@ mod tests {
 
     #[test]
     fn options_go_before_end_and_not_into_a_subcircuit() {
-        let got = tighten("t\n.subckt a b\n.ends\n.end\n").unwrap();
+        let got = tighten("t\n.subckt a b\n.ends\n.end\n", 100).unwrap();
         assert_eq!(
             got,
             "t\n.subckt a b\n.ends\n.options reltol=1e-6 abstol=1e-10\n.end\n"
         );
-        assert_eq!(tighten("t\n.ends\n"), None);
+        assert_eq!(tighten("t\n.ends\n", 100), None);
     }
 }
 

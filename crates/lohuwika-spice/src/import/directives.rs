@@ -47,6 +47,7 @@ pub(crate) fn step_control(s: &mut Settings, adaptive: bool) {
         s.newton_max = 10;
         s.newton_cut = 8.0;
         s.predict_guess = true;
+        s.compiled = true;
     }
 }
 

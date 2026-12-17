@@ -31,7 +31,7 @@ mod power_cmd;
 mod report;
 mod robust_cmd;
 mod route_cmd;
-mod stream;
+mod table_file;
 mod test_cmd;
 mod timing;
 mod trace_cmd;
@@ -40,10 +40,12 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::time::Instant;
 
+use lohuwika_core::sim::circuit::Table;
 use lohuwika_spice::import::{build_simulation, ImportOptions};
 use lohuwika_spice::netlist::{load_spice_file, take_file_read_time, FlattenOptions, ReadOptions};
 
 pub use csv::{format_g10, write_csv};
+use table_file::Format;
 
 /// Shared `main` of every binary of this crate (`lohuwika`, `lhw` and the old-name alias):
 /// runs [`run`] on the process arguments and flushes both streams.
@@ -74,6 +76,9 @@ pub const EXIT_CHECK: i32 = 3;
 const USAGE_TEXT: &str = "Usage:
   lohuwika [--trace <dir>] <command>
   lohuwika run [options] <netlist>   simulate a SPICE netlist (.tran) and print CSV
+  lohuwika convert <file> [-o <csv>] [--threads <n|auto>]
+                                   turn a binary table (run --format bin) into CSV
+                                   (docs/api/table-file.md)
   lohuwika robust <netlist> [options]
                                    open, short and drift of every part, one at a time:
                                    which fault breaks which .check (docs/api/robust.md)
@@ -108,6 +113,8 @@ Global options:
 
 Options of run:
   -o, --output <file>   write the CSV to <file> instead of standard output
+  --format csv|bin      format of the -o file (default: csv); bin keeps every bit and is
+                        turned into CSV by 'lohuwika convert'
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --max-steps <n>       stop after n step attempts, n >= 1 (default: the larger of
                         3000000 and 100 * tstop / maximum step)
@@ -273,6 +280,7 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         }
         [a, rest @ ..] if a == "--version" => version_json(rest, out, err),
         [cmd, rest @ ..] if cmd == "run" => run_command(rest, out, err),
+        [cmd, rest @ ..] if cmd == "convert" => convert_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "robust" => robust_cmd::robust_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "layout" => layout_cmd::layout_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "mech" => mech_cmd::mech_command(rest, out, err),
@@ -323,6 +331,75 @@ pub(crate) fn usage_error(err: &mut dyn Write, msg: &str) -> i32 {
     EXIT_USAGE
 }
 
+const THREADS_USAGE: &str = "option --threads needs a positive integer or 'auto'";
+
+/// Value of `--threads`: `Some(None)` for `auto`, `None` for an invalid one.
+fn thread_count(value: Option<&String>) -> Option<Option<usize>> {
+    let v = value?;
+    if v == "auto" {
+        return Some(None);
+    }
+    v.parse::<usize>().ok().filter(|&n| n >= 1).map(Some)
+}
+
+/// The `convert` command: binary table to CSV.
+fn convert_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    let (mut input, mut output, mut threads) = (None, None, None);
+    let mut rest = args.iter();
+    while let Some(a) = rest.next() {
+        match a.as_str() {
+            "-o" | "--output" => match rest.next() {
+                Some(file) => output = Some(file),
+                None => return usage_error(err, &format!("option {a} needs a file name")),
+            },
+            "--threads" => match thread_count(rest.next()) {
+                Some(n) => threads = n,
+                None => return usage_error(err, THREADS_USAGE),
+            },
+            o if o.starts_with('-') => return usage_error(err, &format!("unknown option '{o}'")),
+            _ if input.is_some() => return usage_error(err, "more than one table file given"),
+            _ => input = Some(a),
+        }
+    }
+    let Some(input) = input else {
+        return usage_error(err, "convert needs a table file");
+    };
+    let Ok((file, length)) = File::open(input).and_then(|f| {
+        let length = f.metadata()?.len();
+        Ok((f, length))
+    }) else {
+        let _ = writeln!(err, "lohuwika: error: cannot read '{input}'");
+        return EXIT_INPUT;
+    };
+    let same = |o: &String| {
+        let path = |p: &str| std::fs::canonicalize(p).ok();
+        path(o).is_some() && path(o) == path(input)
+    };
+    if output.is_some_and(same) {
+        return usage_error(err, "the CSV file must not be the table file");
+    }
+    // Checked before the output file is touched: a damaged table leaves it as it was.
+    let table = match table_file::Stored::open(file, length) {
+        Ok(t) => t,
+        Err(e) => {
+            let _ = writeln!(err, "{input}: error: {e}");
+            return EXIT_INPUT;
+        }
+    };
+    match output {
+        None => {
+            let _ = table.write_csv(threads, out);
+        }
+        Some(output) => {
+            let written = File::create(output).and_then(|mut f| table.write_csv(threads, &mut f));
+            if written.is_err() {
+                return cannot_write(err, output).code;
+            }
+        }
+    }
+    EXIT_OK
+}
+
 /// The `run` command.
 fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let mut netlist = String::new();
@@ -332,6 +409,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut reports: Vec<(report::Format, String)> = Vec::new();
     let mut max_steps = None;
     let mut threads = None;
+    let mut format = Format::Csv;
     let mut cosim = Cosim::default();
     let mut libraries: Vec<String> = Vec::new();
     let mut show_timing = false;
@@ -394,17 +472,15 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             }
         } else if a == "--threads" {
             k += 1;
-            threads = match args.get(k).map(String::as_str) {
-                Some("auto") => None,
-                v => match v.and_then(|v| v.parse::<usize>().ok()) {
-                    Some(n) if n >= 1 => Some(n),
-                    _ => {
-                        return usage_error(
-                            err,
-                            "option --threads needs a positive integer or 'auto'",
-                        )
-                    }
-                },
+            threads = match thread_count(args.get(k)) {
+                Some(n) => n,
+                None => return usage_error(err, THREADS_USAGE),
+            };
+        } else if a == "--format" {
+            k += 1;
+            format = match args.get(k).and_then(|v| Format::parse(v)) {
+                Some(f) => f,
+                None => return usage_error(err, "option --format needs csv or bin"),
             };
         } else if a == "--timing" {
             show_timing = true;
@@ -439,6 +515,9 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     if !cosim.events.is_empty() && cosim.config.is_empty() {
         return usage_error(err, "option --events needs --cosim");
     }
+    if format == Format::Binary && (output.is_empty() || !cosim.config.is_empty()) {
+        return usage_error(err, "option --format bin needs -o and excludes --cosim");
+    }
     let started = Instant::now();
     let mut timing = timing::Timing::default();
     let run = simulate(
@@ -448,6 +527,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         &opt,
         max_steps,
         threads,
+        format,
         &cosim,
         &libraries,
         &mut timing,
@@ -530,6 +610,7 @@ fn simulate(
     opt: &ImportOptions,
     max_steps: Option<u64>,
     threads: Option<usize>,
+    format: Format,
     cosim: &Cosim,
     libraries: &[String],
     timing: &mut timing::Timing,
@@ -606,8 +687,9 @@ fn simulate(
         Err(e) => return power_cmd::stop(&e, err),
     };
     let begin = Instant::now();
-    let stream = stream::StreamFile::open(output, &simulation, !cosim.config.is_empty());
-    let streamed = stream.is_some();
+    // Measurements and library parts need the samples one by one.
+    let plain = simulation.parts.is_none() && simulation.measures.is_empty();
+    let mut table = None;
     let result = if cosim.config.is_empty() && !power.is_empty() {
         match power_cmd::run(netlist, &mut simulation, &power, err) {
             Ok(r) => r,
@@ -615,21 +697,26 @@ fn simulate(
         }
     } else if cosim.config.is_empty() {
         let mut warning = String::new();
-        let ran = match stream {
-            Some(file) => match file.run(&simulation, threads, begin, timing, &mut warning) {
-                Ok(ran) => ran,
-                Err(_) => {
-                    print_warnings(err, "", &warning);
-                    return cannot_write(err, output);
-                }
-            },
-            None => simulation
-                .circuit
-                .run_with_warning(&simulation.settings, &mut warning),
-        };
+        let ran = simulation
+            .circuit
+            .run_table_with_warning(&simulation.settings, &mut warning);
         print_warnings(err, "", &warning);
         match ran {
-            Ok(r) => r,
+            Ok(mut t) => {
+                timing.plan = t.plan;
+                timing.solve = begin.elapsed().saturating_sub(t.plan);
+                timing.samples = t.len();
+                timing.fallback = t.fallback;
+                if plain {
+                    let result = std::mem::take(&mut t.result);
+                    t.result.nodes.clone_from(&result.nodes);
+                    t.result.currents.clone_from(&result.currents);
+                    table = Some(t);
+                    result
+                } else {
+                    t.into_samples()
+                }
+            }
             Err(e) => {
                 let _ = writeln!(err, "{netlist}: error: simulation failed: {}", e.message());
                 return RunOutcome::error(
@@ -667,34 +754,29 @@ fn simulate(
             }
         }
     };
-    if !streamed {
+    if !cosim.config.is_empty() || !power.is_empty() {
         timing.solve = begin.elapsed();
         timing.samples = result.samples.len();
     }
+    timing.solver.clone_from(&result.backend);
     timing.unknowns = result.nodes.len() - 1;
     timing.accepted = result.accepted;
     timing.rejected = result.rejected;
     timing.newton_iterations = result.newton_iterations;
     let begin = Instant::now();
-    let table = simulation.shown(&result);
-    if streamed {
-        // Written during the run.
-    } else if output.is_empty() {
+    let table = table.unwrap_or_else(|| Table::from_samples(&simulation.shown(&result)));
+    if output.is_empty() {
         // Like the C++ tool, a failing standard output is not checked.
-        let _ = write_csv(&table, simulation.start, out);
+        let _ = table_file::write(&table, simulation.start, format, threads, out);
     } else {
-        let written = File::create(output).and_then(|f| {
-            let mut w = BufWriter::new(f);
-            write_csv(&table, simulation.start, &mut w)?;
-            w.flush()
-        });
+        // The pieces are large: no buffer in between.
+        let written = File::create(output)
+            .and_then(|mut f| table_file::write(&table, simulation.start, format, threads, &mut f));
         if written.is_err() {
             return cannot_write(err, output);
         }
     }
-    if !streamed {
-        timing.output = begin.elapsed();
-    }
+    timing.output = begin.elapsed();
     if !op_out.is_empty() {
         let op = match op_cmd::compute(&simulation, netlist, err) {
             Ok(op) => op,

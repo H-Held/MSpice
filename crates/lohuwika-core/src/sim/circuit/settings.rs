@@ -78,6 +78,10 @@ pub struct Settings {
     /// Largest number of step attempts of a transient run (LoHuWiKa#118); `None`: the
     /// default of [`Settings::step_limit`].
     pub max_steps: Option<u64>,
+    /// Turn the netlist into machine code before the run: same step control and tolerances,
+    /// exact device derivatives. Needs the settings of `lohuwika run` (adaptive trapezoid with
+    /// predictor); a circuit the compiled solver does not know uses the general one.
+    pub compiled: bool,
 }
 
 impl Default for Settings {
@@ -103,6 +107,7 @@ impl Default for Settings {
             lte_chgtol_cmax: f64::INFINITY,
             steplog: String::new(),
             max_steps: None,
+            compiled: false,
         }
     }
 }

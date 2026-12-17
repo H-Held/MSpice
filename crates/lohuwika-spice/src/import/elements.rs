@@ -374,19 +374,10 @@ impl Importer<'_> {
         };
         let gain = number(&e.loc, &e.name, first)?;
         no_extra(e, 1)?;
-        let controls = [n[2].as_str(), n[3].as_str()];
-        let f: lohuwika_core::sim::circuit::Behaviour =
-            Box::new(move |v: &[f64]| gain * (v[0] - v[1]));
-        let grad = Some(behaviour::linear_difference(gain));
-        let r = if voltage {
-            self.sim
-                .circuit
-                .behavioural_voltage(&n[0], &n[1], &controls, f, grad)
-        } else {
-            self.sim
-                .circuit
-                .behavioural_current_grad(&n[0], &n[1], &controls, f, grad, "")
-        };
+        let r = self
+            .sim
+            .circuit
+            .controlled_source(voltage, [&n[0], &n[1]], [&n[2], &n[3]], gain);
         core(e, r)
     }
 }

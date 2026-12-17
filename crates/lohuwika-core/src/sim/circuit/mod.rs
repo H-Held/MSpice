@@ -24,13 +24,16 @@
 //! assert!((v - 5.0 * (1.0 - (-1.0_f64).exp())).abs() < 0.03);
 //! ```
 
+mod compiled;
 pub mod describe;
 pub mod device;
 pub mod drive;
 pub mod interference;
 pub mod load;
 pub mod settings;
+mod spill;
 pub mod stepwise;
+pub mod table;
 pub mod transient;
 pub mod waveform;
 
@@ -50,6 +53,7 @@ pub use settings::{
     BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings, MIN_DEFAULT_STEPS,
 };
 pub use stepwise::{Snapshot, Transient};
+pub use table::Table;
 pub use waveform::{WavePoint, Waveform};
 
 /// Largest control count that gets an exact dual-number gradient; larger expressions keep
@@ -1337,6 +1341,47 @@ impl Circuit {
         Ok(())
     }
 
+    /// Linear controlled source (SPICE E, G) from `a` to `b`: a voltage or a current of
+    /// `gain * (v(plus) - v(minus))`.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::{Circuit, OpOutcome, Settings, Waveform};
+    /// let mut c = Circuit::new();
+    /// c.voltage("in", "0", Waveform { high: 0.5, ..Waveform::default() }, "").unwrap();
+    /// c.controlled_source(true, ["out", "0"], ["in", "0"], 3.0).unwrap();
+    /// c.resistor("out", "0", 1e3).unwrap();
+    /// let OpOutcome::Converged(op) = c.operating_point(&Settings::default()).unwrap() else {
+    ///     panic!("linear circuit");
+    /// };
+    /// assert!((op.voltages[1].1 - 1.5).abs() < 1e-9);
+    /// ```
+    ///
+    /// # Errors
+    /// Equal nets of a voltage source, or invalid control names.
+    pub fn controlled_source(
+        &mut self,
+        voltage: bool,
+        [a, b]: [&str; 2],
+        controls: [&str; 2],
+        gain: f64,
+    ) -> Result<()> {
+        let f: Behaviour = Box::new(move |v: &[f64]| gain * (v[0] - v[1]));
+        let gradient: BehaviourGrad = Box::new(move |v: &[f64], g: &mut [f64]| {
+            g[0] = gain;
+            g[1] = -gain;
+            gain * (v[0] - v[1])
+        });
+        if voltage {
+            self.behavioural_voltage(a, b, &controls, f, Some(gradient))?;
+        } else {
+            self.behavioural_current_grad(a, b, &controls, f, Some(gradient), "")?;
+        }
+        if let Some(d) = self.devices.last_mut() {
+            d.gain = Some(gain);
+        }
+        Ok(())
+    }
+
     /// Store the `long double` reference evaluation of `expr` on the device added last.
     fn attach_reference<E: Expression + Clone>(&mut self, expr: E) {
         if let Some(d) = self.devices.last_mut() {
@@ -1419,6 +1464,9 @@ impl Circuit {
     /// # Errors
     /// As [`Circuit::run`].
     pub fn run_with_warning(&self, settings: &Settings, warning: &mut String) -> Result<SimResult> {
+        if settings.compiled {
+            return Ok(table::run(self, settings, warning)?.into_samples());
+        }
         transient::run(self, settings, warning)
     }
 
@@ -1461,7 +1509,7 @@ impl Circuit {
     /// assert_eq!(rows.last().unwrap()[..], [last.time, last.volts[1], last.volts[2], last.amps[0]]);
     /// ```
     pub fn run_rows(&self, settings: &Settings, sink: &mut dyn FnMut(&[f64])) -> Result<SimResult> {
-        transient::run_rows(self, settings, &mut String::new(), sink)
+        self.run_rows_with_warning(settings, &mut String::new(), sink)
     }
 
     /// As [`Circuit::run_rows`]; `warning` gets [`SimResult::warning`] also when the run
@@ -1475,7 +1523,54 @@ impl Circuit {
         warning: &mut String,
         sink: &mut dyn FnMut(&[f64]),
     ) -> Result<SimResult> {
+        if settings.compiled {
+            let table = table::run(self, settings, warning)?;
+            table.rows().for_each(sink);
+            return Ok(table.result);
+        }
         transient::run_rows(self, settings, warning, sink)
+    }
+
+    /// [`run`](Self::run) with the samples in one flat [`Table`] in memory: the fast way to
+    /// get them, and the only one that uses [`Settings::compiled`] directly.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::{Circuit, LteMethod, Settings, Waveform};
+    /// let mut c = Circuit::new();
+    /// c.voltage("in", "0", Waveform { high: 1.0, ..Waveform::default() }, "").unwrap();
+    /// c.resistor("in", "out", 1e3).unwrap();
+    /// c.capacitor("out", "0", 1e-6).unwrap();
+    /// let s = Settings {
+    ///     stop: 1e-3,
+    ///     adaptive: true,
+    ///     lte_method: LteMethod::Predictor,
+    ///     predict_guess: true,
+    ///     compiled: true,
+    ///     ..Settings::default()
+    /// };
+    /// let table = c.run_table(&s).unwrap();
+    /// assert_eq!(table.fallback, None);
+    /// let last = table.rows().last().unwrap();
+    /// assert!((last[2] - (1.0 - (-1.0_f64).exp())).abs() < 1e-3);
+    /// ```
+    ///
+    /// # Errors
+    /// As [`run`](Self::run).
+    pub fn run_table(&self, settings: &Settings) -> Result<Table> {
+        table::run(self, settings, &mut String::new())
+    }
+
+    /// As [`Circuit::run_table`]; `warning` gets [`SimResult::warning`] also when the run
+    /// fails after its start (as [`Circuit::run_with_warning`]).
+    ///
+    /// # Errors
+    /// As [`Circuit::run`].
+    pub fn run_table_with_warning(
+        &self,
+        settings: &Settings,
+        warning: &mut String,
+    ) -> Result<Table> {
+        table::run(self, settings, warning)
     }
 
     /// DC operating point with the same code and values as the start of [`Circuit::run`]

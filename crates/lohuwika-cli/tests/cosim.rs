@@ -677,6 +677,29 @@ fn run_with_last_words(last_words: &str) -> Run {
 
 const LOST: &str = "lohuwika: error E1028: endpoint e0: connection lost: ";
 
+/// LoHuWiKa#168: the endpoint reads the second `advance` and closes. Every send of the engine
+/// succeeds, its read finds the end: on every system the text of a failed receive.
+#[test]
+fn close_after_advance_is_lost_while_waiting() {
+    for _ in 0..20 {
+        let e0 = Fake::start(Script {
+            close_on_advance: Some(2),
+            ..Script::default()
+        });
+        let pin = in_pin("IN", "in", 1.0, 2.0, "");
+        let toml = endpoint("e0", &e0.address(), &pin);
+        let cir =
+            "* clock\nV1 in 0 pulse(0 3.3 0 1n 1n 99n 200n)\nR1 in 0 1k\n.tran 1u 100u\n.end\n";
+        let r = run(&mut Scratch::new(), cir, &toml, &[]);
+        assert_eq!(e0.finish().of_type("advance").len(), 2);
+        assert_eq!(r.code, 1);
+        assert_eq!(
+            r.err,
+            "lohuwika: error E1028: endpoint e0: connection lost while waiting for a reply to 'advance'\n"
+        );
+    }
+}
+
 // 147 C1, C2: the `bye` is reported, not the failed send. Windows drops received data on a
 // TCP reset: there E1028 is allowed (edge case in rd.md of 147).
 #[test]

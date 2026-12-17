@@ -27,6 +27,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   `advance` with `until` = `t_acc` (still `P0010`). Examples 11.6 and 11.7,
   checked by test `protocol_endpoint_error`. Draft version stays 0
   (LoHuWiKa#043). (Z)
+- Cleanup after 157, 158, 159, 106, 161: power notices, solver fallback and lost
+  co-simulation inputs tidied, 3 tests added, no behaviour change; bugs found: 175,
+  176 (LoHuWiKa#174). (Z)
 - Cleanup after 091, 149, 151, 153, 154: co-simulation loop and its tests tidied, no
   behaviour change; bugs found: 156 to 158 (LoHuWiKa#155). (Z)
 - Cleanup after 058, 144 to 147: co-simulation loop and PWM segments tidied,

@@ -1422,6 +1422,62 @@ impl Circuit {
         transient::run(self, settings, warning)
     }
 
+    /// Node names (index 0 is ground) and names of the probed currents, as `nodes` and
+    /// `currents` of a [`SimResult`].
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::Circuit;
+    /// let mut c = Circuit::new();
+    /// c.resistor("a", "0", 1.0).unwrap();
+    /// assert_eq!(c.columns().0.len(), 2);
+    /// ```
+    #[must_use]
+    pub fn columns(&self) -> (Vec<String>, Vec<String>) {
+        (self.names.clone(), self.current_names())
+    }
+
+    /// [`run`](Self::run) without keeping the samples: each one goes to `sink` as a row
+    /// `time, node voltages without ground, probed currents` and `samples` of the result
+    /// stays empty. The memory does not grow with the simulated time.
+    ///
+    /// On an error the rows handed out before it are valid samples of an incomplete run.
+    ///
+    /// # Errors
+    /// As [`run`](Self::run).
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::{Circuit, Settings, Waveform};
+    /// let mut c = Circuit::new();
+    /// c.voltage("in", "0", Waveform { high: 1.0, ..Waveform::default() }, "i(v1)").unwrap();
+    /// c.resistor("in", "out", 1e3).unwrap();
+    /// c.capacitor("out", "0", 1e-6).unwrap();
+    /// let s = Settings { stop: 1e-3, ..Settings::default() };
+    /// let mut rows = Vec::new();
+    /// let r = c.run_rows(&s, &mut |row| rows.push(row.to_vec())).unwrap();
+    /// let kept = c.run(&s).unwrap();
+    /// assert!(r.samples.is_empty());
+    /// assert_eq!(rows.len(), kept.samples.len());
+    /// let last = kept.samples.last().unwrap();
+    /// assert_eq!(rows.last().unwrap()[..], [last.time, last.volts[1], last.volts[2], last.amps[0]]);
+    /// ```
+    pub fn run_rows(&self, settings: &Settings, sink: &mut dyn FnMut(&[f64])) -> Result<SimResult> {
+        transient::run_rows(self, settings, &mut String::new(), sink)
+    }
+
+    /// As [`Circuit::run_rows`]; `warning` gets [`SimResult::warning`] also when the run
+    /// fails after its start (as [`Circuit::run_with_warning`]).
+    ///
+    /// # Errors
+    /// As [`Circuit::run`].
+    pub fn run_rows_with_warning(
+        &self,
+        settings: &Settings,
+        warning: &mut String,
+        sink: &mut dyn FnMut(&[f64]),
+    ) -> Result<SimResult> {
+        transient::run_rows(self, settings, warning, sink)
+    }
+
     /// DC operating point with the same code and values as the start of [`Circuit::run`]
     /// with [`Settings::operating_point`] (LoHuWiKa#061). Only the tolerances of `settings`
     /// matter; `stop` and `max_step` must be valid as for a run.

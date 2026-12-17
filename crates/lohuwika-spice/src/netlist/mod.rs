@@ -17,6 +17,6 @@ pub use model::{
     CardParam, Deck, Directive, FlatElement, FlatModel, FlatNetlist, FlattenOptions, PartCard,
     ReadOptions, ReportItem, ReportKind,
 };
-pub use read::{read_spice_file, read_spice_text};
+pub use read::{read_spice_file, read_spice_text, take_file_read_time};
 
 pub use crate::lexer::{split_assignments, tokenize_line, Line, SourceLoc};

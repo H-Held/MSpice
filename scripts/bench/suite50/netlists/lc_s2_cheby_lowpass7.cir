@@ -1,0 +1,18 @@
+* 7th-order Chebyshev lowpass, 0.5 dB ripple, fc 1 MHz
+* suite50: class=short category=lc
+* Doubly terminated 50 ohm LC ladder (g = 1.7373 1.2582 2.6383 1.3444 2.6383 1.2582 1.7373), passband gain -6 dB (+-0.5 dB ripple); 2.4 us square wave drive (fundamental 417 kHz) is filtered.
+Vs in 0 PULSE(-1 1 0 20n 20n 1.2u 2.4u)
+Rs in a 50
+C1 a 0 5.53n
+L2 a bx 10.012u
+Rs2 bx b 0.2
+C3 b 0 8.398n
+L4 b dx 10.698u
+Rs4 dx d 0.2
+C5 d 0 8.398n
+L6 d fx 10.012u
+Rs6 fx f 0.2
+C7 f 0 5.53n
+Rl f 0 50
+.tran 5n 6u 0 5n
+.end

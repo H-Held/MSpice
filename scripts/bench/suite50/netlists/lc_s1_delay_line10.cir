@@ -1,0 +1,38 @@
+* LC delay line, 10 sections, mismatched load
+* suite50: class=short category=lc
+* 10 sections of 100 nH / 40 pF (Z0 50 ohm, delay 2 ns each, 20 ns total), 1 ns edges, 50 ohm source, 150 ohm load: pulse reflects (gamma 0.5).
+Vs in 0 PULSE(0 1 5n 1n 1n 60n 160n)
+Rs in n0 50
+L1 n0 x1 100n
+Rl1 x1 n1 20m
+C1 n1 0 40p
+L2 n1 x2 100n
+Rl2 x2 n2 20m
+C2 n2 0 40p
+L3 n2 x3 100n
+Rl3 x3 n3 20m
+C3 n3 0 40p
+L4 n3 x4 100n
+Rl4 x4 n4 20m
+C4 n4 0 40p
+L5 n4 x5 100n
+Rl5 x5 n5 20m
+C5 n5 0 40p
+L6 n5 x6 100n
+Rl6 x6 n6 20m
+C6 n6 0 40p
+L7 n6 x7 100n
+Rl7 x7 n7 20m
+C7 n7 0 40p
+L8 n7 x8 100n
+Rl8 x8 n8 20m
+C8 n8 0 40p
+L9 n8 x9 100n
+Rl9 x9 n9 20m
+C9 n9 0 40p
+L10 n9 x10 100n
+Rl10 x10 n10 20m
+C10 n10 0 40p
+Rl n10 0 150
+.tran 0.2n 200n 0 0.2n
+.end

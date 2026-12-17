@@ -1,0 +1,141 @@
+* opamp chain of 20 inverting stages
+* suite50: class=long category=opamp
+* Twenty transistor-level op-amps in series, stage gains -2 and -0.5 alternate (net gain 1 per pair, sign alternates).
+* Input: 2 kHz sine on a 0.6 V amplitude plus a 7 kHz tone; every stage loads the one before it.
+.model qn npn is=1e-15 bf=150 br=2 cje=1p cjc=0.6p tf=0.3n rb=50
+.model qp pnp is=1e-15 bf=60 br=2 cje=1.2p cjc=0.8p tf=1n rb=80
+.model qo npn is=1e-15 bf=120 br=2 cje=2p cjc=1p tf=0.4n rb=20
+.model qq pnp is=1e-15 bf=50 br=2 cje=2p cjc=1.5p tf=1.5n rb=30
+.model dq d is=3e-15 cjo=1p
+.subckt opa inp inn out vcc vee
+Rbi vcc nb 68k
+Q4 nb nb e4 qn
+Re4 e4 vee 1k
+Q3 tl nb e3 qn
+Re3 e3 vee 1k
+Q8 cb nb e8 qn
+Re8 e8 vee 1k
+Q1 c1 inn x1e qn
+Re1 x1e tl 1k
+Q2 c2 inp x2e qn
+Re2 x2e tl 1k
+Q5 c1 c1 vcc qp
+Q6 c2 c1 vcc qp
+Q7 ct c2 e7 qp
+Re7 e7 vcc 300
+D1 ct d1 dq
+D2 d1 cb dq
+Cc ct zc 30p
+Rz zc c2 1k
+Q10 vcc ct eo1 qo
+Q11 vee cb eo2 qq
+Ro1 eo1 out 10
+Ro2 eo2 out 10
+ .ends opa
+Vcc vcc 0 pwl(0 0 20u 15)
+Vee 0 vee pwl(0 0 20u 15)
+Vin src 0 sin(0 0.6 2k)
+Vin2 in src sin(0 0.3 7k)
+Rsrc in 0 1Meg
+R1a in s1 10k
+R1f s1 o1 20k
+C1f s1 o1 2p
+X1 0 s1 o1 vcc vee opa
+R1l o1 0 22k
+R2a o1 s2 20k
+R2f s2 o2 10k
+C2f s2 o2 2p
+X2 0 s2 o2 vcc vee opa
+R2l o2 0 22k
+R3a o2 s3 10k
+R3f s3 o3 20k
+C3f s3 o3 2p
+X3 0 s3 o3 vcc vee opa
+R3l o3 0 22k
+R4a o3 s4 20k
+R4f s4 o4 10k
+C4f s4 o4 2p
+X4 0 s4 o4 vcc vee opa
+R4l o4 0 22k
+R5a o4 s5 10k
+R5f s5 o5 20k
+C5f s5 o5 2p
+X5 0 s5 o5 vcc vee opa
+R5l o5 0 22k
+R6a o5 s6 20k
+R6f s6 o6 10k
+C6f s6 o6 2p
+X6 0 s6 o6 vcc vee opa
+R6l o6 0 22k
+R7a o6 s7 10k
+R7f s7 o7 20k
+C7f s7 o7 2p
+X7 0 s7 o7 vcc vee opa
+R7l o7 0 22k
+R8a o7 s8 20k
+R8f s8 o8 10k
+C8f s8 o8 2p
+X8 0 s8 o8 vcc vee opa
+R8l o8 0 22k
+R9a o8 s9 10k
+R9f s9 o9 20k
+C9f s9 o9 2p
+X9 0 s9 o9 vcc vee opa
+R9l o9 0 22k
+R10a o9 s10 20k
+R10f s10 o10 10k
+C10f s10 o10 2p
+X10 0 s10 o10 vcc vee opa
+R10l o10 0 22k
+R11a o10 s11 10k
+R11f s11 o11 20k
+C11f s11 o11 2p
+X11 0 s11 o11 vcc vee opa
+R11l o11 0 22k
+R12a o11 s12 20k
+R12f s12 o12 10k
+C12f s12 o12 2p
+X12 0 s12 o12 vcc vee opa
+R12l o12 0 22k
+R13a o12 s13 10k
+R13f s13 o13 20k
+C13f s13 o13 2p
+X13 0 s13 o13 vcc vee opa
+R13l o13 0 22k
+R14a o13 s14 20k
+R14f s14 o14 10k
+C14f s14 o14 2p
+X14 0 s14 o14 vcc vee opa
+R14l o14 0 22k
+R15a o14 s15 10k
+R15f s15 o15 20k
+C15f s15 o15 2p
+X15 0 s15 o15 vcc vee opa
+R15l o15 0 22k
+R16a o15 s16 20k
+R16f s16 o16 10k
+C16f s16 o16 2p
+X16 0 s16 o16 vcc vee opa
+R16l o16 0 22k
+R17a o16 s17 10k
+R17f s17 o17 20k
+C17f s17 o17 2p
+X17 0 s17 o17 vcc vee opa
+R17l o17 0 22k
+R18a o17 s18 20k
+R18f s18 o18 10k
+C18f s18 o18 2p
+X18 0 s18 o18 vcc vee opa
+R18l o18 0 22k
+R19a o18 s19 10k
+R19f s19 o19 20k
+C19f s19 o19 2p
+X19 0 s19 o19 vcc vee opa
+R19l o19 0 22k
+R20a o19 s20 20k
+R20f s20 o20 10k
+C20f s20 o20 2p
+X20 0 s20 o20 vcc vee opa
+R20l o20 0 22k
+.tran 1u 8.5m 0 1u
+.end

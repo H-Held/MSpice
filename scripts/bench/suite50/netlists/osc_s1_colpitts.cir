@@ -1,0 +1,22 @@
+* Common-base Colpitts oscillator, 2.3 MHz
+* suite50: class=short category=osc
+* NPN common-base stage, L1 with C1/C2 capacitive divider tank. A current pulse kicks the oscillation.
+V1 vcc 0 12
+Rs vcc vdd 10
+Cs vdd 0 1u
+R1 vdd b 47k
+R2 b 0 22k
+Cb b 0 100n
+Re e 0 1k
+Q1 c b e npnq
+L1 vdd lx 10u
+Rl1 lx c 0.5
+Rp vdd c 15k
+C1 c e 1n
+C2 e 0 1n
+Ik 0 c PULSE(0 4m 0.2u 20n 20n 150n 1)
+Co c o 100p
+Rl o 0 10k
+.model npnq NPN(IS=1e-15 BF=150 CJE=2p CJC=1p TF=0.3n)
+.tran 2n 6u 0 2n
+.end

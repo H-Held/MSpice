@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The LoHuWiKa Authors
+//! Phase times and peak memory of `lohuwika run --timing`, one JSON line on standard error.
+//!
+//! `compute_s` runs from "netlist text in memory" to "last value handed to the writer":
+//! `parse_s + plan_s + solve_s`. File reading (`read_s`) and CSV output (`output_s`) are
+//! separate.
+
+#![allow(unsafe_code)] // one system call, see `peak_rss_bytes`
+
+use std::io::Write;
+use std::time::Duration;
+
+/// Phase times of one run.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Timing {
+    /// Netlist and include files: disk to memory.
+    pub read: Duration,
+    /// Lexer, flattening and import into a circuit.
+    pub parse: Duration,
+    /// Solver plan (none in this engine: part of `solve`).
+    pub plan: Duration,
+    /// Operating point and time loop.
+    pub solve: Duration,
+    /// CSV formatting and writing.
+    pub output: Duration,
+    /// Counters of the run.
+    pub unknowns: usize,
+    pub samples: usize,
+    pub accepted: u32,
+    pub rejected: u32,
+    pub newton_iterations: u32,
+}
+
+impl Timing {
+    /// The JSON line on `err`.
+    pub(crate) fn write(&self, total: Duration, err: &mut dyn Write) {
+        let compute = self.parse + self.plan + self.solve;
+        let json = serde_json::json!({
+            "timing": 1,
+            "read_s": self.read.as_secs_f64(),
+            "parse_s": self.parse.as_secs_f64(),
+            "plan_s": self.plan.as_secs_f64(),
+            "solve_s": self.solve.as_secs_f64(),
+            "output_s": self.output.as_secs_f64(),
+            "compute_s": compute.as_secs_f64(),
+            "total_s": total.as_secs_f64(),
+            "peak_rss_bytes": peak_rss_bytes(),
+            "unknowns": self.unknowns,
+            "samples": self.samples,
+            "accepted": self.accepted,
+            "rejected": self.rejected,
+            "newton_iterations": self.newton_iterations,
+        });
+        let _ = writeln!(err, "{json}");
+    }
+}
+
+/// Peak resident memory of this process; `None` where the system does not tell.
+#[cfg(target_os = "linux")]
+fn peak_rss_bytes() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status.lines().find(|l| l.starts_with("VmHWM:"))?;
+    let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kib * 1024)
+}
+
+/// Peak working set of this process; `None` if the call fails.
+#[cfg(windows)]
+fn peak_rss_bytes() -> Option<u64> {
+    /// `PROCESS_MEMORY_COUNTERS` of the Windows API.
+    #[repr(C)]
+    #[derive(Default)]
+    struct Counters {
+        cb: u32,
+        page_fault_count: u32,
+        peak_working_set_size: usize,
+        working_set_size: usize,
+        quota_peak_paged_pool_usage: usize,
+        quota_paged_pool_usage: usize,
+        quota_peak_non_paged_pool_usage: usize,
+        quota_non_paged_pool_usage: usize,
+        pagefile_usage: usize,
+        peak_pagefile_usage: usize,
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentProcess() -> *mut core::ffi::c_void;
+        fn K32GetProcessMemoryInfo(
+            process: *mut core::ffi::c_void,
+            counters: *mut Counters,
+            cb: u32,
+        ) -> i32;
+    }
+    let cb = u32::try_from(std::mem::size_of::<Counters>()).ok()?;
+    let mut counters = Counters {
+        cb,
+        ..Counters::default()
+    };
+    // SAFETY: `counters` is a valid, writable PROCESS_MEMORY_COUNTERS of `cb` bytes, and the
+    // pseudo handle of the current process needs no closing.
+    let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, cb) };
+    (ok != 0).then_some(counters.peak_working_set_size as u64)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn peak_rss_bytes() -> Option<u64> {
+    None
+}

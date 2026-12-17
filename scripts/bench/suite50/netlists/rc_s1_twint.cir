@@ -1,0 +1,15 @@
+* Twin-T RC notch filter
+* suite50: class=short category=rc
+* Passive twin-T notch (R=10k, C=10n, notch near 1.6 kHz) driven by 1.6 kHz plus 9 kHz sines in series: output keeps the 9 kHz tone, the 1.6 kHz tone is notched out.
+V1 a 0 SIN(0 1 1.6k)
+V2 b a SIN(0 0.5 9k)
+Rs b in 100
+R1 in x 10000
+R2 x out 10000
+C3 x 0 2e-08
+C1 in y 1e-08
+C2 y out 1e-08
+R3 y 0 5000.0
+Rl out 0 1meg
+.tran 1u 2m 0 1u
+.end

@@ -1,0 +1,35 @@
+* 555-style astable from tanh comparators, transistor latch, discharge npn and output inverter
+* suite50: class=short category=timer
+* 1k / 2.2k / 22 nF, timing cap starts empty (uic) and the trigger comparator sets the latch, 63 us period, own design with generic parts.
+Vcc vcc 0 5
+Rtd1 vcc tctl 5k
+Rtd2 tctl tlo 5k
+Rtd3 tlo 0 5k
+Btth tcth 0 V=2.5*(1+tanh(40*(V(tthr)-V(tctl))))
+Bttr tctr 0 V=2.5*(1+tanh(40*(V(tlo)-V(tthr))))
+Rtca vcc tca 4.7k
+Rtcb vcc tcb 4.7k
+Qta tca tba 0 QN
+Qtb tcb tbb 0 QN
+Rtxa tca tbb 22k
+Rtxb tcb tba 22k
+Rtga tba 0 47k
+Rtgb tbb 0 47k
+Dtsa tcth tsa DS
+Rtsa tsa tba 10k
+Dtsb tctr tsb DS
+Rtsb tsb tbb 10k
+Rtbd tcb tbd 10k
+Qtd tdis tbd 0 QN
+Rtbo tcb tbo 10k
+Qto tout tbo 0 QN
+Rtlo vcc tout 2.2k
+Rtld tout 0 100k
+Rtr1 vcc tdis 1k
+Rtr2 tdis tthr 2.2k
+Ctt tthr 0 22n
+.ic V(tcb)=0.1 V(tca)=5 V(tthr)=0.5
+.tran 1u 150u
+.model QN NPN(IS=1e-14 BF=150 BR=2 CJE=2p CJC=1p TF=0.3n TR=10n)
+.model DS D(IS=1e-14 CJO=1p TT=1n)
+.end

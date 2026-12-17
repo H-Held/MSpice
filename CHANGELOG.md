@@ -7,6 +7,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- `lohuwika run` faster, CSV byte-identical: with `-o` the CSV is written during the
+  run in a temporary file next to the target (renamed at the end; a failed run
+  leaves no file and keeps an old one), junction charges kept between steps, MNA
+  matrix as a list of its entries. New options `--threads <n|auto>` (writer
+  threads, result the same for any n) and `--timing` (phase times as JSON,
+  docs/api/timing.md). Benchmark `scripts/bench/suite50` with README
+  (LoHuWiKa#161). (Y)
 - `lohuwika layout field`: areas of `[[dc_source]]` and `[[dc_sink]]` are in the new
   list `results.areas` with the same fields; `results.pads` holds pads only.
   Programs that read areas from `pads` must change (LoHuWiKa#091). (Y)

@@ -1,0 +1,43 @@
+* opamp follower with RC load
+* suite50: class=short category=opamp
+* Single transistor-level op-amp as unity follower, 5 kHz sine into 10k and 220p.
+.model qn npn is=1e-15 bf=150 br=2 cje=1p cjc=0.6p tf=0.3n rb=50
+.model qp pnp is=1e-15 bf=60 br=2 cje=1.2p cjc=0.8p tf=1n rb=80
+.model qo npn is=1e-15 bf=120 br=2 cje=2p cjc=1p tf=0.4n rb=20
+.model qq pnp is=1e-15 bf=50 br=2 cje=2p cjc=1.5p tf=1.5n rb=30
+.model dq d is=3e-15 cjo=1p
+.subckt opa inp inn out vcc vee
+Rbi vcc nb 68k
+Q4 nb nb e4 qn
+Re4 e4 vee 1k
+Q3 tl nb e3 qn
+Re3 e3 vee 1k
+Q8 cb nb e8 qn
+Re8 e8 vee 1k
+Q1 c1 inn x1e qn
+Re1 x1e tl 1k
+Q2 c2 inp x2e qn
+Re2 x2e tl 1k
+Q5 c1 c1 vcc qp
+Q6 c2 c1 vcc qp
+Q7 ct c2 e7 qp
+Re7 e7 vcc 300
+D1 ct d1 dq
+D2 d1 cb dq
+Cc ct zc 30p
+Rz zc c2 1k
+Q10 vcc ct eo1 qo
+Q11 vee cb eo2 qq
+Ro1 eo1 out 10
+Ro2 eo2 out 10
+ .ends opa
+Vcc vcc 0 pwl(0 0 20u 15)
+Vee 0 vee pwl(0 0 20u 15)
+Vin src 0 sin(0 3 5k)
+Rs src in 1k
+Cin in 0 100p
+X1 in out out vcc vee opa
+Rl out 0 10k
+Cl out 0 220p
+.tran 0.8u 200u 0 0.8u
+.end

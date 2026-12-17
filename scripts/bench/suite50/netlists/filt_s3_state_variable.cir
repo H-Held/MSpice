@@ -1,0 +1,29 @@
+* State-variable filter 1 kHz, Q about 5, square-wave drive
+* suite50: class=short category=filt
+* Three-opamp state-variable filter (summer plus two integrators), f0 near 1 kHz.
+* A 500 Hz square wave rings the band-pass and low-pass outputs.
+* generic opamp: gain 1e5, GBW 1 MHz, Rout 50
+.subckt opamp p n o
+Rd p n 10Meg
+E1 a 0 p n 1e5
+R1 a b 1k
+C1 b 0 15.9u
+E2 c 0 b 0 1
+Ro c o 50
+Rl o 0 1Meg
+.ENDS
+V1 in 0 PULSE(-0.5 0.5 0 1u 1u 1m 2m)
+R1 in n1 10k
+R2 lp n1 10k
+R3 n1 hp 10k
+R5 bp p1 1k
+R6 p1 0 14k
+X1 p1 n1 hp opamp
+R7 hp n2 10k
+C2 n2 bp 15.9n
+X2 0 n2 bp opamp
+R8 bp n3 10k
+C3 n3 lp 15.9n
+X3 0 n3 lp opamp
+.tran 10u 8m 0 10u
+.end

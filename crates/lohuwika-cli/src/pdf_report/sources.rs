@@ -48,6 +48,30 @@ pub(crate) struct Source {
     pub time: Option<Utc>,
     /// Run report older than its netlist.
     pub stale: bool,
+    /// Run report of a fast run (LoHuWiKa#164): `fast <level>`, or `fast off` when the
+    /// run went back to the normal mode.
+    pub fast: Option<String>,
+}
+
+impl Source {
+    /// Kind, with the fast mode of a run report.
+    pub(crate) fn kind_text(&self) -> String {
+        match &self.fast {
+            Some(f) => format!("{}, {f}", self.kind.label()),
+            None => self.kind.label().to_owned(),
+        }
+    }
+}
+
+/// Fast mode of a run report 1.3 (LoHuWiKa#164).
+fn fast_text(v: &Value) -> Option<String> {
+    if v.get("mode").and_then(Value::as_str) != Some("fast") {
+        return None;
+    }
+    Some(match v.get("fast_level").and_then(Value::as_u64) {
+        Some(level) => format!("fast {level}"),
+        None => "fast off".to_owned(),
+    })
 }
 
 /// Curve data of one check: `(label, points)`, the unit of the y axis, and whether the
@@ -265,6 +289,7 @@ pub(crate) fn collect(project: &Project) -> Result<Results, Failure> {
                     file: shown.clone(),
                     time,
                     stale,
+                    fast: fast_text(&v),
                 });
                 let csv = waveform_file(&path, netlist.clone());
                 let table = csv.as_ref().and_then(|c| read_csv(c));
@@ -275,6 +300,7 @@ pub(crate) fn collect(project: &Project) -> Result<Results, Failure> {
                         file: display(&project.dir, c),
                         time: Utc::modified(c),
                         stale: false,
+                        fast: None,
                     });
                 }
                 run_checks(&v, index, info, table.as_ref(), &mut res.checks);
@@ -286,6 +312,7 @@ pub(crate) fn collect(project: &Project) -> Result<Results, Failure> {
                     file: shown,
                     time: Utc::modified(&path),
                     stale: false,
+                    fast: None,
                 });
                 layout_checks(&v, index, &mut res.checks);
             }
@@ -673,6 +700,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn fast_runs_show_their_level_as_kind() {
+        let v = |text: &str| serde_json::from_str::<Value>(text).expect("json");
+        assert_eq!(fast_text(&v(r#"{"report_version":"1.2"}"#)), None);
+        let two = r#"{"mode":"fast","fast_level_asked":3,"fast_level":2}"#;
+        assert_eq!(fast_text(&v(two)).as_deref(), Some("fast 2"));
+        let off = r#"{"mode":"fast","fast_level_asked":2,"fast_level":null}"#;
+        assert_eq!(fast_text(&v(off)).as_deref(), Some("fast off"));
+        let source = Source {
+            kind: SourceKind::Run,
+            path: PathBuf::from("r.json"),
+            file: "r.json".into(),
+            time: None,
+            stale: false,
+            fast: fast_text(&v(two)),
+        };
+        assert_eq!(source.kind_text(), "run, fast 2");
+    }
+
+    #[test]
     fn tokens_and_display_names() {
         assert_eq!(token("pad R1.1 x/y"), "pad_R1.1_x_y");
         assert_eq!(display(Path::new("a"), Path::new("a/b/c.json")), "b/c.json");
@@ -707,6 +753,7 @@ mod tests {
             file: f.to_owned(),
             time: None,
             stale: false,
+            fast: None,
         };
         let sources = vec![src("a.json"), src("b.json")];
         let check = |name: &str, source| Check {

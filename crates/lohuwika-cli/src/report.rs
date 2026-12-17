@@ -14,10 +14,10 @@ use lohuwika_spice::parts::power::StateUse;
 use serde_json::{json, Value};
 
 use crate::measure_cmd::{num, value_text};
-use crate::{RunOutcome, EXIT_CHECK, EXIT_OK, EXIT_USAGE};
+use crate::{FastMode, RunOutcome, EXIT_CHECK, EXIT_OK, EXIT_USAGE};
 
 /// Version of the report format.
-pub(crate) const REPORT_VERSION: &str = "1.2";
+pub(crate) const REPORT_VERSION: &str = "1.3";
 /// Code of netlist errors that have no own code (file not readable, invalid line).
 pub(crate) const INPUT: &str = "E1012";
 /// Code of a failed simulation or an unwritable CSV file.
@@ -77,10 +77,11 @@ pub(crate) struct Report {
     outcomes: Vec<Outcome>,
     errors: Vec<(String, String)>,
     power: Vec<StateUse>,
+    mode: FastMode,
 }
 
 impl Report {
-    pub(crate) fn new(netlist: &str, run: &RunOutcome, took: Duration) -> Self {
+    pub(crate) fn new(netlist: &str, run: &RunOutcome, mode: FastMode, took: Duration) -> Self {
         let status = match run.code {
             EXIT_OK => "ok",
             EXIT_CHECK => "failed",
@@ -93,6 +94,7 @@ impl Report {
             outcomes: run.outcomes.clone(),
             errors: run.errors.clone(),
             power: run.power.clone(),
+            mode,
         }
     }
 
@@ -127,6 +129,12 @@ impl Report {
             "measurements": measurements,
             "errors": errors,
         });
+        // Only in fast mode (LoHuWiKa#164).
+        if let Some(asked) = self.mode.asked {
+            doc["mode"] = json!("fast");
+            doc["fast_level_asked"] = json!(asked);
+            doc["fast_level"] = json!(self.mode.used);
+        }
         // Only with parts that have power states (LoHuWiKa#106).
         if !self.power.is_empty() {
             let row = |u: &StateUse| {
@@ -186,10 +194,23 @@ impl Report {
                 }
             }
         }
+        // Fast mode (LoHuWiKa#164): JUnit properties of the suite.
+        let properties = match self.mode.asked {
+            Some(asked) => {
+                let used = self
+                    .mode
+                    .used
+                    .map_or_else(|| "normal".to_owned(), |l| l.to_string());
+                format!(
+                    "  <properties>\n    <property name=\"mode\" value=\"fast\"/>\n    <property name=\"fast_level_asked\" value=\"{asked}\"/>\n    <property name=\"fast_level\" value=\"{used}\"/>\n  </properties>\n"
+                )
+            }
+            None => String::new(),
+        };
         // Milliseconds as seconds with 3 decimals: no float rounding.
         let time = format!("{}.{:03}", self.duration_ms / 1000, self.duration_ms % 1000);
         format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"{}\" tests=\"{tests}\" failures=\"{failures}\" errors=\"{errors}\" time=\"{time}\">\n{cases}</testsuite>\n",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"{}\" tests=\"{tests}\" failures=\"{failures}\" errors=\"{errors}\" time=\"{time}\">\n{properties}{cases}</testsuite>\n",
             attr(&suite)
         )
     }
@@ -333,6 +354,8 @@ mod tests {
             ],
             errors: Vec::new(),
             power: Vec::new(),
+            // TC-164-2: new field (LoHuWiKa#164); normal mode, expected text unchanged.
+            mode: FastMode::default(),
         };
         assert_eq!(
             report.junit(),
@@ -354,6 +377,7 @@ mod tests {
                 ("E1013".into(), "z".into()),
             ],
             power: Vec::new(),
+            mode: FastMode::default(),
         };
         assert_eq!(
             report.junit(),

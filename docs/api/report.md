@@ -52,20 +52,21 @@ Schema: [report.schema.json](report.schema.json) (JSON Schema 2020-12).
   ],
   "lohuwika": "0.1.0-dev",
   "netlist": "rc.cir",
-  "report_version": "1.2",
+  "report_version": "1.3",
   "status": "ok"
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `report_version` | `"1.2"` |
+| `report_version` | `"1.3"` |
 | `lohuwika` | version of LoHuWiKa |
 | `netlist` | netlist path as given on the command line |
 | `status` | `ok` (exit 0), `failed` (exit 3, a check failed), `error` (exit 1) |
 | `duration_ms` | wall time of reading, simulating and measuring, whole ms |
 | `measurements` | one entry per `.meas` in netlist order: `name`, `value` (full precision; `null` when undefined), `time` (s, full precision, or `null`; [below](#time-of-a-measurement)), `unit`, `min`, `max` (limits of its `.check` or `null`), `result` (`PASS`, `FAIL`, `-` without check) |
 | `errors` | `{code, message}`: E1001 when checks failed, the netlist errors, or the simulation error |
+| `mode`, `fast_level_asked`, `fast_level` | only in fast mode ([fast-mode.md](fast-mode.md)): `"fast"`, the level asked for (1 to 3) and the level of the result (lower after a Newton failure, `null` when the run went back to the normal mode) |
 | `power_states` | only with library parts that have power states ([power.md](power.md)): one entry per part, domain and state with `part`, `domain`, `state`, `time_s` (s), `energy_j` (J, from the supply pins into this domain) |
 
 Keys are sorted by name. Numbers are JSON numbers with full precision.
@@ -93,8 +94,9 @@ cursor there.
 | 1.0 | first version (LoHuWiKa#055) |
 | 1.1 | new field `time` in every entry of `measurements` (LoHuWiKa#142); all 1.0 fields unchanged |
 | 1.2 | new optional field `power_states` (LoHuWiKa#106); all 1.1 fields unchanged |
+| 1.3 | new optional fields `mode`, `fast_level_asked`, `fast_level` (LoHuWiKa#164); all 1.2 fields unchanged |
 
-The schema describes the current version (1.2); a 1.0 report has no `time`.
+The schema describes the current version (1.3); a 1.0 report has no `time`.
 `lohuwika report` reads all.
 
 ## JUnit XML
@@ -117,6 +119,9 @@ The schema describes the current version (1.2); a 1.0 report has no `time`.
 - Netlist or simulation error (exit 1): one testcase `simulation` with
   `<error message="<code>: <text>"/>`; several errors joined with `; `.
 - No `.check`: `tests="0"`.
+- Fast mode ([fast-mode.md](fast-mode.md), LoHuWiKa#164): `<properties>` as the first
+  child of `<testsuite>` with `mode` (`fast`), `fast_level_asked` and `fast_level` (`normal`
+  when the run went back to the normal mode). Without fast mode no `<properties>`.
 - Attribute values are escaped (`&`, `<`, `>`, `"`, `'`, tab and line breaks).
 
 ## Codes
@@ -199,7 +204,9 @@ The project folder (folder of the project file or netlist) is searched for
 `*.json` files, without subfolders. JSON files of other tools are ignored.
 `[report] sources` adds files elsewhere; these must be readable results
 (E1305). The title page lists every source with file name and modification
-time (UTC).
+time (UTC). A run report of a fast run shows `run, fast <level>` as kind
+(`run, fast off` when the run went back to the normal mode), also on the page of
+each of its checks (LoHuWiKa#164).
 
 | Source | Made by | Checks |
 |---|---|---|

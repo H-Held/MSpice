@@ -4,6 +4,13 @@ Options of `lohuwika run` for the transient solver. Measurements:
 [measurements.md](measurements.md); operating point:
 [operating-point.md](operating-point.md); run report: [report.md](report.md).
 
+## Largest step (`--max-step`) and fast mode (`--fast`)
+
+Ticket: LoHuWiKa#164. `--max-step <seconds>` sets the largest step by hand (units as in
+the netlist, `2u`); it wins over the `.tran` tmax. Without it the largest step is tmax,
+else `min(tstep, (tstop - tstart) / 50)`. `--fast[=1|2|3]` trades accuracy for time:
+[fast-mode.md](fast-mode.md).
+
 ## Step limit (`--max-steps`)
 
 Ticket: LoHuWiKa#118. A run stops after a number of step attempts (accepted and

@@ -53,15 +53,23 @@ pub(crate) use interference::{MAINS_RMS, TELEGRAPH_HIGH, TELEGRAPH_LOW, WIFI_AMP
 pub(crate) use nets::{is_ground, NetGraph};
 
 /// Options of [`build_simulation`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ImportOptions {
     /// Adaptive time steps (default). `false`: fixed steps of the `.tran` maximum step.
     pub adaptive: bool,
+    /// Fast level 1 to 3 (`lohuwika run --fast`, LoHuWiKa#164); wins over `.options fast`.
+    pub fast: Option<u8>,
+    /// Largest step in seconds (`--max-step`); wins over the `.tran` tmax.
+    pub max_step: Option<f64>,
 }
 
 impl Default for ImportOptions {
     fn default() -> Self {
-        Self { adaptive: true }
+        Self {
+            adaptive: true,
+            fast: None,
+            max_step: None,
+        }
     }
 }
 
@@ -151,6 +159,7 @@ pub(crate) fn build(
             save: Vec::new(),
         },
         tran: Tran::default(),
+        given: directives::Given::default(),
         ic: Vec::new(),
         nets: NetGraph::default(),
         resistors: measure::Resistors::new(),
@@ -164,6 +173,8 @@ pub(crate) struct Importer<'a> {
     pub(super) opt: ImportOptions,
     pub(super) sim: Simulation,
     pub(super) tran: Tran,
+    /// `.options` values that win over a fast level (LoHuWiKa#164).
+    pub(super) given: directives::Given,
     /// `.ic` entries: net, voltage and the location of the `.ic` line.
     pub(super) ic: Vec<directives::InitialCondition>,
     pub(super) nets: NetGraph,

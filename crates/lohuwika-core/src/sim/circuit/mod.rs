@@ -51,7 +51,8 @@ pub use drive::{ps_to_s, DriveSegment, PinDrive};
 pub use interference::{Dip, Harmonic, Interference};
 pub use load::{LoadPeak, LoadSegment, PeakShape};
 pub use settings::{
-    BjtParams, DiodeParams, GateDriver, LedCurve, LteMethod, Method, Settings, MIN_DEFAULT_STEPS,
+    BjtParams, DiodeParams, Fast, GateDriver, LedCurve, LteMethod, Method, Settings, FAST_LEVELS,
+    MIN_DEFAULT_STEPS, NORMAL_REL_TOL,
 };
 pub use stepwise::{Snapshot, Transient};
 pub use table::Table;

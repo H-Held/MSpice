@@ -96,3 +96,4 @@
 | 182 | `.ic` without `uic` is ignored | done | 2026-12-17 | dev | [SUMMARY](182-ic-ignored-without-uic/SUMMARY.md) |
 | 180 | Operating point: DC voltage across an ideal inductor gives 1e9 A | done | 2026-12-17 | dev | [SUMMARY](180-operating-point-ideal-inductor-dc/SUMMARY.md) |
 | 181 | Operating point: false voltage below 1 kV on a node without a DC path | done | 2026-12-17 | dev | [SUMMARY](181-operating-point-small-current-no-dc-path/SUMMARY.md) |
+| 164 | Fast mode with selectable speed, safe for resonators | done | 2026-12-17 | dev | [SUMMARY](164-fast-mode/SUMMARY.md) |

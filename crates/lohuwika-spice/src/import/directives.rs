@@ -21,6 +21,16 @@ pub(crate) struct Tran {
     pub present: bool,
 }
 
+/// `.options` values that win over a fast level, and `.options fast` (LoHuWiKa#164).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Given {
+    pub rel_tol: Option<f64>,
+    pub abs_tol: Option<f64>,
+    pub fast: Option<(u8, SourceLoc)>,
+    /// `tmax` given in `.tran`.
+    pub tmax: bool,
+}
+
 /// One `.ic v(net)=value` entry.
 pub(crate) struct InitialCondition {
     pub net: String,
@@ -118,9 +128,37 @@ impl Importer<'_> {
             s.method = m;
         }
         s.stop = stop;
-        s.max_step = max_step;
+        // `--max-step` wins over tmax in both modes (LoHuWiKa#164 R5).
+        let normal_max_step = self.opt.max_step.unwrap_or(max_step);
+        s.max_step = normal_max_step;
         s.operating_point = !uic;
         step_control(s, adaptive);
+        let fast = self.opt.fast.or(self.given.fast.as_ref().map(|f| f.0));
+        if let Some(level) = fast {
+            if !adaptive {
+                let loc = self
+                    .given
+                    .fast
+                    .as_ref()
+                    .map(|f| f.1.clone())
+                    .unwrap_or_default();
+                return fail(
+                    &loc,
+                    ".options fast: fast mode cannot be used with --fixed-step",
+                );
+            }
+            // Without tmax the print step does not limit the step (R4): other simulators
+            // take it only as a hint. A tmax given in the netlist states an intention.
+            let fast_max_step = match (self.opt.max_step, self.given.tmax) {
+                (Some(m), _) => m,
+                (None, true) => max_step,
+                (None, false) => (self.tran.stop - self.tran.start) / 50.0,
+            };
+            let (rel_tol, abs_tol) = (self.given.rel_tol, self.given.abs_tol);
+            let s = &mut self.sim.settings;
+            s.set_fast(level, fast_max_step, rel_tol, abs_tol, normal_max_step);
+        }
+        self.tran.max_step = self.sim.settings.max_step;
         Ok(())
     }
 
@@ -144,12 +182,23 @@ impl Importer<'_> {
                     if !is_positive(self.sim.settings.rel_tol) {
                         return fail(&d.loc, ".options reltol: must be positive");
                     }
+                    self.given.rel_tol = Some(self.sim.settings.rel_tol);
                 }
                 "abstol" => {
                     self.sim.settings.abs_tol = number(&d.loc, ".options abstol", val)?;
                     if !is_positive(self.sim.settings.abs_tol) {
                         return fail(&d.loc, ".options abstol: must be positive");
                     }
+                    self.given.abs_tol = Some(self.sim.settings.abs_tol);
+                }
+                "fast" => {
+                    let level = match val {
+                        "1" => 1,
+                        "2" => 2,
+                        "3" => 3,
+                        _ => return fail(&d.loc, ".options fast: expected 1, 2 or 3"),
+                    };
+                    self.given.fast = Some((level, d.loc.clone()));
                 }
                 "method" => {
                     method = Some(match val {
@@ -205,6 +254,7 @@ impl Importer<'_> {
             return fail(&d.loc, ".tran: tstart must be at least 0 and below tstop");
         }
         // ngspice default for the largest step: min(tstep, (tstop - tstart) / 50).
+        self.given.tmax = v.len() > 3;
         tr.max_step = if v.len() > 3 {
             v[3]
         } else {

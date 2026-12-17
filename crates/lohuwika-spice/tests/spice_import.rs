@@ -58,7 +58,13 @@ fn options_set_tolerances_and_method() {
 
 #[test]
 fn fixed_step_option_keeps_step_control_defaults() {
-    let sim = build(RC, &ImportOptions { adaptive: false }).expect("valid netlist");
+    // TC-164-2: `..ImportOptions::default()` for the new fields `fast` and `max_step`
+    // (LoHuWiKa#164); the checks are unchanged.
+    let opt = ImportOptions {
+        adaptive: false,
+        ..ImportOptions::default()
+    };
+    let sim = build(RC, &opt).expect("valid netlist");
     assert!(!sim.settings.adaptive);
     // The adaptive-only step control is not applied: the core defaults stay.
     let defaults = Settings::default();

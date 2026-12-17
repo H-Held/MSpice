@@ -48,7 +48,8 @@ None. New tests only.
 ## Not verified, open points
 
 - Windows: only by CI.
-- Found, not fixed here (Linux, ngspice 39 as reference), no tickets yet:
+- Found, not fixed here (Linux, ngspice 39 as reference), tickets 180 (inductor), 181 (small
+  currents), 182 (`.ic`):
   - Below the limit: 0.5 nA into 10 pF starts at 500 V; after 1 ms 500.1 V, ngspice 0.050 V.
   - Same fault for currents: 1 V across an ideal 1 mH starts at 1.46e9 A without a warning,
     ngspice 1.01 A after 1 ms.

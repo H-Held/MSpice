@@ -93,6 +93,9 @@ counts.
 | 176 | [suite50 tool: errors instead of a panic, `null` memory, no ignored options](176-suite50-tool-robust/rd.md) | ready | easy | - | dev | 162 |
 | 177 | [Parts report use outside their defined range (damage, malfunction) as an error](177-part-limit-errors/rd.md) | blocked | hard | - | dev | 070 (rating check on `dev`) |
 | 178 | [PCB copper as a coil in the simulation, from KiCad tracks and zones](178-pcb-copper-coil/rd.md) | ready | expert | - | dev | none (032, 036 done) |
+| 180 | [Operating point: DC voltage across an ideal inductor gives 1e9 A](180-operating-point-ideal-inductor-dc/rd.md) | ready | hard | - | dev | none |
+| 181 | [Operating point: false voltage below 1 kV on a node without a DC path](181-operating-point-small-current-no-dc-path/rd.md) | ready | hard | - | dev | none |
+| 182 | [`.ic` without `uic` is ignored](182-ic-ignored-without-uic/rd.md) | ready | hard | - | dev | none |
 
 ## Releases
 
@@ -108,6 +111,8 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
+- 180, 181, 182: wrong start of a transient without a warning, found by 179 (Lucas, 2026-12-17). Share `transient.rs`
+  and `compiled/run.rs` with each other and with 160, 169, 170: merge early. 182 first, it hits the simplest circuits.
 - 178: PCB copper as a coil (Lucas, 2026-12-17). Shares partial-inductance formulas with 049.
 - 161: faster CSV and general solver, same bytes (Henry, 2026-12-17). Start of the speed chain 161 → 162 → 163, 164, 165, 167;
   166 after 165. Finished code on reference branches.

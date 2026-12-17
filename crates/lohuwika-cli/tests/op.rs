@@ -7,7 +7,7 @@ mod support;
 
 use std::fs;
 
-use support::{cli, Scratch, Table};
+use support::{cli, Scratch, Table, NO_OP_WARNING};
 
 const NOTICE: &str = "notice: op converged with";
 
@@ -288,10 +288,7 @@ fn integrator_regulator_starts_from_zero_and_regulates() {
     );
     let r = cli(&["run", &net]);
     assert_eq!(r.code, 0, "{}", r.err);
-    assert_eq!(
-        r.err,
-        "warning: Operating point not found; transient starts from 0 V.\n"
-    );
+    assert_eq!(r.err, NO_OP_WARNING);
     let t = Table::parse(&r.out);
     assert_eq!(t.col("v(ci)")[0], 0.0);
     let out = *t.col("v(out)").last().expect("rows");

@@ -21,7 +21,7 @@ use std::fs::File;
 use std::io::Write;
 
 /// Newton iteration limit of the DC operating point (not configurable, as in C++).
-const OP_NEWTON_MAX: usize = 200;
+pub(super) const OP_NEWTON_MAX: usize = 200;
 /// Shortened steps of one operating point, see [`Circuit::retry_operating_point`].
 const OP_RETRIES: u32 = 200;
 /// Smallest step in s that is shortened again.
@@ -36,7 +36,7 @@ const MAX_LU_REUSES: u32 = 4;
 const FIXED_MIN_STEP: f64 = 1e-9;
 
 /// C++ `std::max(a, b)`: returns `b` only if `a < b`.
-fn smax(a: f64, b: f64) -> f64 {
+pub(super) fn smax(a: f64, b: f64) -> f64 {
     if a < b {
         b
     } else {
@@ -45,7 +45,7 @@ fn smax(a: f64, b: f64) -> f64 {
 }
 
 /// C++ `std::min(a, b)`: returns `b` only if `b < a`.
-fn smin(a: f64, b: f64) -> f64 {
+pub(super) fn smin(a: f64, b: f64) -> f64 {
     if b < a {
         b
     } else {
@@ -1003,10 +1003,12 @@ const OP_HOLD: f64 = 1e9;
 const OP_SMALL: f64 = 1e-3;
 /// Voltage across an inductor up to which its current counts as settled, in V.
 const OP_INDUCTOR: f64 = 1e-6;
-/// Second solve of a doubtful operating point: [`OP_LEAK`] times ten, and so long a step that
-/// no capacitor holds its voltage.
+/// Helper conductance of the second solve of a doubtful operating point: [`OP_LEAK`] times ten.
 pub(super) const OP_CHECK_LEAK: f64 = 10.0 * OP_LEAK;
+/// Step of the second solve, in s: so long that no capacitor holds its voltage.
 pub(super) const OP_CHECK_STEP: f64 = 1e12;
+/// Largest miss of a held initial voltage, relative and at least in V.
+const OP_HOLD_MISS: f64 = 1e-3;
 
 /// Nodes of the operating point `x` (unknowns without ground) where the current sources and
 /// behavioural current sources alone could explain the voltage across [`OP_LEAK`]. A node fed
@@ -1014,18 +1016,17 @@ pub(super) const OP_CHECK_STEP: f64 = 1e12;
 fn fed_nodes<'a>(c: &'a Circuit, x: &'a [f64]) -> impl Iterator<Item = usize> + 'a {
     let mut into = vec![0.0; c.names.len()];
     let mut values = Vec::new();
+    let branch = branch_unknowns(c);
     for d in &c.devices {
         let amps = match d.kind() {
             Kind::I if d.drive.is_some() => continue,
             Kind::I if d.shaped => d.wave.at(0.0),
             Kind::I => d.v,
             Kind::Bi => {
-                let branches =
-                    |k: &usize| matches!(c.devices[*k].kind(), Kind::L | Kind::V | Kind::Bv);
                 values.clear();
                 values.extend(d.terms.iter().map(|t| match *t {
                     Term::Node(k) => v_at(x, k),
-                    Term::Current(k) => x[c.names.len() - 1 + (0..k).filter(branches).count()],
+                    Term::Current(k) => x[branch[k]],
                     Term::Time => 0.0,
                 }));
                 behaviour(d)(&values)
@@ -1039,6 +1040,21 @@ fn fed_nodes<'a>(c: &'a Circuit, x: &'a [f64]) -> impl Iterator<Item = usize> + 
         let v = v_at(x, k);
         v.abs() > OP_SMALL && into[k] * v.signum() > 0.5 * OP_LEAK * v.abs()
     })
+}
+
+/// Unknown of the branch current of every device (L, V, Bv: after the nodes, in device
+/// order), `usize::MAX` for the others. Unknowns without ground.
+fn branch_unknowns(c: &Circuit) -> Vec<usize> {
+    let mut next = c.names.len() - 1;
+    let number = |d: &Device| {
+        if matches!(d.kind(), Kind::L | Kind::V | Kind::Bv) {
+            next += 1;
+            next - 1
+        } else {
+            usize::MAX
+        }
+    };
+    c.devices.iter().map(number).collect()
 }
 
 /// Voltages across the inductors whose current still grows in the operating point `x`, with
@@ -1090,15 +1106,8 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
     }
     let c = circuit;
     let nodes = c.names.len() - 1;
-    let mut branch = vec![usize::MAX; c.devices.len()];
-    let mut branches = 0;
-    for (p, d) in c.devices.iter().enumerate() {
-        if matches!(d.kind(), Kind::L | Kind::V | Kind::Bv) {
-            branch[p] = nodes + branches;
-            branches += 1;
-        }
-    }
-    let n = nodes + branches;
+    let branch = branch_unknowns(c);
+    let n = nodes + branch.iter().filter(|&&b| b != usize::MAX).count();
     if n == 0 {
         return Err(Error::Solver("empty circuit".into()));
     }
@@ -1270,7 +1279,8 @@ fn find_operating_point(
         return Ok(Err(Error::Solver(why.into())));
     }
     let initial = &engine.circuit.initial;
-    let missed = |(&k, &v): (&usize, &f64)| (v_at(&op.x, k) - v).abs() > 1e-3 * smax(1.0, v.abs());
+    let missed =
+        |(&k, &v): (&usize, &f64)| (v_at(&op.x, k) - v).abs() > OP_HOLD_MISS * smax(1.0, v.abs());
     if engine.hold && initial.iter().any(missed) {
         return Ok(Err(Error::Solver(
             "operating point: the circuit does not allow an initial voltage".into(),
@@ -2370,7 +2380,48 @@ fn switch_crossing(c: &Circuit, before: &State, after: &State) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::super::{Circuit, Method, Settings, Waveform};
-    use super::Run;
+    use super::{Matrix, Run};
+
+    /// Entries of `m` as `(row, column, value)`, in its order.
+    fn entries(m: &Matrix) -> Vec<(usize, usize, f64)> {
+        let at = m.at.iter().zip(&m.value);
+        at.map(|(&p, &v)| (p / m.n, p % m.n, v)).collect()
+    }
+
+    /// Cleanup 183 (K10 of 174): stamps in another order and a new position in the middle
+    /// give the same matrix as a fresh one; the entries stay ascending after `sort`.
+    #[test]
+    fn matrix_takes_a_changed_stamp_order_and_a_new_position() {
+        let mut m = Matrix::new(3, Vec::new());
+        for (p, v) in [(0, 1.0), (4, 2.0), (8, 3.0), (0, 0.5)] {
+            m.add(p, v);
+        }
+        m.sort();
+        assert_eq!(entries(&m), [(0, 0, 1.5), (1, 1, 2.0), (2, 2, 3.0)]);
+        // Second iteration: other order, position (0, 2) new in the middle.
+        m.clear();
+        for (p, v) in [(8, 4.0), (2, -1.0), (0, 5.0), (4, 6.0)] {
+            m.add(p, v);
+        }
+        m.sort();
+        let want = [(0, 0, 5.0), (0, 2, -1.0), (1, 1, 6.0), (2, 2, 4.0)];
+        assert_eq!(entries(&m), want);
+        // Third iteration in the remembered order: same values, no new slot.
+        m.clear();
+        for (p, v) in [(8, 4.0), (2, -1.0), (0, 5.0), (4, 6.0)] {
+            m.add(p, v);
+        }
+        m.sort();
+        assert_eq!(entries(&m), want);
+        // Negative: a position missing in an iteration keeps its slot with value 0.
+        m.clear();
+        m.add(4, 1.0);
+        m.sort();
+        assert_eq!(
+            entries(&m),
+            [(0, 0, 0.0), (0, 2, 0.0), (1, 1, 1.0), (2, 2, 0.0)]
+        );
+    }
 
     /// Bits of every sample value after `from`.
     fn tail_bits(run: &Run<'_>, from: usize) -> Vec<u64> {

@@ -4,11 +4,7 @@
 
 mod support;
 
-use support::{cli, Scratch, Table};
-
-const WARNING: &str = "warning: Operating point not found; transient starts from 0 V.\n";
-/// `gear` runs on the general solver.
-const SOLVERS: [&str; 2] = ["", ".options method=gear\n"];
+use support::{cli, Scratch, Table, NO_OP_WARNING, SOLVERS};
 
 /// First and last value of `column`, and standard error.
 fn run(elements: &str, options: &str, column: &str) -> (f64, f64, String) {
@@ -28,7 +24,7 @@ fn run(elements: &str, options: &str, column: &str) -> (f64, f64, String) {
 fn current_of_an_ideal_inductor_starts_from_zero() {
     for options in SOLVERS {
         let (first, last, err) = run("V1 in 0 1\nL1 in x 1m\nVm x 0 0\n", options, "i(vm)");
-        assert_eq!(err, WARNING);
+        assert_eq!(err, NO_OP_WARNING);
         assert_eq!(first, 0.0);
         assert!((last - 1.0).abs() < 0.01, "{last}");
     }

@@ -69,14 +69,8 @@ pub(crate) fn compute(
             let _ = writeln!(err, "{netlist}: error {NOT_CONVERGED}: {text}");
             Err(RunOutcome::error(NOT_CONVERGED, text))
         }
-        Err(e) => {
-            // Same text as a failing transient (e.g. a singular matrix).
-            let _ = writeln!(err, "{netlist}: error: simulation failed: {}", e.message());
-            Err(RunOutcome::error(
-                crate::report::RUN,
-                format!("simulation failed: {}", e.message()),
-            ))
-        }
+        // Same text as a failing transient (e.g. a singular matrix).
+        Err(e) => Err(crate::simulation_failed(err, netlist, &e)),
     }
 }
 

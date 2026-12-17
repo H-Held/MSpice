@@ -47,8 +47,10 @@ pub(crate) fn step_control(s: &mut Settings, adaptive: bool) {
         s.newton_max = 10;
         s.newton_cut = 8.0;
         s.predict_guess = true;
-        s.compiled = true;
     }
+    // Always asked first: settings it does not know (fixed step, another method) run on the
+    // general solver with the reason in `--timing` (LoHuWiKa#162 R6).
+    s.compiled = true;
 }
 
 impl Importer<'_> {

@@ -152,6 +152,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 ## Waiting (and why)
 
 - 172: needs emu#063, emu#064 (light sleep and radio states in the emulator) (Henry, 2026-12-17).
+- 168: decision on the Linux text of the lost connection test (Henry), [decision](../decisions/open/2026-12-17-168-linux-lost-connection-text.md).
 - 162: needs 161. 163, 164, 165, 167: need 162. 166: needs 165 (Henry, 2026-12-17). 008 is ready, but should come after 162
   (findings in its `rd.md`).
 - 112: needs 063. 113: needs 112. 114: needs 021 and 101 (Henry, 2026-12-11).

@@ -91,6 +91,7 @@ counts.
 | 170 | [Transient: Newton fails on a hard short on an inductive line](170-newton-fail-hard-short-inductive-line/rd.md) | ready | expert | - | dev | none |
 | 171 | [Classic SPICE device bypassing in Newton iterations](171-device-bypassing/rd.md) | ready | medium | - | dev | none |
 | 172 | [ESP32-S3 power example: light sleep and radio from real firmware](172-esp32s3-power-example-real-firmware/rd.md) | blocked | medium | - | dev | 106 (done), emu#063, emu#064 |
+| 173 | [Shooting with detected period (`--shoot auto`)](173-shooting-auto-period/rd.md) | blocked | medium | - | dev | 018, 030 |
 
 ## Releases
 
@@ -121,6 +122,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 - 003
 - 011, 106, 150, 151: 010 (library parts in the engine) merged 2026-12-16. 011 starts the part chain 012 to 017.
 - 018: pattern detection. Start of 019 and the cache chain.
+- 030: shooting with given period (029 done). Own test circuits since 2026-12-17, no wait for 018. Feasibility test in its `rd.md`: buck x82 fewer steps.
 - 020 merged 2026-12-11: `lohuwika --version --json`, `check_compat`. 021 ready; eda#006, studio#007 can use it.
 - 033, 035: layout tools on top of 032 (merged 2026-12-09).
 - 036 merged 2026-12-09: `lohuwika layout dc`. 037, 049 can start.
@@ -171,8 +173,9 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
   package) and 020; no release before the "Joint installer" question in
   `docs/OPEN_QUESTIONS.md` is settled.
 - 047: needs 049 (046 merged).
-- 030: needs 029. 031: needs 029, 030, 018 and 019. 031 may end deferred by its
+- 031: needs 030, 018 and 019 (029 done). 031 may end deferred by its
   own hit-rate measurement (R1).
+- 173: `--shoot auto`, split from 030 (Henry, 2026-12-17); needs 018 and 030.
 
 Same files, no `Needs`: 007, 008, 011, 018, 029 change the transient loop or
 `linear_solver.rs`. Merge early, coordinate through `PROGRESS.md`.

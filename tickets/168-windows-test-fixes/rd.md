@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: none
 - Related: 147, 153
-- Decision: none
+- Decision: [Linux text](../../decisions/open/2026-12-17-168-linux-lost-connection-text.md) (open)
 - Version impact: none
 
 ## Goal

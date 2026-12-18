@@ -1,10 +1,10 @@
 # 165 - Results of long runs: less memory, less disk space
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (lossless packing, file format, full disk)
 - Task: ENG-20
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/165-compact-results
 - Merge into: dev

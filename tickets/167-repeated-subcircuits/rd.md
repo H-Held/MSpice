@@ -1,10 +1,10 @@
 # 167 - Equal subcircuits: plan once, calculate side by side
 
-- Status: ready
+- Status: in-progress
 - Difficulty: expert (graph work, generated code), measure first
 - Task: ENG-20
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/167-repeated-subcircuits
 - Merge into: dev

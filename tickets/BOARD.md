@@ -193,7 +193,7 @@ None.
 
 ## Open decisions
 
-None.
+- 163: [R4: formulas in the compiled code, tape into `lohuwika-core`, R4 as own ticket](../decisions/open/2026-12-18-163-formulas-in-compiled-code.md) (2026-12-18)
 
 ## Test changes
 

@@ -27,9 +27,7 @@ check.
 | C6 | R3 | negative | temporary copy: give one block a wrong index range, run the golden test | exit not 0 |
 | C7 | R4 | positive | checksums of all 7 cases with `threads` 1, 2, 4, 0; golden and CLI golden test with `threads` 4 | all checksums of a case equal and equal to Base for the 5 old cases; tests pass as on Base |
 | C8 | R4 | negative | temporary copy: sum the per-thread parts in finish order, checksums with `threads` 4, 10 runs | at least one checksum differs |
-| C9 | R5 | positive | medians of the 2 new cases, `threads` 0 and 1 | `t(1) / t(0) >= 1.5` for both |
-| C10 | R5 | positive | instruction count (callgrind, Linux) of the 5 old cases, `threads` 0 and 1 | `Ir(0) <= 1.01 * Ir(1)` for each |
-| C11 | R5 | negative | temporary copy: force `N_PAR = 1`, instruction count of `bench_rc_ladder_10` | `Ir(0) > 1.01 * Ir(1)`, so C10 detects small cases being slowed down |
+| C9 | R5 | positive | all 50 suite50 netlists, `run -o <file>` with `--threads auto` (default) and `--threads 1`, 7 runs each, alternating; cores of `auto` from `--timing` | at least 3 long netlists `t(1) / t(auto) >= 1.5`; every netlist where `auto` takes more than one core `t(1) / t(auto) >= 0.95` |
 | C12 | R3 | negative | unit test: worker panics on purpose | `Error::Solver` with `worker thread failed` within 10 s, process still alive |
 | C13 | R1b | positive | case whose elimination tree is one chain and `n >= N_PAR` (e.g. new `bench_rc_chain_2000`, one long RC line), `threads = 0` | stats `threads` `1`, no warning on stderr, checksum equal to `threads = 1` |
 | C14 | R1b | negative | temporary copy: disable the dependency check, same case with `threads = 4` | stats `threads` > 1, so C13 detects a missing fallback |

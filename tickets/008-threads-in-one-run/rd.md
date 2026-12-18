@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: LoHuWiKa#006 (own sparse LU on `dev`)
 - Related: LoHuWiKa#007 (same transient loop)
-- Decision: [R5: speed goal with the two new bench cases](../../decisions/open/2026-12-18-008-speed-goal.md) (open)
+- Decision: [R5: speed goal with the two new bench cases](../../decisions/closed/2026-12-18-008-speed-goal.md) (closed: A, R5 on suite50)
 - Version impact: Y
 
 ## Goal
@@ -89,12 +89,11 @@ Consequences:
 - R4: Results bit-identical for every thread count: checksums of
   `bench_circuits` and golden CSV output for `threads` 1, 2, 4 and `0` equal
   to each other and to Base. No reduction in an order that depends on threads.
-- R5: Speed (wall time, median of 7, machine with at least 8 cores): new
-  benchmark cases `bench_rc_ladder_2000` and `bench_mos_bank_512` in
-  `bench_circuits.rs` are with `threads = 0` at least 1.5 times faster than
-  with `threads = 1`. Small runs take the single-core path, so they lose
-  nothing: the 5 existing cases with `threads = 0` need at most 1 % more
-  instructions (callgrind) than with `threads = 1`.
+- R5: Speed on suite50 (Henry, 2026-12-18, option A of the decision): wall time, median of
+  7, `auto` against `--threads 1`. At least 3 long circuits are with `auto` at least 1.5
+  times faster. Every circuit where `auto` takes more than one core is at least 0.95 times
+  as fast. The bench cases `bench_rc_ladder_2000` and `bench_mos_bank_512` stay as checks of
+  the bits (R4) and of R1b.
 - R6: Stats get `threads`: the number of threads really used.
 - R7: Project limit. `lohuwika run` reads `threads` (integer `>= 1` or `"auto"`)
   from section `[simulation]` of the project sidecar file

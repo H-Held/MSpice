@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: 162: compiled solver on `dev`
 - Related: 008, 119, 137
-- Decision: [R4: formulas in the compiled code](../../decisions/open/2026-12-18-163-formulas-in-compiled-code.md) (open)
+- Decision: [R4: formulas in the compiled code](../../decisions/closed/2026-12-18-163-formulas-in-compiled-code.md) (closed: A, R4 as own ticket)
 - Version impact: Y
 
 ## Goal

@@ -2,7 +2,7 @@
 
 - Ticket: 163
 - Asked: 2026-12-18, DennisPockrandt
-- Status: open
+- Status: closed
 
 ## Question
 
@@ -56,3 +56,10 @@ R4 of 163; archiving 163.
 ## Can continue
 
 Everything else: merge of parts 6 to 8, the next tickets (167, 008, 175, 176).
+
+## Answer
+
+2026-12-18, Henry: option A, as own ticket. `expr/tape.rs` and `eval.rs` move from
+`lohuwika-spice` to `lohuwika-core`; new `Circuit::behavioural_current_tape` and
+`behavioural_voltage_tape`, closure API stays. R4 moves to a new ticket "Formulas in the
+compiled code". 163 closes with R1 to R3 and R5.

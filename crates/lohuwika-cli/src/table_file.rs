@@ -66,6 +66,8 @@ pub(crate) struct Output {
     pub thin: Option<f64>,
     /// `--save` and `.save`: columns to write, time first; `None`: all.
     pub save: Option<Vec<usize>>,
+    /// Key and result text of the run (LoHuWiKa#166), version 2 only.
+    pub extra: Option<String>,
 }
 
 impl Default for Output {
@@ -75,6 +77,7 @@ impl Default for Output {
             digits: 17,
             thin: None,
             save: None,
+            extra: None,
         }
     }
 }
@@ -148,9 +151,19 @@ pub(crate) fn write(
             out.write_all(MAGIC2)?;
             out.write_all(&(columns as u32).to_le_bytes())?;
             out.write_all(&(text.len() as u32).to_le_bytes())?;
+            let mut extra = Vec::new();
+            if let Some(e) = &output.extra {
+                let mut e = e.clone().into_bytes();
+                while e.len() % 8 != 0 {
+                    e.push(b' ');
+                }
+                extra.extend(fnv(&e).to_le_bytes());
+                extra.extend(e);
+            }
             out.write_all(&output.digits.to_le_bytes())?;
-            out.write_all(&0_u32.to_le_bytes())?;
+            out.write_all(&(extra.len() as u32).to_le_bytes())?;
             out.write_all(text.as_bytes())?;
+            out.write_all(&extra)?;
             Box::new(BinSink {
                 columns,
                 bits: digits_to_bits(output.digits),
@@ -527,6 +540,8 @@ impl<R: Read> Stored<R> {
 pub(crate) struct Packed<R> {
     input: R,
     header: String,
+    /// Key and result text (LoHuWiKa#166).
+    extra: Option<String>,
     columns: usize,
     bits: u32,
     /// Offset of the first block.
@@ -555,13 +570,30 @@ impl<R: Read + Seek> Packed<R> {
             u32::from_le_bytes([fixed[at], fixed[at + 1], fixed[at + 2], fixed[at + 3]])
         };
         let (columns, head, digits) = (word(8) as usize, u64::from(word(12)), word(16));
-        if columns == 0 || !(6..=17).contains(&digits) || FIXED as u64 + head > length {
+        let extra_len = u64::from(word(20));
+        if columns == 0
+            || !(6..=17).contains(&digits)
+            || FIXED as u64 + head + extra_len > length
+            || extra_len % 8 != 0
+            || extra_len == 8
+        {
             return Err(damaged());
         }
         let mut header = vec![0; head as usize];
         input.read_exact(&mut header)?;
         let header = String::from_utf8(header).map_err(|_| damaged())?;
-        let first = FIXED as u64 + head;
+        let mut extra = None;
+        if extra_len > 0 {
+            let mut raw = vec![0; extra_len as usize];
+            input.read_exact(&mut raw)?;
+            let sum = u64::from_le_bytes(raw[..8].try_into().map_err(|_| damaged())?);
+            if fnv(&raw[8..]) != sum {
+                return Err(damaged());
+            }
+            let text = String::from_utf8(raw.split_off(8)).map_err(|_| damaged())?;
+            extra = Some(text.trim_end_matches(' ').to_owned());
+        }
+        let first = FIXED as u64 + head + extra_len;
         let mut at = first;
         let mut rows = 0_u64;
         let mut bytes = Vec::new();
@@ -587,6 +619,7 @@ impl<R: Read + Seek> Packed<R> {
         Ok(Self {
             input,
             header,
+            extra,
             columns,
             bits: digits_to_bits(digits),
             first,
@@ -632,6 +665,50 @@ impl<R: Read + Seek> Packed<R> {
     }
 }
 
+impl<R: Read + Seek> Packed<R> {
+    /// Every row in order to `row` (LoHuWiKa#166). The blocks were checked by `open`.
+    ///
+    /// # Errors
+    /// The error of the reader, or `InvalidData` for a block that does not unpack.
+    pub(crate) fn rows(mut self, row: &mut dyn FnMut(&[f64])) -> io::Result<()> {
+        let damaged = || {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "table file is damaged or incomplete",
+            )
+        };
+        self.input.seek(SeekFrom::Start(self.first))?;
+        let mut packer = Packer::default();
+        let (mut bytes, mut values) = (Vec::new(), Vec::new());
+        loop {
+            let mut head = [0; BLOCK_HEAD];
+            self.input.read_exact(&mut head)?;
+            let n = u32::from_le_bytes([head[0], head[1], head[2], head[3]]) as usize;
+            let size = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
+            bytes.resize(size, 0);
+            self.input.read_exact(&mut bytes)?;
+            if n == 0 {
+                return Ok(());
+            }
+            values.clear();
+            packer
+                .unpack(&bytes, n, self.columns, self.bits, &mut values)
+                .ok_or_else(damaged)?;
+            values.chunks_exact(self.columns).for_each(&mut *row);
+        }
+    }
+
+    /// Columns per row.
+    pub(crate) fn columns(&self) -> usize {
+        self.columns
+    }
+
+    /// Digits of the values (`--digits`).
+    pub(crate) fn all_bits(&self) -> bool {
+        self.bits >= lohuwika_core::sim::circuit::pack::ALL_BITS
+    }
+}
+
 /// Rows, bytes and checksum of the block at `at`; `None` when it does not fit into the file.
 fn read_block_head<R: Read>(input: &mut R, at: u64, length: u64) -> Option<(u32, usize, u64)> {
     if at + BLOCK_HEAD as u64 > length {
@@ -667,6 +744,14 @@ impl<R: Read + Seek> AnyTable<R> {
             return Packed::open(input, length).map(Self::V2);
         }
         Stored::open(input, length).map(Self::V1)
+    }
+
+    /// Key and result text of a version 2 file written by `run` (LoHuWiKa#166).
+    pub(crate) fn extra(&self) -> Option<&str> {
+        match self {
+            Self::V1(_) => None,
+            Self::V2(t) => t.extra.as_deref(),
+        }
     }
 
     pub(crate) fn write_csv(self, threads: Option<usize>, out: &mut dyn Write) -> io::Result<()> {

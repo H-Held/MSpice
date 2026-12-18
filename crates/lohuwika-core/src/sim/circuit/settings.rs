@@ -87,6 +87,68 @@ pub struct Settings {
     pub fast: Option<Fast>,
 }
 
+impl Settings {
+    /// Every field as one line `name = value`, values exact (`{:?}` of `f64` gives the
+    /// shortest text that reads back to the same bits). Key of the result cache
+    /// (LoHuWiKa#166): the struct is taken apart without `..`, so a new field does not compile
+    /// until it has its line here.
+    ///
+    /// ```
+    /// use lohuwika_core::sim::circuit::Settings;
+    /// let text = Settings::default().key_text();
+    /// assert!(text.starts_with("stop = 0.01\n"));
+    /// assert_ne!(text, Settings { rel_tol: 1e-4 + 1e-19, ..Settings::default() }.key_text());
+    /// ```
+    #[must_use]
+    pub fn key_text(&self) -> String {
+        let Self {
+            stop,
+            max_step,
+            abs_tol,
+            rel_tol,
+            adaptive,
+            reuse_matrix,
+            reuse_jacobian,
+            prefer_sparse,
+            linear_backend,
+            method,
+            operating_point,
+            trtol,
+            lte_method,
+            newton_max,
+            newton_cut,
+            predict_guess,
+            lte_chgtol,
+            lte_chgtol_cmax,
+            steplog,
+            max_steps,
+            compiled,
+            fast,
+        } = self;
+        let fast = fast.map(|f| {
+            let Fast {
+                level,
+                rel_tol,
+                abs_tol,
+                normal_max_step,
+            } = f;
+            format!("{level} {rel_tol:?} {abs_tol:?} {normal_max_step:?}")
+        });
+        format!(
+            "stop = {stop:?}\nmax_step = {max_step:?}\nabs_tol = {abs_tol:?}\n\
+             rel_tol = {rel_tol:?}\nadaptive = {adaptive}\nreuse_matrix = {reuse_matrix}\n\
+             reuse_jacobian = {reuse_jacobian}\nprefer_sparse = {prefer_sparse}\n\
+             linear_backend = {linear_backend:?}\nmethod = {method:?}\n\
+             operating_point = {operating_point}\ntrtol = {trtol:?}\n\
+             lte_method = {lte_method:?}\nnewton_max = {newton_max}\n\
+             newton_cut = {newton_cut:?}\npredict_guess = {predict_guess}\n\
+             lte_chgtol = {lte_chgtol:?}\nlte_chgtol_cmax = {lte_chgtol_cmax:?}\n\
+             steplog = {steplog:?}\nmax_steps = {max_steps:?}\ncompiled = {compiled}\n\
+             fast = {fast:?}\n"
+        )
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {

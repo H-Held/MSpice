@@ -1,10 +1,10 @@
 # 163 - Compiled solver for the remaining parts and modes
 
-- Status: ready
+- Status: in-progress
 - Difficulty: expert (device equations, one part at a time)
 - Task: ENG-20
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/163-compiled-solver-all-parts
 - Merge into: dev

@@ -4,6 +4,52 @@
 
 mod compare;
 
+/// Why a command stops: wrong use (exit 2 with the usage text), a failed run (exit 2), a
+/// CSV file that cannot be compared (exit 1, like a failed comparison; LoHuWiKa#176).
+#[derive(Debug)]
+enum Failure {
+    Usage {
+        message: String,
+        usage: &'static str,
+    },
+    Run(String),
+    Csv(String),
+}
+
+impl Failure {
+    fn usage(usage: &'static str, message: impl Into<String>) -> Self {
+        Self::Usage {
+            message: message.into(),
+            usage,
+        }
+    }
+
+    fn exit_code(&self) -> u8 {
+        match self {
+            Self::Csv(_) => 1,
+            Self::Usage { .. } | Self::Run(_) => 2,
+        }
+    }
+}
+
+impl From<String> for Failure {
+    fn from(e: String) -> Self {
+        Self::Run(e)
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(e: &str) -> Self {
+        Self::Run(e.to_owned())
+    }
+}
+
+impl From<compare::CsvError> for Failure {
+    fn from(e: compare::CsvError) -> Self {
+        Self::Csv(e.0)
+    }
+}
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -62,19 +108,40 @@ fn meta(netlist: &Path) -> Result<Meta, String> {
     Ok(m)
 }
 
-/// Number after `"key":` in the `--timing` JSON line.
-fn json_number(json: &str, key: &str) -> Option<f64> {
-    let rest = json.split_once(&format!("\"{key}\":"))?.1;
-    let end = rest.find([',', '}'])?;
-    rest[..end].trim().parse().ok()
+/// Value after `"key":` in the `--timing` JSON line: a number, or `None` for `null`.
+fn json_number(json: &str, key: &str) -> Result<Option<f64>, String> {
+    let bad = || format!("no {key} in {json}");
+    let rest = json.split_once(&format!("\"{key}\":")).ok_or_else(bad)?.1;
+    let end = rest.find([',', '}']).ok_or_else(bad)?;
+    match rest[..end].trim() {
+        "null" => Ok(None),
+        v => v.parse().map(Some).map_err(|_| bad()),
+    }
 }
 
 /// One run: wall time from process start to process end and the `--timing` values.
 struct Run {
     wall: f64,
     compute: f64,
-    peak_rss: f64,
+    /// `None`: the system gives no peak memory (`null`, docs/api/timing.md).
+    peak_rss: Option<f64>,
     samples: f64,
+}
+
+/// The `--timing` values of one run; only `peak_rss_bytes` may be `null`.
+fn timing(json: &str, wall: f64) -> Result<Run, String> {
+    let need = |k: &str| json_number(json, k)?.ok_or_else(|| format!("{k} is null in {json}"));
+    Ok(Run {
+        wall,
+        compute: need("compute_s")?,
+        peak_rss: json_number(json, "peak_rss_bytes")?,
+        samples: need("samples")?,
+    })
+}
+
+/// Memory column of `case`: MB, or "unknown" without a value (LoHuWiKa#176 R2).
+fn rss_text(peak_rss: Option<f64>) -> String {
+    peak_rss.map_or_else(|| "unknown".to_owned(), |b| format!("{:.0} MB", b / 1e6))
 }
 
 fn run_engine(engine: &Path, netlist: &Path, out: &Path, extra: &[&str]) -> Result<Run, String> {
@@ -98,13 +165,7 @@ fn run_engine(engine: &Path, netlist: &Path, out: &Path, extra: &[&str]) -> Resu
         .rev()
         .find(|l| l.contains("\"timing\":"))
         .ok_or("no --timing line")?;
-    let get = |k: &str| json_number(json, k).ok_or_else(|| format!("no {k} in {json}"));
-    Ok(Run {
-        wall,
-        compute: get("compute_s")?,
-        peak_rss: get("peak_rss_bytes")?,
-        samples: get("samples")?,
-    })
+    timing(json, wall)
 }
 
 fn median(mut v: Vec<f64>) -> f64 {
@@ -229,10 +290,13 @@ fn ltspice(netlist: &Path, data: &Path) -> Result<Option<f64>, String> {
 }
 
 /// `case <baseline> <netlist>...`: check netlists while building the suite.
-fn case(args: &[String]) -> Result<bool, String> {
-    let [baseline, netlists @ ..] = args else {
-        return Err("usage: suite50 case <baseline binary> <netlist>...".into());
+const CASE_USAGE: &str = "usage: suite50 case <baseline binary> <netlist>...";
+
+fn case(args: &[String]) -> Result<bool, Failure> {
+    let [baseline, rest @ ..] = args else {
+        return Err(Failure::usage(CASE_USAGE, "case needs a baseline binary"));
     };
+    let (_, _, netlists) = options(rest, &[], CASE_USAGE)?;
     let baseline = Path::new(baseline);
     let data = data_dir()?;
     let out_dir = data.join("out");
@@ -260,7 +324,7 @@ fn one_case(baseline: &Path, netlist: &Path, data: &Path, out_dir: &Path) -> Res
     let wall = median(runs.iter().map(|r| r.wall).collect());
     let compute = median(runs.iter().map(|r| r.compute).collect());
     let reference = reference(baseline, netlist, data)?;
-    let errors = compare::compare(&out, &reference)?;
+    let errors = compare::compare(&out, &reference).map_err(|e| e.0)?;
     let size = std::fs::metadata(&out).map_or(0, |f| f.len());
     let worst = errors
         .iter()
@@ -289,7 +353,7 @@ fn one_case(baseline: &Path, netlist: &Path, data: &Path, out_dir: &Path) -> Res
         }
     };
     println!(
-        "{name}: {} {} wall {:.1} ms, compute {:.1} ms, {} samples, {} signals, csv {:.1} MB, rss {:.0} MB, worst nRMS {:.2e} ({}), peak {:.2e}, LTspice {lt}: {}",
+        "{name}: {} {} wall {:.1} ms, compute {:.1} ms, {} samples, {} signals, csv {:.1} MB, rss {}, worst nRMS {:.2e} ({}), peak {:.2e}, LTspice {lt}: {}",
         m.category,
         m.class,
         wall * 1e3,
@@ -297,7 +361,7 @@ fn one_case(baseline: &Path, netlist: &Path, data: &Path, out_dir: &Path) -> Res
         runs[0].samples,
         errors.len(),
         size as f64 / 1e6,
-        runs[0].peak_rss / 1e6,
+        rss_text(runs[0].peak_rss),
         worst.nrms,
         worst.name,
         peak,
@@ -336,34 +400,53 @@ fn first_difference(a: &[u8], b: &[u8]) -> Option<usize> {
 }
 
 /// Options before the netlists: `--threads <n>` (passed to `lohuwika run`), `--runs <n>`.
-fn options(args: &[String]) -> Result<(Vec<String>, usize, &[String]), String> {
+/// Only the options in `allowed`; any other word with `--`, also among the netlists, is a
+/// usage error (LoHuWiKa#176 R3).
+fn options<'a>(
+    args: &'a [String],
+    allowed: &[&str],
+    usage: &'static str,
+) -> Result<(Vec<String>, usize, &'a [String]), Failure> {
     let (mut extra, mut runs, mut rest) = (Vec::new(), 5, args);
-    loop {
-        match rest {
-            [flag, n, more @ ..] if flag == "--threads" => {
-                extra = vec!["--threads".to_owned(), n.clone()];
-                rest = more;
-            }
-            [flag, n, more @ ..] if flag == "--runs" => {
-                runs = n
-                    .parse()
-                    .ok()
-                    .filter(|&r| r > 0)
-                    .ok_or("--runs needs a number")?;
-                rest = more;
-            }
-            _ => return Ok((extra, runs, rest)),
+    while let [flag, more @ ..] = rest {
+        if !flag.starts_with("--") {
+            break;
         }
+        if !allowed.contains(&flag.as_str()) {
+            return Err(Failure::usage(usage, format!("unknown option {flag}")));
+        }
+        let [n, more @ ..] = more else {
+            return Err(Failure::usage(usage, format!("{flag} needs a number")));
+        };
+        if flag == "--threads" {
+            extra = vec!["--threads".to_owned(), n.clone()];
+        } else {
+            runs = n
+                .parse()
+                .ok()
+                .filter(|&r| r > 0)
+                .ok_or_else(|| Failure::usage(usage, "--runs needs a number"))?;
+        }
+        rest = more;
     }
+    if let Some(flag) = rest.iter().find(|a| a.starts_with("--")) {
+        return Err(Failure::usage(
+            usage,
+            format!("option {flag} after the netlists"),
+        ));
+    }
+    Ok((extra, runs, rest))
 }
 
 /// `same <base> <new> [--threads <n>] <netlist>...`: the CSV of both binaries byte for byte
 /// (LoHuWiKa#161 R1, R2).
-fn same(args: &[String]) -> Result<bool, String> {
+const SAME_USAGE: &str = "usage: suite50 same <base> <new> [--threads <n>] <netlist>...";
+
+fn same(args: &[String]) -> Result<bool, Failure> {
     let [base, new, rest @ ..] = args else {
-        return Err("usage: suite50 same <base> <new> [--threads <n>] <netlist>...".into());
+        return Err(Failure::usage(SAME_USAGE, "same needs two binaries"));
     };
-    let (extra, _, netlists) = options(rest)?;
+    let (extra, _, netlists) = options(rest, &["--threads"], SAME_USAGE)?;
     let extra: Vec<&str> = extra.iter().map(String::as_str).collect();
     let out = data_dir()?.join("same");
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
@@ -390,11 +473,13 @@ fn geometric_mean(v: &[f64]) -> f64 {
 /// `speed <base> <new> [--runs <n>] <netlist>...`: median wall time of `n` runs (default 5)
 /// each, factor base / new per netlist and geometric mean per class. Fails when the long
 /// class is below 2.0 or one long netlist below 0.95 (LoHuWiKa#161 R4).
-fn speed(args: &[String]) -> Result<bool, String> {
+const SPEED_USAGE: &str = "usage: suite50 speed <base> <new> [--runs <n>] <netlist>...";
+
+fn speed(args: &[String]) -> Result<bool, Failure> {
     let [base, new, rest @ ..] = args else {
-        return Err("usage: suite50 speed <base> <new> [--runs <n>] <netlist>...".into());
+        return Err(Failure::usage(SPEED_USAGE, "speed needs two binaries"));
     };
-    let (_, runs, netlists) = options(rest)?;
+    let (_, runs, netlists) = options(rest, &["--runs"], SPEED_USAGE)?;
     let out = data_dir()?.join("speed");
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let wall = |engine: &str, netlist: &Path| -> Result<f64, String> {
@@ -448,16 +533,21 @@ const RESOLUTION: f64 = 1e-9;
 /// With `--same-times <old>` the old formulas are evaluated on the time points of the engine
 /// (`run --at-times` of the check branch): a step that only lies elsewhere is then no error.
 /// An error below [`RESOLUTION`] is below the ten digits of the CSV and counts as none.
-fn accuracy(args: &[String]) -> Result<bool, String> {
+const ACCURACY_USAGE: &str =
+    "usage: suite50 accuracy <baseline> <engine> [--same-times <old>] <netlist>...";
+
+fn accuracy(args: &[String]) -> Result<bool, Failure> {
     let [baseline, engine, rest @ ..] = args else {
-        return Err(
-            "usage: suite50 accuracy <baseline> <engine> [--same-times <old>] <netlist>...".into(),
-        );
+        return Err(Failure::usage(
+            ACCURACY_USAGE,
+            "accuracy needs two binaries",
+        ));
     };
-    let (old, netlists) = match rest {
+    let (old, rest) = match rest {
         [flag, old, rest @ ..] if flag == "--same-times" => (Some(old), rest),
         _ => (None, rest),
     };
+    let (_, _, netlists) = options(rest, &[], ACCURACY_USAGE)?;
     let data = data_dir()?;
     let dir = data.join("accuracy");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -517,29 +607,44 @@ fn accuracy(args: &[String]) -> Result<bool, String> {
     Ok(good)
 }
 
-fn main() -> std::process::ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let result = match args.split_first() {
+/// The command in `args` (without the program name).
+fn dispatch(args: &[String]) -> Result<bool, Failure> {
+    match args.split_first() {
         Some((cmd, rest)) if cmd == "case" => case(rest),
         Some((cmd, rest)) if cmd == "same" => same(rest),
         Some((cmd, rest)) if cmd == "speed" => speed(rest),
         Some((cmd, [test, reference])) if cmd == "compare" => {
-            compare::compare(Path::new(test), Path::new(reference)).map(|errors| {
-                for e in errors {
-                    println!("{},{:e},{:e}", e.name, e.nrms, e.peak);
-                }
-                true
-            })
+            let errors = compare::compare(Path::new(test), Path::new(reference))?;
+            for e in errors {
+                println!("{},{:e},{:e}", e.name, e.nrms, e.peak);
+            }
+            Ok(true)
         }
         Some((cmd, rest)) if cmd == "accuracy" => accuracy(rest),
-        _ => Err(USAGE.into()),
-    };
-    match result {
+        Some((cmd, _)) if cmd == "compare" => {
+            Err(Failure::usage(COMPARE_USAGE, "compare needs two CSV files"))
+        }
+        _ => Err(Failure::usage(USAGE, "no command")),
+    }
+}
+
+const COMPARE_USAGE: &str = "usage: suite50 compare <csv> <reference csv>";
+
+fn main() -> std::process::ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match dispatch(&args) {
         Ok(true) => std::process::ExitCode::SUCCESS,
         Ok(false) => std::process::ExitCode::from(1),
         Err(e) => {
-            eprintln!("suite50: error: {e}");
-            std::process::ExitCode::from(2)
+            let code = e.exit_code();
+            match e {
+                Failure::Usage { message, usage } => {
+                    eprintln!("suite50: error: {message}");
+                    eprintln!("{usage}");
+                }
+                Failure::Run(m) | Failure::Csv(m) => eprintln!("suite50: error: {m}"),
+            }
+            std::process::ExitCode::from(code)
         }
     }
 }
@@ -567,6 +672,83 @@ mod tests {
         assert_eq!(first_difference(a, a), None);
         assert_eq!(first_difference(a, &b), Some(3));
         assert_eq!(first_difference(a, &a[..20]), Some(3));
+    }
+
+    fn words(args: &[&str]) -> Vec<String> {
+        args.iter().map(|&a| a.to_owned()).collect()
+    }
+
+    // LoHuWiKa#176 C4: an option the command does not use is a usage error (exit 2) with
+    // its usage text, before any run; C5: the options it uses still pass.
+    #[test]
+    fn an_option_of_another_command_is_a_usage_error() {
+        for (args, usage, flag) in [
+            (
+                &["same", "a", "b", "--runs", "3", "x.cir"][..],
+                SAME_USAGE,
+                "--runs",
+            ),
+            (
+                &["speed", "a", "b", "--threads", "2", "x.cir"],
+                SPEED_USAGE,
+                "--threads",
+            ),
+            (&["case", "a", "--runs", "3", "x.cir"], CASE_USAGE, "--runs"),
+            (
+                &["accuracy", "a", "b", "--threads", "2", "x.cir"],
+                ACCURACY_USAGE,
+                "--threads",
+            ),
+        ] {
+            let e = dispatch(&words(args)).unwrap_err();
+            assert_eq!(e.exit_code(), 2);
+            let Failure::Usage { message, usage: u } = e else {
+                panic!("{args:?}: {e:?}");
+            };
+            assert_eq!((message, u), (format!("unknown option {flag}"), usage));
+        }
+        let e = dispatch(&words(&["same", "a", "b", "x.cir", "--threads", "2"])).unwrap_err();
+        assert!(
+            matches!(
+                e,
+                Failure::Usage {
+                    usage: SAME_USAGE,
+                    ..
+                }
+            ),
+            "{e:?}"
+        );
+        let used = words(&["--threads", "2", "x.cir"]);
+        let (extra, runs, rest) = options(&used, &["--threads"], SAME_USAGE).unwrap();
+        assert_eq!(
+            (extra, runs, rest),
+            (words(&["--threads", "2"]), 5, &used[2..])
+        );
+        let used = words(&["--runs", "3", "x.cir"]);
+        let (extra, runs, rest) = options(&used, &["--runs"], SPEED_USAGE).unwrap();
+        assert_eq!((extra.len(), runs, rest), (0, 3, &used[2..]));
+    }
+
+    // LoHuWiKa#176 C3: `peak_rss_bytes` null is no error; the memory column says "unknown".
+    #[test]
+    fn null_peak_memory_is_unknown() {
+        let line = r#"{"timing":{"compute_s":0.5,"peak_rss_bytes":null,"samples":12}}"#;
+        let run = timing(line, 1.0).unwrap();
+        assert_eq!((run.compute, run.peak_rss, run.samples), (0.5, None, 12.0));
+        assert_eq!(rss_text(run.peak_rss), "unknown");
+        let line = r#"{"timing":{"compute_s":0.5,"peak_rss_bytes":2500000,"samples":12}}"#;
+        assert_eq!(rss_text(timing(line, 1.0).unwrap().peak_rss), "2 MB");
+        let line = r#"{"timing":{"compute_s":null,"peak_rss_bytes":1,"samples":12}}"#;
+        assert!(timing(line, 1.0).is_err());
+        assert!(timing(r#"{"timing":{"samples":1}}"#, 1.0).is_err());
+    }
+
+    // LoHuWiKa#176 C1: a CSV that cannot be compared ends with exit 1, not 2.
+    #[test]
+    fn a_csv_error_ends_with_exit_one() {
+        let e = Failure::from(compare::CsvError("x.csv: line 3: 2 cells".into()));
+        assert_eq!(e.exit_code(), 1);
+        assert_eq!(Failure::from("run failed".to_owned()).exit_code(), 2);
     }
 
     #[test]

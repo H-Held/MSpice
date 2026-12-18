@@ -79,7 +79,6 @@ counts.
 | 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | ready | hard | - | dev | none (010 done) |
 | 156 | [Co-simulation: endpoint that answers a late UART byte](156-cosim-late-uart-byte-answered/rd.md) | ready | hard | - | dev | none |
 | 160 | [Transient: PWM into an inductive LED line stops with a step collapse](160-pwm-inductive-load-step-collapse/rd.md) | ready | expert | - | dev | none |
-| 163 | [Compiled solver for the remaining parts and modes](163-compiled-solver-all-parts/rd.md) | in-progress | expert | DennisPockrandt | dev | 162 |
 | 169 | [Transient: Newton fails at t=0 with a current source on a diode string](169-newton-fail-t0-current-source-diode-string/rd.md) | ready | medium | - | dev | none |
 | 170 | [Transient: Newton fails on a hard short on an inductive line](170-newton-fail-hard-short-inductive-line/rd.md) | ready | expert | - | dev | none |
 | 171 | [Classic SPICE device bypassing in Newton iterations](171-device-bypassing/rd.md) | ready | medium | - | dev | none |
@@ -94,6 +93,8 @@ counts.
 | 189 | [Cache entries readable only by the user](189-cache-entries-private/rd.md) | ready | easy | - | dev | none |
 | 190 | [suite50 tool: `case` gives exit 2 for a CSV error, a NaN error names the other file](190-suite50-tool-exit-and-file-names/rd.md) | ready | easy | - | dev | none |
 | 191 | [Cache: compare the key from the head of a file, not from every block](191-cache-lookup-reads-head-only/rd.md) | ready | medium | - | dev | none |
+| 192 | [Formulas in the compiled code](192-formulas-in-compiled-code/rd.md) | ready | expert | - | dev | none (163 done) |
+| 193 | [CSV writer: `auto` never slower than `--threads 1`](193-csv-writer-auto-not-slower/rd.md) | blocked | medium | - | dev | 008 |
 
 ## Releases
 
@@ -109,7 +110,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
-- Speed (Henry, 2026-12-18): after 008 and 163 next 062 (`.step`, one run per core, `--jobs` default = allowed cores), then 063. New: follow-up ticket to 161, CSV writer `auto` not slower than `--threads 1` ([008 decision](../decisions/closed/2026-12-18-008-speed-goal.md)). 163 R4 becomes its own ticket ([163 decision](../decisions/closed/2026-12-18-163-formulas-in-compiled-code.md)).
+- Speed (Henry, 2026-12-18): after 008 and 163 next 062 (`.step`, one run per core, `--jobs` default = allowed cores), then 063. New: 193, follow-up to 161, CSV writer `auto` not slower than `--threads 1` ([008 decision](../decisions/closed/2026-12-18-008-speed-goal.md)). 163 done; R4 is ticket 192 ([163 decision](../decisions/closed/2026-12-18-163-formulas-in-compiled-code.md)).
 - 185 to 191: found by cleanup 184 (2026-12-18). Bugs: 185 (`--thin` without 1e-6), 186 (failed spill read gives zeros), 187 (`--reuse` with `.tran` start, wrong `.meas`; after 008), 188 (cache key misses library dependencies), 189 (cache entries not private). 190: suite50 tool. 191: cache lookup speed, measure first.
 - 178: PCB copper as a coil (Lucas, 2026-12-17). Shares partial-inductance formulas with 049.
 - 161: faster CSV and general solver, same bytes (Henry, 2026-12-17). Start of the speed chain 161 → 162 → 163, 164, 165, 167;

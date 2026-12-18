@@ -35,3 +35,5 @@ Review of 008 (`8236033`), 163 (`a0d8414`, `0b206a1`, `f2b572c`), 062 (`71234ab`
 | C8 | `tolerance.rs`, `step.rs` | wrong comment | draw count per run; 1e-9 of one increment | fixed |
 | C9 | `docs/api/tolerance.md` | docs incomplete | `--seed` error, last line after failed runs, library parts | fixed |
 | C10 | tests | missing test | `--library` with `.step`/`--mc`, no `.tran`, `dist=gauss` | fixed: new tests |
+| K2 (184) | cli `cache.rs` `file_extra` | duplication | only called `extra` | fixed: `extra` used directly |
+| K6 (184) | cli `tests/cache.rs` | missing test | eviction order | fixed: new test `eviction_removes_the_entry_used_longest_ago` |

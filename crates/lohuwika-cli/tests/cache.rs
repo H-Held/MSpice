@@ -239,6 +239,38 @@ fn size_limit_info_and_clear() {
     assert_eq!(p.entries(), 0);
 }
 
+/// Cleanup 203 (K6 of cleanup 184): over the limit the entry used longest ago goes first; a
+/// hit counts as a use.
+#[test]
+fn eviction_removes_the_entry_used_longest_ago() {
+    let p = Project::new(PROJECT);
+    let a = p.run(&["--cache"]);
+    assert_eq!(a.err, "cache: stored\n");
+    let size: u64 = fs::read_dir(p.cache())
+        .expect("cache folder")
+        .map(|e| e.expect("entry").metadata().expect("size").len())
+        .sum();
+    // Room for two entries, not for three.
+    let megabytes = 2.5 * size as f64 / 1e6;
+    p.write(
+        "rc.lohuwika.toml",
+        &format!("{PROJECT}cache_max_megabytes = {megabytes}\n"),
+    );
+    p.edit("rc.cir", "R1 in out 1k", "R1 in out 2k");
+    assert!(p.run(&["--cache"]).err.ends_with("cache: stored\n"));
+    assert_eq!(p.entries(), 2);
+    // A is used again: B is now the entry used longest ago.
+    p.edit("rc.cir", "R1 in out 2k", "R1 in out 1k");
+    assert!(hit(&p.run(&["--cache"]).err));
+    p.edit("rc.cir", "R1 in out 1k", "R1 in out 3k");
+    assert!(p.run(&["--cache"]).err.ends_with("cache: stored\n"));
+    assert_eq!(p.entries(), 2);
+    p.edit("rc.cir", "R1 in out 3k", "R1 in out 1k");
+    assert!(hit(&p.run(&["--cache"]).err), "A was removed");
+    p.edit("rc.cir", "R1 in out 1k", "R1 in out 2k");
+    assert!(!hit(&p.run(&["--cache"]).err), "B was kept");
+}
+
 /// C12: a folder that cannot be written gives a warning, the run succeeds.
 #[cfg(unix)]
 #[test]

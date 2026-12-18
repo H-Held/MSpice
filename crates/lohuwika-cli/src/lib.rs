@@ -1173,7 +1173,7 @@ fn simulate(
                         }
                     }
                     if written.output.format == Format::Binary {
-                        file_extra = Some(cache::file_extra(key, &path, &t, &warning, solve));
+                        file_extra = Some(cache::extra(key, &path, &t, &warning, solve));
                     }
                 }
                 if mode.asked.is_some() && t.fast != mode.used {

@@ -142,8 +142,9 @@ Options of run:
   --max-step <seconds>  largest time step, also with a unit (2u); wins over the .tran tmax
   --max-steps <n>       stop after n step attempts, n >= 1 (default: the larger of
                         3000000 and 100 * tstop / maximum step)
-  --threads <n|auto>    at most n threads, never more than cores allowed for the process
-                        (default: auto); the result is the same for any n
+  --threads <n|auto>    at most n threads for the solver and the CSV, never more than
+                        cores allowed for the process (default: threads of the project
+                        file, else auto); the result is the same for any n
   --timing              print phase times and peak memory as one JSON line on standard
                         error (docs/api/timing.md)
   --op-out <file>       also write the DC operating point as CSV (name,value,unit)
@@ -434,6 +435,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut reports: Vec<(report::Format, String)> = Vec::new();
     let mut max_steps = None;
     let mut threads = None;
+    let mut threads_given = false;
     let mut format = Format::Csv;
     let mut written = table_file::Output::default();
     let mut digits_given = false;
@@ -506,6 +508,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 Some(n) => n,
                 None => return usage_error(err, THREADS_USAGE),
             };
+            threads_given = true;
         } else if a == "--cache" {
             // `--no-cache` wins in any order (R1).
             use_cache = Some(use_cache != Some(false));
@@ -630,6 +633,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             save,
             cache: use_cache,
             reuse,
+            threads: threads_given,
         },
         &cosim,
         &libraries,
@@ -716,6 +720,8 @@ struct Written {
     cache: Option<bool>,
     /// `--reuse <file.bin>` (LoHuWiKa#166).
     reuse: Option<String>,
+    /// `--threads` was given: it wins over `threads` of the project file (LoHuWiKa#008).
+    threads: bool,
 }
 
 /// Columns of `--save` (or else `.save`) in the result table, time first and then in table
@@ -923,11 +929,26 @@ fn simulate(
     // LoHuWiKa#166: stored results (`--cache`, project file) and `--reuse`.
     let sidecar = match cache::read_sidecar(netlist) {
         Ok(s) => s,
-        Err(text) => {
+        Err(cache::SidecarError::Usage(text)) => {
+            let _ = writeln!(err, "lohuwika: error: {text}");
+            let _ = writeln!(err, "Run 'lohuwika --help' for usage.");
+            return RunOutcome {
+                code: EXIT_USAGE,
+                ..RunOutcome::error(report::INPUT, text)
+            };
+        }
+        Err(cache::SidecarError::Input(text)) => {
             let _ = writeln!(err, "{text}");
             return RunOutcome::error(report::INPUT, text);
         }
     };
+    // LoHuWiKa#008 R7: `--threads` > project file > automatic; for the solver and the CSV.
+    let threads = if written.threads {
+        threads
+    } else {
+        sidecar.threads.unwrap_or(threads)
+    };
+    simulation.settings.threads = threads.unwrap_or(0);
     let solver_only = cosim.config.is_empty() && power.is_empty() && simulation.transient;
     let want_cache = written.cache.unwrap_or(sidecar.cache) && simulation.transient;
     if want_cache && !solver_only {
@@ -1080,6 +1101,7 @@ fn simulate(
     timing.accepted = result.accepted;
     timing.rejected = result.rejected;
     timing.newton_iterations = result.newton_iterations;
+    timing.threads = result.threads;
     let begin = Instant::now();
     let table = table.unwrap_or_else(|| Table::from_samples(&simulation.shown(&result)));
     let mut options = written.output.clone();

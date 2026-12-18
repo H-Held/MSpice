@@ -20,6 +20,8 @@ mod code;
 mod devices;
 mod lu;
 mod run;
+mod split;
+mod team;
 
 use super::device::{Device, Kind, Term, GMIN};
 use super::settings::{LedCurve, LteMethod, Method, Settings};
@@ -31,6 +33,7 @@ use code::{Program, Slot};
 use devices::Devices;
 use lu::{Level, Stamps, CONST, ITER, PREP, SAMPLES, STEP};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Why a compiled run gave no result.
@@ -124,6 +127,15 @@ type Summand = (f64, Slot, u32);
 /// One row of the equations: ends of its summands in `matrix` and `rhs`.
 type RowEnds = (u32, u32);
 
+/// The equations, for the residual.
+struct Check {
+    matrix: Vec<Summand>,
+    rhs: Vec<Summand>,
+    rows: Vec<RowEnds>,
+    /// Slot of unknown 0.
+    x: usize,
+}
+
 /// A circuit ready to run.
 struct Compiled<'a> {
     circuit: &'a Circuit,
@@ -150,9 +162,8 @@ struct Compiled<'a> {
     initial: Vec<f64>,
     /// Every probed current.
     probes: Vec<Probe<'a>>,
-    matrix: Vec<Summand>,
-    rhs: Vec<Summand>,
-    rows: Vec<RowEnds>,
+    check: Arc<Check>,
+    team: Option<team::Plan>,
     /// `row * n + column` of the matrix entries, ascending.
     positions: Vec<usize>,
 }
@@ -162,6 +173,86 @@ fn random(state: &mut u64) -> f64 {
     *state ^= *state >> 7;
     *state ^= *state << 17;
     (*state >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+/// Work of one Newton iteration (unit of `split::cost`, about one cycle) below which a run
+/// stays on one core and starts no other thread (LoHuWiKa#008 R1, `N_PAR`). Measured
+/// 2026-12-18 on the 25 long suite50 circuits (i7-9850H, 6 cores; 1 against 2, 4 and 6
+/// cores, best count): of the 7 below 4000, 3 lost with every count (`smps_l1` work 938:
+/// 0.58 at best, `diode_l2` 3917: 0.80, `osc_l3` 1259: 0.94), 4 gained little (`filt_l1`
+/// 2314: 1.28 on 4, `osc_l1` 2810: 1.13, `filt_l2` 1809: 1.04, `rc_l3` 3669: 1.01). Above it
+/// the trial in `run` decides.
+pub(crate) const N_PAR: usize = 4000;
+/// Work of one junction, MOSFET or charge per Newton iteration, in the unit of `N_PAR`.
+const DEVICE_COST: usize = 40;
+/// Work from which `auto` takes up to six cores instead of four: `opamp_l3` (55172) 2.0
+/// against 1.7 times, `lc_l1` (20067) 1.26 against 1.16; `diode_l3` (73977) 1.38 against 1.46.
+const SIX_CORES: usize = 20_000;
+/// Most cores of `auto`: the measuring machine has 6; more were not measured.
+const MOST_CORES: usize = 6;
+
+/// Cores for `plan` and their programs (LoHuWiKa#008), `None` for one core: below `N_PAR`,
+/// with fewer than two independent blocks, without machine code, or with lanes that do not
+/// split (`Devices::in_order`). `base`: first slot behind the unknowns.
+#[allow(clippy::too_many_arguments)]
+fn cores(
+    cfg: &Settings,
+    st: &Stamps,
+    n: usize,
+    base: usize,
+    plan: &mut lu::Plan,
+    devices: &Devices,
+    native: bool,
+    nonlinear: bool,
+) -> Option<team::Plan> {
+    let available = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    let limit = match cfg.threads {
+        0 => available,
+        k => k.min(available),
+    };
+    if limit < 2 || !native || !devices.in_order() {
+        return None;
+    }
+    let (ne, nm, nc) = devices.counts();
+    let main = if nonlinear { ITER } else { STEP };
+    let work: usize =
+        plan.code[main].iter().map(split::cost).sum::<usize>() + DEVICE_COST * (ne + nm + nc);
+    if work < N_PAR {
+        return None;
+    }
+    // `auto` takes the measured best; a number given is only reduced to the available cores
+    // and to the independent blocks (R1).
+    let most = match (cfg.threads, work >= SIX_CORES) {
+        (0, true) => MOST_CORES,
+        (0, false) => 4,
+        _ => usize::MAX,
+    };
+    // R1b: as many cores as independent blocks, of the matrix or of the devices. Splitting is
+    // cheap; machine code for the parts only once, for the final count.
+    let mut size = limit.min(most);
+    loop {
+        let parts = split::blocks(&plan.code[main], size);
+        let blocks = parts.max((ne + nm).min(size));
+        if blocks < 2 {
+            return None;
+        }
+        if blocks >= size {
+            break;
+        }
+        size = blocks;
+    }
+    let mut total = 0;
+    let ends: Vec<usize> = (0..n)
+        .map(|r| {
+            let entries = st.a.range((r, 0)..(r + 1, 0));
+            total += entries.map(|e| e.1.len()).sum::<usize>();
+            total
+        })
+        .collect();
+    let (mut code, mut memory) = (plan.code.clone(), plan.memory.clone());
+    let team = team::plan(&mut code, &mut memory, base, devices, &ends, size)?;
+    (plan.code, plan.memory) = (code, memory);
+    Some(team)
 }
 
 /// Settings and circuit features only [`super::transient`] knows.
@@ -557,6 +648,17 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
         return no("structurally singular matrix");
     };
     let native = !env("LOHUWIKA_CODE", "table");
+    let mut plan = plan;
+    let team = cores(
+        cfg,
+        &st,
+        n,
+        at_x + n,
+        &mut plan,
+        &devices,
+        native,
+        nonlinear,
+    );
     let size = plan.memory.len();
     let program = |k: usize| {
         Program::new(&plan.code[k], size, native).ok_or(Stop::Unsupported("program too large"))
@@ -608,9 +710,13 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
         lte,
         initial,
         probes,
-        matrix,
-        rhs,
-        rows,
+        check: Arc::new(Check {
+            matrix,
+            rhs,
+            rows,
+            x: at_x,
+        }),
+        team,
         positions,
     })
 }
@@ -631,10 +737,11 @@ pub(super) fn run(
         nodes: c.names.clone(),
         currents: c.current_names(),
         backend: if native { "machine code" } else { "table" }.into(),
+        threads: compiled.team.as_ref().map_or(1, |t| t.parts.len()),
         ..SimResult::default()
     };
     let plan = begin.elapsed();
-    let ran = run::Sim::new(compiled).run(&mut result, rows);
+    let ran = run::run(compiled, &mut result, rows);
     if !matches!(ran, Err(Stop::Unsupported(_))) {
         warning.clone_from(&result.warning);
     }

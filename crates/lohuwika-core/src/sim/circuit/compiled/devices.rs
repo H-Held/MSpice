@@ -471,6 +471,86 @@ impl Devices {
         }
     }
 
+    /// Numbers of junctions, MOSFETs and charges.
+    pub(super) fn counts(&self) -> (usize, usize, usize) {
+        (
+            self.junctions.v.len(),
+            self.mosfets.k.len(),
+            self.charges.v.len(),
+        )
+    }
+
+    /// Every charge comes after the charges of the junctions before its own, and there is no
+    /// lane that [`part`](Self::part) does not split (Early effect, LED strands, saturating
+    /// inductors: those runs stay on one core, LoHuWiKa#008).
+    pub(super) fn in_order(&self) -> bool {
+        let others = self.early.be.is_empty() && self.leds.a.is_empty();
+        others
+            && self.saturating.i.is_empty()
+            && self.charges.owner.windows(2).all(|w| w[0] <= w[1])
+    }
+
+    /// Part `k` of `size`, and the numbers of its first junction, MOSFET and charge.
+    pub(super) fn part(&self, k: usize, size: usize) -> (Self, [usize; 3]) {
+        let (ne, nm, _) = self.counts();
+        let cut = |n: usize, k: usize| n * k / size;
+        let (e, m) = (cut(ne, k)..cut(ne, k + 1), cut(nm, k)..cut(nm, k + 1));
+        let owner = |j: usize| self.charges.owner.partition_point(|&o| (o as usize) < j);
+        let c = owner(e.start)..owner(e.end);
+        let (j, f, q) = (&self.junctions, &self.mosfets, &self.charges);
+        let ints = |v: &[u32], r: &std::ops::Range<usize>| v[r.clone()].to_vec();
+        let reals = |v: &[f64], r: &std::ops::Range<usize>| v[r.clone()].to_vec();
+        let part = Self {
+            junctions: Junctions {
+                a: ints(&j.a, &e),
+                k: ints(&j.k, &e),
+                is: reals(&j.is, &e),
+                iv: reals(&j.iv, &e),
+                knee: reals(&j.knee, &e),
+                islope: reals(&j.islope, &e),
+                v: reals(&j.v, &e),
+                i: reals(&j.i, &e),
+                g: reals(&j.g, &e),
+                next: reals(&j.next, &e),
+            },
+            mosfets: Mosfets {
+                d: ints(&f.d, &m),
+                g: ints(&f.g, &m),
+                s: ints(&f.s, &m),
+                k: reals(&f.k, &m),
+                vt: reals(&f.vt, &m),
+                lambda: reals(&f.lambda, &m),
+                sign: reals(&f.sign, &m),
+                v: std::array::from_fn(|i| reals(&f.v[i], &m)),
+            },
+            charges: Charges {
+                a: ints(&q.a, &c),
+                k: ints(&q.k, &c),
+                owner: q.owner[c.clone()]
+                    .iter()
+                    .map(|o| o - e.start as u32)
+                    .collect(),
+                tt: reals(&q.tt, &c),
+                cj: reals(&q.cj, &c),
+                iv: reals(&q.iv, &c),
+                m: reals(&q.m, &c),
+                scale: reals(&q.scale, &c),
+                fv: reals(&q.fv, &c),
+                c0: reals(&q.c0, &c),
+                c1: reals(&q.c1, &c),
+                c2: reals(&q.c2, &c),
+                transit: q.transit,
+                sqrt: q.sqrt,
+                v: reals(&q.v, &c),
+                q: reals(&q.q, &c),
+                cap: reals(&q.cap, &c),
+            },
+            avx2: self.avx2,
+            ..Self::default()
+        };
+        (part, [e.start, m.start, c.start])
+    }
+
     dispatched!(
         /// Conductances `g` (junctions, MOSFET gds, MOSFET gm, charges, Early effect, LED
         /// strands, saturating inductors) and companion currents `j` (the same without the

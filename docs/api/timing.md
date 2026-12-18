@@ -16,6 +16,7 @@ One JSON line on standard error after the run. The CSV does not change. Times in
 | `solver` | `machine code`, `table` (no machine code for this system), or the backend of the general solver |
 | `fallback` | why the general solver did the run, else `null` |
 | `unknowns`, `samples`, `accepted`, `rejected`, `newton_iterations` | counters of the run |
+| `threads` | cores the solver really used (LoHuWiKa#008), see [Cores of one run](#cores-of-one-run) |
 
 Values of `fallback` (LoHuWiKa#162, #163):
 
@@ -30,3 +31,29 @@ Values of `fallback` (LoHuWiKa#162, #163):
 | `structurally singular matrix` | no pivot order holds for all step sizes, e.g. a current source into a capacitor with series resistance |
 | `empty circuit`, `charge without junction`, `current probe without branch`, `program too large` | rare circuits |
 | `step doubling`, `solver option`, `step log`, `no extrapolated start` | only through the Rust API |
+
+## Cores of one run
+
+LoHuWiKa#008. `lohuwika run --threads <n|auto>`, or `threads` in section
+`[simulation]` of `<netlist stem>.lohuwika.toml` (option wins over the file,
+the file over `auto`). API: `Settings::threads`, `0` is `auto`. The number is
+an upper limit. Only the compiled solver (`solver` `machine code`) shares a run;
+the output is bit for bit the same for every count.
+
+One core, with no other thread, when:
+
+- the work of one Newton iteration is below `N_PAR` = 4000 (unit: about one
+  machine instruction of the solver program, plus 40 per junction, MOSFET and
+  charge). Measured 2026-12-18 on the 25 long suite50 circuits, i7-9850H with
+  6 cores: of the 7 below, 3 lost with every core count (down to 0.58 times),
+  4 gained at most 1.28 times;
+- fewer than 2 independent blocks: the matrix is one chain and the devices do
+  not split (LED strands, saturating inductors, early switches);
+- `auto` only: the first 1200 Newton iterations alternate in blocks of 200
+  between all cores and one core; the run goes on with the faster one (team
+  must be 3 % faster). With a number given, the cores always run.
+
+More blocks than cores: as many cores as the limit; fewer: as many as blocks.
+`auto` takes at most 4 cores, 6 from a work of 20000. Gains on the long suite50
+circuits with `auto`: see `tickets/archive/008-threads-in-one-run/PROGRESS.md`.
+

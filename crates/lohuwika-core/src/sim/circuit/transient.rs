@@ -1244,6 +1244,7 @@ fn setup<'a>(circuit: &'a Circuit, cfg: &'a Settings) -> Result<Setup<'a>> {
         nodes: c.names.clone(),
         currents: c.current_names(),
         backend: "dense-LU".into(),
+        threads: 1,
         ..SimResult::default()
     };
     Ok(Setup {

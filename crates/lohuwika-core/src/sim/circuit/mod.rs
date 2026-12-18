@@ -147,6 +147,8 @@ pub struct SimResult {
     pub notices: Vec<String>,
     /// True when [`Settings::operating_point`] found a DC solution.
     pub operating_point: bool,
+    /// CPU cores the run used (LoHuWiKa#008), at least 1 after a run.
+    pub threads: usize,
 }
 
 /// Information about one behavioural source (see [`Circuit::behavioural_sources`]).

@@ -137,6 +137,19 @@ impl Program {
         !matches!(self, Self::Table(_))
     }
 
+    /// Run on the memory at `m` while other programs run on it.
+    ///
+    /// # Safety
+    /// `m` points to `length` values; nobody else writes what this program reads or writes.
+    pub(super) unsafe fn run_at(&self, m: *mut f64, length: usize) {
+        match self {
+            // Only machine code is shared among cores: a slice would claim the whole memory.
+            Self::Table(_) => unreachable!("tables run on one core"),
+            #[cfg(all(target_arch = "x86_64", any(windows, unix)))]
+            Self::Native(n) => unsafe { n.run_at(m, length) },
+        }
+    }
+
     /// Run on `m`, which is at least as long as the size given to [`new`](Self::new).
     pub(super) fn run(&self, m: &mut [f64]) {
         match self {
@@ -271,13 +284,20 @@ pub(super) mod x64 {
         }
 
         pub(super) fn run(&self, m: &mut [f64]) {
-            assert!(m.len() >= self.size, "program memory too short");
+            // SAFETY: the slice is borrowed for this call only.
+            unsafe { self.run_at(m.as_mut_ptr(), m.len()) }
+        }
+
+        /// # Safety
+        /// As [`super::Program::run_at`].
+        pub(super) unsafe fn run_at(&self, m: *mut f64, length: usize) {
+            assert!(length >= self.size, "program memory too short");
             // SAFETY: the pages hold a complete function of this signature from `encode` and
             // are executable. It only touches `m[..size]`: the caller of `new` guaranteed
             // every index below `size` (checked by `Table::new` in `Program::new`).
             unsafe {
                 let f: extern "C" fn(*mut f64) = std::mem::transmute(self.at);
-                f(m.as_mut_ptr());
+                f(m);
             }
         }
     }

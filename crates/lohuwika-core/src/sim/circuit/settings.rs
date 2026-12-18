@@ -85,6 +85,12 @@ pub struct Settings {
     /// Fast mode (LoHuWiKa#164): looser tolerances, guarded against drifting oscillations.
     /// `None`: normal mode. Set it with [`Settings::set_fast`].
     pub fast: Option<Fast>,
+    /// Most CPU cores of one run (LoHuWiKa#008); 0: automatic, all that
+    /// [`std::thread::available_parallelism`] reports. An upper limit, never a must: only the
+    /// compiled solver shares a run, and only when its work per Newton iteration pays for it
+    /// ([`SimResult::threads`] tells how many were used). The result is the same for every
+    /// value, bit for bit.
+    pub threads: usize,
 }
 
 impl Settings {
@@ -124,6 +130,8 @@ impl Settings {
             max_steps,
             compiled,
             fast,
+            // Not part of the key: every number of cores gives the same bits (LoHuWiKa#008).
+            threads: _,
         } = self;
         let fast = fast.map(|f| {
             let Fast {
@@ -174,6 +182,7 @@ impl Default for Settings {
             max_steps: None,
             compiled: false,
             fast: None,
+            threads: 0,
         }
     }
 }

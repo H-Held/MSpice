@@ -99,3 +99,24 @@ Order of work (assumed): by circuits a user can write.
   fallback with the same bits, as C9 of 162).
 - Only through the Rust API: `var` (the library part sets `vaf` only, SPICE `.model`
   refuses `vaf`).
+
+## Part 4: LED strands (`--led`)
+
+- 2026-12-18: new lane `Leds` in `compiled/devices.rs`: slope and companion current of
+  `LedCurve` in one pass (one `exp` for softplus and logistic, `ln(1 + e)` in Goldberg's
+  form, one power), with the inline `exp` and `ln` of the junctions, so the loop is widened
+  like the junctions. `exp` arguments held within +-700 (its domain; below e^-700 the terms
+  vanish). Probed currents: new `Probe::Led`, the current from `LedCurve::amps` at the
+  output, as the general solver; other probes without a branch keep the fallback.
+- Unit test `led_strands_follow_the_curve`: 600 voltages from -30 V to 30 V, three curves
+  (small and large `p`, `s` 0.01 V to 0.25 V, 45 degC): slope and current within 1e-12 of
+  `LedCurve::siemens` and `amps`; both register widths give the same bits.
+- Test `led_strands_run_compiled_within_the_limit` (`lohuwika-core`,
+  `tests/compiled_parts.rs`): three strands, PWM, probes; mutants: companion current 1 %
+  off: 6.6 times the limit, probe current 1 % off: 10 times.
+- R5: 50 strands, `.tran` 2 ms, step 1 us, one core, 21 runs after warm-up, median:
+  0.016 s against 0.053 s (3.3 times). Same steps and Newton iterations (2042, 4141).
+  First version with `LedCurve::amps` and `siemens` as they are: 1.4 times; one pass with
+  `lohuwika_math`: 1.96 times.
+- Reachable only through the Rust API (golden cases `models_led_curve*`); no netlist or
+  library part builds an LED strand.

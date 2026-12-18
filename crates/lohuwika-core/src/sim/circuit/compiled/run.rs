@@ -4,7 +4,7 @@
 //! doubling of its first points and the operating point, with the same rules and constants.
 
 use super::lu::{ITER, PREP, STEP};
-use super::{Compiled, Formula, Stop, CA, GOP};
+use super::{Compiled, Formula, Probe, Stop, CA, GOP};
 use crate::error::Error;
 use crate::sim::circuit::device::NEWTON_STEP_LIMIT;
 use crate::sim::circuit::transient::{
@@ -540,7 +540,10 @@ impl<'a> Sim<'a> {
         rows.row.clear();
         rows.row.push(s.t);
         rows.row.extend_from_slice(&s.x[1..=self.c.nodes]);
-        rows.row.extend(self.c.probes.iter().map(|&p| s.x[p]));
+        rows.row.extend(self.c.probes.iter().map(|p| match *p {
+            Probe::Unknown(k) => s.x[k],
+            Probe::Led(a, k, curve) => curve.amps(s.x[a] - s.x[k]),
+        }));
         (rows.sink)(&rows.row);
     }
 

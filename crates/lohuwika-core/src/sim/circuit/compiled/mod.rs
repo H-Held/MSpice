@@ -22,7 +22,7 @@ mod lu;
 mod run;
 
 use super::device::{Device, Kind, Term, GMIN};
-use super::settings::{LteMethod, Method, Settings};
+use super::settings::{LedCurve, LteMethod, Method, Settings};
 use super::transient::Rows;
 use super::{Circuit, SimResult, Waveform};
 use crate::error::Error;
@@ -76,6 +76,12 @@ struct Switch {
     settles: bool,
 }
 
+/// A probed current: an unknown, or the current of an LED strand from its terminals.
+enum Probe<'a> {
+    Unknown(usize),
+    Led(usize, usize, &'a LedCurve),
+}
+
 /// Source waveform and the slot of its value.
 struct Source<'a> {
     wave: &'a Waveform,
@@ -123,8 +129,8 @@ struct Compiled<'a> {
     lte: Vec<f64>,
     /// Start values, ground first.
     initial: Vec<f64>,
-    /// Unknown of every probed current.
-    probes: Vec<usize>,
+    /// Every probed current.
+    probes: Vec<Probe<'a>>,
     matrix: Vec<Summand>,
     rhs: Vec<Summand>,
     rows: Vec<RowEnds>,
@@ -167,7 +173,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let nodes = c.names.len() - 1;
     let mut br = vec![0_usize; c.devices.len()]; // unknown + 1
     let mut n = nodes;
-    let (mut ne, mut nm, mut nsw, mut nc, mut na) = (0, 0, 0, 0, 0);
+    let (mut ne, mut nm, mut nsw, mut nc, mut na, mut nl) = (0, 0, 0, 0, 0, 0);
     for (p, d) in c.devices.iter().enumerate() {
         match d.kind() {
             Kind::L | Kind::V | Kind::Bv => {
@@ -182,6 +188,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
             Kind::Nmos | Kind::Pmos => nm += 1,
             Kind::Sw => nsw += 1,
             Kind::C => nc += 1,
+            Kind::Led => nl += 1,
             _ => {}
         }
     }
@@ -194,9 +201,10 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let nonlinear_sources: Vec<usize> = (0..c.devices.len()).filter(formula).collect();
     let nb = nonlinear_sources.len();
     let controls = nonlinear_sources.iter().map(|&k| c.devices[k].terms.len());
-    // Conductances: junctions, MOSFET gds and gm, charges, Early effect (two each), formulas.
-    let ng = ne + 2 * nm + nq + 2 * na + controls.sum::<usize>();
-    let nj = ne + nm + nq + na + nb;
+    // Conductances: junctions, MOSFET gds and gm, charges, Early effect (two each), LED
+    // strands, formulas.
+    let ng = ne + 2 * nm + nq + 2 * na + nl + controls.sum::<usize>();
+    let nj = ne + nm + nq + na + nl + nb;
     // Symbols: 1, ca, gop, switches, capacitor conductances, one step value per device, conductances, companion
     // currents, ground, unknowns.
     let at_sw = 3;
@@ -216,7 +224,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let mut junction_of: BTreeMap<(usize, &str), usize> = BTreeMap::new();
     let mut lte = vec![0.0; n + 1];
     let mut formulas: Vec<Formula> = vec![];
-    let mut next_g = ne + 2 * nm + nq + 2 * na;
+    let mut next_g = ne + 2 * nm + nq + 2 * na + nl;
     for (pi, d) in c.devices.iter().enumerate() {
         let slot = at_s + pi;
         let s = slot as Slot;
@@ -374,7 +382,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                 let slopes: Vec<(Slot, f64)> = if let Some(gain) = d.gain {
                     vec![(0, gain), (0, -gain)]
                 } else {
-                    let (g, j) = (next_g, ne + nm + nq + na + formulas.len());
+                    let (g, j) = (next_g, ne + nm + nq + na + nl + formulas.len());
                     next_g += controls.len();
                     if voltage {
                         st.rhs(br[pi], j_of(j), -1.0);
@@ -404,7 +412,13 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                     }
                 }
             }
-            Kind::Drv | Kind::Led => return no("gate driver or LED strand"),
+            Kind::Led => {
+                let k = devices.leds.push(d.a, d.b, &d.led);
+                st.conduct(d.a, d.b, g_of(ne + 2 * nm + nq + 2 * na + k), 1.0);
+                st.conduct(d.a, d.b, 0, GMIN);
+                st.inject(d.a, d.b, j_of(ne + nm + nq + na + k), 1.0);
+            }
+            Kind::Drv => return no("gate driver"),
         }
     }
     for k in (1..=nodes).filter(|k| !c.meter_nodes.contains(k)) {
@@ -423,14 +437,17 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let mut probes = vec![];
     for (p, d) in c.devices.iter().enumerate() {
         if !d.probe.is_empty() {
-            if br[p] == 0 {
+            if d.kind() == Kind::Led {
+                probes.push(Probe::Led(d.a, d.b, &d.led));
+            } else if br[p] == 0 {
                 return no("current probe without branch");
+            } else {
+                probes.push(Probe::Unknown(br[p]));
             }
-            probes.push(br[p]);
         }
     }
 
-    let nonlinear = ne + nm + nb > 0;
+    let nonlinear = ne + nm + nl + nb > 0;
     let level = |s: Slot| -> Level {
         match s as usize {
             0 => CONST,

@@ -27,7 +27,7 @@ Values of `fallback` (LoHuWiKa#162, #163):
 | `Newton iteration failed` | the compiled run gave up; the general solver runs the whole circuit again |
 | `driven source` | load drivers of co-simulation |
 | `settling switch` | library `switch` or `comparator`, and only the general solver found the operating point |
-| `saturating inductor`, `gate driver or LED strand` | only through the Rust API of `lohuwika-core` |
+| `saturating inductor`, `gate driver` | only through the Rust API of `lohuwika-core` |
 | `structurally singular matrix` | no pivot order holds for all step sizes, e.g. a current source into a capacitor with series resistance |
 | `empty circuit`, `charge without junction`, `current probe without branch`, `program too large` | rare circuits |
 | `step doubling`, `solver option`, `step log`, `no extrapolated start` | only through the Rust API |

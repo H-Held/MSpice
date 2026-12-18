@@ -9,6 +9,7 @@
 #![allow(unsafe_code)] // call of the AVX2 version after the CPU check
 
 use crate::sim::circuit::device::Junction;
+use crate::sim::circuit::LedCurve;
 
 /// `e^x` for `-708 < x < 709`, error below 2 ulp.
 #[inline(always)]
@@ -108,6 +109,20 @@ pub(super) struct Early {
     pub iaf: Vec<f64>,
     pub iar: Vec<f64>,
     pub br: Vec<f64>,
+}
+
+/// Fitted LED strands (LoHuWiKa#163): `I(U) = k (s softplus((U - u0') / s))^p` of
+/// [`LedCurve`], `u0'` with the temperature shift folded in.
+#[derive(Debug, Default)]
+pub(super) struct Leds {
+    pub a: Vec<u32>,
+    pub k: Vec<u32>,
+    /// `k` in amperes (the fit is in milliamperes).
+    pub scale: Vec<f64>,
+    pub shift: Vec<f64>,
+    pub s: Vec<f64>,
+    pub p: Vec<f64>,
+    pub v: Vec<f64>,
 }
 
 /// Charges of PN junctions, constants of both branches of `junction_charge` folded.
@@ -269,6 +284,56 @@ impl Early {
     }
 }
 
+impl Leds {
+    pub(super) fn push(&mut self, a: usize, k: usize, c: &LedCurve) -> usize {
+        self.a.push(a as u32);
+        self.k.push(k as u32);
+        self.scale.push(c.k * 1e-3);
+        self.shift.push(c.u0 - c.tc_v_per_k * (c.temp_c - 20.0));
+        self.s.push(c.s);
+        self.p.push(c.p);
+        self.v.push(0.0);
+        self.a.len() - 1
+    }
+
+    /// Slope and companion current at the voltages in `v`. [`LedCurve::amps`] and
+    /// [`LedCurve::siemens`] in one pass with the `exp` and `ln` of the junctions: one `exp`
+    /// for `softplus` and `logistic`, one power for both (4 calls instead of 9, no call the
+    /// compiler cannot widen). Same values as the general solver within the limit of R3.
+    #[inline(always)]
+    fn eval(&self, g: &mut [f64], j: &mut [f64]) {
+        let n = self.v.len();
+        let (g, j, v) = (&mut g[..n], &mut j[..n], &self.v[..n]);
+        let (scale, shift) = (&self.scale[..n], &self.shift[..n]);
+        let (s, p) = (&self.s[..n], &self.p[..n]);
+        for i in 0..n {
+            let u = v[i];
+            let z = (u - shift[i]) / s[i];
+            // Domain of `exp`: below e^-700 the term is 0 for every sum it enters.
+            let low = if z > 0.0 { -z } else { z };
+            let e = exp(if low < -700.0 { -700.0 } else { low });
+            // ln(1 + e) to a few ulp also for tiny e (Goldberg): w - 1 is exact.
+            let w = 1.0 + e;
+            let ln_1p = if w == 1.0 { e } else { ln(w) * e / (w - 1.0) };
+            let softplus = if z > 0.0 { z } else { 0.0 } + ln_1p;
+            let logistic = if z >= 0.0 { 1.0 } else { e } / (1.0 + e);
+            let b = s[i] * softplus;
+            let base = if b > 1e-300 { b } else { 1e-300 };
+            let y = (p[i] - 1.0) * ln(base);
+            let power = exp(if y < -700.0 {
+                -700.0
+            } else if y > 700.0 {
+                700.0
+            } else {
+                y
+            });
+            let amps = scale[i] * power * base;
+            g[i] = scale[i] * p[i] * power * logistic;
+            j[i] = g[i] * u - amps;
+        }
+    }
+}
+
 impl Charges {
     pub(super) fn push(&mut self, j: &Junction, owner: usize) {
         let pw = lohuwika_math::powf;
@@ -331,6 +396,7 @@ pub(super) struct Devices {
     pub mosfets: Mosfets,
     pub charges: Charges,
     pub early: Early,
+    pub leds: Leds,
     avx2: bool,
 }
 
@@ -378,9 +444,9 @@ impl Devices {
     }
 
     dispatched!(
-        /// Conductances `g` (junctions, MOSFET gds, MOSFET gm, charges, Early effect) and
-        /// companion currents `j` (junctions, MOSFET, charges, Early effect) at the voltages `x`
-        /// (ground first). `ca`, `trap`:
+        /// Conductances `g` (junctions, MOSFET gds, MOSFET gm, charges, Early effect, LED
+        /// strands) and companion currents `j` (junctions, MOSFET, charges, Early effect, LED
+        /// strands) at the voltages `x` (ground first). `ca`, `trap`:
         /// integration formula, `q0` and `iq0`: charge and its current at the last point.
         linearise, linearise_avx2, linearise_body,
         (x: &[f64], g: &mut [f64], j: &mut [f64], ca: f64, trap: f64, q0: &[f64], iq0: &[f64]) -> ()
@@ -425,8 +491,14 @@ impl Devices {
         let nq = self.charges.v.len();
         let (gq, ga) = gq.split_at_mut(nq);
         let (jq, ja) = jq.split_at_mut(nq);
-        if !self.early.be.is_empty() {
+        let na = self.early.be.len();
+        if na > 0 {
             self.early.eval(&self.junctions, ga, ja);
+        }
+        if !self.leds.a.is_empty() {
+            let l = &mut self.leds;
+            across(x, &l.a, &l.k, &mut l.v);
+            l.eval(&mut ga[2 * na..], &mut ja[na..]);
         }
         if nq > 0 {
             self.charge_body(x);
@@ -630,6 +702,55 @@ mod tests {
                 (g_bc - d_bc).abs() <= tol(d_bc),
                 "{vbe} {vbc}: {g_bc} {d_bc}"
             );
+        }
+    }
+
+    #[test]
+    fn led_strands_follow_the_curve() {
+        // Far below the knee (exponent clamp), around it, far above; small and large `p`.
+        let curves = [
+            (15.0, 18.0, 0.25, 1.1),
+            (9.0, 2.0, 0.01, 2.5),
+            (200.0, 3.0, 0.15, 0.6),
+        ];
+        let volts: Vec<f64> = (-300..300).map(|i| f64::from(i) * 0.1).collect();
+        for (k, u0, s, p) in curves {
+            let curve = LedCurve {
+                k,
+                u0,
+                s,
+                p,
+                temp_c: 45.0,
+                ..LedCurve::default()
+            };
+            let out = both(|simd| {
+                let mut d = Devices::new(simd);
+                let mut x = vec![0.0];
+                for &v in &volts {
+                    d.leds.push(x.len(), 0, &curve);
+                    x.push(v);
+                }
+                let n = volts.len();
+                let (mut g, mut j) = (vec![0.0; n], vec![0.0; n]);
+                d.linearise(&x, &mut g, &mut j, 1.0, 0.0, &[], &[]);
+                g.extend(j);
+                g
+            });
+            for (i, &u) in volts.iter().enumerate() {
+                let (g, j) = (out[i], out[volts.len() + i]);
+                let (want_g, want_i) = (curve.siemens(u), curve.amps(u));
+                let got_i = g * u - j;
+                // Relative 1e-12, or 1e-12 of the largest current (cancellation in `g u - j`).
+                let tol = |w: f64| 1e-12 * w.abs() + 1e-12 * curve.amps(30.0).abs() + 1e-280;
+                assert!(
+                    (g - want_g).abs() <= 1e-12 * want_g.abs() + 1e-280,
+                    "{u}: {g} {want_g}"
+                );
+                assert!(
+                    (got_i - want_i).abs() <= tol(want_i),
+                    "{u}: {got_i} {want_i}"
+                );
+            }
         }
     }
 

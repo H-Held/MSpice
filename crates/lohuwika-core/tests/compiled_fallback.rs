@@ -112,15 +112,28 @@ fn early_effect_runs_compiled_within_the_limit() {
 }
 
 #[test]
-fn backward_euler_runs_on_the_general_solver_with_the_same_bits() {
-    let c = stage(50.0);
-    let euler = |compiled| Settings {
-        method: Method::BackwardEuler,
+fn gear_runs_on_the_general_solver_with_the_same_bits() {
+    // RC low pass (the transistor stage needs more than the step limit with Gear, also on
+    // the general solver).
+    let mut c = Circuit::new();
+    let input = Waveform {
+        high: 1.0,
+        rise: 1e-4,
+        fall: 1e-4,
+        on: 5e-4,
+        period: 1e-3,
+        ..Waveform::default()
+    };
+    c.voltage("in", "0", input, "").unwrap();
+    c.resistor("in", "out", 1e3).unwrap();
+    c.capacitor("out", "0", 1e-7).unwrap();
+    let gear = |compiled| Settings {
+        method: Method::BDF2,
         ..settings(compiled)
     };
-    let table = c.run_table(&euler(true)).unwrap();
+    let table = c.run_table(&gear(true)).unwrap();
     assert_eq!(table.fallback, Some("integration method"));
-    assert_eq!(bits(&c, &euler(true)), bits(&c, &euler(false)));
+    assert_eq!(bits(&c, &gear(true)), bits(&c, &gear(false)));
 }
 
 #[test]

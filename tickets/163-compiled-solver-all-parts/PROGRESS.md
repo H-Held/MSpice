@@ -95,8 +95,8 @@ Order of work (assumed): by circuits a user can write.
 - TC-163-1: `early_effect_runs_on_the_general_solver_with_the_same_bits` (162 R6, C9)
   asserted the fallback; replaced by `early_effect_runs_compiled_within_the_limit` (two
   stages, `vaf` and `var`, limit of R3 against the general solver interpolated between its
-  points: 9.4e-8) and `backward_euler_runs_on_the_general_solver_with_the_same_bits` (the
-  fallback with the same bits, as C9 of 162).
+  points: 9.4e-8) and `gear_runs_on_the_general_solver_with_the_same_bits` (the fallback
+  with the same bits, as C9 of 162; Gear, because Euler is the next part).
 - Only through the Rust API: `var` (the library part sets `vaf` only, SPICE `.model`
   refuses `vaf`).
 

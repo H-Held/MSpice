@@ -129,6 +129,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `.step`: a very large number of runs no longer wraps to 0 (exit 0 without a run); it is
+  E1050, also for a single line with 10^30 values or more, and `dec`/`oct` name their real
+  number of runs (LoHuWiKa#206). (Z)
 - Compiled solver: the operating point tries a shorter step only after a Newton failure, as
   the general solver; a singular step or a failed source check ends the search there
   (LoHuWiKa#205). (Z)

@@ -92,8 +92,12 @@ pub fn step_sweep(deck: &Deck) -> Result<Option<StepSweep>, StepError> {
         params.push(name);
         values.push(v);
     }
-    let count = values.iter().map(|v| v.0).product::<u128>();
-    if count > MAX_STEP_RUNS {
+    // `None`: more than 10^30 (LoHuWiKa#206: the product must not wrap).
+    let count = values
+        .iter()
+        .try_fold(1_u128, |p, v| v.0.and_then(|n| p.checked_mul(n)));
+    if count.map_or(true, |n| n > MAX_STEP_RUNS) {
+        let count = count.map_or_else(|| "more than 10^30".to_owned(), |n| n.to_string());
         return Err(StepError {
             code: "E1050",
             message: format!(".step gives {count} runs, limit {MAX_STEP_RUNS}"),
@@ -124,9 +128,12 @@ pub fn step_sweep(deck: &Deck) -> Result<Option<StepSweep>, StepError> {
 const SYNTAX: &str = ".step: expected 'param <name> <start> <stop> <incr>', \
                       'param <name> list <values>' or 'dec|oct param <name> <start> <stop> <points>'";
 
+/// Number of values of one `.step` line; `None`: more than 10^30.
+type Count = Option<u128>;
+
 /// Parameter, number of values and the values of one `.step` line (lower case text). Past
 /// [`MAX_STEP_RUNS`] values only the number is kept.
-fn one_line(text: &str) -> Result<(String, (u128, Vec<f64>)), String> {
+fn one_line(text: &str) -> Result<(String, (Count, Vec<f64>)), String> {
     let words: Vec<&str> = text.split_whitespace().skip(1).collect();
     let number = |w: &str| {
         parse_spice_number(w)
@@ -136,7 +143,7 @@ fn one_line(text: &str) -> Result<(String, (u128, Vec<f64>)), String> {
     match words.as_slice() {
         ["param", name, "list", vs @ ..] if !vs.is_empty() => {
             let v: Vec<f64> = vs.iter().map(|w| number(w)).collect::<Result<_, _>>()?;
-            Ok(((*name).to_owned(), (v.len() as u128, v)))
+            Ok(((*name).to_owned(), (Some(v.len() as u128), v)))
         }
         ["param", name, start, stop, incr] => {
             let (a, b, d) = (number(start)?, number(stop)?, number(incr)?);
@@ -152,32 +159,33 @@ fn one_line(text: &str) -> Result<(String, (u128, Vec<f64>)), String> {
                     format!(".step: '{points}' points must be a whole number above 0")
                 })?;
             let base = if *kind == "dec" { 10.0 } else { 2.0 };
-            let v = logarithmic(a, b, base, n)?;
-            Ok(((*name).to_owned(), (v.len() as u128, v)))
+            Ok(((*name).to_owned(), logarithmic(a, b, base, n)?))
         }
         _ => Err(SYNTAX.to_owned()),
     }
 }
 
 /// `a, a + d, ...` up to `b`: their number, and the values up to [`MAX_STEP_RUNS`].
-fn linear(a: f64, b: f64, d: f64) -> Result<(u128, Vec<f64>), String> {
+fn linear(a: f64, b: f64, d: f64) -> Result<(Count, Vec<f64>), String> {
     if d == 0.0 || (b - a) * d < 0.0 {
         return Err(".step: the increment does not lead from start to stop".to_owned());
     }
     let n = ((b - a) / d + 1e-9).floor();
+    // Too many is E1050 with the others (LoHuWiKa#206), not a syntax error.
     if !n.is_finite() || n >= 1e30 {
-        return Err(".step: too many values".to_owned());
+        return Ok((None, Vec::new()));
     }
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let count = n as u128 + 1;
     if count > MAX_STEP_RUNS {
-        return Ok((count, Vec::new()));
+        return Ok((Some(count), Vec::new()));
     }
-    Ok((count, (0..count).map(|k| a + d * k as f64).collect()))
+    Ok((Some(count), (0..count).map(|k| a + d * k as f64).collect()))
 }
 
-/// `points` values per factor `base` (10 or 2) from `a` up to `b`.
-fn logarithmic(a: f64, b: f64, base: f64, points: u32) -> Result<Vec<f64>, String> {
+/// `points` values per factor `base` (10 or 2) from `a` up to `b`: their number, and the
+/// values up to [`MAX_STEP_RUNS`].
+fn logarithmic(a: f64, b: f64, base: f64, points: u32) -> Result<(Count, Vec<f64>), String> {
     if a <= 0.0 || b < a {
         return Err(".step: dec and oct need 0 < start <= stop".to_owned());
     }
@@ -189,7 +197,11 @@ fn logarithmic(a: f64, b: f64, base: f64, points: u32) -> Result<Vec<f64>, Strin
     while v <= b * (1.0 + 1e-9) {
         out.push(v);
         if out.len() as u128 > MAX_STEP_RUNS {
-            break;
+            // Count without building them (LoHuWiKa#206): `points` per factor `base`.
+            let factors = lohuwika_math::ln(b / a) / lohuwika_math::ln(base);
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let count = (f64::from(points) * factors + 1e-9).floor() as u128 + 1;
+            return Ok((Some(count.max(MAX_STEP_RUNS + 1)), Vec::new()));
         }
         k += 1;
         // Every full decade or octave exactly, in between by the factor.
@@ -199,7 +211,7 @@ fn logarithmic(a: f64, b: f64, base: f64, points: u32) -> Result<Vec<f64>, Strin
             out[out.len() - 1] * factor
         };
     }
-    Ok(out)
+    Ok((Some(out.len() as u128), out))
 }
 
 /// `base` to the power `n`, by multiplication.
@@ -316,5 +328,62 @@ mod tests {
             .expect_err("refused")
             .message
             .contains("stepped twice"));
+    }
+
+    /// LoHuWiKa#206 C1, C2, C4: the count does not wrap; too many values is E1050.
+    #[test]
+    fn huge_counts_are_e1050() {
+        // 2^53 values per line: 2^159 runs wrapped to 0 before.
+        let big = ".step param r 0 9007199254740991 1\n";
+        let three = format!(
+            "{big}{}{}",
+            big.replace(" r ", " c "),
+            big.replace(" r ", " a ")
+        );
+        let e = sweep(&three).expect_err("refused");
+        assert_eq!(
+            (e.code, e.message.as_str()),
+            ("E1050", ".step gives more than 10^30 runs, limit 10000")
+        );
+        let e = sweep(".step param r 1 1e31 1\n").expect_err("refused");
+        assert_eq!(
+            (e.code, e.message.as_str()),
+            ("E1050", ".step gives more than 10^30 runs, limit 10000")
+        );
+        let e = sweep(&format!("{big}{}", big.replace(" r ", " c "))).expect_err("refused");
+        assert_eq!(
+            e.message,
+            ".step gives 81129638414606681695789005144064 runs, limit 10000"
+        );
+        assert_eq!(
+            sweep(".step param r 1 10000 1\n")
+                .expect("valid")
+                .expect("steps")
+                .runs
+                .len(),
+            10000
+        );
+    }
+
+    /// LoHuWiKa#206 C3: dec and oct name their real count.
+    #[test]
+    fn logarithmic_counts_are_real() {
+        for (line, count) in [
+            (".step dec param r 1 1e6 3000\n", 18001),
+            (".step dec param r 1 1e6 1667\n", 10003),
+            (".step oct param r 1 1024 2000\n", 20001),
+        ] {
+            let e = sweep(line).expect_err("refused");
+            assert_eq!(
+                e.message,
+                format!(".step gives {count} runs, limit 10000"),
+                "{line}"
+            );
+        }
+        // Just below the limit the values are built: same count.
+        let s = sweep(".step dec param r 1 1e6 1666\n")
+            .expect("valid")
+            .expect("steps");
+        assert_eq!(s.runs.len(), 9997);
     }
 }

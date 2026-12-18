@@ -107,3 +107,4 @@
 | 008 | Several CPU cores inside one simulation, automatic or chosen by the user | done | 2026-12-18 | dev | [SUMMARY](008-threads-in-one-run/SUMMARY.md) |
 | 163 | Compiled solver for the remaining parts and modes | done | 2026-12-18 | dev | [SUMMARY](163-compiled-solver-all-parts/SUMMARY.md) |
 | 062 | Parameter step `.step` | done | 2026-12-18 | dev | [SUMMARY](062-parameter-step/SUMMARY.md) |
+| 063 | Tolerance analysis: Monte Carlo and worst case | done | 2026-12-18 | dev | [SUMMARY](063-monte-carlo-worst-case/SUMMARY.md) |

@@ -76,6 +76,26 @@ mod tests {
         assert_ne!(Random::new(1).next_u64(), Random::new(2).next_u64());
     }
 
+    /// LoHuWiKa#063 C2: the same bits on every system (values from Linux x86-64; Windows CI
+    /// runs this test too).
+    #[test]
+    fn same_bits_everywhere() {
+        assert_eq!(
+            Random::new(1).uniform().to_bits(),
+            4_603_278_352_542_933_067
+        );
+        let mut r = Random::new(1);
+        let g: Vec<u64> = (0..3).map(|_| r.gauss().to_bits()).collect();
+        assert_eq!(
+            g,
+            [
+                13_808_471_299_415_458_742,
+                13_836_184_107_170_564_029,
+                4_590_985_490_673_004_005
+            ]
+        );
+    }
+
     #[test]
     fn uniform_and_gauss_have_the_right_moments() {
         let mut r = Random::new(42);

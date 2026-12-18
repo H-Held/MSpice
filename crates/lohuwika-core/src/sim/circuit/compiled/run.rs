@@ -10,7 +10,7 @@ use crate::sim::circuit::device::NEWTON_STEP_LIMIT;
 use crate::sim::circuit::transient::{
     behaviour, doubtful, eval_with_gradient, partial, refuted, smax as max, smin as min,
     start_solution, Rows, Scratch, NO_OPERATING_POINT, OP_CHECK_LEAK, OP_CHECK_STEP, OP_LEAK,
-    OP_NEWTON_MAX,
+    OP_NEWTON_MAX, OP_RETRIES, OP_STEP_MIN,
 };
 use crate::sim::circuit::{SimResult, Waveform, NORMAL_REL_TOL};
 use crate::sim::linear_solver::{LinearBackend, LinearSolver};
@@ -421,14 +421,26 @@ impl<'a> Sim<'a> {
         refuted(self.c.circuit, &op.x[1..], check).is_none()
     }
 
-    /// Pseudo-transient continuation at t = 0.
+    /// Pseudo-transient continuation at t = 0. With [`Circuit::retry_operating_point`] a
+    /// step that does not converge is repeated 10 times shorter, as in the general solver
+    /// (LoHuWiKa#163: every circuit with library parts asks for it).
     fn operating_point(&mut self, state: &mut State, next: &mut State) -> bool {
         let mut op = state.clone();
         let mut hk = 1e-9_f64;
+        let mut retries = if self.c.circuit.op_retry {
+            OP_RETRIES
+        } else {
+            0
+        };
         while hk <= 1e6 * 1.0001 {
             op.restart = true;
             op.steps = 0;
             if !self.step(&op, hk, next, true) {
+                if retries > 0 && hk > OP_STEP_MIN {
+                    retries -= 1;
+                    hk /= 10.0;
+                    continue;
+                }
                 return false;
             }
             std::mem::swap(&mut op, next);

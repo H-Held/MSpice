@@ -1,10 +1,10 @@
 # 205 - Compiled solver: shorter operating point step only after a Newton failure
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium
 - Task: none
 - Requested by: cleanup 203 (2026-12-18)
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/205-op-retry-only-after-newton
 - Merge into: dev

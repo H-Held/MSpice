@@ -129,6 +129,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- Compiled solver: the operating point tries a shorter step only after a Newton failure, as
+  the general solver; a singular step or a failed source check ends the search there
+  (LoHuWiKa#205). (Z)
 - Several solver cores (`--threads`): when one core failed while another still worked, the
   run could free memory that core still used; the error now names the failure:
   `a core of the solver failed: <text>` (LoHuWiKa#204). (Z)

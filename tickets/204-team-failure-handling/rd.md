@@ -1,7 +1,7 @@
 # 204 - Solver team: a failing core counts twice, the panic text is lost
 
 - Status: ready
-- Difficulty: important bug: use after free after a core failed
+- Difficulty: hard (use after free after a core failed, threads)
 - Task: none
 - Requested by: cleanup 203 (2026-12-18)
 - Locked by: none

@@ -36,6 +36,20 @@ r2_step_limit.cir: error: simulation failed: maximum step count 1000 exceeded at
 
 `<time>`: simulation time of the last accepted step, 7 significant digits.
 
+## Output file (`-o`)
+
+LoHuWiKa#175. `run -o <file>` writes the file in place, after the simulation, as
+before LoHuWiKa#161: an existing file keeps mode, owner, group and hard links
+(Windows: attributes and ACL); a symbolic link is followed. No part file next
+to it, also not after Ctrl+C.
+
+| Case | `<file>` afterwards |
+|---|---|
+| simulation fails (for example the step limit), or Ctrl+C before writing | old content unchanged |
+| writing fails (disk full, Ctrl+C while writing) | as far as written (state of Base) |
+| file read-only, or folder read-only and no `<file>` yet | unchanged (missing); exit 1, `lohuwika: error: cannot write '<file>'` |
+| folder read-only, `<file>` writable | written in place (no new file needed) |
+
 ## Warnings
 
 A doubtful result gives one line per reason on standard error, before any

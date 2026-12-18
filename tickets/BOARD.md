@@ -85,10 +85,15 @@ counts.
 | 171 | [Classic SPICE device bypassing in Newton iterations](171-device-bypassing/rd.md) | ready | medium | - | dev | none |
 | 172 | [ESP32-S3 power example: light sleep and radio from real firmware](172-esp32s3-power-example-real-firmware/rd.md) | blocked | medium | - | dev | 106 (done), emu#063, emu#064 |
 | 173 | [Shooting with detected period (`--shoot auto`)](173-shooting-auto-period/rd.md) | blocked | medium | - | dev | 018, 030 |
-| 175 | [`run -o`: streamed CSV keeps mode and links of the output file](175-streamed-output-keeps-file/rd.md) | ready | easy | - | dev | none |
-| 176 | [suite50 tool: errors instead of a panic, `null` memory, no ignored options](176-suite50-tool-robust/rd.md) | ready | easy | - | dev | 162 |
 | 177 | [Parts report use outside their defined range (damage, malfunction) as an error](177-part-limit-errors/rd.md) | blocked | hard | - | dev | 070 (rating check on `dev`) |
 | 178 | [PCB copper as a coil in the simulation, from KiCad tracks and zones](178-pcb-copper-coil/rd.md) | ready | expert | - | dev | none (032, 036 done) |
+| 185 | [`--thin`: tolerance without the absolute 1e-6 of the documentation](185-thin-absolute-floor/rd.md) | ready | easy | - | dev | none |
+| 186 | [Results moved to the temporary file: a failed read gives zeros instead of NaN](186-spill-read-error-gives-zeros/rd.md) | ready | easy | - | dev | none |
+| 187 | [`run --reuse` of a file with `.tran` start: measurements differ without error](187-reuse-with-tran-start-wrong-measurements/rd.md) | ready | medium | - | dev | none (after 008: `lib.rs`) |
+| 188 | [Cache key misses part library dependencies outside the `--library` folder](188-cache-key-library-dependencies/rd.md) | ready | medium | - | dev | none |
+| 189 | [Cache entries readable only by the user](189-cache-entries-private/rd.md) | ready | easy | - | dev | none |
+| 190 | [suite50 tool: `case` gives exit 2 for a CSV error, a NaN error names the other file](190-suite50-tool-exit-and-file-names/rd.md) | ready | easy | - | dev | none |
+| 191 | [Cache: compare the key from the head of a file, not from every block](191-cache-lookup-reads-head-only/rd.md) | ready | medium | - | dev | none |
 
 ## Releases
 
@@ -104,7 +109,8 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
-- 183: cleanup, due since 180 (6 merged tickets since 174). Takes priority over new feature tickets.
+- Speed (Henry, 2026-12-18): after 008 and 163 next 062 (`.step`, one run per core, `--jobs` default = allowed cores), then 063. New: follow-up ticket to 161, CSV writer `auto` not slower than `--threads 1` ([008 decision](../decisions/closed/2026-12-18-008-speed-goal.md)). 163 R4 becomes its own ticket ([163 decision](../decisions/closed/2026-12-18-163-formulas-in-compiled-code.md)).
+- 185 to 191: found by cleanup 184 (2026-12-18). Bugs: 185 (`--thin` without 1e-6), 186 (failed spill read gives zeros), 187 (`--reuse` with `.tran` start, wrong `.meas`; after 008), 188 (cache key misses library dependencies), 189 (cache entries not private). 190: suite50 tool. 191: cache lookup speed, measure first.
 - 178: PCB copper as a coil (Lucas, 2026-12-17). Shares partial-inductance formulas with 049.
 - 161: faster CSV and general solver, same bytes (Henry, 2026-12-17). Start of the speed chain 161 → 162 → 163, 164, 165, 167;
   166 after 165. Finished code on reference branches.
@@ -192,8 +198,7 @@ None.
 
 ## Open decisions
 
-- 163: [R4: formulas in the compiled code, tape into `lohuwika-core`, R4 as own ticket](../decisions/open/2026-12-18-163-formulas-in-compiled-code.md) (2026-12-18)
-- 008: [R5: speed goal not reachable with the new bench cases, measure on suite50](../decisions/open/2026-12-18-008-speed-goal.md) (2026-12-18)
+None.
 
 ## Test changes
 

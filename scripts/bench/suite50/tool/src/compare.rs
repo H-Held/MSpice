@@ -20,10 +20,19 @@ pub struct SignalError {
     pub peak: f64,
 }
 
+/// A CSV file that cannot be compared: missing, unreadable, or rows that do not fit the
+/// header. The tool ends with exit 1 on it, like a failed comparison (LoHuWiKa#176 R1).
+#[derive(Debug)]
+pub struct CsvError(pub String);
+
 struct Rows {
     reader: BufReader<File>,
     line: String,
     path: String,
+    /// Line number of `line` in the file, 1 for the header.
+    number: usize,
+    /// Cells of the header; every row has as many.
+    width: usize,
 }
 
 impl Rows {
@@ -32,16 +41,26 @@ impl Rows {
         let file = File::open(path).map_err(|e| format!("{name}: {e}"))?;
         let mut reader = BufReader::with_capacity(1 << 20, file);
         let mut line = String::new();
-        reader
+        let n = reader
             .read_line(&mut line)
             .map_err(|e| format!("{name}: {e}"))?;
-        let header = line.trim_end().split(',').map(str::to_owned).collect();
+        if n == 0 {
+            return Err(format!("{name}: line 1: empty file, no header"));
+        }
+        let header: Vec<String> = line.trim_end().split(',').map(str::to_owned).collect();
         let rows = Self {
             reader,
             line,
             path: name,
+            number: 1,
+            width: header.len(),
         };
         Ok((header, rows))
+    }
+
+    /// Error of a file that ends after its header.
+    fn no_rows(&self) -> String {
+        format!("{}: line 2: no rows after the header", self.path)
     }
 
     /// Next row into `out`; `false` at the end.
@@ -54,12 +73,22 @@ impl Rows {
         if n == 0 {
             return Ok(false);
         }
+        self.number += 1;
         out.clear();
         for cell in self.line.trim_end().split(',') {
             let v: f64 = cell
                 .parse()
-                .map_err(|_| format!("{}: bad number '{cell}'", self.path))?;
+                .map_err(|_| format!("{}: line {}: bad number '{cell}'", self.path, self.number))?;
             out.push(v);
+        }
+        if out.len() != self.width {
+            return Err(format!(
+                "{}: line {}: {} cells, the header has {}",
+                self.path,
+                self.number,
+                out.len(),
+                self.width
+            ));
         }
         Ok(true)
     }
@@ -108,10 +137,7 @@ impl Line {
         while self.near.len() > 2 && self.near[1][0] < t0 {
             self.near.pop_front();
         }
-        let first = self
-            .near
-            .front()
-            .ok_or_else(|| format!("{}: no samples", self.rows.path))?;
+        let first = self.near.front().ok_or_else(|| self.rows.no_rows())?;
         low.clear();
         low.resize(first.len(), f64::INFINITY);
         high.clear();
@@ -192,6 +218,9 @@ fn one_way(points: &Path, line: &Path) -> Result<(Vec<String>, Distance), String
         d.span += dt;
         last_t = Some(t);
     }
+    if last_t.is_none() {
+        return Err(rows.no_rows());
+    }
     for i in 1..n {
         d.amplitude[i] = (highest[i] - lowest[i]).max(AMPLITUDE_FLOOR);
     }
@@ -201,7 +230,11 @@ fn one_way(points: &Path, line: &Path) -> Result<(Vec<String>, Distance), String
 /// Compare `test` with `reference`, linear between the rows of each. The RMS error is taken
 /// at the times of the reference; the peak also at the times of `test`, so a spike that only
 /// one of the two has is found in both directions.
-pub fn compare(test: &Path, reference: &Path) -> Result<Vec<SignalError>, String> {
+pub fn compare(test: &Path, reference: &Path) -> Result<Vec<SignalError>, CsvError> {
+    both_ways(test, reference).map_err(CsvError)
+}
+
+fn both_ways(test: &Path, reference: &Path) -> Result<Vec<SignalError>, String> {
     let (header, at_reference) = one_way(reference, test)?;
     let (_, at_test) = one_way(test, reference)?;
     if at_reference.span <= 0.0 {
@@ -250,7 +283,47 @@ mod tests {
     fn other_signals_are_rejected() {
         let r = file("r2.csv", "time,v(a)\n0,0\n1,1\n");
         let t = file("t2.csv", "time,v(b)\n0,0\n1,1\n");
-        assert!(compare(&t, &r).unwrap_err().contains("other signals"));
+        assert!(compare(&t, &r).unwrap_err().0.contains("other signals"));
+    }
+
+    // LoHuWiKa#176 C1: a row with a cell less or more is an error with file and line, no
+    // panic; C2: equal files still compare.
+    #[test]
+    fn a_short_or_long_row_is_an_error_with_its_line() {
+        let r = file("r7.csv", "time,v(a),v(b)\n0,0,0\n1,1,1\n2,2,2\n");
+        assert!(compare(&r, &r).unwrap().iter().all(|e| e.nrms == 0.0));
+        let short = file("t7.csv", "time,v(a),v(b)\n0,0,0\n1,1\n2,2,2\n");
+        let e = compare(&short, &r).unwrap_err().0;
+        assert_eq!(
+            e,
+            format!("{}: line 3: 2 cells, the header has 3", short.display())
+        );
+        let long = file("t8.csv", "time,v(a),v(b)\n0,0,0\n1,1,1\n2,2,2,2\n");
+        let e = compare(&r, &long).unwrap_err().0;
+        assert_eq!(
+            e,
+            format!("{}: line 4: 4 cells, the header has 3", long.display())
+        );
+    }
+
+    // LoHuWiKa#176 edge cases: an empty file and a file with only the header.
+    #[test]
+    fn empty_file_and_header_only_are_errors() {
+        let r = file("r9.csv", "time,v(a)\n0,0\n1,1\n");
+        let empty = file("t9.csv", "");
+        let e = compare(&empty, &r).unwrap_err().0;
+        assert_eq!(
+            e,
+            format!("{}: line 1: empty file, no header", empty.display())
+        );
+        let header = file("t10.csv", "time,v(a)\n");
+        for e in [compare(&header, &r), compare(&r, &header)] {
+            let e = e.unwrap_err().0;
+            assert_eq!(
+                e,
+                format!("{}: line 2: no rows after the header", header.display())
+            );
+        }
     }
 
     #[test]

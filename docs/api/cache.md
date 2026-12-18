@@ -35,6 +35,7 @@ threads = 4                  # cores of one run, or "auto" (docs/api/timing.md);
 | `lohuwika: warning W1461: cache not writable: <reason>` | the run succeeds without storing |
 | `lohuwika: error E1460: stored result does not fit: changed: <line>` | `--reuse` with a file of another circuit or other settings; exit 1, no output file |
 | `lohuwika: error E1461: result file has no circuit information` | `--reuse` with a version 1 file or one written with `--save`, `--digits` or `--thin`; exit 1 |
+| `lohuwika: error: --reuse needs a .tran analysis and excludes --cosim and --power` | `--reuse` without `.tran`, or with `--cosim` or `--power`; exit 1 |
 
 ## What decides a hit
 
@@ -44,7 +45,7 @@ with the same hash never share a result):
 - logical netlist lines after includes, without comments, title and repeated spaces; not in
   it: `.meas`, `.measure`, `.check`, `.save`, `.print`, `.plot`, `.probe`, `.width`, `.title`,
   `.end`;
-- every file of the part libraries (`--lib`), by checksum;
+- every file below the part library folders (`--library`), by checksum;
 - all solver settings after command line and netlist (stop, steps, tolerances, method, fast
   level) and the `.tran` start;
 - version of LoHuWiKa and a checksum of the running program: another build never takes the
@@ -57,7 +58,9 @@ measurements are computed from the stored waveforms.
 
 - Folder: `LOHUWIKA_CACHE_DIR`, else `$XDG_CACHE_HOME/lohuwika` or `~/.cache/lohuwika`
   (Linux), `~/Library/Caches/lohuwika` (macOS), `%LOCALAPPDATA%\lohuwika\cache` (Windows).
-  Only the user can read it (the key holds the netlist). Nothing leaves the machine.
+  A folder LoHuWiKa creates is readable by the user only (mode 700, Linux and macOS); an
+  existing folder keeps its rights, and entries get the usual file rights (umask). The key
+  holds the netlist. Nothing leaves the machine.
 - Entries are binary tables ([table-file.md](table-file.md)) with all rows and all bits, plus
   key and counters of the run. Written under a temporary name and renamed at the end: two
   processes with the same circuit leave one complete entry.

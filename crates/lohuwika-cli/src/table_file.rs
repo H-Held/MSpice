@@ -6,8 +6,8 @@
 //! Binary files (docs/api/table-file.md), little endian. Version 1: magic `LHWKTAB1`, rows
 //! `u64`, columns `u32`, header bytes `u32`, header (UTF-8, the CSV header line without line
 //! end, padded with spaces to a multiple of 8), then the rows as `f64`. Version 2
-//! (LoHuWiKa#165): magic `LHWKTAB2`, columns `u32`, header bytes `u32`, digits `u32`, zero
-//! `u32`, header, then packed blocks ([`lohuwika_core::sim::circuit::pack`]) of at most
+//! (LoHuWiKa#165): magic `LHWKTAB2`, columns `u32`, header bytes `u32`, digits `u32`, bytes
+//! `u32` of the key and result text (LoHuWiKa#166, 0 without), header, the text, then packed blocks ([`lohuwika_core::sim::circuit::pack`]) of at most
 //! [`BIN_ROWS`] rows, each with rows `u32`, bytes `u32`, FNV-1a 64 of the bytes `u64`; at the
 //! end a block of 0 rows whose 8 bytes are the number of all rows.
 
@@ -21,9 +21,23 @@ use lohuwika_core::sim::circuit::Table;
 use crate::cores::allowed_cores;
 use crate::csv::{header, write_g10};
 
-const MAGIC: &[u8; 8] = b"LHWKTAB1";
+/// Version 1: all rows as `f64`.
+const MAGIC1: &[u8; 8] = b"LHWKTAB1";
 /// Version 2: packed blocks (LoHuWiKa#165).
 const MAGIC2: &[u8; 8] = b"LHWKTAB2";
+
+/// Error of a file that is no table file at all.
+fn not_a_table() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "not a LoHuWiKa table file")
+}
+
+/// Error of a table file that is cut off or whose bytes do not fit together.
+fn damaged() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        "table file is damaged or incomplete",
+    )
+}
 /// Fixed part before the header text.
 const FIXED: usize = 24;
 /// Values formatted as one piece, about 200 KiB of text.
@@ -462,7 +476,7 @@ fn format_rows(rows: &[f64], columns: usize, text: &mut Vec<u8>) {
     }
 }
 
-/// An opened binary table: the head is read and the length of the file fits it.
+/// An opened version 1 table: the head is read and the length of the file fits it.
 pub(crate) struct Stored<R> {
     input: R,
     header: String,
@@ -477,15 +491,13 @@ impl<R: Read> Stored<R> {
     /// `InvalidData` with a message for a file that is no complete table, else the error of the
     /// reader.
     pub(crate) fn open(mut input: R, length: u64) -> io::Result<Self> {
-        let bad = |text: &str| io::Error::new(io::ErrorKind::InvalidData, text);
-        let damaged = || bad("table file is damaged or incomplete");
         let mut fixed = [0; FIXED];
         if length < FIXED as u64 {
-            return Err(bad("not a LoHuWiKa table file"));
+            return Err(not_a_table());
         }
         input.read_exact(&mut fixed)?;
-        if &fixed[..8] != MAGIC {
-            return Err(bad("not a LoHuWiKa table file"));
+        if &fixed[..8] != MAGIC1 {
+            return Err(not_a_table());
         }
         let word = |at: usize, n: usize| {
             let mut w = [0; 8];
@@ -556,15 +568,13 @@ impl<R: Read + Seek> Packed<R> {
     /// `InvalidData` with a message for a file that is no complete table, else the error of the
     /// reader.
     pub(crate) fn open(mut input: R, length: u64) -> io::Result<Self> {
-        let bad = |text: &str| io::Error::new(io::ErrorKind::InvalidData, text);
-        let damaged = || bad("table file is damaged or incomplete");
         let mut fixed = [0; FIXED];
         if length < FIXED as u64 {
             return Err(damaged());
         }
         input.read_exact(&mut fixed)?;
         if &fixed[..8] != MAGIC2 {
-            return Err(bad("not a LoHuWiKa table file"));
+            return Err(not_a_table());
         }
         let word = |at: usize| {
             u32::from_le_bytes([fixed[at], fixed[at + 1], fixed[at + 2], fixed[at + 3]])
@@ -632,70 +642,47 @@ impl<R: Read + Seek> Packed<R> {
         threads: Option<usize>,
         out: &mut dyn Write,
     ) -> io::Result<()> {
-        let damaged = || {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                "table file is damaged or incomplete",
-            )
-        };
         writeln!(out, "{}", self.header.trim_end())?;
-        self.input.seek(SeekFrom::Start(self.first))?;
-        let mut packer = Packer::default();
-        let (mut bytes, mut rows) = (Vec::new(), Vec::new());
+        let columns = self.columns;
+        let mut blocks = self.blocks()?;
+        let mut rows = Vec::new();
         loop {
-            let mut head = [0; BLOCK_HEAD];
-            self.input.read_exact(&mut head)?;
-            let n = u32::from_le_bytes([head[0], head[1], head[2], head[3]]) as usize;
-            let size = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
-            bytes.resize(size, 0);
-            self.input.read_exact(&mut bytes)?;
-            if n > 0 {
-                packer
-                    .unpack(&bytes, n, self.columns, self.bits, &mut rows)
-                    .ok_or_else(damaged)?;
-            }
-            if n == 0 || rows.len() >= PART_VALUES {
-                write_csv_rows(&[&rows], self.columns, threads, out)?;
+            let more = blocks.next(&mut rows)?;
+            if !more || rows.len() >= PART_VALUES {
+                write_csv_rows(&[&rows], columns, threads, out)?;
                 rows.clear();
             }
-            if n == 0 {
+            if !more {
                 return out.flush();
             }
         }
     }
-}
 
-impl<R: Read + Seek> Packed<R> {
     /// Every row in order to `row` (LoHuWiKa#166). The blocks were checked by `open`.
     ///
     /// # Errors
     /// The error of the reader, or `InvalidData` for a block that does not unpack.
     pub(crate) fn rows(mut self, row: &mut dyn FnMut(&[f64])) -> io::Result<()> {
-        let damaged = || {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                "table file is damaged or incomplete",
-            )
-        };
-        self.input.seek(SeekFrom::Start(self.first))?;
-        let mut packer = Packer::default();
-        let (mut bytes, mut values) = (Vec::new(), Vec::new());
-        loop {
-            let mut head = [0; BLOCK_HEAD];
-            self.input.read_exact(&mut head)?;
-            let n = u32::from_le_bytes([head[0], head[1], head[2], head[3]]) as usize;
-            let size = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
-            bytes.resize(size, 0);
-            self.input.read_exact(&mut bytes)?;
-            if n == 0 {
-                return Ok(());
-            }
+        let columns = self.columns;
+        let mut blocks = self.blocks()?;
+        let mut values = Vec::new();
+        while blocks.next(&mut values)? {
+            values.chunks_exact(columns).for_each(&mut *row);
             values.clear();
-            packer
-                .unpack(&bytes, n, self.columns, self.bits, &mut values)
-                .ok_or_else(damaged)?;
-            values.chunks_exact(self.columns).for_each(&mut *row);
         }
+        Ok(())
+    }
+
+    /// The blocks from the first one on.
+    fn blocks(&mut self) -> io::Result<Blocks<'_, R>> {
+        self.input.seek(SeekFrom::Start(self.first))?;
+        Ok(Blocks {
+            input: &mut self.input,
+            columns: self.columns,
+            bits: self.bits,
+            packer: Packer::default(),
+            bytes: Vec::new(),
+        })
     }
 
     /// Columns per row.
@@ -703,9 +690,37 @@ impl<R: Read + Seek> Packed<R> {
         self.columns
     }
 
-    /// Digits of the values (`--digits`).
+    /// Whether the file keeps all bits of the values (`--digits 17`).
     pub(crate) fn all_bits(&self) -> bool {
         self.bits >= lohuwika_core::sim::circuit::pack::ALL_BITS
+    }
+}
+
+/// Reader of the packed blocks of a [`Packed`] table, one after the other.
+struct Blocks<'a, R> {
+    input: &'a mut R,
+    columns: usize,
+    bits: u32,
+    packer: Packer,
+    bytes: Vec<u8>,
+}
+
+impl<R: Read> Blocks<'_, R> {
+    /// Append the rows of the next block to `values`; `false` at the end block.
+    fn next(&mut self, values: &mut Vec<f64>) -> io::Result<bool> {
+        let mut head = [0; BLOCK_HEAD];
+        self.input.read_exact(&mut head)?;
+        let n = u32::from_le_bytes([head[0], head[1], head[2], head[3]]) as usize;
+        let size = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
+        self.bytes.resize(size, 0);
+        self.input.read_exact(&mut self.bytes)?;
+        if n == 0 {
+            return Ok(false);
+        }
+        self.packer
+            .unpack(&self.bytes, n, self.columns, self.bits, values)
+            .ok_or_else(damaged)?;
+        Ok(true)
     }
 }
 
@@ -821,7 +836,7 @@ mod tests {
     #[test]
     fn damaged_table_files_are_refused() {
         let mut good = Vec::new();
-        good.extend(MAGIC);
+        good.extend(MAGIC1);
         good.extend(1_u64.to_le_bytes());
         good.extend(2_u32.to_le_bytes());
         good.extend(16_u32.to_le_bytes());
@@ -970,5 +985,36 @@ mod tests {
             assert!(times.contains(&kept), "{kept} in {times:?}");
         }
         assert!(csv.contains("0.0005,4"), "peak value");
+    }
+
+    /// Times of the rows `Thinner` keeps out of `rows` (2 columns), the last row included.
+    fn thinned(tol: f64, rows: &[f64]) -> Vec<f64> {
+        let mut t = Thinner::new(vec![0.0, tol]);
+        let mut kept = t.rows(rows, 2);
+        kept.extend(t.finish());
+        kept.chunks_exact(2).map(|r| r[0]).collect()
+    }
+
+    // LoHuWiKa#184: rows on one straight line are still written every THIN_WINDOW rows.
+    #[test]
+    fn thinning_writes_a_row_after_the_window() {
+        let rows: Vec<f64> = (0..3000)
+            .flat_map(|k| [f64::from(k), f64::from(k)])
+            .collect();
+        assert_eq!(thinned(1e-6, &rows), [0.0, 1000.0, 2000.0, 2999.0]);
+    }
+
+    // LoHuWiKa#184: a NaN value is never dropped, and rows at the same time are all kept.
+    #[test]
+    fn thinning_keeps_nan_values_and_equal_times() {
+        let rows: Vec<f64> = (0..10)
+            .flat_map(|k| [f64::from(k), if k == 5 { f64::NAN } else { f64::from(k) }])
+            .collect();
+        let times = thinned(1.0, &rows);
+        assert!(times.contains(&5.0), "{times:?}");
+        assert_eq!(
+            thinned(1.0, &[1.0, 0.0, 1.0, 0.0, 1.0, 0.0]),
+            [1.0, 1.0, 1.0]
+        );
     }
 }

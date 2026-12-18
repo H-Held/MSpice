@@ -205,6 +205,13 @@ fn key_line(orig: &str) -> Option<String> {
     Some(words.join(" "))
 }
 
+/// Limit of the cache folder `dir`: `max_bytes` (at most [`MAX_BYTES`]) and a tenth of the
+/// free disk space.
+fn limit(dir: &Path, max_bytes: Option<u64>) -> u64 {
+    let disk = free_disk(dir).map_or(u64::MAX, |f| f / 10);
+    max_bytes.unwrap_or(MAX_BYTES).min(MAX_BYTES).min(disk)
+}
+
 /// Files below `dir`, sorted, with their checksum.
 fn library_lines(dir: &Path, out: &mut Vec<String>) {
     let Ok(read) = fs::read_dir(dir) else {
@@ -573,8 +580,7 @@ impl Store {
 
     /// Limit of the cache folder.
     fn limit(&self) -> u64 {
-        let disk = free_disk(&self.dir).map_or(u64::MAX, |f| f / 10);
-        self.max_bytes.unwrap_or(MAX_BYTES).min(MAX_BYTES).min(disk)
+        limit(&self.dir, self.max_bytes)
     }
 
     /// Delete the entries used last longest ago until the folder fits the limit.
@@ -645,16 +651,14 @@ pub(crate) fn command(args: &[String], out: &mut dyn Write, err: &mut dyn Write)
     match what {
         "info" => {
             let size: u64 = found.iter().map(|e| e.1).sum();
-            let store = Store {
-                dir: dir.clone(),
-                min_seconds: sidecar.min_seconds,
-                max_bytes: sidecar.max_bytes,
-                name: entry_name,
-            };
             let _ = writeln!(out, "folder: {}", dir.display());
             let _ = writeln!(out, "entries: {}", found.len());
             let _ = writeln!(out, "size: {:.1} MB", size as f64 / 1e6);
-            let _ = writeln!(out, "limit: {:.1} MB", store.limit() as f64 / 1e6);
+            let _ = writeln!(
+                out,
+                "limit: {:.1} MB",
+                limit(&dir, sidecar.max_bytes) as f64 / 1e6
+            );
             crate::EXIT_OK
         }
         "clear" => {

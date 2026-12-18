@@ -39,7 +39,8 @@ worst case (063).
   from 1) and one column per stepped parameter; rows of all steps follow each other.
 - R3: With 054: measurements per step; table has one row per step; a `.check`
   fails if any step fails (`E1001` counts step checks).
-- R4: `--jobs <n>` runs steps in parallel (default 1). Results identical to
+- R4: `--jobs <n>` runs steps in parallel (default: number of allowed cores,
+  Henry 2026-12-18). Results identical to
   `--jobs 1` and in step order.
 - R5: Stderr progress `step <i>/<n>: <name>=<value>`.
 

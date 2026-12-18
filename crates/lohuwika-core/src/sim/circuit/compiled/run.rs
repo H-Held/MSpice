@@ -248,6 +248,10 @@ struct Sim<'a> {
     events: Vec<NextEvent>,
     iterations: u32,
     pivoted: u32,
+    /// Why the last [`Sim::step`] failed (LoHuWiKa#205).
+    failure: Failure,
+    /// Shortened steps of the operating point so far.
+    op_retries: u32,
     /// Fast mode (LoHuWiKa#164): fewest points per period of a lasting oscillation; 0 in
     /// normal mode, where nothing of the guard runs.
     ring_points: f64,
@@ -284,6 +288,20 @@ fn linearise(
     put(f.j, total - f0);
 }
 
+/// Why a step failed (LoHuWiKa#205): as `Engine::newton_failure` of the general solver, only
+/// a Newton failure lets the operating point try a shorter step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Failure {
+    /// No step failed yet.
+    None,
+    /// The iterations did not converge.
+    Newton,
+    /// Singular also with pivoting.
+    Singular,
+    /// A voltage source does not hold in the accepted solution.
+    Source,
+}
+
 impl<'a> Sim<'a> {
     fn new(c: Compiled<'a>) -> Self {
         Self {
@@ -302,6 +320,8 @@ impl<'a> Sim<'a> {
             events: vec![NextEvent::default(); c.sources.len()],
             iterations: 0,
             pivoted: 0,
+            failure: Failure::None,
+            op_retries: 0,
             ring_points: c.cfg.fast.map_or(0.0, |f| f.points()),
             rings: vec![(0.0, f64::NEG_INFINITY); 184],
             noted: vec![false; c.inductors.len()],
@@ -468,10 +488,10 @@ impl<'a> Sim<'a> {
         if !self.c.nonlinear {
             self.iterations += 1;
             if !self.solution_holds(self.unchecked) {
-                return false;
+                return self.failed(Failure::Singular);
             }
             self.guess[1..].copy_from_slice(&self.c.memory[at_x..at_x + n]);
-            return self.accept(input, h, ca, trap, out);
+            return self.accepted(input, h, ca, trap, out);
         }
         let limit = if frozen {
             OP_NEWTON_MAX
@@ -515,13 +535,13 @@ impl<'a> Sim<'a> {
             // The operating point sweeps the step size over 15 decades: check every solution.
             // Far below the usual step size the first one, else the accepted one.
             if !self.solution_holds(frozen || (it == 0 && self.unchecked && tiny)) {
-                return false;
+                return self.failed(Failure::Singular);
             }
             let mut done = self.update(it);
             // Every accepted solution satisfies its equations.
             if done && !frozen && !self.unstable {
                 if !self.solution_holds(true) {
-                    return false;
+                    return self.failed(Failure::Singular);
                 }
                 if self.unstable {
                     done = self.update(it);
@@ -529,10 +549,21 @@ impl<'a> Sim<'a> {
             }
             std::mem::swap(&mut self.guess, &mut self.solved);
             if done {
-                return self.accept(input, h, ca, trap, out);
+                return self.accepted(input, h, ca, trap, out);
             }
         }
+        self.failed(Failure::Newton)
+    }
+
+    /// `false`, with the reason in `failure`.
+    fn failed(&mut self, why: Failure) -> bool {
+        self.failure = why;
         false
+    }
+
+    /// [`Sim::accept`]; a refused solution is [`Failure::Source`].
+    fn accepted(&mut self, input: &State, h: f64, ca: f64, trap: f64, out: &mut State) -> bool {
+        self.accept(input, h, ca, trap, out) || self.failed(Failure::Source)
     }
 
     /// Damped solution of iteration `it` into `solved`; `true` if converged. As ngspice
@@ -661,8 +692,10 @@ impl<'a> Sim<'a> {
             op.restart = true;
             op.steps = 0;
             if !self.step(op, hk, next, true) {
-                if retries > 0 && hk > OP_STEP_MIN {
+                // Only after a Newton failure, as the general solver (LoHuWiKa#205).
+                if retries > 0 && self.failure == Failure::Newton && hk > OP_STEP_MIN {
                     retries -= 1;
+                    self.op_retries += 1;
                     hk /= 10.0;
                     continue;
                 }
@@ -919,15 +952,11 @@ impl<'a> Sim<'a> {
         outcome
     }
 
-    #[allow(clippy::too_many_lines)] // the same loop as `Run::advance`
-    fn time_loop(&mut self, result: &mut SimResult, rows: &mut Rows<'_>) -> Result<(), Stop> {
-        let cfg = self.c.cfg;
-        let (stop, max_step) = (cfg.stop, cfg.max_step);
-        let newton_cut = cfg.newton_cut.max(1.5);
-        let failed = || Err(Stop::Unsupported("Newton iteration failed"));
+    /// The state at t = 0 before the operating point: the initial voltages.
+    fn first_state(&mut self) -> State {
         self.c.devices.charge(&self.c.initial);
         let x = self.c.initial.clone();
-        let mut s = State {
+        State {
             t: 0.0,
             h: 0.0,
             h2: 0.0,
@@ -943,7 +972,16 @@ impl<'a> Sim<'a> {
             on: self.c.switches.iter().map(|s| s.initial).collect(),
             sensed: vec![false; self.c.drivers.len()],
             pending: vec![(f64::INFINITY, false); self.c.drivers.len()],
-        };
+        }
+    }
+
+    #[allow(clippy::too_many_lines)] // the same loop as `Run::advance`
+    fn time_loop(&mut self, result: &mut SimResult, rows: &mut Rows<'_>) -> Result<(), Stop> {
+        let cfg = self.c.cfg;
+        let (stop, max_step) = (cfg.stop, cfg.max_step);
+        let newton_cut = cfg.newton_cut.max(1.5);
+        let failed = || Err(Stop::Unsupported("Newton iteration failed"));
+        let mut s = self.first_state();
         let mut next = s.clone();
         let mut half = s.clone();
         let mut half2 = s.clone();
@@ -1125,6 +1163,75 @@ impl<'a> Sim<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sim::circuit::{Circuit, DiodeParams, LteMethod, Settings, Waveform};
+
+    /// Operating point of `c` (with retries) on the compiled solver: the [`Sim`] after its
+    /// continuation, and whether it found a solution.
+    fn continued(mut c: Circuit) -> (bool, Failure, u32, u32) {
+        c.retry_operating_point();
+        let cfg = Settings {
+            stop: 1e-5,
+            max_step: 1e-6,
+            adaptive: true,
+            lte_method: LteMethod::Predictor,
+            newton_max: 10,
+            newton_cut: 8.0,
+            predict_guess: true,
+            compiled: true,
+            ..Settings::default()
+        };
+        let Ok(compiled) = super::super::build(&c, &cfg) else {
+            panic!("not compiled");
+        };
+        let mut sim = Sim::new(compiled);
+        let mut op = sim.first_state();
+        let mut next = op.clone();
+        let found = sim.continuation(&mut op, &mut next);
+        (found, sim.failure, sim.op_retries, sim.iterations)
+    }
+
+    fn dc(v: f64) -> Waveform {
+        Waveform {
+            high: v,
+            ..Waveform::default()
+        }
+    }
+
+    /// LoHuWiKa#205 C1: an inverting stage with gain 1e7 and a limit does not converge in the
+    /// first operating point step; the step is tried again shorter.
+    #[test]
+    fn a_newton_failure_retries_with_a_shorter_step() {
+        let mut c = Circuit::new();
+        c.voltage("in", "0", dc(1.0), "").expect("source");
+        c.resistor("in", "m", 1e3).expect("r1");
+        c.resistor("m", "out", 1e4).expect("r2");
+        c.resistor("out", "0", 1e3).expect("load");
+        let limit = |v: &[f64]| 10.0 * lohuwika_math::tanh(-1e6 * v[0]);
+        c.behavioural_voltage("out", "0", &["m"], Box::new(limit), None)
+            .expect("amplifier");
+        c.diode_model("out", "0", &DiodeParams::default())
+            .expect("diode");
+        let (_, failure, retries, _) = continued(c);
+        assert_eq!(failure, Failure::Newton);
+        assert!(retries > 0, "{retries}");
+    }
+
+    /// LoHuWiKa#205 C2: a step that is singular also with pivoting (`v(a) = v(a)`) is not
+    /// tried again: the continuation stops at once, as in the general solver.
+    #[test]
+    fn a_singular_step_is_not_retried() {
+        let mut c = Circuit::new();
+        c.voltage("in", "0", dc(1.0), "").expect("source");
+        c.resistor("in", "a", 1e3).expect("resistor");
+        c.behavioural_voltage("a", "0", &["a"], Box::new(|v: &[f64]| v[0]), None)
+            .expect("source of itself");
+        c.diode_model("a", "0", &DiodeParams::default())
+            .expect("diode");
+        let (found, failure, retries, iterations) = continued(c);
+        assert!(!found);
+        assert_eq!(failure, Failure::Singular);
+        assert_eq!((retries, iterations), (0, 1));
+    }
 
     /// Every edge is found from any step sequence that lands on the events, also when the sum
     /// of the steps ends just before a period.

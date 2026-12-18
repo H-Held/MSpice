@@ -1,10 +1,10 @@
 # 184 - Cleanup after 165, 166, 167, 175, 176
 
-- Status: in-progress
+- Status: done
 - Difficulty: medium (review and refactor of 5 tickets, behaviour must stay the same)
 - Task: none
 - Requested by: Henry (standing order, WORKFLOW.md "Cleanup ticket")
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/184-cleanup
 - Merge into: dev

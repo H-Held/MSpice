@@ -4,6 +4,10 @@
 
 mod compare;
 
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
 /// Why a command stops: wrong use (exit 2 with the usage text), a failed run (exit 2), a
 /// CSV file that cannot be compared (exit 1, like a failed comparison; LoHuWiKa#176).
 #[derive(Debug)]
@@ -49,10 +53,6 @@ impl From<compare::CsvError> for Failure {
         Self::Csv(e.0)
     }
 }
-
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
 
 /// Data folder: reference runs, LTspice output, raw results. Never in the repository.
 fn data_dir() -> Result<PathBuf, String> {
@@ -290,8 +290,6 @@ fn ltspice(netlist: &Path, data: &Path) -> Result<Option<f64>, String> {
 }
 
 /// `case <baseline> <netlist>...`: check netlists while building the suite.
-const CASE_USAGE: &str = "usage: suite50 case <baseline binary> <netlist>...";
-
 fn case(args: &[String]) -> Result<bool, Failure> {
     let [baseline, rest @ ..] = args else {
         return Err(Failure::usage(CASE_USAGE, "case needs a baseline binary"));
@@ -440,8 +438,6 @@ fn options<'a>(
 
 /// `same <base> <new> [--threads <n>] <netlist>...`: the CSV of both binaries byte for byte
 /// (LoHuWiKa#161 R1, R2).
-const SAME_USAGE: &str = "usage: suite50 same <base> <new> [--threads <n>] <netlist>...";
-
 fn same(args: &[String]) -> Result<bool, Failure> {
     let [base, new, rest @ ..] = args else {
         return Err(Failure::usage(SAME_USAGE, "same needs two binaries"));
@@ -466,6 +462,12 @@ fn same(args: &[String]) -> Result<bool, Failure> {
     Ok(equal == netlists.len())
 }
 
+// LoHuWiKa#009 asks lohuwika-math for result bits that are equal on every system. This
+// tool only prints speed factors with 2 digits and uses the standard library alone.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "speed report, not a simulation result"
+)]
 fn geometric_mean(v: &[f64]) -> f64 {
     (v.iter().map(|x| x.ln()).sum::<f64>() / v.len() as f64).exp()
 }
@@ -473,8 +475,6 @@ fn geometric_mean(v: &[f64]) -> f64 {
 /// `speed <base> <new> [--runs <n>] <netlist>...`: median wall time of `n` runs (default 5)
 /// each, factor base / new per netlist and geometric mean per class. Fails when the long
 /// class is below 2.0 or one long netlist below 0.95 (LoHuWiKa#161 R4).
-const SPEED_USAGE: &str = "usage: suite50 speed <base> <new> [--runs <n>] <netlist>...";
-
 fn speed(args: &[String]) -> Result<bool, Failure> {
     let [base, new, rest @ ..] = args else {
         return Err(Failure::usage(SPEED_USAGE, "speed needs two binaries"));
@@ -523,6 +523,14 @@ fn speed(args: &[String]) -> Result<bool, Failure> {
     Ok(long >= 2.0 && slow.is_empty())
 }
 
+/// Usage line of each command, printed after a usage error.
+const CASE_USAGE: &str = "usage: suite50 case <baseline binary> <netlist>...";
+const SAME_USAGE: &str = "usage: suite50 same <base> <new> [--threads <n>] <netlist>...";
+const SPEED_USAGE: &str = "usage: suite50 speed <base> <new> [--runs <n>] <netlist>...";
+const ACCURACY_USAGE: &str =
+    "usage: suite50 accuracy <baseline> <engine> [--same-times <old>] <netlist>...";
+const COMPARE_USAGE: &str = "usage: suite50 compare <csv> <reference csv>";
+
 const USAGE: &str = "usage: suite50 case <baseline> <netlist>... | same <base> <new> [--threads <n>] <netlist>... | speed <base> <new> [--runs <n>] <netlist>... | accuracy <baseline> <engine> [--same-times <old>] <netlist>... | compare <csv> <reference csv>";
 
 /// Error the CSV cannot show: ten digits, relative to the amplitude of the signal.
@@ -533,9 +541,6 @@ const RESOLUTION: f64 = 1e-9;
 /// With `--same-times <old>` the old formulas are evaluated on the time points of the engine
 /// (`run --at-times` of the check branch): a step that only lies elsewhere is then no error.
 /// An error below [`RESOLUTION`] is below the ten digits of the CSV and counts as none.
-const ACCURACY_USAGE: &str =
-    "usage: suite50 accuracy <baseline> <engine> [--same-times <old>] <netlist>...";
-
 fn accuracy(args: &[String]) -> Result<bool, Failure> {
     let [baseline, engine, rest @ ..] = args else {
         return Err(Failure::usage(
@@ -627,8 +632,6 @@ fn dispatch(args: &[String]) -> Result<bool, Failure> {
         _ => Err(Failure::usage(USAGE, "no command")),
     }
 }
-
-const COMPARE_USAGE: &str = "usage: suite50 compare <csv> <reference csv>";
 
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();

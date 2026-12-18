@@ -103,3 +103,4 @@
 | 167 | Equal subcircuits: plan once, calculate side by side | done | 2026-12-18 | dev | [SUMMARY](167-repeated-subcircuits/SUMMARY.md) |
 | 175 | `run -o`: streamed CSV keeps mode and links of the output file | done | 2026-12-18 | dev | [SUMMARY](175-streamed-output-keeps-file/SUMMARY.md) |
 | 176 | suite50 tool: errors instead of a panic, `null` memory, no ignored options | done | 2026-12-18 | dev | [SUMMARY](176-suite50-tool-robust/SUMMARY.md) |
+| 184 | Cleanup after 165, 166, 167, 175, 176 | done | 2026-12-18 | dev | [SUMMARY](184-cleanup/SUMMARY.md) |

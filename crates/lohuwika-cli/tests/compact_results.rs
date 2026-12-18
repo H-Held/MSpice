@@ -94,6 +94,7 @@ fn save_keeps_time_and_the_chosen_columns() {
     assert!(r.out.starts_with("time,v(out)\n"), "{}", &r.out[..40]);
     // `--save` wins over `.save`.
     let r = cli(&["run", "--save", "V(IN)", &n]);
+    assert_eq!(r.code, 0, "{}", r.err);
     assert!(r.out.starts_with("time,v(in)\n"), "{}", &r.out[..40]);
     let full = Table::parse(&cli(&["run", &netlist(&mut s, "full.cir", "")]).out);
     let saved = Table::parse(&cli(&["run", &n]).out);
@@ -128,6 +129,23 @@ fn unknown_saved_signals_are_errors() {
     let r = cli(&["run", "--save", "i(x)", &netlist(&mut s, "rc.cir", "")]);
     assert_eq!(r.code, 1);
     assert_eq!(r.err, "lohuwika: error: --save: unknown signal 'i(x)'\n");
+}
+
+// LoHuWiKa#184: `.save` without a signal, with a word, or with two nets in one `v(...)`.
+#[test]
+fn save_syntax_errors() {
+    let mut s = Scratch::new();
+    for (k, line) in [".save", ".save all", ".save v(a,b)"].iter().enumerate() {
+        let n = netlist(&mut s, &format!("syntax{k}.cir"), &format!("{line}\n"));
+        let r = cli(&["run", &n]);
+        assert_eq!(r.code, 1, "{line}");
+        assert_eq!(
+            r.err,
+            format!("{n}:6: error: .save: expected v(net) or i(name)\n"),
+            "{line}"
+        );
+        assert!(r.out.is_empty(), "{line}");
+    }
 }
 
 #[test]

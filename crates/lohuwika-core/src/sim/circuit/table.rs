@@ -99,7 +99,9 @@ impl Clone for Table {
 }
 
 impl Table {
-    fn push(&mut self, row: &[f64]) {
+    /// Append one row of [`Table::columns`] values: from a run, or from a table read back
+    /// from a file (LoHuWiKa#166). Kept in RAM, then in packed blocks.
+    pub fn push_row(&mut self, row: &[f64]) {
         if self.full_at.is_some() {
             return;
         }
@@ -192,20 +194,6 @@ impl Table {
         out
     }
 
-    /// Append one row of [`Table::columns`] values, for a table read back from a file
-    /// (LoHuWiKa#166); kept like the rows of a run (RAM, then packed blocks).
-    pub fn push_row(&mut self, row: &[f64]) {
-        self.push(row);
-    }
-
-    /// Error when rows found no room, as at the end of a run (LoHuWiKa#165).
-    ///
-    /// # Errors
-    /// `out of memory for results at t = …`.
-    pub fn room(&self) -> Result<()> {
-        self.check_room()
-    }
-
     /// Columns of a full row in this table (time first), when it keeps only some.
     #[must_use]
     pub fn kept(&self) -> Option<&[usize]> {
@@ -280,7 +268,7 @@ impl Table {
             row.clear();
             row.push(s.time);
             row.extend(s.volts.iter().skip(1).chain(&s.amps));
-            table.push(&row);
+            table.push_row(&row);
         }
         table
     }
@@ -306,8 +294,12 @@ impl Table {
         }
     }
 
-    /// Error when rows found no room (LoHuWiKa#165).
-    fn check_room(&self) -> Result<()> {
+    /// Error when rows found no room, at the end of a run or of reading a table back
+    /// (LoHuWiKa#165, LoHuWiKa#166).
+    ///
+    /// # Errors
+    /// `out of memory for results at t = …`.
+    pub fn room(&self) -> Result<()> {
         match self.full_at {
             Some(t) => Err(Error::Solver(format!(
                 "{OUT_OF_ROOM} at t = {t:.6e} s; use --save, --digits or --thin"
@@ -355,7 +347,7 @@ pub(super) fn run(
     let mut cfg = std::borrow::Cow::Borrowed(cfg);
     if cfg.compiled {
         loop {
-            let mut sink = |row: &[f64]| table.push(row);
+            let mut sink = |row: &[f64]| table.push_row(row);
             let mut rows = Rows {
                 sink: &mut sink,
                 row: Vec::new(),
@@ -366,7 +358,7 @@ pub(super) fn run(
                     table.result = result;
                     table.plan = plan;
                     table.fast = level;
-                    table.check_room()?;
+                    table.room()?;
                     return Ok(table);
                 }
                 Err(Stop::Failed(e)) => return Err(with_hint(e, level)),
@@ -388,9 +380,9 @@ pub(super) fn run(
     }
     // The general solver has no guard against drifting oscillations: normal mode.
     let cfg = cfg.fast_level(0);
-    table.result = transient::run_rows(c, &cfg, warning, &mut |row| table.push(row))?;
+    table.result = transient::run_rows(c, &cfg, warning, &mut |row| table.push_row(row))?;
     table.fallback = fallback;
-    table.check_room()?;
+    table.room()?;
     Ok(table)
 }
 
@@ -423,7 +415,7 @@ mod tests {
                 // Blocks of 43 690 rows: block 1 goes to the file, later ones to packed RAM.
                 table.to_file = k >= 50_000;
                 table.no_file = no_file && k >= 120_000;
-                table.push(&row(k));
+                table.push_row(&row(k));
             }
             let count = |f: fn(&Block) -> bool| table.blocks.iter().filter(|b| f(b)).count();
             let files = count(|b| matches!(b, Block::File { .. }));
@@ -443,14 +435,23 @@ mod tests {
     #[test]
     fn rows_without_room_give_the_error_with_the_time() {
         let mut table = Table::default();
-        table.push(&row(1));
+        table.push_row(&row(1));
         table.full_at = Some(2.5e-3);
-        table.push(&row(2));
+        table.push_row(&row(2));
         assert_eq!(table.len(), 1);
-        let e = table.check_room().expect_err("no room");
+        let e = table.room().expect_err("no room");
         assert_eq!(
             e.message(),
             "out of memory for results at t = 2.500000e-3 s; use --save, --digits or --thin"
         );
+    }
+
+    // LoHuWiKa#184: a block that does not unpack gives NaN rows, never other numbers.
+    #[test]
+    fn a_block_that_does_not_unpack_gives_nan_rows() {
+        // Width byte 65: above 64 bits, refused by `unpack`.
+        let rows = super::unpacked(&mut Packer::default(), &[65; 16], 3, 2);
+        assert_eq!(rows.len(), 6);
+        assert!(rows.iter().all(|v| v.is_nan()), "{rows:?}");
     }
 }

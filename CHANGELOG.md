@@ -23,6 +23,11 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- `lohuwika run --threads auto`: runs of fewer than 1000 steps at the largest step stay on one
+  core; before, planning the cores and the trial made `opamp_s3` 0.91 times as fast as
+  `--threads 1`. With `auto` the run is now never slower than with one thread on suite50
+  and on an RC chain of 2000 sections (LoHuWiKa#193). (Z)
+
 - `lohuwika run`: one run on several cores (LoHuWiKa#008). Device evaluation and the
   factor of the matrix are shared in independent blocks; the output is bit for bit the same
   for every core count. `--threads <n|auto>` now also limits the solver, `threads` in

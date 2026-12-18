@@ -49,6 +49,10 @@ One core, with no other thread, when:
   4 gained at most 1.28 times;
 - fewer than 2 independent blocks: the matrix is one chain and the devices do
   not split (LED strands, saturating inductors, early switches);
+- `auto` only: fewer than 1000 time steps at the largest step (`tstop / tmax`,
+  without tmax `tstop / min(tstep, tstop / 50)`): planning the cores and the trial
+  below cost more than such a run gains (LoHuWiKa#193; `opamp_s3`: 0.89 times
+  at 200 steps, 1.05 at 1000). Fast mode has 50 such steps: one core with `auto`;
 - `auto` only: the first 1200 Newton iterations alternate in blocks of 200
   between all cores and one core; the run goes on with the faster one (team
   must be 3 % faster). With a number given, the cores always run.

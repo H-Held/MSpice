@@ -129,6 +129,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- `.step` in an include file next to one in the netlist file: one E1053 error before any
+  run instead of every step failing; a run whose rows cannot be written says so
+  (LoHuWiKa#207). (Z)
 - `.step`: a very large number of runs no longer wraps to 0 (exit 0 without a run); it is
   E1050, also for a single line with 10^30 values or more, and `dec`/`oct` name their real
   number of runs (LoHuWiKa#206). (Z)

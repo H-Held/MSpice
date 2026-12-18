@@ -71,6 +71,16 @@ struct Done {
     outcomes: Vec<Outcome>,
     /// Code of the error that stopped it.
     failed: Option<String>,
+    /// Its rows could not be written (LoHuWiKa#207).
+    unwritten: bool,
+}
+
+/// The result of a run; a run without a result failed, it never passed (LoHuWiKa#207).
+fn or_failed(slot: Option<Done>) -> Done {
+    slot.unwrap_or_else(|| Done {
+        failed: Some(report::RUN.to_owned()),
+        ..Done::default()
+    })
 }
 
 /// Check the stepped parameters against the global `.param` lines (E1051).
@@ -145,9 +155,10 @@ impl Runs<'_> {
         }
         done.into_iter()
             .map(|slot| {
-                slot.into_inner()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .unwrap_or_default()
+                or_failed(
+                    slot.into_inner()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner),
+                )
             })
             .collect()
     }
@@ -229,6 +240,7 @@ impl Runs<'_> {
         }
         if table_file::write(&table, simulation.start, &options, threads, &mut d.csv).is_err() {
             d.failed = Some(report::RUN.to_owned());
+            d.unwritten = true;
             return d;
         }
         d.outcomes = evaluate(&simulation.measures, &result);
@@ -269,6 +281,13 @@ impl Runs<'_> {
                 let _ = writeln!(err, "run {}/{n}:", k + 1);
             }
             let _ = err.write_all(&d.text);
+            if d.unwritten {
+                let _ = writeln!(
+                    err,
+                    "lohuwika: error: {label} {}: cannot write its rows",
+                    k + 1
+                );
+            }
             if let Some(code) = &d.failed {
                 failed.push(k + 1);
                 csv.extend_from_slice(format!("{label} {}: error {code}\n", k + 1).as_bytes());
@@ -542,4 +561,71 @@ pub(crate) fn passed(outcomes: &[Outcome]) -> bool {
     outcomes
         .iter()
         .all(|o| o.check.is_none() || o.verdict == Verdict::Pass)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lohuwika_spice::netlist::{read_spice_text, step_sweep, ReadOptions};
+
+    /// LoHuWiKa#207 R3: a run without a result is a failed run.
+    #[test]
+    fn a_run_without_a_result_failed() {
+        assert_eq!(or_failed(None).failed.as_deref(), Some(report::RUN));
+        let ran = Done::default();
+        assert_eq!(or_failed(Some(ran)).failed, None);
+    }
+
+    /// LoHuWiKa#207 R2, C3: rows that could not be written give a message.
+    #[test]
+    fn unwritten_rows_give_a_message() {
+        let deck = read_spice_text(
+            "t\n.param r=1k\nR1 a 0 {r}\n.step param r list 1k 2k\n",
+            ".",
+            "x.cir",
+            &ReadOptions::default(),
+        );
+        let sweep = step_sweep(&deck).expect("valid").expect("steps");
+        let opt = ImportOptions::default();
+        let runs = Runs {
+            netlist: "x.cir",
+            vary: Vary::Params {
+                deck: &deck,
+                sweep: &sweep,
+            },
+            opt: &opt,
+            max_steps: None,
+            libraries: &[],
+            save: &[],
+            output: "",
+            jobs: Some(1),
+            threads: None,
+        };
+        let done = vec![
+            Done {
+                csv: b"time,v(a)\n0,1\n".to_vec(),
+                ..Done::default()
+            },
+            Done {
+                failed: Some(report::RUN.to_owned()),
+                unwritten: true,
+                ..Done::default()
+            },
+        ];
+        let mut err = Vec::new();
+        let (csv, _, failed) = runs.collect(&sweep.runs, done, &mut err);
+        let err = String::from_utf8(err).expect("text");
+        assert_eq!(
+            err,
+            "step 1/2: r=1000\nstep 2/2: r=2000\nlohuwika: error: step 2: cannot write its rows\n"
+        );
+        assert_eq!(failed, vec![2]);
+        assert_eq!(
+            String::from_utf8(csv).expect("text"),
+            format!(
+                "step,r,time,v(a)\n1,1000,0,1\nstep 2: error {}\n",
+                report::RUN
+            )
+        );
+    }
 }

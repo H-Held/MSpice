@@ -56,8 +56,8 @@ pub struct StepError {
 /// ```
 ///
 /// # Errors
-/// [`StepError`] for a line that cannot be read, more than [`MAX_STEP_LINES`] lines or more
-/// than [`MAX_STEP_RUNS`] runs.
+/// [`StepError`] for a line that cannot be read, a line in an include file, more than
+/// [`MAX_STEP_LINES`] lines or more than [`MAX_STEP_RUNS`] runs.
 pub fn step_sweep(deck: &Deck) -> Result<Option<StepSweep>, StepError> {
     let lines: Vec<_> = deck
         .lines
@@ -66,6 +66,17 @@ pub fn step_sweep(deck: &Deck) -> Result<Option<StepSweep>, StepError> {
         .collect();
     if lines.is_empty() {
         return Ok(None);
+    }
+    // LoHuWiKa#207: a run would not see a step of an include file; refused as by the importer.
+    if let Some(l) = lines
+        .iter()
+        .find(|l| deck.files.first().is_some_and(|top| *top != l.loc.file))
+    {
+        return Err(StepError {
+            code: "E1053",
+            message: ".step: only in the netlist file, not in an include".to_owned(),
+            loc: l.loc.clone(),
+        });
     }
     if lines.len() > MAX_STEP_LINES {
         return Err(StepError {

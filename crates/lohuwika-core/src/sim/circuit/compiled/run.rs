@@ -4,7 +4,7 @@
 //! doubling of its first points and the operating point, with the same rules and constants.
 
 use super::lu::{ITER, PREP, STEP};
-use super::{Compiled, Formula, Stop, CA, GOP};
+use super::{Compiled, Formula, Probe, Stop, CA, GOP};
 use crate::error::Error;
 use crate::sim::circuit::device::NEWTON_STEP_LIMIT;
 use crate::sim::circuit::transient::{
@@ -98,6 +98,8 @@ pub(super) struct Sim<'a> {
     ring_points: f64,
     /// Begin and last sight of an oscillation, per half octave of its period.
     rings: Vec<(f64, f64)>,
+    /// Per inductor: the notice beyond its table is out (saturating inductors).
+    noted: Vec<bool>,
 }
 
 /// Derivatives and companion current of a behavioural source at `x` (ground first).
@@ -138,6 +140,7 @@ impl<'a> Sim<'a> {
             pivoted: 0,
             ring_points: c.cfg.fast.map_or(0.0, |f| f.points()),
             rings: vec![(0.0, f64::NEG_INFINITY); 184],
+            noted: vec![false; c.inductors.len()],
             c,
         }
     }
@@ -258,7 +261,10 @@ impl<'a> Sim<'a> {
             c.memory[cap.slot] = c.memory[cap.g] * v + trap * i;
         }
         for l in &c.inductors {
-            let flux: f64 = l.flux.iter().map(|&(l, i)| l * input.x[i]).sum();
+            let flux: f64 = match l.curve {
+                Some((curve, i)) => curve.flux(input.x[i]),
+                None => l.flux.iter().map(|&(l, i)| l * input.x[i]).sum(),
+            };
             c.memory[l.slot] = -ca * flux - trap * (input.x[l.a] - input.x[l.b]);
         }
         for s in &c.sources {
@@ -421,11 +427,11 @@ impl<'a> Sim<'a> {
         refuted(self.c.circuit, &op.x[1..], check).is_none()
     }
 
-    /// Pseudo-transient continuation at t = 0. With [`Circuit::retry_operating_point`] a
-    /// step that does not converge is repeated 10 times shorter, as in the general solver
-    /// (LoHuWiKa#163: every circuit with library parts asks for it).
-    fn operating_point(&mut self, state: &mut State, next: &mut State) -> bool {
-        let mut op = state.clone();
+    /// Pseudo-transient continuation at t = 0 from `op` to the solution in `op`. With
+    /// [`Circuit::retry_operating_point`] a step that does not converge is repeated 10 times
+    /// shorter, as in the general solver (LoHuWiKa#163: every circuit with library parts asks
+    /// for it).
+    fn continuation(&mut self, op: &mut State, next: &mut State) -> bool {
         let mut hk = 1e-9_f64;
         let mut retries = if self.c.circuit.op_retry {
             OP_RETRIES
@@ -435,7 +441,7 @@ impl<'a> Sim<'a> {
         while hk <= 1e6 * 1.0001 {
             op.restart = true;
             op.steps = 0;
-            if !self.step(&op, hk, next, true) {
+            if !self.step(op, hk, next, true) {
                 if retries > 0 && hk > OP_STEP_MIN {
                     retries -= 1;
                     hk /= 10.0;
@@ -443,9 +449,50 @@ impl<'a> Sim<'a> {
                 }
                 return false;
             }
-            std::mem::swap(&mut op, next);
+            std::mem::swap(op, next);
             op.t = 0.0;
             hk *= 10f64.sqrt();
+        }
+        true
+    }
+
+    /// Bring the switches marked by [`Circuit::settle_switch`] to the state their control
+    /// voltage asks for: change states, solve again, until nothing changes. Same rounds and
+    /// limit as `settle_op_switches` of the general solver (LoHuWiKa#163).
+    fn settle_switches(&mut self, op: &mut State, next: &mut State) -> bool {
+        let settling: Vec<usize> = (0..self.c.switches.len())
+            .filter(|&k| self.c.switches[k].settles)
+            .collect();
+        // Every round changes at least one switch; a longer chain than this has no stable state.
+        for _ in 0..2 * settling.len() + 8 {
+            let mut changed = false;
+            for &k in &settling {
+                let sw = &self.c.switches[k];
+                let v = op.x[sw.p] - op.x[sw.m];
+                let on = if op.on[k] {
+                    v >= sw.threshold - sw.hysteresis
+                } else {
+                    v > sw.threshold + sw.hysteresis
+                };
+                changed |= on != op.on[k];
+                op.on[k] = on;
+            }
+            if !changed {
+                return true;
+            }
+            if !self.continuation(op, next) {
+                return false;
+            }
+        }
+        false
+    }
+
+    /// Operating point: continuation, then the settling switches, as `find_operating_point`
+    /// of the general solver.
+    fn operating_point(&mut self, state: &mut State, next: &mut State) -> bool {
+        let mut op = state.clone();
+        if !self.continuation(&mut op, next) || !self.settle_switches(&mut op, next) {
+            return false;
         }
         if doubtful(self.c.circuit, &op.x[1..]) && !self.confirmed(&op, next) {
             return false;
@@ -453,6 +500,7 @@ impl<'a> Sim<'a> {
         state.x.copy_from_slice(&op.x);
         state.x2.copy_from_slice(&op.x);
         state.charge.copy_from_slice(&op.charge);
+        state.on.copy_from_slice(&op.on);
         state.restart = true;
         true
     }
@@ -494,11 +542,33 @@ impl<'a> Sim<'a> {
         first
     }
 
+    /// Notice of a saturating inductor beyond its table, once per inductor, as the general
+    /// solver (`probed_currents`); `noted` marks the inductors already past it, so a long run
+    /// above the table builds no text per row.
+    fn note_curves(&mut self, s: &State, result: &mut SimResult) {
+        for (l, noted) in self.c.inductors.iter().zip(&mut self.noted) {
+            let Some((curve, i)) = l.curve else {
+                continue;
+            };
+            let current = s.x[i];
+            if !*noted && curve.beyond_table(current) {
+                *noted = true;
+                let prefix = format!("{}:", curve.name());
+                if !result.notices.iter().any(|n| n.starts_with(&prefix)) {
+                    result.notices.push(curve.notice(current));
+                }
+            }
+        }
+    }
+
     fn record(&self, s: &State, rows: &mut Rows<'_>) {
         rows.row.clear();
         rows.row.push(s.t);
         rows.row.extend_from_slice(&s.x[1..=self.c.nodes]);
-        rows.row.extend(self.c.probes.iter().map(|&p| s.x[p]));
+        rows.row.extend(self.c.probes.iter().map(|p| match *p {
+            Probe::Unknown(k) => s.x[k],
+            Probe::Led(a, k, curve) => curve.amps(s.x[a] - s.x[k]),
+        }));
         (rows.sink)(&rows.row);
     }
 
@@ -626,6 +696,10 @@ impl<'a> Sim<'a> {
             // Only the general solver holds nets at their initial voltage.
             let free = self.c.circuit.initial.is_empty();
             let mut found = free && self.operating_point(&mut s, &mut next);
+            if !found && self.c.switches.iter().any(|s| s.settles) {
+                // The general solver gives the unknowns, not the switch states it settled.
+                return Err(Stop::Unsupported("settling switch"));
+            }
             if !found {
                 // The general solver also searches with other pivots and derivatives.
                 let general = start_solution(self.c.circuit, cfg).map_err(Stop::Failed)?;
@@ -644,6 +718,7 @@ impl<'a> Sim<'a> {
             }
         }
         self.record(&s, rows);
+        self.note_curves(&s, result);
         let mut h = max_step;
         let mut count = 0_u64;
         let max_steps = cfg.step_limit();
@@ -755,6 +830,7 @@ impl<'a> Sim<'a> {
             self.settle(&mut s, result);
             result.accepted += 1;
             self.record(&s, rows);
+            self.note_curves(&s, result);
             if result.switch_events != events_before && s.t < stop - 1e-14 {
                 // Right-hand limit of the algebraic nodes after a switch event.
                 let tiny = max(1e-15, 1e-9 * max_step);
@@ -764,6 +840,7 @@ impl<'a> Sim<'a> {
                     std::mem::swap(&mut s, &mut next);
                     result.accepted += 1;
                     self.record(&s, rows);
+                    self.note_curves(&s, result);
                 } else {
                     result.post_switch_skipped += 1;
                 }

@@ -218,3 +218,4 @@ Entries stay after archiving.
 - 162: TC-162-1, tests of `stream_rows` removed with it, same checks in `table_file.rs` (archived)
 - 164: TC-164-1, run report version `1.2` becomes `1.3` in two report tests and the esp32 example; TC-164-2, `ImportOptions` and `Report` literals in two tests get the new fields; TC-164-3, unknown-option example `--fast` becomes `--faster`, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)
 - 165: TC-165-1, `spill.rs` tests of the mapped pages removed, `table.rs` test runs RAM, temporary file and packed RAM, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)
+- 163: TC-163-1, the Early effect test of 162 asserted the fallback; now compiled within the limit of R3, same-bits fallback checked with `integration method`, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md)

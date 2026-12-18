@@ -28,6 +28,21 @@ X3 out 0 generic_capacitor capacitance=1n +esr esr=0.1
 .end
 ";
 
+/// Library switch and comparator, both closed by their control voltage at t = 0: the
+/// operating point must settle them (`Circuit::settle_switch`); they start open.
+const SWITCHES: &str = "settling switches
+V1 vcc 0 5
+V2 c 0 PULSE(5 0 1m 1u 1u 1 2)
+R1 vcc b 1k
+X1 b 0 c 0 generic_switch
+V3 inp 0 SIN(2 0.2 1k)
+V4 inn 0 2.5
+R2 vcc out 10k
+X2 inp inn out vcc 0 generic_comparator
+.tran 10u 2m
+.end
+";
+
 fn build(text: &str) -> Simulation {
     let library = PartLibrary::load(&[LIBRARY.to_owned()]).expect("library");
     assert_eq!(library.errors().count(), 0, "library has errors");
@@ -70,6 +85,35 @@ fn library_parts_run_on_the_compiled_solver() {
     assert_eq!(table.fallback, None);
     let compiled = table.into_samples();
     assert!(compiled.operating_point);
+    let mut general = sim.settings.clone();
+    general.compiled = false;
+    let general = sim.circuit.run(&general).expect("run");
+    let s = &sim.settings;
+    let share = worst(&compiled, &general, s.rel_tol, s.abs_tol);
+    assert!(share <= 1.0, "error {share} of the limit");
+}
+
+#[test]
+fn settling_switches_run_on_the_compiled_solver() {
+    let sim = build(SWITCHES);
+    let table = sim.circuit.run_table(&sim.settings).expect("run");
+    assert_eq!(table.fallback, None);
+    let compiled = table.into_samples();
+    let b = compiled
+        .nodes
+        .iter()
+        .position(|n| n == "b")
+        .expect("node b");
+    let out = compiled
+        .nodes
+        .iter()
+        .position(|n| n == "out")
+        .expect("node out");
+    // Both start open and close in the operating point: the switch pulls `b` low, the
+    // comparator (`inp` below `inn`) pulls `out` low (50 Ohm against 10 kOhm: 25 mV).
+    let first = &compiled.samples[0];
+    assert!(first.volts[b] < 0.01, "v(b) = {}", first.volts[b]);
+    assert!(first.volts[out] < 0.1, "v(out) = {}", first.volts[out]);
     let mut general = sim.settings.clone();
     general.compiled = false;
     let general = sim.circuit.run(&general).expect("run");

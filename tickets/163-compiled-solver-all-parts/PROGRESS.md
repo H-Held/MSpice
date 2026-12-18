@@ -57,3 +57,84 @@ Order of work (assumed): by circuits a user can write.
   (also before part 1, hidden). The pivot order must hold for all six sampled step sizes;
   at the smallest (`1e9 * 2 / max_step`) `ca * C` takes all bits of the series
   conductance. Plain SPICE `I - C - R - V 0`: same. Stays a fallback (safe, never wrong).
+
+## Part 2: settling switches (`--switch`)
+
+- 2026-12-18: the compiled operating point settles the switches of `settle_switch` after
+  the continuation, as `settle_op_switches` of the general solver (same rounds, same
+  comparison, continuation again after each change); the run starts with the settled
+  states. If only the general solver finds the operating point, the run falls back
+  (`settling switch`): `start_solution` gives the unknowns, not the switch states.
+- Load drivers keep the fallback, now named `driven source` (co-simulation only).
+- R3: `sw50` (50 library switches, staggered 10 kHz control) 2.1e-7 of the limit,
+  `sw50once` (each switches once) 1.0e-7, `cmp50` (50 library comparators) 1.4e-7, one
+  switch 9.8e-8, one comparator 1.4e-7.
+- R5 (one core, 11 runs, median `solve_s`, against `dev` `2f52635`): `sw50` 0.672 s
+  against 1.929 s (2.9 times), `sw50once` 0.069 s against 0.264 s (3.8 times), `cmp50`
+  1.109 s against 2.467 s (2.2 times). Same steps and Newton iterations in both solvers.
+  Comparators: behavioural signal and formula per part, still interpreted (R4).
+- Test `settling_switches_run_on_the_compiled_solver`: switch and comparator start open
+  and are closed in the operating point; fails without the change (fallback).
+
+## Part 3: Early effect (`--early`)
+
+- 2026-12-18: new lane `Early` in `compiled/devices.rs`: collector current
+  `(icc - iec) q - iec / br`, `q = 1 - vbc / vaf - vbe / var`, from the two junction lanes of
+  the transistor; two conductances (by `vbe`, `vbc`) and one companion current per
+  transistor, after the charges and before the formulas. The base current stays on the
+  junction lanes. Same formula as the general solver (`transient.rs`).
+- R3: `generic_npn` stage 9.9e-7 of the limit, `generic_pnp` stage 8.6e-7, 50 NPN stages
+  1.2e-7. Check of the check: the same stage with `v_early=1000` against 100 V: 8.4 times
+  the limit.
+- R5 (one core, 11 runs, median `solve_s`): 50 library NPN stages 0.042 s against 0.204 s
+  on `dev` `2f52635` (4.9 times).
+- Tests: `early_effect_follows_the_device_law` (unit, current and both slopes against the
+  formula and a central difference, both register widths); mutants checked: without the
+  `vaf` or the `var` term of `q` the stage test fails, without a term of a slope the unit
+  test fails.
+- TC-163-1: `early_effect_runs_on_the_general_solver_with_the_same_bits` (162 R6, C9)
+  asserted the fallback; replaced by `early_effect_runs_compiled_within_the_limit` (two
+  stages, `vaf` and `var`, limit of R3 against the general solver interpolated between its
+  points: 9.4e-8) and `backward_euler_runs_on_the_general_solver_with_the_same_bits` (the
+  fallback with the same bits, as C9 of 162).
+- Only through the Rust API: `var` (the library part sets `vaf` only, SPICE `.model`
+  refuses `vaf`).
+
+## Part 4: LED strands (`--led`)
+
+- 2026-12-18: new lane `Leds` in `compiled/devices.rs`: slope and companion current of
+  `LedCurve` in one pass (one `exp` for softplus and logistic, `ln(1 + e)` in Goldberg's
+  form, one power), with the inline `exp` and `ln` of the junctions, so the loop is widened
+  like the junctions. `exp` arguments held within +-700 (its domain; below e^-700 the terms
+  vanish). Probed currents: new `Probe::Led`, the current from `LedCurve::amps` at the
+  output, as the general solver; other probes without a branch keep the fallback.
+- Unit test `led_strands_follow_the_curve`: 600 voltages from -30 V to 30 V, three curves
+  (small and large `p`, `s` 0.01 V to 0.25 V, 45 degC): slope and current within 1e-12 of
+  `LedCurve::siemens` and `amps`; both register widths give the same bits.
+- Test `led_strands_run_compiled_within_the_limit` (`lohuwika-core`,
+  `tests/compiled_parts.rs`): three strands, PWM, probes; mutants: companion current 1 %
+  off: 6.6 times the limit, probe current 1 % off: 10 times.
+- R5: 50 strands, `.tran` 2 ms, step 1 us, one core, 21 runs after warm-up, median:
+  0.016 s against 0.053 s (3.3 times). Same steps and Newton iterations (2042, 4141).
+  First version with `LedCurve::amps` and `siemens` as they are: 1.4 times; one pass with
+  `lohuwika_math`: 1.96 times.
+- Reachable only through the Rust API (golden cases `models_led_curve*`); no netlist or
+  library part builds an LED strand.
+
+## Part 5: saturating inductors
+
+- 2026-12-18: new lane `Saturating` in `compiled/devices.rs`: per Newton step
+  `ca L(ig)` (matrix) and `ca (phi(ig) - L(ig) ig)` (right-hand side), per step `ca phi`
+  of the last point in the step slot of the inductor, as the general solver.
+  `InductorCurve::flux_and_inductance` (new, crate only): flux and inductance with one
+  segment search, the same formulas. Coupled saturating inductor: fallback (none can be
+  built today, the guard keeps it so).
+- Notice above the last table point: same text, once per inductor, from the recorded
+  points as the general solver. First version built the text for every row above the
+  table: 1.9 times only; now a flag per inductor.
+- Test `saturating_inductor_runs_compiled_within_the_limit`: pulses past the last point
+  (2 A), same notices, within the limit; mutant flux 1 % off: the run fails.
+- R5: 50 inductors, one core, 21 runs, median: 0.0113 s against 0.0696 s (6.2 times).
+  Same steps and Newton iterations (4018, 8079).
+- Only through the Rust API (`inductor_types.rs` C3); no netlist or library part builds
+  one.

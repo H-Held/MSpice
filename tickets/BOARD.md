@@ -79,7 +79,7 @@ counts.
 | 150 | [Part format: state limit for `tau` signals (anti-wind-up), use in `generic_opamp`](150-signal-state-limit/rd.md) | ready | hard | - | dev | none (010 done) |
 | 156 | [Co-simulation: endpoint that answers a late UART byte](156-cosim-late-uart-byte-answered/rd.md) | ready | hard | - | dev | none |
 | 160 | [Transient: PWM into an inductive LED line stops with a step collapse](160-pwm-inductive-load-step-collapse/rd.md) | ready | expert | - | dev | none |
-| 163 | [Compiled solver for the remaining parts and modes](163-compiled-solver-all-parts/rd.md) | ready | expert | - | dev | 162 |
+| 163 | [Compiled solver for the remaining parts and modes](163-compiled-solver-all-parts/rd.md) | in-progress | expert | DennisPockrandt | dev | 162 |
 | 167 | [Equal subcircuits: plan once, calculate side by side](167-repeated-subcircuits/rd.md) | ready | expert | - | dev | 162 |
 | 169 | [Transient: Newton fails at t=0 with a current source on a diode string](169-newton-fail-t0-current-source-diode-string/rd.md) | ready | medium | - | dev | none |
 | 170 | [Transient: Newton fails on a hard short on an inductive line](170-newton-fail-hard-short-inductive-line/rd.md) | ready | expert | - | dev | none |

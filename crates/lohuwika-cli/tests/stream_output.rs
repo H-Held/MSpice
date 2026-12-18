@@ -162,3 +162,117 @@ fn wrong_convert_and_format_options_are_usage_errors() {
         "lohuwika: error: option --format needs csv or bin"
     );
 }
+
+/// LoHuWiKa#175 R1: `-o` writes an existing file in place; mode, hard links and the content
+/// seen through the link follow (Base before 161; 161 renamed a part file over it).
+#[cfg(unix)]
+#[test]
+fn output_file_keeps_mode_and_hard_links() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let dir = unique_temp_dir("lohuwika-keep");
+    fs::create_dir_all(&dir).expect("folder");
+    let net = dir.join("rc.cir").to_string_lossy().into_owned();
+    let out = dir.join("out.csv");
+    let link = dir.join("link.csv");
+    fs::write(&net, RC).expect("netlist");
+    fs::write(&out, "old").expect("old output");
+    fs::set_permissions(&out, fs::Permissions::from_mode(0o600)).expect("mode");
+    fs::hard_link(&out, &link).expect("hard link");
+    let before = fs::metadata(&out).expect("metadata");
+    let r = cli(&["run", "-o", &out.to_string_lossy(), &net]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    let after = fs::metadata(&out).expect("metadata");
+    assert_eq!(after.mode() & 0o777, 0o600);
+    assert_eq!(after.nlink(), 2);
+    assert_eq!(
+        (after.ino(), after.uid(), after.gid()),
+        (before.ino(), before.uid(), before.gid())
+    );
+    let text = fs::read_to_string(&out).expect("output");
+    assert!(text.starts_with("time,"), "{text}");
+    assert_eq!(fs::read_to_string(&link).expect("link"), text);
+    assert_eq!(
+        fs::read_dir(&dir).expect("folder").count(),
+        3,
+        "no part file"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// LoHuWiKa#175 edge cases: a read-only file stays as it was, with the error of Base; a
+/// symbolic link is followed.
+#[cfg(unix)]
+#[test]
+fn read_only_output_and_symbolic_link() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = unique_temp_dir("lohuwika-readonly");
+    fs::create_dir_all(&dir).expect("folder");
+    let net = dir.join("rc.cir").to_string_lossy().into_owned();
+    let out = dir.join("out.csv");
+    fs::write(&net, RC).expect("netlist");
+    fs::write(&out, "old").expect("old output");
+    fs::set_permissions(&out, fs::Permissions::from_mode(0o400)).expect("mode");
+    // Root may write anyway: the check needs a file that refuses writing.
+    if fs::OpenOptions::new().write(true).open(&out).is_err() {
+        let path = out.to_string_lossy().into_owned();
+        let r = cli(&["run", "-o", &path, &net]);
+        assert_eq!(r.code, 1);
+        assert_eq!(r.err, format!("lohuwika: error: cannot write '{path}'\n"));
+        assert_eq!(fs::read_to_string(&out).expect("output"), "old");
+    }
+    fs::set_permissions(&out, fs::Permissions::from_mode(0o600)).expect("mode");
+    let link = dir.join("link.csv");
+    std::os::unix::fs::symlink(&out, &link).expect("symbolic link");
+    let r = cli(&["run", "-o", &link.to_string_lossy(), &net]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(fs::symlink_metadata(&link)
+        .expect("link")
+        .file_type()
+        .is_symlink());
+    assert!(fs::read_to_string(&out)
+        .expect("output")
+        .starts_with("time,"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// LoHuWiKa#175 R3: Ctrl+C (SIGINT) during a run leaves no file next to the output, and the
+/// old content stays when the run had not reached the writing.
+#[cfg(unix)]
+#[test]
+fn interrupted_run_leaves_no_part_file() {
+    use std::process::Command;
+    let dir = unique_temp_dir("lohuwika-sigint");
+    fs::create_dir_all(&dir).expect("folder");
+    let net = dir.join("long.cir");
+    let out = dir.join("out.csv");
+    // Long enough to be running when the signal comes.
+    fs::write(
+        &net,
+        "* long\nV1 in 0 SIN(0 1 1k)\nR1 in out 1k\nC1 out 0 1u\n.tran 1n 10\n.end\n",
+    )
+    .expect("netlist");
+    fs::write(&out, "old").expect("old output");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lohuwika"))
+        .args(["run", "-o", &out.to_string_lossy(), &net.to_string_lossy()])
+        .spawn()
+        .expect("start lohuwika");
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let sent = Command::new("kill")
+        .args(["-INT", &child.id().to_string()])
+        .status()
+        .expect("kill");
+    assert!(sent.success());
+    let status = child.wait().expect("wait");
+    assert!(
+        !status.success(),
+        "the run ended by itself before the signal"
+    );
+    let mut names: Vec<String> = fs::read_dir(&dir)
+        .expect("folder")
+        .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["long.cir", "out.csv"]);
+    assert_eq!(fs::read_to_string(&out).expect("output"), "old");
+    let _ = fs::remove_dir_all(&dir);
+}

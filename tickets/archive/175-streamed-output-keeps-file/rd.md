@@ -1,10 +1,10 @@
 # 175 - `run -o`: streamed CSV keeps mode and links of the output file, no part file left
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 174 (review)
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: -
 - Base: dev
 - Branch: ticket/175-streamed-output-keeps-file
 - Merge into: dev

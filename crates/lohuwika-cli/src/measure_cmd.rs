@@ -62,20 +62,7 @@ pub(crate) fn report(
     let rows: Vec<[String; 6]> = std::iter::once(head)
         .chain(outcomes.iter().map(row))
         .collect();
-    let mut width = [0usize; 6];
-    for r in &rows {
-        for (w, cell) in width.iter_mut().zip(r) {
-            *w = (*w).max(cell.chars().count());
-        }
-    }
-    for r in &rows {
-        let cells: Vec<String> = r
-            .iter()
-            .zip(width)
-            .map(|(c, w)| format!("{c:<w$}"))
-            .collect();
-        let _ = writeln!(err, "{}", cells.join(" | ").trim_end());
-    }
+    write_table(&rows, err);
     if outcomes.iter().all(|o| o.verdict != Verdict::Fail) {
         return (EXIT_OK, outcomes);
     }
@@ -106,20 +93,7 @@ pub(crate) fn report_steps(steps: &[(usize, Vec<Outcome>)], err: &mut dyn Write)
             })
         }))
         .collect();
-    let mut width = [0usize; 7];
-    for r in &rows {
-        for (w, cell) in width.iter_mut().zip(r) {
-            *w = (*w).max(cell.chars().count());
-        }
-    }
-    for r in &rows {
-        let cells: Vec<String> = r
-            .iter()
-            .zip(width)
-            .map(|(c, w)| format!("{c:<w$}"))
-            .collect();
-        let _ = writeln!(err, "{}", cells.join(" | ").trim_end());
-    }
+    write_table(&rows, err);
     let all: Vec<Outcome> = steps.iter().flat_map(|(_, o)| o.iter().cloned()).collect();
     if all.iter().all(|o| o.verdict != Verdict::Fail) {
         return EXIT_OK;
@@ -175,20 +149,7 @@ pub(crate) fn report_tolerance(
             checked.unwrap_or_else(|| "-".to_owned()),
         ]);
     }
-    let mut width = [0usize; 7];
-    for r in &table {
-        for (w, cell) in width.iter_mut().zip(r) {
-            *w = (*w).max(cell.chars().count());
-        }
-    }
-    for r in &table {
-        let cells: Vec<String> = r
-            .iter()
-            .zip(width)
-            .map(|(c, w)| format!("{c:<w$}"))
-            .collect();
-        let _ = writeln!(err, "{}", cells.join(" | ").trim_end());
-    }
+    write_table(&table, err);
     if first.iter().all(|o| o.check.is_none()) {
         return (EXIT_OK, String::new());
     }
@@ -203,6 +164,25 @@ pub(crate) fn report_tolerance(
     }
     let _ = writeln!(err, "error E1001: {text}");
     (EXIT_CHECK, text)
+}
+
+/// Rows as a table: each column as wide as its widest cell, cells joined by ` | `, no
+/// spaces at the end of a line.
+fn write_table<const N: usize>(rows: &[[String; N]], err: &mut dyn Write) {
+    let mut width = [0usize; N];
+    for r in rows {
+        for (w, cell) in width.iter_mut().zip(r) {
+            *w = (*w).max(cell.chars().count());
+        }
+    }
+    for r in rows {
+        let cells: Vec<String> = r
+            .iter()
+            .zip(width)
+            .map(|(c, w)| format!("{c:<w$}"))
+            .collect();
+        let _ = writeln!(err, "{}", cells.join(" | ").trim_end());
+    }
 }
 
 /// `<n> of <m> checks failed` (E1001).

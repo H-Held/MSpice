@@ -87,7 +87,8 @@ pub struct Settings {
     pub fast: Option<Fast>,
     /// Most CPU cores of one run (LoHuWiKa#008); 0: automatic, all that
     /// [`std::thread::available_parallelism`] reports. An upper limit, never a must: only the
-    /// compiled solver shares a run, and only when its work per Newton iteration pays for it
+    /// compiled solver shares a run, and only when its work per Newton iteration pays for it;
+    /// with 0 also only for runs of at least 1000 steps of `max_step` (LoHuWiKa#193)
     /// ([`SimResult::threads`] tells how many were used). The result is the same for every
     /// value, bit for bit.
     pub threads: usize,

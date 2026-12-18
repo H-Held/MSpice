@@ -4,7 +4,7 @@
 
 mod support;
 
-use support::{cli, Scratch};
+use support::{cli, Scratch, ROOT};
 
 /// RC low pass with `R` and `C` as parameters, a step at t = 0 and the time constant.
 fn rc(steps: &str, extra: &str) -> String {
@@ -269,5 +269,59 @@ fn step_in_an_include_is_refused() {
             .contains("error: .step: only in the netlist file, not in an include"),
         "{}",
         r.err
+    );
+}
+
+/// Netlist with the library part `generic_resistor` of value `{R}` above 1 kΩ, `vout` at 1 µs.
+const PARTS: &str = "* parts\n.param R=1k\nV1 in 0 5\nX1 in out generic_resistor r={R}\n\
+                     R2 out 0 1k\n.tran 1u 2u\n.meas tran vout find v(out) at=1u\n";
+
+// Cleanup 203 (C10): `.step` reaches the parameters of library parts.
+#[test]
+fn step_with_library_parts() {
+    let mut s = Scratch::new();
+    let n = s.write(
+        "parts.cir",
+        &format!("{PARTS}.step param R list 1k 3k\n.end\n"),
+    );
+    let r = cli(&["run", "--library", &format!("{ROOT}/library"), &n]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    let vout = |k: usize| -> f64 {
+        let line = r
+            .err
+            .lines()
+            .find(|l| l.starts_with(&format!("{k} ")) && l.contains("| vout"))
+            .unwrap_or_else(|| panic!("step {k} in {}", r.err));
+        line.split('|')
+            .nth(2)
+            .expect("value")
+            .trim()
+            .parse()
+            .expect("number")
+    };
+    assert!((vout(1) - 2.5).abs() < 1e-6, "{}", vout(1));
+    assert!((vout(2) - 1.25).abs() < 1e-6, "{}", vout(2));
+}
+
+// Cleanup 203 (C10): a step without `.tran` fails with E1053, the other output stays.
+#[test]
+fn step_without_tran_fails() {
+    let mut s = Scratch::new();
+    let n = s.write(
+        "op.cir",
+        "* op\n.param R=1k\nV1 a 0 1\nR1 a 0 {R}\n.step param R list 1k 2k\n.op\n.end\n",
+    );
+    let r = cli(&["run", &n]);
+    assert_eq!(r.code, 1, "{}", r.err);
+    assert!(
+        r.err
+            .contains(&format!("{n}: error E1053: .step needs a .tran analysis\n")),
+        "{}",
+        r.err
+    );
+    assert!(
+        r.out.contains("step 1: error E1053\nstep 2: error E1053\n"),
+        "{}",
+        r.out
     );
 }

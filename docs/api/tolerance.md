@@ -34,8 +34,10 @@ error E1001: yield 658/1000
   `dist=gauss`: normal distribution, percent = 3σ (a draw that is not positive is drawn
   again).
 - Without a `.tol` line: R 1 %, C 10 %, L 20 %, uniform.
-- Every R, C and L with a number as value is toleranced. Without `--mc` and `--wc`, `.tol`
-  lines change nothing.
+- Every R, C and L with a number as value is toleranced, also inside subcircuits. Parts of
+  a part library (`--library`, `X... generic_resistor`) are not: their elements are not
+  netlist elements, and `.tol x1 5` gives E1062. Without `--mc` and `--wc`, `.tol` lines
+  change nothing.
 
 ## `--mc <n>` and `--seed <s>`
 
@@ -64,7 +66,8 @@ Standard error: messages of a run follow a line `run <i>/<n>:`. Then one statist
 over all runs: per measurement min, max, mean, sample σ over the runs where it is defined
 (`warning: .meas <name>: undefined in <k> of <n> runs` otherwise) and for a `.check` the
 yield `<passed>/<n>`. With a `.check` the last line is `yield <p>/<n>`, the runs that pass
-every check; below n it is `error E1001: yield <p>/<n>`, exit 3.
+every check; below n it is `error E1001: yield <p>/<n>`, exit 3. When a run failed, the
+line `lohuwika: error: --mc: run <i>, ... failed` (or `--wc`) follows, exit 1.
 
 `--jobs` as for `.step`. Not with `--mc` and `--wc`: `.step`, `--cosim`, `--power`,
 `--reuse`, `--cache`, `--format bin`, `--op-out`, `--report`, `--thin`, `--timing`
@@ -80,3 +83,4 @@ every check; below n it is `error E1001: yield <p>/<n>`, exit 3.
 | E1063 | `<file>:<line>: error E1063: .tol: <reason>` (syntax, percent, a target twice); in a run: `--mc and --wc needs a .tran analysis` | 1 |
 | E1064 | `<file>: error E1064: --wc with more than 1024 corners needs a .meas` | 1, nothing run |
 | - | `lohuwika: error: --seed needs --mc` | 2 |
+| - | `lohuwika: error: --seed needs a whole number from 0 to 2^64 - 1` | 2 |

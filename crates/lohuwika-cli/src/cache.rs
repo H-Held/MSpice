@@ -362,7 +362,7 @@ fn load(path: &Path, key: &str) -> Result<Loaded, Refused> {
 }
 
 /// Key plus the result text of a finished run.
-fn extra(key: &str, netlist: &str, t: &Table, warning: &str, solve: Duration) -> String {
+pub(crate) fn extra(key: &str, netlist: &str, t: &Table, warning: &str, solve: Duration) -> String {
     let r = &t.result;
     let date = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -406,17 +406,6 @@ pub(crate) fn key_for_file(output: &Output, table: &Table) -> bool {
         && output.thin.is_none()
         && output.save.is_none()
         && table.kept().is_none()
-}
-
-/// Key and result text for a file written by `run`.
-pub(crate) fn file_extra(
-    key: &str,
-    netlist: &str,
-    t: &Table,
-    warning: &str,
-    solve: Duration,
-) -> String {
-    extra(key, netlist, t, warning, solve)
 }
 
 /// Lines of `run --reuse`: the result of `file`, or the error of R2.

@@ -38,11 +38,12 @@ pub(crate) enum Vary<'a> {
     Elements {
         flat: &'a FlatNetlist,
         tol: &'a Toleranced,
+        method: Method,
     },
 }
 
 /// What the runs need besides their values.
-pub(crate) struct Steps<'a> {
+pub(crate) struct Runs<'a> {
     pub netlist: &'a str,
     pub vary: Vary<'a>,
     pub opt: &'a ImportOptions,
@@ -83,7 +84,7 @@ pub(crate) fn unknown_parameter(deck: &Deck, sweep: &StepSweep) -> Option<String
         .cloned()
 }
 
-impl Steps<'_> {
+impl Runs<'_> {
     /// Names of the value columns.
     fn columns(&self) -> &[String] {
         match &self.vary {
@@ -164,7 +165,7 @@ impl Steps<'_> {
                     .collect();
                 flatten_stepped(deck, &FlattenOptions::default(), library.is_some(), &named)
             }
-            Vary::Elements { flat, tol } => tol.apply(flat, values),
+            Vary::Elements { flat, tol, .. } => tol.apply(flat, values),
         };
         let built = match library {
             None => build_simulation(&flat, self.opt).map_err(|e| {
@@ -185,15 +186,9 @@ impl Steps<'_> {
             let _ = writeln!(d.text, "{}", w.format_with("warning"));
         }
         if !simulation.transient {
-            let what = if self.label() == "step" {
-                ".step"
-            } else {
-                "--mc and --wc"
-            };
-            let code = if self.label() == "step" {
-                "E1053"
-            } else {
-                "E1063"
+            let (what, code) = match self.vary {
+                Vary::Params { .. } => (".step", "E1053"),
+                Vary::Elements { .. } => ("--mc and --wc", "E1063"),
             };
             let _ = writeln!(
                 d.text,
@@ -258,7 +253,7 @@ impl Steps<'_> {
             let values = &runs[k];
             // `.step`: one progress line per step with its values; tolerance runs: a line
             // only before the messages of a run (the values are in the CSV).
-            if label == "step" {
+            if matches!(self.vary, Vary::Params { .. }) {
                 let named: Vec<String> = self
                     .columns()
                     .iter()
@@ -335,11 +330,22 @@ fn failed_runs(err: &mut dyn Write, what: &str, label: &str, failed: &[usize]) -
     RunOutcome::error(report::RUN, text)
 }
 
-/// Run every step and write CSV, progress, warnings and the measurement table.
-pub(crate) fn run(s: &Steps<'_>, out: &mut dyn Write, err: &mut dyn Write) -> RunOutcome {
-    let Vary::Params { sweep, .. } = &s.vary else {
-        unreachable!("tolerance runs use run_tolerance");
-    };
+/// Run every step (`.step`) or tolerance run (`--mc`, `--wc`) and write CSV, progress,
+/// warnings and the measurements.
+pub(crate) fn run(s: &Runs<'_>, out: &mut dyn Write, err: &mut dyn Write) -> RunOutcome {
+    match &s.vary {
+        Vary::Params { sweep, .. } => run_steps(s, sweep, out, err),
+        Vary::Elements { flat, tol, method } => run_tolerance(s, flat, tol, *method, out, err),
+    }
+}
+
+/// `.step`: CSV, progress and the measurement table per step.
+fn run_steps(
+    s: &Runs<'_>,
+    sweep: &StepSweep,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> RunOutcome {
     let library = match s.library(err) {
         Ok(l) => l,
         Err(failed) => return failed,
@@ -388,15 +394,14 @@ pub(crate) enum Method {
 }
 
 /// Monte Carlo or worst case: runs, CSV, statistics and yield (LoHuWiKa#063).
-pub(crate) fn run_tolerance(
-    s: &Steps<'_>,
+fn run_tolerance(
+    s: &Runs<'_>,
+    flat: &FlatNetlist,
+    tol: &Toleranced,
     method: Method,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> RunOutcome {
-    let Vary::Elements { flat, tol } = &s.vary else {
-        unreachable!(".step uses run");
-    };
     let library = match s.library(err) {
         Ok(l) => l,
         Err(failed) => return failed,
@@ -516,7 +521,8 @@ fn stopped(mut d: Done, failed: &RunOutcome) -> Done {
     d
 }
 
-/// Exit code of a run whose `.step` lines cannot run: E1050 to E1053 with the netlist line.
+/// Exit code of a run whose `.step` or `.tol` lines cannot run (E1050 to E1053, E1062,
+/// E1063) with the netlist line.
 pub(crate) fn refused(
     err: &mut dyn Write,
     code: &str,

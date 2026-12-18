@@ -108,10 +108,7 @@ fn frame(c: &mut Compiled<'_>, x: &[f64], ca: f64, trap: f64) -> Frame {
         x_len: x.len(),
         ca,
         trap,
-        q0: std::ptr::null(),
-        iq0: std::ptr::null(),
-        q: std::ptr::null_mut(),
-        iq: std::ptr::null_mut(),
+        ..Frame::EMPTY
     }
 }
 
@@ -691,11 +688,7 @@ impl<'a> Sim<'a> {
             for &k in &settling {
                 let sw = &self.c.switches[k];
                 let v = op.x[sw.p] - op.x[sw.m];
-                let on = if op.on[k] {
-                    v >= sw.threshold - sw.hysteresis
-                } else {
-                    v > sw.threshold + sw.hysteresis
-                };
+                let on = sw.wants(op.on[k], v);
                 changed |= on != op.on[k];
                 op.on[k] = on;
             }
@@ -734,11 +727,7 @@ impl<'a> Sim<'a> {
                 continue;
             }
             let v = s.x[sw.p] - s.x[sw.m];
-            let next = if *on {
-                v >= sw.threshold - sw.hysteresis
-            } else {
-                v > sw.threshold + sw.hysteresis
-            };
+            let next = sw.wants(*on, v);
             if next != *on {
                 *on = next;
                 s.restart = true;
@@ -792,11 +781,7 @@ impl<'a> Sim<'a> {
             }
             let v0 = before.x[sw.p] - before.x[sw.m];
             let v1 = after.x[sw.p] - after.x[sw.m];
-            let level = if on {
-                sw.threshold - sw.hysteresis
-            } else {
-                sw.threshold + sw.hysteresis
-            };
+            let level = sw.level(on);
             let toggles = if on { v1 < level } else { v1 > level };
             if toggles && v1 != v0 {
                 let f = ((level - v0) / (v1 - v0)).clamp(0.0, 1.0);
@@ -1014,14 +999,14 @@ impl<'a> Sim<'a> {
                     wave_step = min(wave_step, src.wave.step_limit(s.t));
                 }
             }
-            // Breakpoints of the circuit (LoHuWiKa#163), with the tolerance of the general
-            // solver: a breakpoint just reached is not hit again.
             // Output changes of the gate drivers.
             for &(due, _) in &s.pending {
                 if due > s.t {
                     limit = min(limit, due - s.t);
                 }
             }
+            // Breakpoints of the circuit (LoHuWiKa#163), with the tolerance of the general
+            // solver: a breakpoint just reached is not hit again.
             let after = s.t + max(1e-15, s.t.abs() * 1e-12);
             if let Some(&bp) = self.c.circuit.breakpoints.iter().find(|&&b| b > after) {
                 limit = min(limit, bp - s.t);

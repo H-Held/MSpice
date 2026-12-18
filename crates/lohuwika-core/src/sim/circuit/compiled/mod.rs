@@ -84,6 +84,27 @@ struct Switch {
     driven: bool,
 }
 
+impl Switch {
+    /// State after a control voltage `v` when the switch is `on` now: the threshold moves by
+    /// the hysteresis away from the present state.
+    fn wants(&self, on: bool, v: f64) -> bool {
+        if on {
+            v >= self.threshold - self.hysteresis
+        } else {
+            v > self.threshold + self.hysteresis
+        }
+    }
+
+    /// Control voltage at which a switch that is `on` now changes.
+    fn level(&self, on: bool) -> f64 {
+        if on {
+            self.threshold - self.hysteresis
+        } else {
+            self.threshold + self.hysteresis
+        }
+    }
+}
+
 /// Gate driver (LoHuWiKa#163): senses `a - b` with hysteresis and sets its two output
 /// switches `sw` (to VDD) and `sw + 1` (to GND) after the delay, as `settle` of the
 /// general solver.
@@ -93,7 +114,7 @@ struct Driver {
     b: usize,
     threshold: f64,
     hysteresis: f64,
-    /// Delay of the change to high and to low.
+    /// Delay of the change to low and to high (index: the new sensed state).
     delay: [f64; 2],
 }
 
@@ -200,7 +221,8 @@ const TEAM_STEPS: f64 = 1000.0;
 
 /// Cores for `plan` and their programs (LoHuWiKa#008), `None` for one core: below `N_PAR`,
 /// with fewer than two independent blocks, without machine code, or with lanes that do not
-/// split (`Devices::in_order`). `base`: first slot behind the unknowns.
+/// split (`Devices::in_order`); with `auto` also below [`TEAM_STEPS`] time steps
+/// (LoHuWiKa#193). `base`: first slot behind the unknowns.
 #[allow(clippy::too_many_arguments)]
 fn cores(
     cfg: &Settings,

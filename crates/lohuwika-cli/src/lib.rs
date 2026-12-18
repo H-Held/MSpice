@@ -700,11 +700,12 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             ),
             None => step_cmd::Method::WorstCase,
         };
-        let steps = step_cmd::Steps {
+        let steps = step_cmd::Runs {
             netlist: &netlist,
             vary: step_cmd::Vary::Elements {
                 flat: &flat,
                 tol: &tol,
+                method,
             },
             opt: &opt,
             max_steps,
@@ -714,7 +715,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             jobs,
             threads,
         };
-        return step_cmd::run_tolerance(&steps, method, out, err).code;
+        return step_cmd::run(&steps, out, err).code;
     }
     // LoHuWiKa#062: `.step` in the netlist file. Only files that name it are read twice.
     let stepped = std::fs::read(&netlist)
@@ -738,7 +739,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 let text = format!(".step: unknown parameter '{p}'");
                 return step_cmd::refused(err, "E1051", &loc.file, loc.line, &text).code;
             }
-            let steps = step_cmd::Steps {
+            let steps = step_cmd::Runs {
                 netlist: &netlist,
                 vary: step_cmd::Vary::Params {
                     deck: &deck,
@@ -1172,7 +1173,7 @@ fn simulate(
                         }
                     }
                     if written.output.format == Format::Binary {
-                        file_extra = Some(cache::file_extra(key, &path, &t, &warning, solve));
+                        file_extra = Some(cache::extra(key, &path, &t, &warning, solve));
                     }
                 }
                 if mode.asked.is_some() && t.fast != mode.used {

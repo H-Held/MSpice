@@ -4,7 +4,7 @@
 
 mod support;
 
-use support::{cli, Scratch};
+use support::{cli, Scratch, ROOT};
 
 /// Divider 10 V, 2 x 1 kΩ (default tolerance 1 %), `vmid` at 5 µs.
 fn divider(extra: &str) -> String {
@@ -273,4 +273,68 @@ fn zero_tolerance_keeps_the_value() {
     assert_eq!(r.code, 0, "{}", r.err);
     assert!(per_run(&r.out, "r1").iter().all(|v| *v == 1000.0));
     assert!(per_run(&r.out, "r2").iter().any(|v| *v != 1000.0));
+}
+
+// Cleanup 203 (C10): parts of a library are not toleranced, `.tol` on them is E1062.
+#[test]
+fn library_parts_are_not_toleranced() {
+    let mut s = Scratch::new();
+    let parts = "* parts\nV1 in 0 5\nX1 in out generic_resistor r=1k\nR2 out 0 1k\n\
+                 .tran 1u 2u\n.meas tran vout find v(out) at=1u\n";
+    let library = format!("{ROOT}/library");
+    let n = s.write("parts.cir", &format!("{parts}.end\n"));
+    let r = cli(&["run", "--wc", "--library", &library, &n]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.out.starts_with("run,r2,time,"), "{}", &r.out[..40]);
+    assert!(
+        r.err
+            .starts_with("notice: worst case: method corners, 2 runs\n"),
+        "{}",
+        r.err
+    );
+    let bad = s.write("bad.cir", &format!("{parts}.tol x1 5\n.end\n"));
+    let r = cli(&["run", "--wc", "--library", &library, &bad]);
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        format!("{bad}:7: error E1062: .tol: unknown element 'x1'\n")
+    );
+}
+
+// Cleanup 203 (C10): tolerance runs without `.tran` fail with E1063.
+#[test]
+fn tolerance_without_tran_fails() {
+    let mut s = Scratch::new();
+    let n = s.write("op.cir", "* op\nV1 a 0 1\nR1 a 0 1k\n.op\n.end\n");
+    let r = cli(&["run", "--mc", "2", "--seed", "1", &n]);
+    assert_eq!(r.code, 1, "{}", r.err);
+    assert!(
+        r.err.contains(&format!(
+            "{n}: error E1063: --mc and --wc needs a .tran analysis\n"
+        )),
+        "{}",
+        r.err
+    );
+    assert!(
+        r.err.ends_with("lohuwika: error: --mc: run 1, 2 failed\n"),
+        "{}",
+        r.err
+    );
+}
+
+// Cleanup 203 (C10): `dist=gauss`: percent = 3 sigma, mean at the nominal value.
+#[test]
+fn gauss_tolerance() {
+    let mut s = Scratch::new();
+    let n = s.write("gauss.cir", &divider(".tol R1 3 dist=gauss\n.tol R2 0\n"));
+    let r = cli(&["run", "--mc", "2000", "--seed", "4", &n]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    let r1 = per_run(&r.out, "r1");
+    let mean = r1.iter().sum::<f64>() / r1.len() as f64;
+    let sigma =
+        (r1.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / (r1.len() - 1) as f64).sqrt();
+    assert!((mean - 1000.0).abs() < 1.0, "{mean}");
+    assert!((sigma - 10.0).abs() < 0.5, "{sigma}");
+    // Unlike uniform, some values lie beyond the percent (3 sigma: about 0.3 %).
+    assert!(r1.iter().any(|v| (v - 1000.0).abs() > 30.0));
 }

@@ -1,10 +1,10 @@
 # 204 - Solver team: a failing core counts twice, the panic text is lost
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (use after free after a core failed, threads)
 - Task: none
 - Requested by: cleanup 203 (2026-12-18)
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/204-team-failure-handling
 - Merge into: dev

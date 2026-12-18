@@ -100,7 +100,6 @@ counts.
 | 200 | [Shooting: perturbed periods in parallel](200-shooting-parallel-periods/rd.md) | blocked | hard | - | dev | 030 |
 | 201 | [GPU: many runs of one small circuit at once](201-gpu-batch-runs/rd.md) | blocked | expert | - | dev | decision 201 (GPU) |
 | 202 | [Fast mode: oscillators and resonators do not drift](202-fast-mode-oscillator-drift/rd.md) | ready | medium | - | dev | none |
-| 204 | [Solver team: a failing core counts twice, the panic text is lost](204-team-failure-handling/rd.md) | in-progress | hard | - | dev | none |
 | 205 | [Compiled solver: shorter operating point step only after a Newton failure](205-op-retry-only-after-newton/rd.md) | ready | medium | - | dev | none |
 | 206 | [`.step`: run count overflows, wrong count for dec/oct](206-step-run-count-overflow/rd.md) | ready | easy | - | dev | none |
 | 207 | [`.step` in an include next to one in the netlist; silent run failures](207-step-include-and-silent-failures/rd.md) | ready | easy | - | dev | none |
@@ -167,7 +166,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Waiting (and why)
 
-- 204 to 207: found by cleanup 203 (2026-12-18). 204 (use after free after a failed solver core) matters most.
+- 205 to 207: found by cleanup 203 (2026-12-18).
 - 194 to 202: performance order of Dennis (2026-12-18), order asked from Henry. 199: needs 194. 200: needs 030. 201: decision open (GPU). 197: needs 196.
 - 177: needs 070 (Lucas, 2026-12-17). 070 is `ready`.
 - 172: needs emu#063, emu#064 (light sleep and radio states in the emulator) (Henry, 2026-12-17).

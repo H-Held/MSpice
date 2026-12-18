@@ -32,6 +32,7 @@ mod power_cmd;
 mod report;
 mod robust_cmd;
 mod route_cmd;
+mod step_cmd;
 mod table_file;
 mod test_cmd;
 mod timing;
@@ -131,6 +132,8 @@ Options of run:
                         <netlist stem>.lohuwika.toml; docs/api/cache.md)
   --no-cache            no stored result, wins over --cache and the project file
   --reuse <file.bin>    take the result of an earlier 'run --format bin' if it fits
+  --jobs <n>            .step in the netlist: run n steps at once, one core each
+                        (default: the allowed cores; docs/api/step.md)
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --fast[=1|2|3]        fast mode, level 2 without a number: looser tolerances, larger
                         errors than normal (docs/api/fast-mode.md). Level 1 about 2.3,
@@ -445,6 +448,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut cosim = Cosim::default();
     let mut libraries: Vec<String> = Vec::new();
     let mut show_timing = false;
+    let mut jobs = None;
     let mut k = 0;
     while k < args.len() {
         let a = args[k].as_str();
@@ -561,6 +565,12 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             };
         } else if a == "--timing" {
             show_timing = true;
+        } else if a == "--jobs" {
+            k += 1;
+            match args.get(k).and_then(|v| v.parse::<usize>().ok()) {
+                Some(n) if n >= 1 => jobs = Some(n),
+                _ => return report::usage_code(err, "E1052", "--jobs needs 1 or more"),
+            }
         } else if a == "--fixed-step" {
             opt.adaptive = false;
         } else if a == "--fast" || a.starts_with("--fast=") {
@@ -618,6 +628,54 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         return usage_error(err, "option --digits needs --format bin");
     }
     written.format = format;
+    // LoHuWiKa#062: `.step` in the netlist file. Only files that name it are read twice.
+    let stepped = std::fs::read(&netlist)
+        .ok()
+        .filter(|t| t.windows(5).any(|w| w.eq_ignore_ascii_case(b".step")))
+        .map(|_| lohuwika_spice::netlist::read_spice_file(&netlist, &ReadOptions::default()));
+    if let Some(deck) = stepped {
+        let sweep = match lohuwika_spice::netlist::step_sweep(&deck) {
+            Ok(s) => s,
+            Err(e) => {
+                return step_cmd::refused(err, e.code, &e.loc.file, e.loc.line, &e.message).code
+            }
+        };
+        if let Some(sweep) = sweep {
+            let other = [
+                (!cosim.config.is_empty(), "--cosim"),
+                (!cosim.power.is_empty(), "--power"),
+                (reuse.is_some(), "--reuse"),
+                (use_cache == Some(true), "--cache"),
+                (format == Format::Binary, "--format bin"),
+                (!op_out.is_empty(), "--op-out"),
+                (!reports.is_empty(), "--report"),
+                (written.thin.is_some(), "--thin"),
+                (show_timing, "--timing"),
+            ];
+            if let Some((_, option)) = other.iter().find(|(given, _)| *given) {
+                return usage_error(err, &format!("{option} cannot be used with .step"));
+            }
+            if let Some(p) = step_cmd::unknown_parameter(&deck, &sweep) {
+                let at = sweep.params.iter().position(|q| *q == p).unwrap_or(0);
+                let loc = &sweep.locs[at];
+                let text = format!(".step: unknown parameter '{p}'");
+                return step_cmd::refused(err, "E1051", &loc.file, loc.line, &text).code;
+            }
+            let steps = step_cmd::Steps {
+                netlist: &netlist,
+                deck: &deck,
+                sweep: &sweep,
+                opt: &opt,
+                max_steps,
+                libraries: &libraries,
+                save: &save,
+                output: &output,
+                jobs,
+                threads,
+            };
+            return step_cmd::run(&steps, out, err).code;
+        }
+    }
     let started = Instant::now();
     let mut timing = timing::Timing::default();
     let mut mode = FastMode::default();
@@ -726,7 +784,7 @@ struct Written {
 
 /// Columns of `--save` (or else `.save`) in the result table, time first and then in table
 /// order; `None`: all. Error: report code and text of an unknown signal.
-fn save_columns(
+pub(crate) fn save_columns(
     nodes: &[String],
     currents: &[String],
     simulation: &lohuwika_spice::import::Simulation,

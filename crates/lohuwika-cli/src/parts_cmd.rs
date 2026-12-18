@@ -6,7 +6,9 @@
 use std::io::Write;
 
 use lohuwika_spice::import::{ImportOptions, Simulation};
-use lohuwika_spice::netlist::{flatten_with_parts, read_spice_file, FlattenOptions, ReadOptions};
+use lohuwika_spice::netlist::{
+    flatten_with_parts, read_spice_file, FlatNetlist, FlattenOptions, ReadOptions,
+};
 use lohuwika_spice::parts::bench::{run_tests, Outcome};
 use lohuwika_spice::parts::{build_simulation_with_parts, BuildError, PartError, PartLibrary};
 
@@ -24,14 +26,9 @@ fn stop(errors: &[PartError], err: &mut dyn Write) -> RunOutcome {
     RunOutcome::failed(coded)
 }
 
-/// The simulation of `netlist` with the part libraries `dirs`. A library with any error is
-/// not used: nothing runs with a part that failed its validation.
-pub(crate) fn build(
-    netlist: &str,
-    dirs: &[String],
-    opt: &ImportOptions,
-    err: &mut dyn Write,
-) -> Result<Simulation, RunOutcome> {
+/// The part libraries `dirs`. A library with any error is not used: nothing runs with a part
+/// that failed its validation.
+pub(crate) fn load(dirs: &[String], err: &mut dyn Write) -> Result<PartLibrary, RunOutcome> {
     let library = PartLibrary::load(dirs).map_err(|e| stop(&e, err))?;
     let mut errors: Vec<PartError> = library.errors().cloned().collect();
     if !errors.is_empty() {
@@ -49,9 +46,30 @@ pub(crate) fn build(
         });
         return Err(stop(&errors, err));
     }
+    Ok(library)
+}
+
+/// The simulation of `netlist` with the part libraries `dirs` (see [`load`]).
+pub(crate) fn build(
+    netlist: &str,
+    dirs: &[String],
+    opt: &ImportOptions,
+    err: &mut dyn Write,
+) -> Result<Simulation, RunOutcome> {
+    let library = load(dirs, err)?;
     let deck = read_spice_file(netlist, &ReadOptions::default());
     let flat = flatten_with_parts(&deck, &FlattenOptions::default());
-    match build_simulation_with_parts(&flat, &library, opt) {
+    from_flat(&flat, &library, opt, err)
+}
+
+/// The simulation of a netlist flattened with parts, with `library`.
+pub(crate) fn from_flat(
+    flat: &FlatNetlist,
+    library: &PartLibrary,
+    opt: &ImportOptions,
+    err: &mut dyn Write,
+) -> Result<Simulation, RunOutcome> {
+    match build_simulation_with_parts(flat, library, opt) {
         Ok(s) => Ok(s),
         Err(BuildError::Parts(e)) => Err(stop(&e, err)),
         Err(BuildError::Import(e)) => {

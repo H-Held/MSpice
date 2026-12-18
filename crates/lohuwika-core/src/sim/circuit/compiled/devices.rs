@@ -96,6 +96,20 @@ pub(super) struct Mosfets {
     pub v: [Vec<f64>; 3],
 }
 
+/// Early effect of BJTs (LoHuWiKa#163): collector current `(icc - iec) q - iec / br` with
+/// `q = 1 - vbc / vaf - vbe / var` (SPICE Gummel-Poon with `ikf` = `ikr` = infinity), from
+/// the two junctions of the transistor.
+#[derive(Debug, Default)]
+pub(super) struct Early {
+    /// Junctions base-emitter and base-collector.
+    pub be: Vec<u32>,
+    pub bc: Vec<u32>,
+    /// `1 / vaf`, `1 / var`, 0 for none.
+    pub iaf: Vec<f64>,
+    pub iar: Vec<f64>,
+    pub br: Vec<f64>,
+}
+
 /// Charges of PN junctions, constants of both branches of `junction_charge` folded.
 #[derive(Debug, Default)]
 pub(super) struct Charges {
@@ -220,6 +234,41 @@ impl Mosfets {
     }
 }
 
+impl Early {
+    /// Junctions `be`, `bc` and `1 / vaf`, `1 / var`, `br`.
+    pub(super) fn push(&mut self, be: usize, bc: usize, p: [f64; 3]) -> usize {
+        let [iaf, iar, br] = p;
+        self.be.push(be as u32);
+        self.bc.push(bc as u32);
+        self.iaf.push(iaf);
+        self.iar.push(iar);
+        self.br.push(br);
+        self.be.len() - 1
+    }
+
+    /// Conductances by `vbe` and `vbc` (two per transistor) and the companion current, at the
+    /// junction values of `e`.
+    #[inline(always)]
+    fn eval(&self, e: &Junctions, g: &mut [f64], j: &mut [f64]) {
+        let n = self.be.len();
+        let (g, j) = (&mut g[..2 * n], &mut j[..n]);
+        for k in 0..n {
+            let (b, c) = (self.be[k] as usize, self.bc[k] as usize);
+            let (vbe, vbc) = (e.v[b], e.v[c]);
+            let (icc, iec) = (e.i[b], e.i[c]);
+            let (gcc, gec) = (e.g[b], e.g[c]);
+            let q = 1.0 - vbc * self.iaf[k] - vbe * self.iar[k];
+            let it = icc - iec;
+            let ic = it * q - iec / self.br[k];
+            let g_be = gcc * q - it * self.iar[k];
+            let g_bc = -gec * q - it * self.iaf[k] - gec / self.br[k];
+            g[2 * k] = g_be;
+            g[2 * k + 1] = g_bc;
+            j[k] = g_be * vbe + g_bc * vbc - ic;
+        }
+    }
+}
+
 impl Charges {
     pub(super) fn push(&mut self, j: &Junction, owner: usize) {
         let pw = lohuwika_math::powf;
@@ -281,6 +330,7 @@ pub(super) struct Devices {
     pub junctions: Junctions,
     pub mosfets: Mosfets,
     pub charges: Charges,
+    pub early: Early,
     avx2: bool,
 }
 
@@ -328,8 +378,9 @@ impl Devices {
     }
 
     dispatched!(
-        /// Conductances `g` (junctions, MOSFET gds, MOSFET gm, charges) and companion currents
-        /// `j` (junctions, MOSFET, charges) at the voltages `x` (ground first). `ca`, `trap`:
+        /// Conductances `g` (junctions, MOSFET gds, MOSFET gm, charges, Early effect) and
+        /// companion currents `j` (junctions, MOSFET, charges, Early effect) at the voltages `x`
+        /// (ground first). `ca`, `trap`:
         /// integration formula, `q0` and `iq0`: charge and its current at the last point.
         linearise, linearise_avx2, linearise_body,
         (x: &[f64], g: &mut [f64], j: &mut [f64], ca: f64, trap: f64, q0: &[f64], iq0: &[f64]) -> ()
@@ -372,6 +423,11 @@ impl Devices {
             m.eval(gds, gm, jm);
         }
         let nq = self.charges.v.len();
+        let (gq, ga) = gq.split_at_mut(nq);
+        let (jq, ja) = jq.split_at_mut(nq);
+        if !self.early.be.is_empty() {
+            self.early.eval(&self.junctions, ga, ja);
+        }
         if nq > 0 {
             self.charge_body(x);
             let c = &self.charges;
@@ -521,6 +577,59 @@ mod tests {
                 "{v}: {i} {want}"
             );
             assert!(close(g, slope, 1e-12), "{v}: {g} {slope}");
+        }
+    }
+
+    #[test]
+    fn early_effect_follows_the_device_law() {
+        // Collector current of the general solver (`transient.rs`, NPN) and its slopes by a
+        // central difference.
+        let (is, vt, br, iaf, iar) = (1e-14, 0.026, 2.0, 1.0 / 50.0, 1.0 / 20.0);
+        let ic = |vbe: f64, vbc: f64| {
+            let icc = is * (limited_exp(vbe / vt) - 1.0);
+            let iec = is * (limited_exp(vbc / vt) - 1.0);
+            (icc - iec) * (1.0 - vbc * iaf - vbe * iar) - iec / br
+        };
+        let points: Vec<(f64, f64)> = (0..40)
+            .flat_map(|a| (0..40).map(move |b| (f64::from(a) * 0.02, f64::from(b) * 0.02 - 0.3)))
+            .collect();
+        let out = both(|simd| {
+            let mut d = Devices::new(simd);
+            let mut x = vec![0.0];
+            for &(vbe, vbc) in &points {
+                let be = d.junctions.push(x.len(), 0, [is, vt, 0.0, 1.0]);
+                let bc = d.junctions.push(x.len() + 1, 0, [is, vt, 0.0, 1.0]);
+                d.early.push(be, bc, [iaf, iar, br]);
+                x.extend([vbe, vbc]);
+            }
+            let (ne, na) = (2 * points.len(), points.len());
+            let (mut g, mut j) = (vec![0.0; ne + 2 * na], vec![0.0; ne + na]);
+            d.linearise(&x, &mut g, &mut j, 1.0, 0.0, &[], &[]);
+            let mut out = g[ne..].to_vec();
+            out.extend(&j[ne..]);
+            out
+        });
+        let na = points.len();
+        for (k, &(vbe, vbc)) in points.iter().enumerate() {
+            let (g_be, g_bc, j) = (out[2 * k], out[2 * k + 1], out[2 * na + k]);
+            let want = ic(vbe, vbc);
+            let got = g_be * vbe + g_bc * vbc - j;
+            assert!(
+                close(got, want, 1e-9) || (got - want).abs() < 1e-24,
+                "{vbe} {vbc}: {got} {want}"
+            );
+            let h = 1e-6;
+            let d_be = (ic(vbe + h, vbc) - ic(vbe - h, vbc)) / (2.0 * h);
+            let d_bc = (ic(vbe, vbc + h) - ic(vbe, vbc - h)) / (2.0 * h);
+            let tol = |d: f64| 1e-6 * d.abs() + 1e-20;
+            assert!(
+                (g_be - d_be).abs() <= tol(d_be),
+                "{vbe} {vbc}: {g_be} {d_be}"
+            );
+            assert!(
+                (g_bc - d_bc).abs() <= tol(d_bc),
+                "{vbe} {vbc}: {g_bc} {d_bc}"
+            );
         }
     }
 

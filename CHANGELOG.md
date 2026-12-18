@@ -14,6 +14,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 - `lohuwika run`: library `switch` and `comparator` on the compiled solver (before:
   `fallback` `driven source or settling switch`). 50 switches 2.9 to 3.8 times faster,
   50 comparators 2.2 times (LoHuWiKa#163, part 2). (Y)
+- `lohuwika run`: BJTs with Early effect (library `generic_npn`, `generic_pnp`) on the
+  compiled solver (before: `fallback` `Early effect`). 50 library NPN stages 4.9 times
+  faster (LoHuWiKa#163, part 3). (Y)
 - Cleanup after 162, 168, 179 to 182: shared helpers of both solvers, one error helper of
   the CLI, test helpers; one test added; no behaviour change, outputs byte-identical
   (LoHuWiKa#183). (Z)

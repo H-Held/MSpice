@@ -167,7 +167,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let nodes = c.names.len() - 1;
     let mut br = vec![0_usize; c.devices.len()]; // unknown + 1
     let mut n = nodes;
-    let (mut ne, mut nm, mut nsw, mut nc) = (0, 0, 0, 0);
+    let (mut ne, mut nm, mut nsw, mut nc, mut na) = (0, 0, 0, 0, 0);
     for (p, d) in c.devices.iter().enumerate() {
         match d.kind() {
             Kind::L | Kind::V | Kind::Bv => {
@@ -175,7 +175,10 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                 br[p] = n;
             }
             Kind::D => ne += 1,
-            Kind::Npn | Kind::Pnp => ne += 2,
+            Kind::Npn | Kind::Pnp => {
+                ne += 2;
+                na += usize::from(d.r != 0.0 || d.t != 0.0);
+            }
             Kind::Nmos | Kind::Pmos => nm += 1,
             Kind::Sw => nsw += 1,
             Kind::C => nc += 1,
@@ -191,8 +194,9 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let nonlinear_sources: Vec<usize> = (0..c.devices.len()).filter(formula).collect();
     let nb = nonlinear_sources.len();
     let controls = nonlinear_sources.iter().map(|&k| c.devices[k].terms.len());
-    let ng = ne + 2 * nm + nq + controls.sum::<usize>();
-    let nj = ne + nm + nq + nb;
+    // Conductances: junctions, MOSFET gds and gm, charges, Early effect (two each), formulas.
+    let ng = ne + 2 * nm + nq + 2 * na + controls.sum::<usize>();
+    let nj = ne + nm + nq + na + nb;
     // Symbols: 1, ca, gop, switches, capacitor conductances, one step value per device, conductances, companion
     // currents, ground, unknowns.
     let at_sw = 3;
@@ -212,7 +216,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let mut junction_of: BTreeMap<(usize, &str), usize> = BTreeMap::new();
     let mut lte = vec![0.0; n + 1];
     let mut formulas: Vec<Formula> = vec![];
-    let mut next_g = ne + 2 * nm + nq;
+    let mut next_g = ne + 2 * nm + nq + 2 * na;
     for (pi, d) in c.devices.iter().enumerate() {
         let slot = at_s + pi;
         let s = slot as Slot;
@@ -302,9 +306,6 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                 st.inject(d.a, d.b, j_of(ne + k), 1.0);
             }
             Kind::Npn | Kind::Pnp => {
-                if d.r != 0.0 || d.t != 0.0 {
-                    return no("Early effect");
-                }
                 let npn = d.kind() == Kind::Npn;
                 let sign = if npn { 1.0 } else { -1.0 };
                 let mut k = [0; 2];
@@ -313,8 +314,28 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                     *k = devices.junctions.push(p, m, [d.v, d.s, 0.0, 1.0]);
                     junction_of.insert((pi, role), *k);
                 }
-                // ic = icc - iec (1 + 1/BR), ib = icc/BF + iec/BR, both to the emitter.
-                let shares = [(d.a, 1.0, -(1.0 + 1.0 / d.q)), (d.c, 1.0 / d.p, 1.0 / d.q)];
+                // ic = icc - iec (1 + 1/BR), ib = icc/BF + iec/BR, both to the emitter. With the
+                // Early effect the collector current has its own lane.
+                let early = d.r != 0.0 || d.t != 0.0;
+                let base = (d.c, 1.0 / d.p, 1.0 / d.q);
+                let collector = (d.a, 1.0, -(1.0 + 1.0 / d.q));
+                let shares = if early {
+                    vec![base]
+                } else {
+                    vec![collector, base]
+                };
+                if early {
+                    let a = devices.early.push(k[0], k[1], [d.r, d.t, d.q]);
+                    let at = ne + 2 * nm + nq + 2 * a;
+                    let (g_be, g_bc) = (g_of(at), g_of(at + 1));
+                    for (row, s) in [(d.a, 1.0), (d.b, -1.0)] {
+                        st.mat(row, d.c, g_be, s);
+                        st.mat(row, d.b, g_be, -s);
+                        st.mat(row, d.c, g_bc, s);
+                        st.mat(row, d.a, g_bc, -s);
+                    }
+                    st.inject(d.a, d.b, j_of(ne + nm + nq + a), sign);
+                }
                 for (from, f, r) in shares {
                     for (row, s) in [(from, 1.0), (d.b, -1.0)] {
                         st.mat(row, d.c, g_of(k[0]), s * f);
@@ -353,7 +374,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                 let slopes: Vec<(Slot, f64)> = if let Some(gain) = d.gain {
                     vec![(0, gain), (0, -gain)]
                 } else {
-                    let (g, j) = (next_g, ne + nm + nq + formulas.len());
+                    let (g, j) = (next_g, ne + nm + nq + na + formulas.len());
                     next_g += controls.len();
                     if voltage {
                         st.rhs(br[pi], j_of(j), -1.0);

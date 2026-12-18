@@ -75,3 +75,27 @@ Order of work (assumed): by circuits a user can write.
   Comparators: behavioural signal and formula per part, still interpreted (R4).
 - Test `settling_switches_run_on_the_compiled_solver`: switch and comparator start open
   and are closed in the operating point; fails without the change (fallback).
+
+## Part 3: Early effect (`--early`)
+
+- 2026-12-18: new lane `Early` in `compiled/devices.rs`: collector current
+  `(icc - iec) q - iec / br`, `q = 1 - vbc / vaf - vbe / var`, from the two junction lanes of
+  the transistor; two conductances (by `vbe`, `vbc`) and one companion current per
+  transistor, after the charges and before the formulas. The base current stays on the
+  junction lanes. Same formula as the general solver (`transient.rs`).
+- R3: `generic_npn` stage 9.9e-7 of the limit, `generic_pnp` stage 8.6e-7, 50 NPN stages
+  1.2e-7. Check of the check: the same stage with `v_early=1000` against 100 V: 8.4 times
+  the limit.
+- R5 (one core, 11 runs, median `solve_s`): 50 library NPN stages 0.042 s against 0.204 s
+  on `dev` `2f52635` (4.9 times).
+- Tests: `early_effect_follows_the_device_law` (unit, current and both slopes against the
+  formula and a central difference, both register widths); mutants checked: without the
+  `vaf` or the `var` term of `q` the stage test fails, without a term of a slope the unit
+  test fails.
+- TC-163-1: `early_effect_runs_on_the_general_solver_with_the_same_bits` (162 R6, C9)
+  asserted the fallback; replaced by `early_effect_runs_compiled_within_the_limit` (two
+  stages, `vaf` and `var`, limit of R3 against the general solver interpolated between its
+  points: 9.4e-8) and `backward_euler_runs_on_the_general_solver_with_the_same_bits` (the
+  fallback with the same bits, as C9 of 162).
+- Only through the Rust API: `var` (the library part sets `vaf` only, SPICE `.model`
+  refuses `vaf`).

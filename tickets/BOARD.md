@@ -100,7 +100,7 @@ counts.
 | 200 | [Shooting: perturbed periods in parallel](200-shooting-parallel-periods/rd.md) | blocked | hard | - | dev | 030 |
 | 201 | [GPU: many runs of one small circuit at once](201-gpu-batch-runs/rd.md) | blocked | expert | - | dev | decision 201 (GPU) |
 | 202 | [Fast mode: oscillators and resonators do not drift](202-fast-mode-oscillator-drift/rd.md) | ready | medium | - | dev | none |
-| 203 | [Cleanup after 008, 163, 062, 063, 193](203-cleanup/rd.md) | ready | medium | - | dev | none |
+| 203 | [Cleanup after 008, 163, 062, 063, 193](203-cleanup/rd.md) | in-progress | medium | - | dev | none |
 
 ## Releases
 

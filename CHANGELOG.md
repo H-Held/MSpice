@@ -129,6 +129,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Fixed
 
+- Several solver cores (`--threads`): when one core failed while another still worked, the
+  run could free memory that core still used; the error now names the failure:
+  `a core of the solver failed: <text>` (LoHuWiKa#204). (Z)
 - The check of LoHuWiKa#179 (current into a node without a DC path) also finds voltages below
   1 kV: 0.5 nA into a capacitor started at 500 V, now at 0 V with the known warning. Nodes
   that only see leakage of blocking parts unchanged (LoHuWiKa#181). (Z)

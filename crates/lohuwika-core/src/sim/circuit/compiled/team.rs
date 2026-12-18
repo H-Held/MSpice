@@ -15,6 +15,7 @@ use super::split::{cost, span, split, Split};
 use crate::error::Error;
 use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 /// Cost of two meetings of all cores, in the unit of [`cost`].
 const SHARING_COST: usize = 2000;
@@ -112,6 +113,8 @@ pub(super) struct Team {
     ready: Alone<AtomicUsize>,
     finished: Alone<AtomicUsize>,
     failed: AtomicBool,
+    /// Panic text of the first core that failed (LoHuWiKa#204 R3).
+    failure: Mutex<Option<String>>,
     /// Largest junction move, as bits: it is never negative or NaN, so the bits sort like the
     /// numbers.
     moved: AtomicU64,
@@ -131,22 +134,41 @@ struct SendPart<'a>(&'a mut Part);
 unsafe impl Send for SendPart<'_> {}
 
 /// Marks the team as failed when a core leaves by a panic, so that nobody waits forever.
-/// A worker (`worker` true) also counts itself finished: the leader waits for that before it
-/// gives up the memory of the job.
+/// A worker (`worker` true) also counts itself finished for the present round, once: the
+/// leader waits for that before it gives up the memory of the job. A worker that already
+/// counted itself for this round (its job done, then the failure of another core seen while
+/// waiting) does not count again (LoHuWiKa#204: counting twice let the leader free the memory
+/// while a third core still worked in it).
 struct Guard<'a> {
     team: &'a Team,
     done: bool,
     worker: bool,
+    /// Round whose job this worker has counted as finished.
+    counted: usize,
 }
 impl Drop for Guard<'_> {
     fn drop(&mut self) {
         if !self.done {
             self.team.failed.store(true, Ordering::Release);
-            if self.worker {
+            // The leader starts no new round once a core failed: `round` is the round the
+            // leader waits for.
+            if self.worker && self.team.round.0.load(Ordering::Acquire) != self.counted {
                 self.team.finished.0.fetch_add(1, Ordering::AcqRel);
             }
         }
     }
+}
+
+/// Follow-up panic of a core that sees the failure of another one.
+const FAILED: &str = "a core of the solver failed";
+
+/// Text of a panic payload.
+fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
+    payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "unknown panic".to_owned())
 }
 
 /// In `all`: when the leader leaves by a panic, it first marks the team failed and waits until
@@ -169,6 +191,7 @@ impl Team {
             ready: Alone(AtomicUsize::new(0)),
             finished: Alone(AtomicUsize::new(0)),
             failed: AtomicBool::new(false),
+            failure: Mutex::new(None),
             moved: AtomicU64::new(0),
             missed: AtomicBool::new(false),
             job: UnsafeCell::new((Job::Stop, Frame::EMPTY)),
@@ -189,10 +212,7 @@ impl Team {
     fn wait_until(&self, done: impl Fn() -> bool, check: bool) {
         let mut turns = 0_u32;
         while !done() {
-            assert!(
-                !(check && self.failed.load(Ordering::Acquire)),
-                "a core of the solver failed"
-            );
+            assert!(!(check && self.failed.load(Ordering::Acquire)), "{FAILED}");
             turns += 1;
             if turns < 20_000 {
                 std::hint::spin_loop();
@@ -230,7 +250,16 @@ impl Team {
         lead: impl FnOnce(&mut Part) -> T,
     ) -> Result<T, Error> {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(parts, work, lead)))
-            .map_err(|_| Error::Solver("worker thread failed".to_owned()))
+            .map_err(|payload| {
+                // The first core that failed; the leader's own text when it failed first.
+                let first = self
+                    .failure
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take();
+                let text = first.unwrap_or_else(|| panic_text(&*payload));
+                Error::Solver(format!("{FAILED}: {text}"))
+            })
     }
 
     /// Run `lead` while the other parts wait for jobs on their own cores.
@@ -251,8 +280,11 @@ impl Team {
                         team: self,
                         done: false,
                         worker: true,
+                        counted: 0,
                     };
-                    loop {
+                    // A panic ends here, so that its text is kept; the guard then marks the
+                    // team failed and counts this core.
+                    let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| loop {
                         self.wait(|| self.round.0.load(Ordering::Acquire) != seen);
                         seen = self.round.0.load(Ordering::Acquire);
                         // SAFETY: see `Sync` above.
@@ -261,15 +293,28 @@ impl Team {
                             break;
                         }
                         work(job, part, &frame);
+                        guard.counted = seen;
                         self.finished.0.fetch_add(1, Ordering::AcqRel);
+                    }));
+                    match ran {
+                        Ok(()) => guard.done = true,
+                        Err(payload) => {
+                            let text = panic_text(&*payload);
+                            if text != FAILED {
+                                self.failure
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                    .get_or_insert(text);
+                            }
+                        }
                     }
-                    guard.done = true;
                 });
             }
             let mut guard = Guard {
                 team: self,
                 done: false,
                 worker: false,
+                counted: 0,
             };
             let result = lead(&mut own[0]);
             guard.done = true;
@@ -304,10 +349,7 @@ impl Team {
         // Every other core is back, finished or failed: only then may the frame go.
         self.settle();
         settle.1 = true;
-        assert!(
-            !self.failed.load(Ordering::Acquire),
-            "a core of the solver failed"
-        );
+        assert!(!self.failed.load(Ordering::Acquire), "{FAILED}");
     }
 
     /// The part of `job` that `p` does.
@@ -572,7 +614,9 @@ mod tests {
         });
         assert_eq!(
             ran.err(),
-            Some(Error::Solver("worker thread failed".to_owned()))
+            Some(Error::Solver(
+                "a core of the solver failed: worker failed on purpose".to_owned()
+            ))
         );
         assert!(started.elapsed() < std::time::Duration::from_secs(10));
     }
@@ -630,6 +674,91 @@ mod tests {
             !late.load(Ordering::Acquire),
             "memory dropped while a core worked in it"
         );
+    }
+
+    /// LoHuWiKa#204 R1, R2: a core that finished its job and then sees the failure of another
+    /// core counts once, not twice. Four cores: core 1 is done at once, core 2 fails after
+    /// 5 ms, core 3 still writes into the leader's memory after 300 ms. The leader may give up
+    /// the memory only after core 3 is back.
+    #[test]
+    fn a_finished_core_counts_once_when_another_fails() {
+        use std::sync::atomic::AtomicUsize as Busy;
+        struct Memory<'a> {
+            values: Vec<f64>,
+            busy: &'a Busy,
+            late: &'a AtomicBool,
+        }
+        impl Drop for Memory<'_> {
+            fn drop(&mut self) {
+                if self.busy.load(Ordering::Acquire) != 0 {
+                    self.late.store(true, Ordering::Release);
+                }
+            }
+        }
+        let (busy, late) = (Busy::new(0), AtomicBool::new(false));
+        let team = Team::new(4);
+        let mut parts = vec![part(), part(), part(), part()];
+        for (k, p) in parts.iter_mut().enumerate() {
+            p.from[0] = k;
+        }
+        let work = |_: Job, p: &mut Part, f: &Frame| match p.from[0] {
+            2 => {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                panic!("core 2 failed on purpose");
+            }
+            3 => {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                // SAFETY: the frame points at the leader's memory of 4 values.
+                unsafe { *f.memory.add(2) = 1.0 };
+                busy.fetch_sub(1, Ordering::AcqRel);
+            }
+            _ => {}
+        };
+        let ran = team.run_guarded(&mut parts, &work, |own| {
+            let mut memory = Memory {
+                values: vec![0.0; 4],
+                busy: &busy,
+                late: &late,
+            };
+            let frame = Frame {
+                memory: memory.values.as_mut_ptr(),
+                length: memory.values.len(),
+                ..Frame::EMPTY
+            };
+            busy.store(1, Ordering::Release);
+            team.all(Job::Charges, frame, own, &work, || {});
+        });
+        assert!(ran.is_err());
+        assert!(
+            !late.load(Ordering::Acquire),
+            "memory dropped while a core worked in it"
+        );
+    }
+
+    /// LoHuWiKa#204 R3: a panic of the leader gives its own text.
+    #[test]
+    fn a_failed_leader_gives_its_own_text() {
+        let team = Team::new(3);
+        let mut parts = vec![part(), part(), part()];
+        let work = |_: Job, _: &mut Part, _: &Frame| {};
+        let ran: Result<(), Error> = team.run_guarded(&mut parts, &work, |own| {
+            team.all(Job::Exact, Frame::EMPTY, own, &work, || {});
+            panic!("leader failed on purpose: {}", 7);
+        });
+        assert_eq!(
+            ran.err(),
+            Some(Error::Solver(
+                "a core of the solver failed: leader failed on purpose: 7".to_owned()
+            ))
+        );
+    }
+
+    /// LoHuWiKa#204 edge case: a payload that is no text.
+    #[test]
+    fn a_panic_without_text_is_named_unknown() {
+        assert_eq!(panic_text(&"boom"), "boom");
+        assert_eq!(panic_text(&"boom".to_owned()), "boom");
+        assert_eq!(panic_text(&42_u8), "unknown panic");
     }
 
     /// Without a failure the same team runs through.

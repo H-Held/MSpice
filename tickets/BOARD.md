@@ -87,7 +87,7 @@ counts.
 | 173 | [Shooting with detected period (`--shoot auto`)](173-shooting-auto-period/rd.md) | blocked | medium | - | dev | 018, 030 |
 | 177 | [Parts report use outside their defined range (damage, malfunction) as an error](177-part-limit-errors/rd.md) | blocked | hard | - | dev | 070 (rating check on `dev`) |
 | 178 | [PCB copper as a coil in the simulation, from KiCad tracks and zones](178-pcb-copper-coil/rd.md) | ready | expert | - | dev | none (032, 036 done) |
-| 184 | [Cleanup after 165, 166, 167, 175, 176](184-cleanup/rd.md) | ready | medium | - | dev | none |
+| 184 | [Cleanup after 165, 166, 167, 175, 176](184-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
 
 ## Releases
 

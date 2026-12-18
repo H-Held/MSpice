@@ -1,10 +1,10 @@
 # 008 - Several CPU cores inside one simulation, automatic or chosen by the user
 
-- Status: in-progress
+- Status: done
 - Difficulty: expert (concurrency, bit-identical results for every thread count, speed limits)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/008-threads-in-one-run
 - Merge into: dev

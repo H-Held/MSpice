@@ -23,6 +23,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 - Engine (Rust API): saturating inductors (`Circuit::saturable_inductor`) on the compiled
   solver, with the same notice above the table (before: `fallback` `saturating inductor`).
   50 inductors 6.2 times faster (LoHuWiKa#163, part 5). (Y)
+- `lohuwika run`: `.options method=euler` on the compiled solver (before: `fallback`
+  `integration method`); 3 to 4.7 times faster on suite circuits (LoHuWiKa#163, part 6).
+  (Y)
+- `lohuwika run`: formulas that compare `time` with a value (breakpoints) on the compiled
+  solver (before: `fallback` `breakpoints`) (LoHuWiKa#163, part 7). (Y)
+- Engine (Rust API): gate drivers (`Circuit::gate_driver`) on the compiled solver (before:
+  `fallback` `gate driver`). 50 drivers 3.1 times faster (LoHuWiKa#163, part 8). (Y)
 - Cleanup after 162, 168, 179 to 182: shared helpers of both solvers, one error helper of
   the CLI, test helpers; one test added; no behaviour change, outputs byte-identical
   (LoHuWiKa#183). (Z)

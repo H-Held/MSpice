@@ -21,13 +21,12 @@ Values of `fallback` (LoHuWiKa#162, #163):
 
 | Value | Cause |
 |---|---|
-| `invalid settings`, `fixed step`, `integration method` | settings: zero step or tolerance, `--fixed-step`, `.options method=euler` or `gear` |
-| `breakpoints` | formula that compares `time` with a value, e.g. `B0 a 0 V=(time<1u) ? 0 : 1` |
+| `invalid settings`, `fixed step`, `integration method` | settings: zero step or tolerance, `--fixed-step`, `.options method=gear` |
 | `pin drivers` | co-simulation pins |
 | `Newton iteration failed` | the compiled run gave up; the general solver runs the whole circuit again |
 | `driven source` | load drivers of co-simulation |
 | `settling switch` | library `switch` or `comparator`, and only the general solver found the operating point |
-| `gate driver`, `coupled saturating inductor` | only through the Rust API of `lohuwika-core` |
+| `coupled saturating inductor` | only through the Rust API of `lohuwika-core` |
 | `structurally singular matrix` | no pivot order holds for all step sizes, e.g. a current source into a capacitor with series resistance |
 | `empty circuit`, `charge without junction`, `current probe without branch`, `program too large` | rare circuits |
 | `step doubling`, `solver option`, `step log`, `no extrapolated start` | only through the Rust API |

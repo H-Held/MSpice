@@ -95,8 +95,8 @@ Order of work (assumed): by circuits a user can write.
 - TC-163-1: `early_effect_runs_on_the_general_solver_with_the_same_bits` (162 R6, C9)
   asserted the fallback; replaced by `early_effect_runs_compiled_within_the_limit` (two
   stages, `vaf` and `var`, limit of R3 against the general solver interpolated between its
-  points: 9.4e-8) and `backward_euler_runs_on_the_general_solver_with_the_same_bits` (the
-  fallback with the same bits, as C9 of 162).
+  points: 9.4e-8) and `gear_runs_on_the_general_solver_with_the_same_bits` (the fallback
+  with the same bits, as C9 of 162; Gear, because Euler is the next part).
 - Only through the Rust API: `var` (the library part sets `vaf` only, SPICE `.model`
   refuses `vaf`).
 
@@ -138,3 +138,45 @@ Order of work (assumed): by circuits a user can write.
   Same steps and Newton iterations (4018, 8079).
 - Only through the Rust API (`inductor_types.rs` C3); no netlist or library part builds
   one.
+
+## Part 6: `method=euler`
+
+- 2026-12-18: every compiled step with Backward Euler (`ca = 1/h`, no trapezoid term);
+  the Newton start is still extrapolated after the start, the error estimate always by step
+  doubling, as the general solver (its predictor estimate needs the trapezoid). Gear
+  (`BDF2`) stays a fallback.
+- R3 with `.options method=euler` on every fifth suite50 netlist (10): 1.9e-7 to 9.3e-7 of
+  the limit, `opamp_l2_follower_ladder20` 8.7e-6. `cmos_l1_adder6_nand`: the check tool
+  refuses the time points (two half steps end a few ulp beside a source edge, which
+  `--at-times` takes as passed over); compared instead with the general solver's own run,
+  interpolated: 0.31 of the limit (at a fast edge).
+- R5 (one core, median of 5, against `dev` `2f52635`): `filt_s1_sallenkey_bp` 0.039 s against
+  0.183 s (4.7 times), `osc_s3_astable` 0.060 against 0.236 (3.9), `smps_s2_boost_gate`
+  0.036 against 0.109 (3.0), `rc_s2_sampsum` 0.0068 against 0.0217 (3.2), `lc_l3_pdn_grid`
+  6.7 s against 28.7 s (4.3, not pinned).
+- Test `backward_euler_runs_compiled_within_the_limit` (LED strands, saturating inductor).
+
+## Part 7: breakpoints
+
+- 2026-12-18: the compiled time loop limits the step to the next breakpoint of the circuit,
+  with the tolerance of the general solver (`t + max(1e-15, 1e-12 |t|)`).
+- R3: `tickets/archive/117-fixed-step-ramp-threshold/repro/r1b_time_source.cir` (only repo
+  netlist with a breakpoint): 5.1e-12 of the limit; 0.0046 s against 0.0071 s (not pinned).
+- Test `breakpoints_run_compiled_within_the_limit`: lands on both breakpoints, same rejected
+  steps, within the limit; mutant breakpoint 1 ns late: fails.
+
+## Part 8: gate drivers
+
+- 2026-12-18: a gate driver compiles to two switch slots (output to VDD, output to GND) with
+  one state, plus GMIN on the input. After each accepted step the input is sensed with
+  hysteresis, the crossing interpolated and the change scheduled after the delay, with the
+  operations of `settle` in the general solver; the pending change limits the step.
+- First version lost the sensed level and the pending time between steps (`accept` copied
+  only the switch states): edges 20 ns late. Found by the test below.
+- Test `gate_drivers_run_compiled_within_the_limit`: 3 drivers with other delays on RC
+  inputs, 18 edges in both solvers, same steps (time within 1e-9), compared point by point:
+  2.2e-6 of the limit. Point by point, because an edge lies 1e-16 s before the next point
+  and the times differ by 4e-17 s: interpolation would read the jump as error. Mutant
+  delays swapped: fails.
+- No `--at-times` check: gate drivers exist only in the Rust API, no netlist builds one.
+- R5: 50 drivers, one core, 21 runs, median: 0.0221 s against 0.0692 s (3.1 times).

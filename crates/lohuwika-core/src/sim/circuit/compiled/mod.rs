@@ -77,6 +77,21 @@ struct Switch {
     /// Takes its state from its control voltage in the operating point
     /// ([`Circuit::settle_switch`]).
     settles: bool,
+    /// Half of a gate driver output: its state follows the driver, not a control voltage.
+    driven: bool,
+}
+
+/// Gate driver (LoHuWiKa#163): senses `a - b` with hysteresis and sets its two output
+/// switches `sw` (to VDD) and `sw + 1` (to GND) after the delay, as `settle` of the
+/// general solver.
+struct Driver {
+    sw: usize,
+    a: usize,
+    b: usize,
+    threshold: f64,
+    hysteresis: f64,
+    /// Delay of the change to high and to low.
+    delay: [f64; 2],
 }
 
 /// A probed current: an unknown, or the current of an LED strand from its terminals.
@@ -124,6 +139,7 @@ struct Compiled<'a> {
     caps: Vec<Capacitor>,
     inductors: Vec<Inductor<'a>>,
     switches: Vec<Switch>,
+    drivers: Vec<Driver>,
     sources: Vec<Source<'a>>,
     formulas: Vec<Formula<'a>>,
     devices: Devices,
@@ -154,12 +170,11 @@ fn unsupported(c: &Circuit, cfg: &Settings) -> Option<&'static str> {
     let checks = [
         (!valid, "invalid settings"),
         (!cfg.adaptive, "fixed step"),
-        (cfg.method != Method::Trapezoid, "integration method"),
+        (cfg.method == Method::BDF2, "integration method"),
         (cfg.lte_method != LteMethod::Predictor, "step doubling"),
         (!cfg.predict_guess, "no extrapolated start"),
         (cfg.reuse_jacobian || cfg.lte_chgtol > 0.0, "solver option"),
         (!cfg.steplog.is_empty(), "step log"),
-        (!c.breakpoints.is_empty(), "breakpoints"),
         (!c.drivers.is_empty(), "pin drivers"),
     ];
     checks.iter().find(|c| c.0).map(|c| c.1)
@@ -192,6 +207,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
             }
             Kind::Nmos | Kind::Pmos => nm += 1,
             Kind::Sw => nsw += 1,
+            Kind::Drv => nsw += 2,
             Kind::C => nc += 1,
             Kind::Led => nl += 1,
             _ => {}
@@ -224,6 +240,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let mut st = Stamps::default();
     let mut devices = Devices::new(!env("LOHUWIKA_SIMD", "base"));
     let (mut caps, mut inductors, mut switches) = (vec![], vec![], vec![]);
+    let mut drivers = vec![];
     let mut sources: Vec<Source> = vec![];
     let mut constants: Vec<(usize, f64)> = vec![];
     let mut junction_of: BTreeMap<(usize, &str), usize> = BTreeMap::new();
@@ -395,6 +412,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                     hysteresis: d.r,
                     initial: d.initial,
                     settles: d.settles,
+                    driven: false,
                 });
             }
             Kind::Bi | Kind::Bv => {
@@ -445,7 +463,32 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                 st.conduct(d.a, d.b, 0, GMIN);
                 st.inject(d.a, d.b, j_of(ne + nm + nq + na + k), 1.0);
             }
-            Kind::Drv => return no("gate driver"),
+            Kind::Drv => {
+                // Output stage as the general solver: the closed side to VDD (high) or GND
+                // (low), the open side and the input with GMIN.
+                drivers.push(Driver {
+                    sw: switches.len(),
+                    a: d.a,
+                    b: d.b,
+                    threshold: d.q,
+                    hysteresis: d.r,
+                    delay: [d.t, d.s],
+                });
+                for (m, siemens) in [(d.d, [GMIN, 1.0 / d.v]), (d.b, [1.0 / d.p, GMIN])] {
+                    st.conduct(d.c, m, (at_sw + switches.len()) as Slot, 1.0);
+                    switches.push(Switch {
+                        p: 0,
+                        m: 0,
+                        siemens,
+                        threshold: 0.0,
+                        hysteresis: 0.0,
+                        initial: false,
+                        settles: false,
+                        driven: true,
+                    });
+                }
+                st.conduct(d.a, d.b, 0, GMIN);
+            }
         }
     }
     for k in (1..=nodes).filter(|k| !c.meter_nodes.contains(k)) {
@@ -557,6 +600,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
         caps,
         inductors,
         switches,
+        drivers,
         sources,
         formulas,
         devices,

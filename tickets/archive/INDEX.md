@@ -98,3 +98,4 @@
 | 181 | Operating point: false voltage below 1 kV on a node without a DC path | done | 2026-12-17 | dev | [SUMMARY](181-operating-point-small-current-no-dc-path/SUMMARY.md) |
 | 164 | Fast mode with selectable speed, safe for resonators | done | 2026-12-17 | dev | [SUMMARY](164-fast-mode/SUMMARY.md) |
 | 183 | Cleanup after 162, 168, 179, 180, 181, 182 | done | 2026-12-18 | dev | [SUMMARY](183-cleanup/SUMMARY.md) |
+| 165 | Results of long runs: less memory, less disk space | done | 2026-12-18 | dev | [SUMMARY](165-compact-results/SUMMARY.md) |

@@ -1,6 +1,6 @@
 # 166 - Reuse stored results when nothing changed
 
-- Status: blocked
+- Status: ready
 - Difficulty: hard (a wrong hit would be a wrong result)
 - Task: none
 - Requested by: Henry

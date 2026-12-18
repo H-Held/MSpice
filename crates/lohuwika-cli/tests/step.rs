@@ -174,6 +174,21 @@ fn step_errors() {
         format!("{n}:7: error E1050: .step gives 20000 runs, limit 10000\n")
     );
     assert!(!s.path("out.csv").exists());
+    // LoHuWiKa#206: three lines of 2^53 values each wrapped to 0 runs (exit 0, nothing run).
+    let big = ".step param R 0 9007199254740991 1\n";
+    let three = format!(
+        "{big}{}{}",
+        big.replace(" R ", " C "),
+        big.replace(" R ", " L ")
+    );
+    let n = s.write("huge.cir", &rc(&three, ".param L=1u\n"));
+    let r = cli(&["run", "-o", &out, &n]);
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.err,
+        format!("{n}:7: error E1050: .step gives more than 10^30 runs, limit 10000\n")
+    );
+    assert!(!s.path("out.csv").exists());
     let n = s.write("unknown.cir", &rc(".step param X 1 2 1\n", ""));
     let r = cli(&["run", "-o", &out, &n]);
     assert_eq!(r.code, 1);

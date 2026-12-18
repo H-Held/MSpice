@@ -71,7 +71,7 @@ Not with `.step`: `--cosim`, `--power`, `--reuse`, `--cache`, `--format bin`, `-
 
 | Code | Text | Exit |
 |---|---|---|
-| E1050 | `<file>:<line>: error E1050: .step gives <n> runs, limit 10000` | 1, nothing run |
+| E1050 | `<file>:<line>: error E1050: .step gives <n> runs, limit 10000`; `<n>` is `more than 10^30` when it is that large (also for one line) | 1, nothing run |
 | E1051 | `<file>:<line>: error E1051: .step: unknown parameter '<name>'` | 1, nothing run |
 | E1052 | `lohuwika: error E1052: --jobs needs 1 or more` | 2 |
 | E1053 | `<file>:<line>: error E1053: .step: <reason>` (syntax, more than 3 lines, a parameter twice); in a step: `.step needs a .tran analysis` | 1 |

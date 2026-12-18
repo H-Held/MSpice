@@ -12,7 +12,7 @@ use crate::sim::circuit::transient::{
     start_solution, Rows, Scratch, NO_OPERATING_POINT, OP_CHECK_LEAK, OP_CHECK_STEP, OP_LEAK,
     OP_NEWTON_MAX, OP_RETRIES, OP_STEP_MIN,
 };
-use crate::sim::circuit::{SimResult, Waveform, NORMAL_REL_TOL};
+use crate::sim::circuit::{Method, SimResult, Waveform, NORMAL_REL_TOL};
 use crate::sim::linear_solver::{LinearBackend, LinearSolver};
 use crate::sim::sparse_lu::PIVOT_MIN;
 
@@ -276,15 +276,17 @@ impl<'a> Sim<'a> {
     /// One implicit step from `input` over `h`. `frozen`: operating point at t = 0. `false`:
     /// not converged, `out` holds no valid state.
     fn step(&mut self, input: &State, h: f64, out: &mut State, frozen: bool) -> bool {
-        // Backward Euler at the start and after an event.
-        let euler = input.steps == 0 || input.restart;
+        // Backward Euler at the start and after an event, and with `method=euler`
+        // (LoHuWiKa#163). The Newton start is extrapolated after the start in both methods.
+        let restart = input.steps == 0 || input.restart;
+        let euler = restart || self.c.cfg.method == Method::BackwardEuler;
         let (ca, trap) = if euler {
             (1.0 / h, 0.0)
         } else {
             (2.0 / h, 1.0)
         };
         let t = if frozen { 0.0 } else { input.t + h };
-        self.start(input, h, !euler && input.h > 0.0 && !frozen);
+        self.start(input, h, !restart && input.h > 0.0 && !frozen);
         self.prepare(input, h, ca, trap, t, frozen);
         let n = self.c.n;
         let [_, at_g, at_j, at_x] = self.c.at;
@@ -751,7 +753,10 @@ impl<'a> Sim<'a> {
             if dt <= 0.0 {
                 return failed();
             }
-            if !s.restart && s.smooth >= 3 && s.h > 0.0 && s.h2 > 0.0 {
+            // The predictor error estimate needs three smooth trapezoid points; Euler always
+            // doubles the step, as the general solver.
+            let trapezoid = cfg.method == Method::Trapezoid;
+            if trapezoid && !s.restart && s.smooth >= 3 && s.h > 0.0 && s.h2 > 0.0 {
                 if !self.step(&s, dt, &mut next, false) {
                     if dt < max_step * 1e-6 {
                         return failed();

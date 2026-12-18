@@ -154,7 +154,7 @@ fn unsupported(c: &Circuit, cfg: &Settings) -> Option<&'static str> {
     let checks = [
         (!valid, "invalid settings"),
         (!cfg.adaptive, "fixed step"),
-        (cfg.method != Method::Trapezoid, "integration method"),
+        (cfg.method == Method::BDF2, "integration method"),
         (cfg.lte_method != LteMethod::Predictor, "step doubling"),
         (!cfg.predict_guess, "no extrapolated start"),
         (cfg.reuse_jacobian || cfg.lte_chgtol > 0.0, "solver option"),

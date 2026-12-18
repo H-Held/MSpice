@@ -138,3 +138,20 @@ Order of work (assumed): by circuits a user can write.
   Same steps and Newton iterations (4018, 8079).
 - Only through the Rust API (`inductor_types.rs` C3); no netlist or library part builds
   one.
+
+## Part 6: `method=euler`
+
+- 2026-12-18: every compiled step with Backward Euler (`ca = 1/h`, no trapezoid term);
+  the Newton start is still extrapolated after the start, the error estimate always by step
+  doubling, as the general solver (its predictor estimate needs the trapezoid). Gear
+  (`BDF2`) stays a fallback.
+- R3 with `.options method=euler` on every fifth suite50 netlist (10): 1.9e-7 to 9.3e-7 of
+  the limit, `opamp_l2_follower_ladder20` 8.7e-6. `cmos_l1_adder6_nand`: the check tool
+  refuses the time points (two half steps end a few ulp beside a source edge, which
+  `--at-times` takes as passed over); compared instead with the general solver's own run,
+  interpolated: 0.31 of the limit (at a fast edge).
+- R5 (one core, median of 5, against `dev` `2f52635`): `filt_s1_sallenkey_bp` 0.039 s against
+  0.183 s (4.7 times), `osc_s3_astable` 0.060 against 0.236 (3.9), `smps_s2_boost_gate`
+  0.036 against 0.109 (3.0), `rc_s2_sampsum` 0.0068 against 0.0217 (3.2), `lc_l3_pdn_grid`
+  6.7 s against 28.7 s (4.3, not pinned).
+- Test `backward_euler_runs_compiled_within_the_limit` (LED strands, saturating inductor).

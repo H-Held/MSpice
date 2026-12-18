@@ -150,3 +150,20 @@ fn saturating_inductor_runs_compiled_within_the_limit() {
     let share = worst(&compiled, &general, &s);
     assert!(share <= 1.0, "error {share} of the limit");
 }
+
+#[test]
+fn backward_euler_runs_compiled_within_the_limit() {
+    // The LED strands and the saturating inductor with `method=euler`: every step doubles.
+    for c in [led_strands(3), saturating()] {
+        let euler = |compiled| Settings {
+            method: lohuwika_core::sim::circuit::Method::BackwardEuler,
+            ..settings(compiled, 1.2e-4, 1e-6)
+        };
+        let table = c.run_table(&euler(true)).unwrap();
+        assert_eq!(table.fallback, None);
+        let compiled = table.into_samples();
+        let general = c.run(&euler(false)).unwrap();
+        let share = worst(&compiled, &general, &euler(true));
+        assert!(share <= 1.0, "error {share} of the limit");
+    }
+}

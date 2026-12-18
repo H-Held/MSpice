@@ -193,6 +193,7 @@ None.
 ## Open decisions
 
 - 163: [R4: formulas in the compiled code, tape into `lohuwika-core`, R4 as own ticket](../decisions/open/2026-12-18-163-formulas-in-compiled-code.md) (2026-12-18)
+- 008: [R5: speed goal not reachable with the new bench cases, measure on suite50](../decisions/open/2026-12-18-008-speed-goal.md) (2026-12-18)
 
 ## Test changes
 

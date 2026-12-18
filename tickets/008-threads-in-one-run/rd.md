@@ -10,7 +10,7 @@
 - Merge into: dev
 - Needs: LoHuWiKa#006 (own sparse LU on `dev`)
 - Related: LoHuWiKa#007 (same transient loop)
-- Decision: none
+- Decision: [R5: speed goal with the two new bench cases](../../decisions/open/2026-12-18-008-speed-goal.md) (open)
 - Version impact: Y
 
 ## Goal

@@ -1,10 +1,10 @@
 # 062 - Parameter step `.step`
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (repeat runs, `.param` substitution, combined output)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/062-step
 - Merge into: dev

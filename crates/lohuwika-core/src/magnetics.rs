@@ -148,6 +148,25 @@ impl InductorCurve {
         phi.copysign(amps)
     }
 
+    /// [`flux`](Self::flux) and [`inductance`](Self::inductance) at `amps` with one segment
+    /// search, the same values (compiled solver, LoHuWiKa#163).
+    #[must_use]
+    pub(crate) fn flux_and_inductance(&self, amps: f64) -> (f64, f64) {
+        let x = amps.abs();
+        let first = self.points[0];
+        if x < first.0 {
+            return ((first.1 * x).copysign(amps), first.1);
+        }
+        let seg = self.segment(x);
+        let k = seg.unwrap_or(self.points.len() - 1);
+        let (i0, l0) = self.points[k];
+        let l = self.inductance_in(seg, x);
+        (
+            (self.flux_at[k] + 0.5 * (l0 + l) * (x - i0)).copysign(amps),
+            l,
+        )
+    }
+
     /// Notice text for a current above the last point (see [`beyond_table`](Self::beyond_table)).
     #[must_use]
     pub fn notice(&self, amps: f64) -> String {

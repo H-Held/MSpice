@@ -120,3 +120,21 @@ Order of work (assumed): by circuits a user can write.
   `lohuwika_math`: 1.96 times.
 - Reachable only through the Rust API (golden cases `models_led_curve*`); no netlist or
   library part builds an LED strand.
+
+## Part 5: saturating inductors
+
+- 2026-12-18: new lane `Saturating` in `compiled/devices.rs`: per Newton step
+  `ca L(ig)` (matrix) and `ca (phi(ig) - L(ig) ig)` (right-hand side), per step `ca phi`
+  of the last point in the step slot of the inductor, as the general solver.
+  `InductorCurve::flux_and_inductance` (new, crate only): flux and inductance with one
+  segment search, the same formulas. Coupled saturating inductor: fallback (none can be
+  built today, the guard keeps it so).
+- Notice above the last table point: same text, once per inductor, from the recorded
+  points as the general solver. First version built the text for every row above the
+  table: 1.9 times only; now a flag per inductor.
+- Test `saturating_inductor_runs_compiled_within_the_limit`: pulses past the last point
+  (2 A), same notices, within the limit; mutant flux 1 % off: the run fails.
+- R5: 50 inductors, one core, 21 runs, median: 0.0113 s against 0.0696 s (6.2 times).
+  Same steps and Newton iterations (4018, 8079).
+- Only through the Rust API (`inductor_types.rs` C3); no netlist or library part builds
+  one.

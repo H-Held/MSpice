@@ -20,6 +20,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 - Engine (Rust API): fitted LED strands (`Circuit::led_strand`) and their probed currents
   on the compiled solver (before: `fallback` `gate driver or LED strand`). 50 strands 3.3
   times faster (LoHuWiKa#163, part 4). (Y)
+- Engine (Rust API): saturating inductors (`Circuit::saturable_inductor`) on the compiled
+  solver, with the same notice above the table (before: `fallback` `saturating inductor`).
+  50 inductors 6.2 times faster (LoHuWiKa#163, part 5). (Y)
 - Cleanup after 162, 168, 179 to 182: shared helpers of both solvers, one error helper of
   the CLI, test helpers; one test added; no behaviour change, outputs byte-identical
   (LoHuWiKa#183). (Z)

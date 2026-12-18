@@ -8,6 +8,7 @@
 
 #![allow(unsafe_code)] // call of the AVX2 version after the CPU check
 
+use crate::magnetics::InductorCurve;
 use crate::sim::circuit::device::Junction;
 use crate::sim::circuit::LedCurve;
 
@@ -123,6 +124,16 @@ pub(super) struct Leds {
     pub s: Vec<f64>,
     pub p: Vec<f64>,
     pub v: Vec<f64>,
+}
+
+/// Saturating inductors (LoHuWiKa#109, #163): flux `phi(i)` from an [`InductorCurve`],
+/// linearised at the Newton guess, `phi(i) = phi(ig) + L(ig) (i - ig)`, as the general
+/// solver.
+#[derive(Debug, Default)]
+pub(super) struct Saturating {
+    /// Unknown of the current (ground first).
+    pub i: Vec<u32>,
+    pub curve: Vec<InductorCurve>,
 }
 
 /// Charges of PN junctions, constants of both branches of `junction_charge` folded.
@@ -334,6 +345,28 @@ impl Leds {
     }
 }
 
+impl Saturating {
+    pub(super) fn push(&mut self, i: usize, curve: &InductorCurve) -> usize {
+        self.i.push(i as u32);
+        self.curve.push(curve.clone());
+        self.i.len() - 1
+    }
+
+    /// `ca L(ig)` for the matrix and `ca (phi(ig) - L(ig) ig)` for the right-hand side.
+    #[inline(always)]
+    fn eval(&self, x: &[f64], ca: f64, g: &mut [f64], j: &mut [f64]) {
+        let n = self.i.len();
+        let (g, j) = (&mut g[..n], &mut j[..n]);
+        for k in 0..n {
+            let ig = x[self.i[k] as usize];
+            let c = &self.curve[k];
+            let (phi, lg) = c.flux_and_inductance(ig);
+            g[k] = ca * lg;
+            j[k] = ca * (phi - lg * ig);
+        }
+    }
+}
+
 impl Charges {
     pub(super) fn push(&mut self, j: &Junction, owner: usize) {
         let pw = lohuwika_math::powf;
@@ -397,6 +430,7 @@ pub(super) struct Devices {
     pub charges: Charges,
     pub early: Early,
     pub leds: Leds,
+    pub saturating: Saturating,
     avx2: bool,
 }
 
@@ -445,8 +479,8 @@ impl Devices {
 
     dispatched!(
         /// Conductances `g` (junctions, MOSFET gds, MOSFET gm, charges, Early effect, LED
-        /// strands) and companion currents `j` (junctions, MOSFET, charges, Early effect, LED
-        /// strands) at the voltages `x` (ground first). `ca`, `trap`:
+        /// strands, saturating inductors) and companion currents `j` (the same without the
+        /// MOSFET gm) at the unknowns `x` (ground first). `ca`, `trap`:
         /// integration formula, `q0` and `iq0`: charge and its current at the last point.
         linearise, linearise_avx2, linearise_body,
         (x: &[f64], g: &mut [f64], j: &mut [f64], ca: f64, trap: f64, q0: &[f64], iq0: &[f64]) -> ()
@@ -499,6 +533,11 @@ impl Devices {
             let l = &mut self.leds;
             across(x, &l.a, &l.k, &mut l.v);
             l.eval(&mut ga[2 * na..], &mut ja[na..]);
+        }
+        if !self.saturating.i.is_empty() {
+            let nl = self.leds.a.len();
+            let (g, j) = (&mut ga[2 * na + nl..], &mut ja[na + nl..]);
+            self.saturating.eval(x, ca, g, j);
         }
         if nq > 0 {
             self.charge_body(x);

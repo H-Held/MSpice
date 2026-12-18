@@ -6,6 +6,7 @@
 //! between its points.
 #![allow(clippy::unwrap_used)]
 
+use lohuwika_core::magnetics::InductorCurve;
 use lohuwika_core::sim::circuit::{Circuit, LedCurve, LteMethod, Settings, SimResult, Waveform};
 
 /// The settings of `lohuwika run`.
@@ -105,6 +106,47 @@ fn led_strands_run_compiled_within_the_limit() {
         .map(|x| x.amps[0])
         .fold(0.0, f64::max);
     assert!(on > 1e-2, "{on}");
+    let share = worst(&compiled, &general, &s);
+    assert!(share <= 1.0, "error {share} of the limit");
+}
+
+/// Saturating inductor: 5 V pulses through 1 Ohm; the current passes the last table point
+/// (2 A), which gives one notice.
+fn saturating() -> Circuit {
+    let mut c = Circuit::new();
+    let pulse = Waveform {
+        low: 0.0,
+        high: 5.0,
+        rise: 1e-7,
+        fall: 1e-7,
+        on: 2e-5,
+        period: 4e-5,
+        ..Waveform::default()
+    };
+    c.voltage("in", "0", pulse, "").unwrap();
+    c.resistor("in", "a", 1.0).unwrap();
+    let points = [(0.0, 10e-6), (0.5, 9e-6), (1.0, 6e-6), (2.0, 2e-6)];
+    let curve = InductorCurve::new("L1", &points).unwrap();
+    c.saturable_inductor("a", "0", curve, "L1").unwrap();
+    c
+}
+
+#[test]
+fn saturating_inductor_runs_compiled_within_the_limit() {
+    let c = saturating();
+    let s = settings(true, 1.2e-4, 1e-7);
+    let table = c.run_table(&s).unwrap();
+    assert_eq!(table.fallback, None);
+    let compiled = table.into_samples();
+    let general = c.run(&settings(false, 1.2e-4, 1e-7)).unwrap();
+    let top = general
+        .samples
+        .iter()
+        .map(|x| x.amps[0])
+        .fold(0.0, f64::max);
+    assert!(top > 2.5, "{top}");
+    assert_eq!(compiled.notices, general.notices);
+    assert_eq!(compiled.notices.len(), 1);
     let share = worst(&compiled, &general, &s);
     assert!(share <= 1.0, "error {share} of the limit");
 }

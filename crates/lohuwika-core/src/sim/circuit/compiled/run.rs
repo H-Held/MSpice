@@ -98,6 +98,8 @@ pub(super) struct Sim<'a> {
     ring_points: f64,
     /// Begin and last sight of an oscillation, per half octave of its period.
     rings: Vec<(f64, f64)>,
+    /// Per inductor: the notice beyond its table is out (saturating inductors).
+    noted: Vec<bool>,
 }
 
 /// Derivatives and companion current of a behavioural source at `x` (ground first).
@@ -138,6 +140,7 @@ impl<'a> Sim<'a> {
             pivoted: 0,
             ring_points: c.cfg.fast.map_or(0.0, |f| f.points()),
             rings: vec![(0.0, f64::NEG_INFINITY); 184],
+            noted: vec![false; c.inductors.len()],
             c,
         }
     }
@@ -258,7 +261,10 @@ impl<'a> Sim<'a> {
             c.memory[cap.slot] = c.memory[cap.g] * v + trap * i;
         }
         for l in &c.inductors {
-            let flux: f64 = l.flux.iter().map(|&(l, i)| l * input.x[i]).sum();
+            let flux: f64 = match l.curve {
+                Some((curve, i)) => curve.flux(input.x[i]),
+                None => l.flux.iter().map(|&(l, i)| l * input.x[i]).sum(),
+            };
             c.memory[l.slot] = -ca * flux - trap * (input.x[l.a] - input.x[l.b]);
         }
         for s in &c.sources {
@@ -536,6 +542,25 @@ impl<'a> Sim<'a> {
         first
     }
 
+    /// Notice of a saturating inductor beyond its table, once per inductor, as the general
+    /// solver (`probed_currents`); `noted` marks the inductors already past it, so a long run
+    /// above the table builds no text per row.
+    fn note_curves(&mut self, s: &State, result: &mut SimResult) {
+        for (l, noted) in self.c.inductors.iter().zip(&mut self.noted) {
+            let Some((curve, i)) = l.curve else {
+                continue;
+            };
+            let current = s.x[i];
+            if !*noted && curve.beyond_table(current) {
+                *noted = true;
+                let prefix = format!("{}:", curve.name());
+                if !result.notices.iter().any(|n| n.starts_with(&prefix)) {
+                    result.notices.push(curve.notice(current));
+                }
+            }
+        }
+    }
+
     fn record(&self, s: &State, rows: &mut Rows<'_>) {
         rows.row.clear();
         rows.row.push(s.t);
@@ -693,6 +718,7 @@ impl<'a> Sim<'a> {
             }
         }
         self.record(&s, rows);
+        self.note_curves(&s, result);
         let mut h = max_step;
         let mut count = 0_u64;
         let max_steps = cfg.step_limit();
@@ -804,6 +830,7 @@ impl<'a> Sim<'a> {
             self.settle(&mut s, result);
             result.accepted += 1;
             self.record(&s, rows);
+            self.note_curves(&s, result);
             if result.switch_events != events_before && s.t < stop - 1e-14 {
                 // Right-hand limit of the algebraic nodes after a switch event.
                 let tiny = max(1e-15, 1e-9 * max_step);
@@ -813,6 +840,7 @@ impl<'a> Sim<'a> {
                     std::mem::swap(&mut s, &mut next);
                     result.accepted += 1;
                     self.record(&s, rows);
+                    self.note_curves(&s, result);
                 } else {
                     result.post_switch_skipped += 1;
                 }

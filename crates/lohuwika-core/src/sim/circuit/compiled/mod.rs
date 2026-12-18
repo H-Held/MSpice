@@ -26,6 +26,7 @@ use super::settings::{LedCurve, LteMethod, Method, Settings};
 use super::transient::Rows;
 use super::{Circuit, SimResult, Waveform};
 use crate::error::Error;
+use crate::magnetics::InductorCurve;
 use code::{Program, Slot};
 use devices::Devices;
 use lu::{Level, Stamps, CONST, ITER, PREP, SAMPLES, STEP};
@@ -55,12 +56,14 @@ struct Capacitor {
     slot: usize,
 }
 
-struct Inductor {
+struct Inductor<'a> {
     a: usize,
     b: usize,
     slot: usize,
     /// Own and mutual inductance with the unknown of each current (+ 1).
     flux: Vec<(f64, usize)>,
+    /// Saturating: the curve and the unknown of the current; `flux` is empty.
+    curve: Option<(&'a InductorCurve, usize)>,
 }
 
 struct Switch {
@@ -119,7 +122,7 @@ struct Compiled<'a> {
     at: [usize; 4],
     currents: usize,
     caps: Vec<Capacitor>,
-    inductors: Vec<Inductor>,
+    inductors: Vec<Inductor<'a>>,
     switches: Vec<Switch>,
     sources: Vec<Source<'a>>,
     formulas: Vec<Formula<'a>>,
@@ -174,11 +177,13 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let mut br = vec![0_usize; c.devices.len()]; // unknown + 1
     let mut n = nodes;
     let (mut ne, mut nm, mut nsw, mut nc, mut na, mut nl) = (0, 0, 0, 0, 0, 0);
+    let mut ns = 0;
     for (p, d) in c.devices.iter().enumerate() {
         match d.kind() {
             Kind::L | Kind::V | Kind::Bv => {
                 n += 1;
                 br[p] = n;
+                ns += usize::from(d.curve.is_some());
             }
             Kind::D => ne += 1,
             Kind::Npn | Kind::Pnp => {
@@ -202,9 +207,9 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let nb = nonlinear_sources.len();
     let controls = nonlinear_sources.iter().map(|&k| c.devices[k].terms.len());
     // Conductances: junctions, MOSFET gds and gm, charges, Early effect (two each), LED
-    // strands, formulas.
-    let ng = ne + 2 * nm + nq + 2 * na + nl + controls.sum::<usize>();
-    let nj = ne + nm + nq + na + nl + nb;
+    // strands, saturating inductors, formulas.
+    let ng = ne + 2 * nm + nq + 2 * na + nl + ns + controls.sum::<usize>();
+    let nj = ne + nm + nq + na + nl + ns + nb;
     // Symbols: 1, ca, gop, switches, capacitor conductances, one step value per device, conductances, companion
     // currents, ground, unknowns.
     let at_sw = 3;
@@ -224,7 +229,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     let mut junction_of: BTreeMap<(usize, &str), usize> = BTreeMap::new();
     let mut lte = vec![0.0; n + 1];
     let mut formulas: Vec<Formula> = vec![];
-    let mut next_g = ne + 2 * nm + nq + 2 * na + nl;
+    let mut next_g = ne + 2 * nm + nq + 2 * na + nl + ns;
     for (pi, d) in c.devices.iter().enumerate() {
         let slot = at_s + pi;
         let s = slot as Slot;
@@ -248,13 +253,34 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                 });
             }
             Kind::L => {
-                if d.curve.is_some() {
-                    return no("saturating inductor");
-                }
                 st.branch(d.a, d.b, br[pi]);
-                st.mat(br[pi], br[pi], CA, -d.v);
                 st.rhs(br[pi], s, 1.0);
                 lte[br[pi]] = 1.0;
+                let coupled = c.couplings.iter().any(|cp| cp.l1 == pi || cp.l2 == pi);
+                if d.curve.is_some() && coupled {
+                    return no("coupled saturating inductor");
+                }
+                if let Some(curve) = &d.curve {
+                    // v = d phi / dt linearised at the guess: `ca L(ig)` and `ca (phi(ig) -
+                    // L(ig) ig)` per Newton step, `ca phi` of the last point per step.
+                    let k = devices.saturating.push(br[pi], curve);
+                    st.mat(
+                        br[pi],
+                        br[pi],
+                        g_of(ne + 2 * nm + nq + 2 * na + nl + k),
+                        -1.0,
+                    );
+                    st.rhs(br[pi], j_of(ne + nm + nq + na + nl + k), 1.0);
+                    inductors.push(Inductor {
+                        a: d.a,
+                        b: d.b,
+                        slot,
+                        flux: vec![],
+                        curve: Some((curve, br[pi])),
+                    });
+                    continue;
+                }
+                st.mat(br[pi], br[pi], CA, -d.v);
                 let mut flux = vec![(d.v, br[pi])];
                 for cp in &c.couplings {
                     for (me, other) in [(cp.l1, cp.l2), (cp.l2, cp.l1)] {
@@ -269,6 +295,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                     b: d.b,
                     slot,
                     flux,
+                    curve: None,
                 });
             }
             Kind::V => {
@@ -382,7 +409,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                 let slopes: Vec<(Slot, f64)> = if let Some(gain) = d.gain {
                     vec![(0, gain), (0, -gain)]
                 } else {
-                    let (g, j) = (next_g, ne + nm + nq + na + nl + formulas.len());
+                    let (g, j) = (next_g, ne + nm + nq + na + nl + ns + formulas.len());
                     next_g += controls.len();
                     if voltage {
                         st.rhs(br[pi], j_of(j), -1.0);
@@ -447,7 +474,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
         }
     }
 
-    let nonlinear = ne + nm + nl + nb > 0;
+    let nonlinear = ne + nm + nl + ns + nb > 0;
     let level = |s: Slot| -> Level {
         match s as usize {
             0 => CONST,

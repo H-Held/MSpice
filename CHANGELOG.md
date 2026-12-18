@@ -222,6 +222,15 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- Long runs no longer die when the RAM is full: result blocks that leave the RAM are
+  packed without loss into an unnamed temporary file (`TMPDIR`; Linux `/var/tmp`),
+  disk full: packed in RAM; no room at all: exit 1 `out of memory for results at t =
+  <t> s; use --save, --digits or --thin`. The free RAM comes from the own cgroup and its
+  parents. `run --format bin` writes the packed format `LHWKTAB2` (43 % of 8 bytes per
+  value, long class of suite50); `convert` reads versions 1 and 2. New `--digits 6..17`
+  (bin), `--save v(a),i(l1)` and `.save`, `--thin <e>` (CSV and bin).
+  docs/api/table-file.md with a Python reader. Rust API: `Table::kept`,
+  `Circuit::run_table_keeping`, `Simulation::save`, module `pack` (LoHuWiKa#165). (Y)
 - `lohuwika run --fast[=1|2|3]` and `.options fast=1|2|3`: fast mode with looser
   tolerances, about 2 to 3 times faster on long runs, larger errors. Never on by
   itself; every fast run prints a notice, the run report names mode and level (report

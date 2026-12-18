@@ -80,8 +80,7 @@ counts.
 | 156 | [Co-simulation: endpoint that answers a late UART byte](156-cosim-late-uart-byte-answered/rd.md) | ready | hard | - | dev | none |
 | 160 | [Transient: PWM into an inductive LED line stops with a step collapse](160-pwm-inductive-load-step-collapse/rd.md) | ready | expert | - | dev | none |
 | 163 | [Compiled solver for the remaining parts and modes](163-compiled-solver-all-parts/rd.md) | ready | expert | - | dev | 162 |
-| 165 | [Results of long runs: less memory, less disk space](165-compact-results/rd.md) | in-progress | hard | DennisPockrandt | dev | 162 |
-| 166 | [Reuse stored results when nothing changed](166-reuse-results/rd.md) | blocked | hard | - | dev | 165 |
+| 166 | [Reuse stored results when nothing changed](166-reuse-results/rd.md) | ready | hard | - | dev | 165 |
 | 167 | [Equal subcircuits: plan once, calculate side by side](167-repeated-subcircuits/rd.md) | ready | expert | - | dev | 162 |
 | 169 | [Transient: Newton fails at t=0 with a current source on a diode string](169-newton-fail-t0-current-source-diode-string/rd.md) | ready | medium | - | dev | none |
 | 170 | [Transient: Newton fails on a hard short on an inductive line](170-newton-fail-hard-short-inductive-line/rd.md) | ready | expert | - | dev | none |
@@ -219,3 +218,4 @@ Entries stay after archiving.
 - 168: TC-168-1, `close_without_bye_is_a_lost_connection` takes the send text or the receive text of its last words, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)
 - 162: TC-162-1, tests of `stream_rows` removed with it, same checks in `table_file.rs` (archived)
 - 164: TC-164-1, run report version `1.2` becomes `1.3` in two report tests and the esp32 example; TC-164-2, `ImportOptions` and `Report` literals in two tests get the new fields; TC-164-3, unknown-option example `--fast` becomes `--faster`, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)
+- 165: TC-165-1, `spill.rs` tests of the mapped pages removed, `table.rs` test runs RAM, temporary file and packed RAM, see [TEST_CHANGES.md](../docs/TEST_CHANGES.md) (archived)

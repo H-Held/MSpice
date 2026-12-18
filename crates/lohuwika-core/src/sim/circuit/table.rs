@@ -3,22 +3,42 @@
 //! Samples of a transient as one flat table in memory.
 
 use super::compiled::{self, Stop};
-use super::spill::{free_ram, Buffer, FilePages};
+use super::pack::{Packer, ALL_BITS};
+use super::spill::{free_ram, SpillFile};
 use super::transient::{self, Rows};
 use super::{Circuit, Sample, Settings, SimResult};
-use crate::error::Result;
+use crate::error::{Error, Result};
+use std::borrow::Cow;
 use std::time::Duration;
 
 /// Values per block, about 1 MiB: the table grows without copying.
 const BLOCK_VALUES: usize = 1 << 17;
-/// Values per block in a temporary file, about 256 MiB.
-const FILE_VALUES: usize = 1 << 25;
 /// The free RAM is asked for after this many blocks.
 const ASK_EVERY: usize = 64;
+/// Packed blocks kept in RAM (disk full) may use the RAM down to this many free bytes.
+const LAST_RAM: u64 = 64 << 20;
+
+/// One block of whole rows.
+#[derive(Debug, Clone)]
+enum Block {
+    Ram(Vec<f64>),
+    /// Packed ([`super::pack`], all bits) in the temporary file.
+    File {
+        rows: usize,
+        at: u64,
+        bytes: usize,
+    },
+    /// Packed in RAM: the temporary file could not take it.
+    Packed {
+        rows: usize,
+        bytes: Vec<u8>,
+    },
+}
 
 /// Result of [`Circuit::run_table`]: rows `time, node voltages without ground, probed
-/// currents`.
-#[derive(Debug, Clone, Default)]
+/// currents`. Rows stay in RAM while it is free; then blocks are packed without loss into a
+/// temporary file (LoHuWiKa#165).
+#[derive(Debug, Default)]
 pub struct Table {
     /// Names and counters of the run; `samples` is empty.
     pub result: SimResult,
@@ -30,35 +50,152 @@ pub struct Table {
     /// after a Newton failure, `None` also when the general solver did the run.
     pub fast: Option<u8>,
     columns: usize,
-    blocks: Vec<Buffer>,
-    /// The RAM is used up: new blocks go to temporary files.
+    blocks: Vec<Block>,
+    /// The RAM is used up: finished blocks are packed and leave it.
     to_file: bool,
+    spill: Option<SpillFile>,
+    /// No file possible (any more): packed blocks stay in RAM.
+    no_file: bool,
+    /// Time of the first row that found no room (LoHuWiKa#165); later rows are dropped.
+    full_at: Option<f64>,
+    packer: Packer,
+    bytes: Vec<u8>,
+    /// Columns of a full row the table keeps (LoHuWiKa#165); `None`: all.
+    keep: Option<Vec<usize>>,
+    picked: Vec<f64>,
+}
+
+impl Clone for Table {
+    /// Blocks of the temporary file become packed blocks in RAM.
+    fn clone(&self) -> Self {
+        let blocks = self
+            .blocks
+            .iter()
+            .map(|b| match b {
+                Block::File { rows, at, bytes } => Block::Packed {
+                    rows: *rows,
+                    bytes: self.file_bytes(*at, *bytes),
+                },
+                other => other.clone(),
+            })
+            .collect();
+        Self {
+            result: self.result.clone(),
+            plan: self.plan,
+            fallback: self.fallback,
+            columns: self.columns,
+            blocks,
+            to_file: self.to_file,
+            spill: None,
+            no_file: self.no_file,
+            full_at: self.full_at,
+            fast: self.fast,
+            packer: Packer::default(),
+            bytes: Vec::new(),
+            keep: self.keep.clone(),
+            picked: Vec::new(),
+        }
+    }
 }
 
 impl Table {
     fn push(&mut self, row: &[f64]) {
-        self.columns = row.len();
-        if !self.blocks.last_mut().is_some_and(|b| b.push(row)) {
-            let mut b = self.new_block(row.len().max(1));
-            b.push(row);
-            self.blocks.push(b);
+        if self.full_at.is_some() {
+            return;
         }
+        if let Some(keep) = &self.keep {
+            let mut picked = std::mem::take(&mut self.picked);
+            picked.clear();
+            picked.extend(keep.iter().map(|&k| row[k]));
+            self.push_kept(&picked);
+            self.picked = picked;
+            return;
+        }
+        self.push_kept(row);
     }
 
-    /// RAM as long as enough is free, then pages of a temporary file. Without space on the
-    /// disk it stays RAM.
-    fn new_block(&mut self, columns: usize) -> Buffer {
-        if !self.to_file && self.blocks.len() % ASK_EVERY == ASK_EVERY - 1 {
+    fn push_kept(&mut self, row: &[f64]) {
+        self.columns = row.len();
+        let columns = row.len().max(1);
+        let fits = match self.blocks.last_mut() {
+            Some(Block::Ram(v)) if v.len() + row.len() <= v.capacity() => {
+                v.extend_from_slice(row);
+                true
+            }
+            _ => false,
+        };
+        if fits {
+            return;
+        }
+        if self.blocks.len() % ASK_EVERY == ASK_EVERY - 1 && !self.to_file {
             let need = (ASK_EVERY * BLOCK_VALUES * 8) as u64;
             self.to_file = free_ram().is_some_and(|free| free < need);
         }
-        let values = |most: usize| (most / columns).max(1) * columns;
         if self.to_file {
-            if let Some(pages) = FilePages::new(values(FILE_VALUES)) {
-                return Buffer::File(pages);
+            if let Some(last) = self.blocks.len().checked_sub(1) {
+                if !self.pack_out(last) {
+                    self.full_at = Some(row[0]);
+                    return;
+                }
             }
         }
-        Buffer::Ram(Vec::with_capacity(values(BLOCK_VALUES)))
+        let mut v = Vec::with_capacity((BLOCK_VALUES / columns).max(1) * columns);
+        v.extend_from_slice(row);
+        self.blocks.push(Block::Ram(v));
+    }
+
+    /// Pack RAM block `k` into the temporary file, or into RAM when the file takes nothing;
+    /// `false` when that RAM is not free either.
+    fn pack_out(&mut self, k: usize) -> bool {
+        let Block::Ram(v) = &self.blocks[k] else {
+            return true;
+        };
+        let columns = self.columns.max(1);
+        let rows = v.len() / columns;
+        self.bytes.clear();
+        self.packer.pack(v, columns, ALL_BITS, &mut self.bytes);
+        if !self.no_file && self.spill.is_none() {
+            self.spill = SpillFile::new();
+            self.no_file = self.spill.is_none();
+        }
+        let at = match &mut self.spill {
+            // After one failed write the file takes nothing more.
+            Some(f) if !self.no_file => f.append(&self.bytes),
+            _ => None,
+        };
+        self.blocks[k] = match at {
+            Some(at) => Block::File {
+                rows,
+                at,
+                bytes: self.bytes.len(),
+            },
+            None => {
+                self.no_file = true;
+                if free_ram().is_some_and(|free| free < LAST_RAM + self.bytes.len() as u64) {
+                    return false;
+                }
+                Block::Packed {
+                    rows,
+                    bytes: self.bytes.clone(),
+                }
+            }
+        };
+        true
+    }
+
+    fn file_bytes(&self, at: u64, bytes: usize) -> Vec<u8> {
+        let mut out = vec![0; bytes];
+        // A read error leaves zeros; `unpack` then refuses them.
+        if let Some(f) = &self.spill {
+            let _ = f.read(at, &mut out);
+        }
+        out
+    }
+
+    /// Columns of a full row in this table (time first), when it keeps only some.
+    #[must_use]
+    pub fn kept(&self) -> Option<&[usize]> {
+        self.keep.as_deref()
     }
 
     /// Values per row.
@@ -70,7 +207,14 @@ impl Table {
     /// Number of rows.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.blocks.iter().map(|b| b.len()).sum::<usize>() / self.columns.max(1)
+        let columns = self.columns.max(1);
+        self.blocks
+            .iter()
+            .map(|b| match b {
+                Block::Ram(v) => v.len() / columns,
+                Block::File { rows, .. } | Block::Packed { rows, .. } => *rows,
+            })
+            .sum()
     }
 
     /// No rows.
@@ -79,15 +223,36 @@ impl Table {
         self.blocks.is_empty()
     }
 
-    /// Rows in time order.
-    pub fn rows(&self) -> impl Iterator<Item = &[f64]> {
+    /// Rows in time order; rows of packed blocks are copies.
+    pub fn rows(&self) -> impl Iterator<Item = Cow<'_, [f64]>> {
         let n = self.columns.max(1);
-        self.blocks.iter().flat_map(move |b| b.chunks_exact(n))
+        self.blocks()
+            .flat_map(move |b| -> Box<dyn Iterator<Item = Cow<'_, [f64]>>> {
+                match b {
+                    Cow::Borrowed(s) => Box::new(s.chunks_exact(n).map(Cow::Borrowed)),
+                    Cow::Owned(v) => {
+                        let rows: Vec<Cow<'_, [f64]>> =
+                            v.chunks_exact(n).map(|r| Cow::Owned(r.to_vec())).collect();
+                        Box::new(rows.into_iter())
+                    }
+                }
+            })
     }
 
-    /// Consecutive whole rows in pieces, in time order.
-    pub fn blocks(&self) -> impl Iterator<Item = &[f64]> {
-        self.blocks.iter().map(|b| &**b)
+    /// Consecutive whole rows in pieces, in time order; packed blocks are unpacked one by one.
+    pub fn blocks(&self) -> impl Iterator<Item = Cow<'_, [f64]>> {
+        let mut packer = Packer::default();
+        let columns = self.columns.max(1);
+        self.blocks.iter().map(move |b| match b {
+            Block::Ram(v) => Cow::Borrowed(&v[..]),
+            Block::File { rows, at, bytes } => {
+                let raw = self.file_bytes(*at, *bytes);
+                Cow::Owned(unpacked(&mut packer, &raw, *rows, columns))
+            }
+            Block::Packed { rows, bytes } => {
+                Cow::Owned(unpacked(&mut packer, bytes, *rows, columns))
+            }
+        })
     }
 
     /// The table of a finished run.
@@ -126,6 +291,33 @@ impl Table {
             ..self.result
         }
     }
+
+    /// Error when rows found no room (LoHuWiKa#165).
+    fn check_room(&self) -> Result<()> {
+        match self.full_at {
+            Some(t) => Err(Error::Solver(format!(
+                "{OUT_OF_ROOM} at t = {t:.6e} s; use --save, --digits or --thin"
+            ))),
+            None => Ok(()),
+        }
+    }
+}
+
+/// Start of the error text when the results fit neither into RAM nor into the temporary file.
+pub const OUT_OF_ROOM: &str = "out of memory for results";
+
+/// Rows of a packed block. A block the system gave back damaged gives `NaN` rows: never
+/// silently other numbers.
+fn unpacked(packer: &mut Packer, raw: &[u8], rows: usize, columns: usize) -> Vec<f64> {
+    let mut out = Vec::with_capacity(rows * columns);
+    if packer
+        .unpack(raw, rows, columns, ALL_BITS, &mut out)
+        .is_none()
+    {
+        out.clear();
+        out.resize(rows * columns, f64::NAN);
+    }
+    out
 }
 
 /// Newton failure of the compiled solver, the cue to try the next finer fast level.
@@ -134,8 +326,17 @@ const NEWTON_FAILED: &str = "Newton iteration failed";
 /// Hint after an error of a run in fast mode (LoHuWiKa#164).
 const FAST_HINT: &str = "; try without --fast or a lower level";
 
-pub(super) fn run(c: &Circuit, cfg: &Settings, warning: &mut String) -> Result<Table> {
-    let mut table = Table::default();
+pub(super) fn run(
+    c: &Circuit,
+    cfg: &Settings,
+    warning: &mut String,
+    keep: Option<Vec<usize>>,
+) -> Result<Table> {
+    let fresh = || Table {
+        keep: keep.clone(),
+        ..Table::default()
+    };
+    let mut table = fresh();
     let mut fallback = None;
     let mut cfg = std::borrow::Cow::Borrowed(cfg);
     if cfg.compiled {
@@ -151,6 +352,7 @@ pub(super) fn run(c: &Circuit, cfg: &Settings, warning: &mut String) -> Result<T
                     table.result = result;
                     table.plan = plan;
                     table.fast = level;
+                    table.check_room()?;
                     return Ok(table);
                 }
                 Err(Stop::Failed(e)) => return Err(with_hint(e, level)),
@@ -158,7 +360,7 @@ pub(super) fn run(c: &Circuit, cfg: &Settings, warning: &mut String) -> Result<T
                 // mode, before the general solver (the general solver at the same loose
                 // tolerances was 8 % off on `smps_s2`).
                 Err(Stop::Unsupported(why)) if why == NEWTON_FAILED && level.is_some() => {
-                    table = Table::default();
+                    table = fresh();
                     let finer = level.unwrap_or(0) - 1;
                     cfg = std::borrow::Cow::Owned(cfg.fast_level(finer));
                 }
@@ -168,12 +370,13 @@ pub(super) fn run(c: &Circuit, cfg: &Settings, warning: &mut String) -> Result<T
                 }
             }
         }
-        table = Table::default();
+        table = fresh();
     }
     // The general solver has no guard against drifting oscillations: normal mode.
     let cfg = cfg.fast_level(0);
     table.result = transient::run_rows(c, &cfg, warning, &mut |row| table.push(row))?;
     table.fallback = fallback;
+    table.check_room()?;
     Ok(table)
 }
 
@@ -191,22 +394,49 @@ fn with_hint(e: crate::error::Error, level: Option<u8>) -> crate::error::Error {
 mod tests {
     use super::*;
 
-    /// The same rows from RAM and from temporary files, also across their border.
+    fn row(k: usize) -> [f64; 3] {
+        [k as f64, k as f64 * 0.5, -1.0 / (k as f64 + 1.0)]
+    }
+
+    /// The same rows from RAM, the temporary file and packed RAM, also across their borders.
+    /// TC-165-1: was the same check with pages of temporary files (LoHuWiKa#162); the blocks
+    /// that leave the RAM are packed now (LoHuWiKa#165).
     #[test]
     fn rows_do_not_depend_on_where_they_are_kept() {
-        let row = |k: usize| [k as f64, k as f64 * 0.5, -1.0 / (k as f64 + 1.0)];
-        let mut table = Table::default();
-        for k in 0..100_000 {
-            table.to_file = k >= 50_000;
-            table.push(&row(k));
+        for no_file in [false, true] {
+            let mut table = Table::default();
+            for k in 0..200_000 {
+                // Blocks of 43 690 rows: block 1 goes to the file, later ones to packed RAM.
+                table.to_file = k >= 50_000;
+                table.no_file = no_file && k >= 120_000;
+                table.push(&row(k));
+            }
+            let count = |f: fn(&Block) -> bool| table.blocks.iter().filter(|b| f(b)).count();
+            let files = count(|b| matches!(b, Block::File { .. }));
+            let packed = count(|b| matches!(b, Block::Packed { .. }));
+            let possible = cfg!(any(windows, unix));
+            assert_eq!(files > 0, possible, "no_file {no_file}");
+            assert_eq!(packed > 0, no_file || !possible, "no_file {no_file}");
+            assert_eq!(table.len(), 200_000);
+            assert!(table.rows().enumerate().all(|(k, r)| *r == row(k)));
+            let copy = table.clone();
+            assert!(copy.rows().enumerate().all(|(k, r)| *r == row(k)));
+            let joined: Vec<f64> = table.blocks().flat_map(|b| b.to_vec()).collect();
+            assert_eq!(joined.len(), 600_000);
         }
-        let files = table.blocks.iter().filter(|b| matches!(b, Buffer::File(_)));
-        let possible = cfg!(any(
-            windows,
-            all(target_os = "linux", target_pointer_width = "64")
-        ));
-        assert_eq!(files.count(), usize::from(possible));
-        assert_eq!(table.len(), 100_000);
-        assert!(table.rows().enumerate().all(|(k, r)| r == row(k)));
+    }
+
+    #[test]
+    fn rows_without_room_give_the_error_with_the_time() {
+        let mut table = Table::default();
+        table.push(&row(1));
+        table.full_at = Some(2.5e-3);
+        table.push(&row(2));
+        assert_eq!(table.len(), 1);
+        let e = table.check_room().expect_err("no room");
+        assert_eq!(
+            e.message(),
+            "out of memory for results at t = 2.500000e-3 s; use --save, --digits or --thin"
+        );
     }
 }

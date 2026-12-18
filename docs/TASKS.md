@@ -674,6 +674,10 @@ tool `same` and `speed`; LoHuWiKa#161).
   ([docs/api/fast-mode.md](api/fast-mode.md)). Not tried yet: normal tolerance on a
   stretch with a lasting oscillation; frequency correction `w / tan(w h / 2)` for one
   dominant frequency.
+- Results of long runs (LoHuWiKa#165): done, packed blocks in RAM, temporary file and
+  `run --format bin`, `--digits`, `--save`, `--thin`
+  ([docs/api/table-file.md](api/table-file.md)). Not tried: packing on a second core
+  (now only when the RAM runs short), zstd (3 to 6 points smaller, needs a C library).
 
 ---
 

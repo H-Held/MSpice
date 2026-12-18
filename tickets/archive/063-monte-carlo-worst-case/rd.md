@@ -1,10 +1,10 @@
 # 063 - Tolerance analysis: Monte Carlo and worst case
 
-- Status: in-progress
+- Status: done
 - Difficulty: hard (seeded randomness, distributions, worst-case corners, statistics)
 - Task: none
 - Requested by: Henry
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/063-tolerance
 - Merge into: dev

@@ -90,6 +90,7 @@ fn directive_known(d: &str) -> bool {
     matches!(
         d,
         ".tran"
+            | ".tol"
             | ".options"
             | ".option"
             | ".opt"

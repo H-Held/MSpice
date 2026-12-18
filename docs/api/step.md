@@ -58,7 +58,7 @@ checks counted), exit 3.
 
 ## Several steps at once: `--jobs`
 
-`--jobs <n>` runs `n` steps at the same time, each on one core (solver and CSV writer).
+`--jobs <n>` runs `n` steps (or tolerance runs, [tolerance.md](tolerance.md)) at the same time, each on one core (solver and CSV writer).
 Default: the cores the process may use. The output is byte for byte the same for every
 `n`, in step order. With `--jobs 1` a step uses `--threads` like a single run. Without
 `.step`, `--jobs` does nothing.

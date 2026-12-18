@@ -57,3 +57,21 @@ Order of work (assumed): by circuits a user can write.
   (also before part 1, hidden). The pivot order must hold for all six sampled step sizes;
   at the smallest (`1e9 * 2 / max_step`) `ca * C` takes all bits of the series
   conductance. Plain SPICE `I - C - R - V 0`: same. Stays a fallback (safe, never wrong).
+
+## Part 2: settling switches (`--switch`)
+
+- 2026-12-18: the compiled operating point settles the switches of `settle_switch` after
+  the continuation, as `settle_op_switches` of the general solver (same rounds, same
+  comparison, continuation again after each change); the run starts with the settled
+  states. If only the general solver finds the operating point, the run falls back
+  (`settling switch`): `start_solution` gives the unknowns, not the switch states.
+- Load drivers keep the fallback, now named `driven source` (co-simulation only).
+- R3: `sw50` (50 library switches, staggered 10 kHz control) 2.1e-7 of the limit,
+  `sw50once` (each switches once) 1.0e-7, `cmp50` (50 library comparators) 1.4e-7, one
+  switch 9.8e-8, one comparator 1.4e-7.
+- R5 (one core, 11 runs, median `solve_s`, against `dev` `2f52635`): `sw50` 0.672 s
+  against 1.929 s (2.9 times), `sw50once` 0.069 s against 0.264 s (3.8 times), `cmp50`
+  1.109 s against 2.467 s (2.2 times). Same steps and Newton iterations in both solvers.
+  Comparators: behavioural signal and formula per part, still interpreted (R4).
+- Test `settling_switches_run_on_the_compiled_solver`: switch and comparator start open
+  and are closed in the operating point; fails without the change (fallback).

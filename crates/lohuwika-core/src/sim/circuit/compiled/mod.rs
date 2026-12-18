@@ -71,6 +71,9 @@ struct Switch {
     threshold: f64,
     hysteresis: f64,
     initial: bool,
+    /// Takes its state from its control voltage in the operating point
+    /// ([`Circuit::settle_switch`]).
+    settles: bool,
 }
 
 /// Source waveform and the slot of its value.
@@ -213,8 +216,8 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     for (pi, d) in c.devices.iter().enumerate() {
         let slot = at_s + pi;
         let s = slot as Slot;
-        if d.drive.is_some() || d.settles {
-            return no("driven source or settling switch");
+        if d.drive.is_some() {
+            return no("driven source");
         }
         match d.kind() {
             Kind::R => st.conduct(d.a, d.b, 0, 1.0 / d.v),
@@ -335,6 +338,7 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
                     threshold: d.q,
                     hysteresis: d.r,
                     initial: d.initial,
+                    settles: d.settles,
                 });
             }
             Kind::Bi | Kind::Bv => {

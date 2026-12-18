@@ -421,11 +421,11 @@ impl<'a> Sim<'a> {
         refuted(self.c.circuit, &op.x[1..], check).is_none()
     }
 
-    /// Pseudo-transient continuation at t = 0. With [`Circuit::retry_operating_point`] a
-    /// step that does not converge is repeated 10 times shorter, as in the general solver
-    /// (LoHuWiKa#163: every circuit with library parts asks for it).
-    fn operating_point(&mut self, state: &mut State, next: &mut State) -> bool {
-        let mut op = state.clone();
+    /// Pseudo-transient continuation at t = 0 from `op` to the solution in `op`. With
+    /// [`Circuit::retry_operating_point`] a step that does not converge is repeated 10 times
+    /// shorter, as in the general solver (LoHuWiKa#163: every circuit with library parts asks
+    /// for it).
+    fn continuation(&mut self, op: &mut State, next: &mut State) -> bool {
         let mut hk = 1e-9_f64;
         let mut retries = if self.c.circuit.op_retry {
             OP_RETRIES
@@ -435,7 +435,7 @@ impl<'a> Sim<'a> {
         while hk <= 1e6 * 1.0001 {
             op.restart = true;
             op.steps = 0;
-            if !self.step(&op, hk, next, true) {
+            if !self.step(op, hk, next, true) {
                 if retries > 0 && hk > OP_STEP_MIN {
                     retries -= 1;
                     hk /= 10.0;
@@ -443,9 +443,50 @@ impl<'a> Sim<'a> {
                 }
                 return false;
             }
-            std::mem::swap(&mut op, next);
+            std::mem::swap(op, next);
             op.t = 0.0;
             hk *= 10f64.sqrt();
+        }
+        true
+    }
+
+    /// Bring the switches marked by [`Circuit::settle_switch`] to the state their control
+    /// voltage asks for: change states, solve again, until nothing changes. Same rounds and
+    /// limit as `settle_op_switches` of the general solver (LoHuWiKa#163).
+    fn settle_switches(&mut self, op: &mut State, next: &mut State) -> bool {
+        let settling: Vec<usize> = (0..self.c.switches.len())
+            .filter(|&k| self.c.switches[k].settles)
+            .collect();
+        // Every round changes at least one switch; a longer chain than this has no stable state.
+        for _ in 0..2 * settling.len() + 8 {
+            let mut changed = false;
+            for &k in &settling {
+                let sw = &self.c.switches[k];
+                let v = op.x[sw.p] - op.x[sw.m];
+                let on = if op.on[k] {
+                    v >= sw.threshold - sw.hysteresis
+                } else {
+                    v > sw.threshold + sw.hysteresis
+                };
+                changed |= on != op.on[k];
+                op.on[k] = on;
+            }
+            if !changed {
+                return true;
+            }
+            if !self.continuation(op, next) {
+                return false;
+            }
+        }
+        false
+    }
+
+    /// Operating point: continuation, then the settling switches, as `find_operating_point`
+    /// of the general solver.
+    fn operating_point(&mut self, state: &mut State, next: &mut State) -> bool {
+        let mut op = state.clone();
+        if !self.continuation(&mut op, next) || !self.settle_switches(&mut op, next) {
+            return false;
         }
         if doubtful(self.c.circuit, &op.x[1..]) && !self.confirmed(&op, next) {
             return false;
@@ -453,6 +494,7 @@ impl<'a> Sim<'a> {
         state.x.copy_from_slice(&op.x);
         state.x2.copy_from_slice(&op.x);
         state.charge.copy_from_slice(&op.charge);
+        state.on.copy_from_slice(&op.on);
         state.restart = true;
         true
     }
@@ -626,6 +668,10 @@ impl<'a> Sim<'a> {
             // Only the general solver holds nets at their initial voltage.
             let free = self.c.circuit.initial.is_empty();
             let mut found = free && self.operating_point(&mut s, &mut next);
+            if !found && self.c.switches.iter().any(|s| s.settles) {
+                // The general solver gives the unknowns, not the switch states it settled.
+                return Err(Stop::Unsupported("settling switch"));
+            }
             if !found {
                 // The general solver also searches with other pivots and derivatives.
                 let general = start_solution(self.c.circuit, cfg).map_err(Stop::Failed)?;

@@ -11,6 +11,9 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   one of them fell back to the general solver (`fallback`: `operating point retries`).
   50 library capacitors: 4.5 times faster. Same values within the limit of LoHuWiKa#163 R3
   (LoHuWiKa#163, part 1). (Y)
+- `lohuwika run`: library `switch` and `comparator` on the compiled solver (before:
+  `fallback` `driven source or settling switch`). 50 switches 2.9 to 3.8 times faster,
+  50 comparators 2.2 times (LoHuWiKa#163, part 2). (Y)
 - Cleanup after 162, 168, 179 to 182: shared helpers of both solvers, one error helper of
   the CLI, test helpers; one test added; no behaviour change, outputs byte-identical
   (LoHuWiKa#183). (Z)

@@ -1,10 +1,10 @@
 # 166 - Reuse stored results when nothing changed
 
-- Status: ready
+- Status: in-progress
 - Difficulty: hard (a wrong hit would be a wrong result)
 - Task: none
 - Requested by: Henry
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/166-reuse-results
 - Merge into: dev

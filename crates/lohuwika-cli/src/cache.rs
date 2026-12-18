@@ -424,7 +424,7 @@ pub(crate) fn entry_name(netlist: &str, key: &str) -> String {
 
 /// Outcome of [`Store::lookup`].
 pub(crate) enum Lookup {
-    Hit(Loaded),
+    Hit(Box<Loaded>),
     /// Simulate; the text of the miss line, if any.
     Miss(Option<String>),
 }
@@ -441,7 +441,7 @@ impl Store {
                         .append(true)
                         .open(&path)
                         .and_then(|f| f.set_modified(SystemTime::now()));
-                    return Lookup::Hit(l);
+                    return Lookup::Hit(Box::new(l));
                 }
                 Err(Refused::Damaged(_)) => {
                     let _ = fs::remove_file(&path);

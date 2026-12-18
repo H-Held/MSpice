@@ -984,7 +984,7 @@ fn simulate(
             match st.lookup(&path, key, err) {
                 cache::Lookup::Hit(l) => {
                     let _ = writeln!(err, "cache: hit, result of {}", l.date.text());
-                    loaded = Some(l);
+                    loaded = Some(*l);
                 }
                 cache::Lookup::Miss(Some(line)) => {
                     let _ = writeln!(err, "{line}");

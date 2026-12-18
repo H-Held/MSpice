@@ -11,7 +11,7 @@ settings would only count the settings reasons).
 
 | Source | Circuits with a transient | Compiled | Fallback reasons |
 |---|---|---|---|
-| Netlists in the repository (examples, `scripts/bench` with suite50, CLI test data, SPICE fixtures, ticket repros), with `--library` | 87 | 79 | `operating point retries` 4, `pin drivers` 2 (co-simulation examples), `breakpoints` 1 |
+| Netlists in the repository (examples, `scripts/bench` with suite50, CLI test data, SPICE fixtures, ticket repros), with `--library` | 87 | 80 | `operating point retries` 4, `pin drivers` 2 (co-simulation examples), `breakpoints` 1 |
 | Library tests (`library-test library`, transient tests) | 14 | 0 | `operating point retries` 14 |
 | Golden cases (`engine-golden`, 73) | 73 | 62 | `gate driver or LED strand` 9, `breakpoints` 1, step limit of the test 1 |
 | All circuits of the `lohuwika-core` tests (golden included) | 276 | 225 | `gate driver or LED strand` 35, `breakpoints` 6, `saturating inductor` 1, errors of the test settings 9 |
@@ -40,13 +40,17 @@ Order of work (assumed): by circuits a user can write.
 - 2026-12-18: the compiled continuation repeats a failed step 10 times shorter, as the
   general one (`OP_RETRIES`, `OP_STEP_MIN` shared). Difference: the general solver retries
   only after a Newton failure, the compiled `step` gives no reason; any failure is retried.
-- R3 with the old engine on the time points of the new one (`--at-times` of
-  `ticket/162-compiled-solver--check-old-engine` ported to `7e19b86`, not committed):
-  `library_parts/motors.cir` 4.1e-8 of the limit, `rc.cir` 1.0e-8, `signal.cir` 4.4e-9,
-  50 library capacitors 2.4e-8. Check of the check: `rc.cir` with 10.1 uF against 10 uF:
-  0.37 of the limit.
-- R5: 50 RC stages with `generic_capacitor`, `.tran 100n 20m`, median of 5 `solve_s`:
-  0.303 s against 1.012 s on `dev` (3.3 times).
+- Check tool for R3: `--at-times` of `ticket/162-compiled-solver--check-old-engine`
+  (old engine on the time points of a binary table) ported to `7e19b86`, not committed;
+  script: run the new binary with `--format bin`, write its times as `LHWKTAB1`, run the
+  old engine on them, compare every `v(...)` column. Limit: `10 * (reltol * max |v| +
+  abstol)` with the defaults `reltol` 1e-4, `abstol` 1e-8.
+- R3 part 1: `library_parts/motors.cir` 4.1e-7 of the limit, `rc.cir` 1.0e-7, `signal.cir`
+  4.4e-8, 50 library capacitors 2.4e-7. Check of the check: `rc.cir` with 10.1 uF against
+  10 uF: 3.7 times the limit (fails, as it must).
+- R5 part 1: 50 RC stages with `generic_capacitor`, `.tran 100n 20m`, `solve_s`, one core
+  (`taskset`), 11 runs, median: 0.207 s against 0.931 s on `dev` `2f52635` (4.5 times).
+  Unpinned runs on a busy laptop scattered by 2 times; only pinned runs count.
 - No circuit of the repository needs a retry, in neither solver (counted with a print in
   both loops: 0). The test checks the fallback and the values, not the retry path.
 - `esr.cir`: current source into `generic_capacitor +esr`: `structurally singular matrix`

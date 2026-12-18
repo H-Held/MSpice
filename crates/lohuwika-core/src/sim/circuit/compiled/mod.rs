@@ -149,7 +149,6 @@ fn unsupported(c: &Circuit, cfg: &Settings) -> Option<&'static str> {
         (!cfg.steplog.is_empty(), "step log"),
         (!c.breakpoints.is_empty(), "breakpoints"),
         (!c.drivers.is_empty(), "pin drivers"),
-        (c.op_retry, "operating point retries"),
     ];
     checks.iter().find(|c| c.0).map(|c| c.1)
 }

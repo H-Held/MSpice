@@ -23,9 +23,9 @@ use std::io::Write;
 /// Newton iteration limit of the DC operating point (not configurable, as in C++).
 pub(super) const OP_NEWTON_MAX: usize = 200;
 /// Shortened steps of one operating point, see [`Circuit::retry_operating_point`].
-const OP_RETRIES: u32 = 200;
+pub(super) const OP_RETRIES: u32 = 200;
 /// Smallest step in s that is shortened again.
-const OP_STEP_MIN: f64 = 1e-13;
+pub(super) const OP_STEP_MIN: f64 = 1e-13;
 /// Simplified-Newton acceptance (`Settings::reuse_jacobian`): a reused-LU iteration is kept
 /// only well inside the tolerance.
 const REUSED_ACCEPT: f64 = 0.1;

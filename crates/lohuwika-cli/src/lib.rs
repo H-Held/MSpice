@@ -17,6 +17,7 @@
 //! assert_eq!(String::from_utf8(out).unwrap(), "LoHuWiKa 0.1.0-dev\n");
 //! ```
 
+mod cache;
 mod cores;
 mod cosim_cmd;
 mod csv;
@@ -80,6 +81,8 @@ const USAGE_TEXT: &str = "Usage:
   lohuwika convert <file> [-o <csv>] [--threads <n|auto>]
                                    turn a binary table (run --format bin) into CSV
                                    (docs/api/table-file.md)
+  lohuwika cache info|clear [<netlist>]
+                                   size or removal of stored results (docs/api/cache.md)
   lohuwika robust <netlist> [options]
                                    open, short and drift of every part, one at a time:
                                    which fault breaks which .check (docs/api/robust.md)
@@ -123,6 +126,11 @@ Options of run:
                         '.save v(out)' in the netlist; measurements see every signal
   --thin <e>            drop rows that a straight line between kept rows gives back
                         within e * largest magnitude of the column + 1e-6, 0 < e < 1
+  --cache               use a stored result if nothing that decides the values changed,
+                        else simulate and store it (also '[simulation] cache = true' in
+                        <netlist stem>.lohuwika.toml; docs/api/cache.md)
+  --no-cache            no stored result, wins over --cache and the project file
+  --reuse <file.bin>    take the result of an earlier 'run --format bin' if it fits
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --fast[=1|2|3]        fast mode, level 2 without a number: looser tolerances, larger
                         errors than normal (docs/api/fast-mode.md). Level 1 about 2.3,
@@ -297,6 +305,7 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         [a, rest @ ..] if a == "--version" => version_json(rest, out, err),
         [cmd, rest @ ..] if cmd == "run" => run_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "convert" => convert_command(rest, out, err),
+        [cmd, rest @ ..] if cmd == "cache" => cache::command(rest, out, err),
         [cmd, rest @ ..] if cmd == "robust" => robust_cmd::robust_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "layout" => layout_cmd::layout_command(rest, out, err),
         [cmd, rest @ ..] if cmd == "mech" => mech_cmd::mech_command(rest, out, err),
@@ -429,6 +438,8 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut written = table_file::Output::default();
     let mut digits_given = false;
     let mut save: Vec<String> = Vec::new();
+    let mut use_cache: Option<bool> = None;
+    let mut reuse: Option<String> = None;
     let mut cosim = Cosim::default();
     let mut libraries: Vec<String> = Vec::new();
     let mut show_timing = false;
@@ -495,6 +506,17 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 Some(n) => n,
                 None => return usage_error(err, THREADS_USAGE),
             };
+        } else if a == "--cache" {
+            // `--no-cache` wins in any order (R1).
+            use_cache = Some(use_cache != Some(false));
+        } else if a == "--no-cache" {
+            use_cache = Some(false);
+        } else if a == "--reuse" {
+            k += 1;
+            match args.get(k).filter(|f| !f.is_empty() && !f.starts_with('-')) {
+                Some(f) => reuse = Some(f.clone()),
+                None => return usage_error(err, "option --reuse needs a result file"),
+            }
         } else if a == "--digits" {
             k += 1;
             match args.get(k).and_then(|v| v.parse::<u32>().ok()) {
@@ -606,6 +628,8 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         &Written {
             output: written,
             save,
+            cache: use_cache,
+            reuse,
         },
         &cosim,
         &libraries,
@@ -688,6 +712,10 @@ struct Written {
     output: table_file::Output,
     /// `--save`, lower case; empty: the `.save` lines of the netlist, or all columns.
     save: Vec<String>,
+    /// `--cache` (`Some(true)`), `--no-cache` (`Some(false)`) (LoHuWiKa#166).
+    cache: Option<bool>,
+    /// `--reuse <file.bin>` (LoHuWiKa#166).
+    reuse: Option<String>,
 }
 
 /// Columns of `--save` (or else `.save`) in the result table, time first and then in table
@@ -892,6 +920,42 @@ fn simulate(
         Ok(p) => p,
         Err(e) => return power_cmd::stop(&e, err),
     };
+    // LoHuWiKa#166: stored results (`--cache`, project file) and `--reuse`.
+    let sidecar = match cache::read_sidecar(netlist) {
+        Ok(s) => s,
+        Err(text) => {
+            let _ = writeln!(err, "{text}");
+            return RunOutcome::error(report::INPUT, text);
+        }
+    };
+    let solver_only = cosim.config.is_empty() && power.is_empty() && simulation.transient;
+    let want_cache = written.cache.unwrap_or(sidecar.cache) && simulation.transient;
+    if want_cache && !solver_only {
+        let what = if cosim.config.is_empty() {
+            "--power"
+        } else {
+            "co-simulation"
+        };
+        let _ = writeln!(err, "cache: off for {what}");
+    }
+    if written.reuse.is_some() && !solver_only {
+        let text = "--reuse needs a .tran analysis and excludes --cosim and --power";
+        let _ = writeln!(err, "lohuwika: error: {text}");
+        return RunOutcome::error(report::INPUT, text.to_owned());
+    }
+    let store = (want_cache && solver_only && written.reuse.is_none()).then(|| cache::Store {
+        dir: sidecar.dir.clone().unwrap_or_else(cache::default_dir),
+        min_seconds: sidecar.min_seconds,
+        max_bytes: sidecar.max_bytes,
+        name: cache::entry_name,
+    });
+    let path = std::fs::canonicalize(netlist)
+        .map_or_else(|_| netlist.to_owned(), |p| p.display().to_string());
+    let key = (store.is_some()
+        || written.reuse.is_some()
+        || (solver_only && written.output.format == Format::Binary))
+        .then(|| cache::key_text(netlist, &simulation, libraries));
+    let mut file_extra = None;
     let begin = Instant::now();
     // Measurements and library parts need the samples one by one.
     let plain = simulation.parts.is_none() && simulation.measures.is_empty();
@@ -903,15 +967,56 @@ fn simulate(
         }
     } else if cosim.config.is_empty() {
         let mut warning = String::new();
+        let mut loaded = None;
+        if let (Some(file), Some(key)) = (&written.reuse, &key) {
+            match cache::reuse(file, key) {
+                Ok(l) => loaded = Some(l),
+                Err((code, text)) => {
+                    let _ = if code.starts_with('E') {
+                        writeln!(err, "lohuwika: error {code}: {text}")
+                    } else {
+                        writeln!(err, "lohuwika: error: {text}")
+                    };
+                    return RunOutcome::error(&code, text);
+                }
+            }
+        } else if let (Some(st), Some(key)) = (&store, &key) {
+            match st.lookup(&path, key, err) {
+                cache::Lookup::Hit(l) => {
+                    let _ = writeln!(err, "cache: hit, result of {}", l.date.text());
+                    loaded = Some(l);
+                }
+                cache::Lookup::Miss(Some(line)) => {
+                    let _ = writeln!(err, "{line}");
+                }
+                cache::Lookup::Miss(None) => {}
+            }
+        }
+        let hit = loaded.is_some();
         let c = &simulation.circuit;
-        let ran = match keep.filter(|_| plain) {
+        let ran = match (loaded, keep.filter(|_| plain && store.is_none())) {
+            (Some(l), _) => {
+                warning = l.warning;
+                Ok(l.table)
+            }
             // LoHuWiKa#165: without measurements the table keeps only the saved columns.
-            Some(keep) => c.run_table_keeping(&simulation.settings, &mut warning, keep),
-            None => c.run_table_with_warning(&simulation.settings, &mut warning),
+            (None, Some(keep)) => c.run_table_keeping(&simulation.settings, &mut warning, keep),
+            (None, None) => c.run_table_with_warning(&simulation.settings, &mut warning),
         };
         print_warnings(err, "", &warning);
         match ran {
             Ok(mut t) => {
+                if let Some(key) = &key {
+                    let solve = begin.elapsed();
+                    if let (Some(st), false) = (&store, hit) {
+                        if st.store(&path, key, &t, &warning, solve, err) {
+                            let _ = writeln!(err, "cache: stored");
+                        }
+                    }
+                    if written.output.format == Format::Binary {
+                        file_extra = Some(cache::file_extra(key, &path, &t, &warning, solve));
+                    }
+                }
                 if mode.asked.is_some() && t.fast != mode.used {
                     fast_changed(err, t.fast, t.fallback);
                     mode.used = t.fast;
@@ -991,6 +1096,10 @@ fn simulate(
                 return RunOutcome::error(&failed.0, failed.1);
             }
         }
+    }
+    if cache::key_for_file(&options, &table) {
+        // LoHuWiKa#166 R2: a complete binary result can be given to `--reuse`.
+        options.extra = file_extra;
     }
     let rows = if output.is_empty() {
         // Like the C++ tool, a failing standard output is not checked.

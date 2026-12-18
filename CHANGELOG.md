@@ -222,6 +222,14 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `lohuwika run --cache`, `--no-cache`, `--reuse <file.bin>`, `lohuwika cache info|clear`:
+  a repeated run takes the stored result if nothing that decides the values changed (key:
+  netlist lines without comments and output-only directives, library files, all settings,
+  engine build; compared completely). Same output as a new run. Project file
+  `[simulation] cache`, `cache_min_seconds`, `cache_max_megabytes`, `cache_dir`. Limit 2 GB or
+  10 % of the free disk. `run --format bin` stores key and counters (offset 20 of
+  `LHWKTAB2`). Codes E1460, E1461, W1460, W1461. docs/api/cache.md. Rust API:
+  `Settings::key_text`, `Table::push_row`, `Table::room` (LoHuWiKa#166). (Y)
 - Long runs no longer die when the RAM is full: result blocks that leave the RAM are
   packed without loss into an unnamed temporary file (`TMPDIR`; Linux `/var/tmp`),
   disk full: packed in RAM; no room at all: exit 1 `out of memory for results at t =

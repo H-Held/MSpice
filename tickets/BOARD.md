@@ -88,6 +88,13 @@ counts.
 | 177 | [Parts report use outside their defined range (damage, malfunction) as an error](177-part-limit-errors/rd.md) | blocked | hard | - | dev | 070 (rating check on `dev`) |
 | 178 | [PCB copper as a coil in the simulation, from KiCad tracks and zones](178-pcb-copper-coil/rd.md) | ready | expert | - | dev | none (032, 036 done) |
 | 184 | [Cleanup after 165, 166, 167, 175, 176](184-cleanup/rd.md) | in-progress | medium | DennisPockrandt | dev | none |
+| 185 | [`--thin`: tolerance without the absolute 1e-6 of the documentation](185-thin-absolute-floor/rd.md) | ready | easy | - | dev | none |
+| 186 | [Results moved to the temporary file: a failed read gives zeros instead of NaN](186-spill-read-error-gives-zeros/rd.md) | ready | easy | - | dev | none |
+| 187 | [`run --reuse` of a file with `.tran` start: measurements differ without error](187-reuse-with-tran-start-wrong-measurements/rd.md) | ready | medium | - | dev | none (after 008: `lib.rs`) |
+| 188 | [Cache key misses part library dependencies outside the `--library` folder](188-cache-key-library-dependencies/rd.md) | ready | medium | - | dev | none |
+| 189 | [Cache entries readable only by the user](189-cache-entries-private/rd.md) | ready | easy | - | dev | none |
+| 190 | [suite50 tool: `case` gives exit 2 for a CSV error, a NaN error names the other file](190-suite50-tool-exit-and-file-names/rd.md) | ready | easy | - | dev | none |
+| 191 | [Cache: compare the key from the head of a file, not from every block](191-cache-lookup-reads-head-only/rd.md) | ready | medium | - | dev | none |
 
 ## Releases
 
@@ -104,6 +111,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 ## Can start now
 
 - 184: cleanup, due since 176 (5 merged tickets since 183). Takes priority over new feature tickets.
+- 185 to 191: found by cleanup 184 (2026-12-18). Bugs: 185 (`--thin` without 1e-6), 186 (failed spill read gives zeros), 187 (`--reuse` with `.tran` start, wrong `.meas`; after 008), 188 (cache key misses library dependencies), 189 (cache entries not private). 190: suite50 tool. 191: cache lookup speed, measure first.
 - 178: PCB copper as a coil (Lucas, 2026-12-17). Shares partial-inductance formulas with 049.
 - 161: faster CSV and general solver, same bytes (Henry, 2026-12-17). Start of the speed chain 161 → 162 → 163, 164, 165, 167;
   166 after 165. Finished code on reference branches.

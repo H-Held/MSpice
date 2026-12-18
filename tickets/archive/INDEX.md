@@ -109,3 +109,4 @@
 | 062 | Parameter step `.step` | done | 2026-12-18 | dev | [SUMMARY](062-parameter-step/SUMMARY.md) |
 | 063 | Tolerance analysis: Monte Carlo and worst case | done | 2026-12-18 | dev | [SUMMARY](063-monte-carlo-worst-case/SUMMARY.md) |
 | 193 | CSV writer: `auto` never slower than `--threads 1` | done | 2026-12-18 | dev | [SUMMARY](193-csv-writer-auto-not-slower/SUMMARY.md) |
+| 203 | Cleanup after 008, 163, 062, 063, 193 | done | 2026-12-18 | dev | [SUMMARY](203-cleanup/SUMMARY.md) |

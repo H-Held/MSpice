@@ -75,4 +75,6 @@ Not with `.step`: `--cosim`, `--power`, `--reuse`, `--cache`, `--format bin`, `-
 | E1051 | `<file>:<line>: error E1051: .step: unknown parameter '<name>'` | 1, nothing run |
 | E1052 | `lohuwika: error E1052: --jobs needs 1 or more` | 2 |
 | E1053 | `<file>:<line>: error E1053: .step: <reason>` (syntax, more than 3 lines, a parameter twice); in a step: `.step needs a .tran analysis` | 1 |
-| - | `<file>:<line>: error: .step: only in the netlist file, not in an include` | 1 |
+| E1053 | `<file>:<line>: error E1053: .step: only in the netlist file, not in an include`, when the netlist file has a `.step` too; nothing runs | 1 |
+| - | `<file>:<line>: error: .step: only in the netlist file, not in an include` (netlist file without `.step`: message of the single run) | 1 |
+| - | `lohuwika: error: step <i>: cannot write its rows` (that step failed) | 1 |

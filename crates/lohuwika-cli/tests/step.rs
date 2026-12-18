@@ -287,6 +287,33 @@ fn step_in_an_include_is_refused() {
     );
 }
 
+// LoHuWiKa#207 C1, C2: a `.step` in an include next to one in the netlist is refused once,
+// nothing runs; an include without `.step` runs as before.
+#[test]
+fn step_in_an_include_next_to_one_in_the_netlist() {
+    let mut s = Scratch::new();
+    let inc = s.write("steps.inc", "* steps\n.step param C list 1u 2u\n");
+    let n = s.write(
+        "both.cir",
+        &rc(&format!(".step param R list 1k 2k\n.include {inc}\n"), ""),
+    );
+    let r = cli(&["run", &n]);
+    assert_eq!(r.code, 1, "{}", r.err);
+    assert_eq!(
+        r.err,
+        format!("{inc}:2: error E1053: .step: only in the netlist file, not in an include\n")
+    );
+    assert_eq!(r.out, "");
+    let plain = s.write("plain.inc", "* nothing stepped\nR9 out 0 1meg\n");
+    let n = s.write(
+        "plain.cir",
+        &rc(&format!(".step param R list 1k 2k\n.include {plain}\n"), ""),
+    );
+    let r = cli(&["run", &n]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(rows(&r.out).last().expect("rows")[0], "2");
+}
+
 /// Netlist with the library part `generic_resistor` of value `{R}` above 1 kΩ, `vout` at 1 µs.
 const PARTS: &str = "* parts\n.param R=1k\nV1 in 0 5\nX1 in out generic_resistor r={R}\n\
                      R2 out 0 1k\n.tran 1u 2u\n.meas tran vout find v(out) at=1u\n";

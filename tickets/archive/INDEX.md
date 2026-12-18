@@ -113,3 +113,4 @@
 | 204 | Solver team: a failing core counts twice, the panic text is lost | done | 2026-12-18 | dev | [SUMMARY](204-team-failure-handling/SUMMARY.md) |
 | 205 | Compiled solver: shorter operating point step only after a Newton failure | done | 2026-12-18 | dev | [SUMMARY](205-op-retry-only-after-newton/SUMMARY.md) |
 | 206 | `.step`: run count overflows, wrong count for dec/oct | done | 2026-12-18 | dev | [SUMMARY](206-step-run-count-overflow/SUMMARY.md) |
+| 207 | `.step` in an include next to one in the netlist; silent run failures | done | 2026-12-18 | dev | [SUMMARY](207-step-include-and-silent-failures/SUMMARY.md) |

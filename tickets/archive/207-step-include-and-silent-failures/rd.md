@@ -1,10 +1,10 @@
 # 207 - `.step` in an include next to one in the netlist; silent run failures
 
-- Status: in-progress
+- Status: done
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 203 (2026-12-18)
-- Locked by: DennisPockrandt (Claude Code)
+- Locked by: none
 - Base: dev
 - Branch: ticket/207-step-include-and-silent-failures
 - Merge into: dev

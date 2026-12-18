@@ -100,3 +100,4 @@
 | 183 | Cleanup after 162, 168, 179, 180, 181, 182 | done | 2026-12-18 | dev | [SUMMARY](183-cleanup/SUMMARY.md) |
 | 165 | Results of long runs: less memory, less disk space | done | 2026-12-18 | dev | [SUMMARY](165-compact-results/SUMMARY.md) |
 | 166 | Reuse stored results when nothing changed | done | 2026-12-18 | dev | [SUMMARY](166-reuse-results/SUMMARY.md) |
+| 167 | Equal subcircuits: plan once, calculate side by side | done | 2026-12-16 | dev | [SUMMARY](167-repeated-subcircuits/SUMMARY.md) |

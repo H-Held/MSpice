@@ -27,7 +27,7 @@ use super::transient::Rows;
 use super::{Circuit, SimResult, Waveform};
 use crate::error::Error;
 use crate::magnetics::InductorCurve;
-use code::{Program, Slot};
+use code::{Finish, Program, Slot};
 use devices::Devices;
 use lu::{Level, Stamps, CONST, ITER, PREP, SAMPLES, STEP};
 use std::collections::BTreeMap;
@@ -505,11 +505,28 @@ fn build<'a>(c: &'a Circuit, cfg: &'a Settings) -> Result<Compiled<'a>, Stop> {
     }
     let newton = |s: Slot| level(s) == ITER;
     let weights: &[usize] = if nonlinear { &[0, 1 << 20] } else { &[0] };
+    let global = vec![usize::MAX; n];
     let plan = weights
         .iter()
-        .filter_map(|&w| lu::order(&st, n, &sample, &newton, w))
+        .filter_map(|&w| lu::order(&st, n, &sample, &newton, w, &global))
         .map(|o| lu::plan(&st, &o, memory.clone(), &level, at_x as Slot, nonlinear))
         .min_by_key(|p| 4 * p.ops(ITER) + 2 * p.ops(STEP) + p.ops(PREP));
+    if std::env::var_os("LOHUWIKA_STUDY167").is_some() {
+        let t = std::time::Instant::now();
+        let class = study_classes(c, &br, nodes, n);
+        let forced = weights
+            .iter()
+            .filter_map(|&w| lu::order(&st, n, &sample, &newton, w, &class))
+            .map(|o| {
+                let p = lu::plan(&st, &o, memory.clone(), &level, at_x as Slot, nonlinear);
+                (o, p)
+            })
+            .min_by_key(|(_, p)| 4 * p.ops(ITER) + 2 * p.ops(STEP) + p.ops(PREP));
+        if let (Some(today), Some((o, f))) = (&plan, &forced) {
+            study_report(today, &o.row, f, &class);
+        }
+        eprintln!("STUDY167 plan_s {:.4}", t.elapsed().as_secs_f64());
+    }
     let Some(plan) = plan else {
         return no("structurally singular matrix");
     };
@@ -596,4 +613,122 @@ pub(super) fn run(
     }
     ran?;
     Ok((result, plan))
+}
+
+/// STUDY 167: instance of every unknown (row), `usize::MAX` outside any subcircuit.
+fn study_classes(c: &Circuit, br: &[usize], nodes: usize, n: usize) -> Vec<usize> {
+    fn path_of(name: &str) -> Option<String> {
+        let base = name.split('#').next().unwrap_or(name);
+        let parts: Vec<&str> = base.split('.').collect();
+        if name.contains('#') && parts[0].len() == 1 && parts.len() >= 3 {
+            return Some(parts[1..parts.len() - 1].join("."));
+        }
+        if name.contains('#') && parts[0].len() == 1 {
+            return None;
+        }
+        (parts.len() >= 2).then(|| parts[..parts.len() - 1].join("."))
+    }
+    let mut paths: Vec<Option<String>> = vec![None; n + 1];
+    for k in 1..=nodes {
+        paths[k] = path_of(&c.names[k]);
+    }
+    for (p, d) in c.devices.iter().enumerate() {
+        if br[p] > 0 {
+            let side = |k: usize| {
+                if k > 0 && k <= nodes {
+                    paths[k].clone()
+                } else {
+                    None
+                }
+            };
+            paths[br[p]] = side(d.a).or_else(|| side(d.b));
+        }
+    }
+    let mut ids: BTreeMap<String, usize> = BTreeMap::new();
+    let mut order: Vec<String> = vec![];
+    for p in paths.iter().flatten() {
+        if !ids.contains_key(p) {
+            ids.insert(p.clone(), order.len());
+            order.push(p.clone());
+        }
+    }
+    (1..=n)
+        .map(|k| paths[k].as_ref().map_or(usize::MAX, |p| ids[p]))
+        .collect()
+}
+
+/// STUDY 167: weighted operations (4 ITER, 2 STEP, 1 PREP) today, with the forced order,
+/// and with groups of at least 4 equal instance lists in lanes of 4.
+fn study_report(today: &lu::Plan, rows: &[usize], forced: &lu::Plan, class: &[usize]) {
+    use std::collections::HashMap;
+    let weight = [0_usize, 1, 2, 4];
+    let cost = |p: &lu::Plan| 4 * p.ops(ITER) + 2 * p.ops(STEP) + p.ops(PREP);
+    let ninst = class
+        .iter()
+        .filter(|&&c| c != usize::MAX)
+        .max()
+        .map_or(0, |m| m + 1);
+    let mut sig: Vec<Vec<u64>> = vec![vec![]; ninst];
+    let mut maps: Vec<HashMap<Slot, u64>> = vec![HashMap::new(); ninst];
+    let mut wops = vec![0_usize; ninst];
+    for lvl in 0..4 {
+        for (st, &k) in forced.code[lvl].iter().zip(&forced.tags[lvl]) {
+            let i = class[rows[k]];
+            if i == usize::MAX {
+                continue;
+            }
+            let m = &mut maps[i];
+            let mut canon = |s: Slot| {
+                let l = m.len() as u64;
+                *m.entry(s).or_insert(l)
+            };
+            let sg = &mut sig[i];
+            sg.push(1000 + lvl as u64);
+            match st.finish {
+                Finish::Plain => sg.push(0),
+                Finish::Recip => sg.push(1),
+                Finish::Times(x) => {
+                    sg.push(2);
+                    sg.push(canon(x));
+                }
+            }
+            sg.push(st.lin.len() as u64);
+            for &(a, b) in &st.lin {
+                sg.push(canon(a));
+                sg.push(canon(b));
+            }
+            sg.push(st.prod.len() as u64);
+            for &(a, b) in &st.prod {
+                sg.push(canon(a));
+                sg.push(canon(b));
+            }
+            sg.push(canon(st.dst));
+            wops[i] += weight[lvl] * (st.lin.len() + st.prod.len() + 1);
+        }
+    }
+    let mut groups: HashMap<&Vec<u64>, Vec<usize>> = HashMap::new();
+    for (i, s) in sig.iter().enumerate() {
+        groups.entry(s).or_default().push(i);
+    }
+    let (mut grouped, mut saving) = (0, 0);
+    let mut sizes: Vec<usize> = vec![];
+    for g in groups.values() {
+        sizes.push(g.len());
+        if g.len() >= 4 {
+            let one = wops[g[0]];
+            grouped += one * g.len();
+            saving += one * (g.len() - g.len().div_ceil(4));
+        }
+    }
+    sizes.sort_unstable_by(|a, b| b.cmp(a));
+    sizes.truncate(8);
+    let (t, f) = (cost(today), cost(forced));
+    let inst: usize = wops.iter().sum();
+    eprintln!(
+        "STUDY167 instances {ninst} today {t} forced {f} fallbacks {} in_instances {inst} grouped {grouped} share {:.3} groups {sizes:?} lanes {} gain {:.3}",
+        lu::STUDY_FALLBACKS.with(std::cell::Cell::get),
+        grouped as f64 / f as f64,
+        f - saving,
+        t as f64 / (f - saving) as f64
+    );
 }

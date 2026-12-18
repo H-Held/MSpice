@@ -251,6 +251,9 @@ impl<'a> Sim<'a> {
                 c.memory[cap.g] = factor * cap.farads / h;
             }
             c.programs[PREP].run(&mut c.memory);
+            if study_twice() {
+                c.programs[PREP].run(&mut c.memory);
+            }
             self.prepared = Some((ca, frozen));
             self.prepared_on.copy_from_slice(&input.on);
             self.unchecked = true;
@@ -271,6 +274,9 @@ impl<'a> Sim<'a> {
             c.memory[s.slot] = s.wave.at(t);
         }
         c.programs[STEP].run(&mut c.memory);
+        if study_twice() {
+            c.programs[STEP].run(&mut c.memory);
+        }
     }
 
     /// One implicit step from `input` over `h`. `frozen`: operating point at t = 0. `false`:
@@ -312,6 +318,9 @@ impl<'a> Sim<'a> {
                 linearise(f, &self.guess, t, &mut c.memory, &mut self.scratch);
             }
             c.programs[ITER].run(&mut c.memory);
+            if study_twice() {
+                c.programs[ITER].run(&mut c.memory);
+            }
             // The operating point sweeps the step size over 15 decades: check every solution.
             // Far below the usual step size the first one, else the accepted one.
             if !self.solution_holds(frozen || (it == 0 && self.unchecked && tiny)) {
@@ -888,4 +897,12 @@ mod tests {
             assert!(steps > 1000 && edges > 75, "{steps} {edges}");
         }
     }
+}
+
+/// STUDY 167: run the matrix programs twice, to measure their share of the time.
+fn study_twice() -> bool {
+    thread_local! {
+        static TWICE: bool = std::env::var_os("LOHUWIKA_STUDY_TWICE").is_some();
+    }
+    TWICE.with(|t| *t)
 }

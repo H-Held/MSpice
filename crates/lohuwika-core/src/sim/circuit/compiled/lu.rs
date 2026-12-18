@@ -71,9 +71,14 @@ struct Entry {
     newton: bool,
 }
 
+thread_local! {
+    /// STUDY 167: pivots taken outside their instance.
+    pub(super) static STUDY_FALLBACKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Pivots in elimination order with the filled pattern.
 pub(super) struct Order {
-    row: Vec<usize>,
+    pub row: Vec<usize>,
     col: Vec<usize>,
     /// Per step: rows of the L column, columns of the U row (without the pivot).
     lower: Vec<Vec<usize>>,
@@ -88,6 +93,7 @@ pub(super) fn order(
     sample: &dyn Fn(Slot) -> [f64; SAMPLES],
     newton: &dyn Fn(Slot) -> bool,
     weight: usize,
+    class: &[usize],
 ) -> Option<Order> {
     let mut rows: Vec<Vec<Entry>> = vec![Vec::new(); n];
     let mut cols: Vec<Vec<usize>> = vec![Vec::new(); n];
@@ -118,36 +124,57 @@ pub(super) fn order(
     let mut place = vec![usize::MAX; n];
     for _ in 0..n {
         let mut best: Option<(usize, usize, usize)> = None;
-        for tau in [1e-2, 1e-5, 1e-9, 0.0] {
-            for &r in &live_rows {
-                let len = rows[r].len();
-                for e in &rows[r] {
-                    // Twice the Markowitz count, so that a tie prefers the diagonal.
-                    let cost = 2
-                        * ((len - 1) * (cols[e.col].len() - 1) + usize::from(e.newton) * weight)
-                        + usize::from(r != e.col);
-                    if best.is_some_and(|b| cost >= b.0) {
+        // STUDY 167: the inner unknowns of one instance first.
+        let current = live_rows
+            .iter()
+            .map(|&r| class[r])
+            .min()
+            .unwrap_or(usize::MAX);
+        for restrict in [true, false] {
+            if best.is_some() || (!restrict && current == usize::MAX) {
+                break;
+            }
+            if !restrict {
+                STUDY_FALLBACKS.with(|f| f.set(f.get() + 1));
+            }
+            for tau in [1e-2, 1e-5, 1e-9, 0.0] {
+                for &r in &live_rows {
+                    if restrict && class[r] != current {
                         continue;
                     }
-                    let max = *top[e.col].get_or_insert_with(|| {
-                        let mut max = [0.0_f64; SAMPLES];
-                        for &i in &cols[e.col] {
-                            if let Some(x) = rows[i].iter().find(|x| x.col == e.col) {
-                                for (m, v) in max.iter_mut().zip(x.v) {
-                                    *m = m.max(v.abs());
+                    let len = rows[r].len();
+                    for e in &rows[r] {
+                        if restrict && class[e.col] != current {
+                            continue;
+                        }
+                        // Twice the Markowitz count, so that a tie prefers the diagonal.
+                        let cost = 2
+                            * ((len - 1) * (cols[e.col].len() - 1)
+                                + usize::from(e.newton) * weight)
+                            + usize::from(r != e.col);
+                        if best.is_some_and(|b| cost >= b.0) {
+                            continue;
+                        }
+                        let max = *top[e.col].get_or_insert_with(|| {
+                            let mut max = [0.0_f64; SAMPLES];
+                            for &i in &cols[e.col] {
+                                if let Some(x) = rows[i].iter().find(|x| x.col == e.col) {
+                                    for (m, v) in max.iter_mut().zip(x.v) {
+                                        *m = m.max(v.abs());
+                                    }
                                 }
                             }
+                            max
+                        });
+                        let good = |(v, m): (&f64, f64)| v.abs() > 0.0 && v.abs() >= tau * m;
+                        if e.v.iter().zip(max).all(good) {
+                            best = Some((cost, r, e.col));
                         }
-                        max
-                    });
-                    let good = |(v, m): (&f64, f64)| v.abs() > 0.0 && v.abs() >= tau * m;
-                    if e.v.iter().zip(max).all(good) {
-                        best = Some((cost, r, e.col));
                     }
                 }
-            }
-            if best.is_some() {
-                break;
+                if best.is_some() {
+                    break;
+                }
             }
         }
         let (_, pr, pc) = best?;
@@ -201,6 +228,8 @@ pub(super) fn order(
 /// The four programs and their memory.
 pub(super) struct Plan {
     pub code: [Vec<Stmt>; 4],
+    /// STUDY 167: pivot of each statement.
+    pub tags: [Vec<usize>; 4],
     /// Start values of the memory; symbols and results are 0.
     pub memory: Vec<f64>,
 }
@@ -306,6 +335,7 @@ pub(super) fn plan(
         numbers: BTreeMap::new(),
     };
     let mut code: [Vec<Stmt>; 4] = Default::default();
+    let mut tags: [Vec<usize>; 4] = Default::default();
     let sum = |terms: &Terms, mem: &mut Memory| Sum {
         lin: (terms.iter().filter(|t| *t.1 != 0.0))
             .map(|(&s, &c)| (level(s), mem.number(c), s))
@@ -374,6 +404,9 @@ pub(super) fn plan(
         }
         y.push(yk);
         known.push(upper);
+        for (t, c) in tags.iter_mut().zip(&code) {
+            t.resize(c.len(), k);
+        }
     }
     // Back substitution, all of it in one program: the solution is read as a whole.
     let target = if newton { ITER } else { STEP };
@@ -384,8 +417,10 @@ pub(super) fn plan(
             lin: y[k].iter().map(|v| (0, v.0)).collect(),
             prod: known[k].iter().map(|u| (u.1, x + u.0 as Slot)).collect(),
         });
+        tags[target].push(k);
     }
     Plan {
+        tags,
         code,
         memory: mem.value,
     }

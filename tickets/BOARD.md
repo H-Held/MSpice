@@ -87,6 +87,7 @@ counts.
 | 173 | [Shooting with detected period (`--shoot auto`)](173-shooting-auto-period/rd.md) | blocked | medium | - | dev | 018, 030 |
 | 177 | [Parts report use outside their defined range (damage, malfunction) as an error](177-part-limit-errors/rd.md) | blocked | hard | - | dev | 070 (rating check on `dev`) |
 | 178 | [PCB copper as a coil in the simulation, from KiCad tracks and zones](178-pcb-copper-coil/rd.md) | ready | expert | - | dev | none (032, 036 done) |
+| 184 | [Cleanup after 165, 166, 167, 175, 176](184-cleanup/rd.md) | ready | medium | - | dev | none |
 
 ## Releases
 
@@ -102,7 +103,7 @@ Open release: **0.1.0** ([plan](../docs/RELEASE_0.1.0.md)). Next: 0.2.0
 
 ## Can start now
 
-- 183: cleanup, due since 180 (6 merged tickets since 174). Takes priority over new feature tickets.
+- 184: cleanup, due since 176 (5 merged tickets since 183). Takes priority over new feature tickets.
 - 178: PCB copper as a coil (Lucas, 2026-12-17). Shares partial-inductance formulas with 049.
 - 161: faster CSV and general solver, same bytes (Henry, 2026-12-17). Start of the speed chain 161 → 162 → 163, 164, 165, 167;
   166 after 165. Finished code on reference branches.

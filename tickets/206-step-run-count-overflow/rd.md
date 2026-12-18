@@ -1,10 +1,10 @@
 # 206 - `.step`: run count overflows, wrong count for dec/oct
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 203 (2026-12-18)
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/206-step-run-count-overflow
 - Merge into: dev

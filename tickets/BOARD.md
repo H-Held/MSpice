@@ -101,7 +101,7 @@ counts.
 | 201 | [GPU: many runs of one small circuit at once](201-gpu-batch-runs/rd.md) | blocked | expert | - | dev | decision 201 (GPU) |
 | 202 | [Fast mode: oscillators and resonators do not drift](202-fast-mode-oscillator-drift/rd.md) | ready | medium | - | dev | none |
 | 205 | [Compiled solver: shorter operating point step only after a Newton failure](205-op-retry-only-after-newton/rd.md) | in-progress | medium | - | dev | none |
-| 206 | [`.step`: run count overflows, wrong count for dec/oct](206-step-run-count-overflow/rd.md) | ready | easy | - | dev | none |
+| 206 | [`.step`: run count overflows, wrong count for dec/oct](206-step-run-count-overflow/rd.md) | in-progress | easy | - | dev | none |
 | 207 | [`.step` in an include next to one in the netlist; silent run failures](207-step-include-and-silent-failures/rd.md) | ready | easy | - | dev | none |
 
 ## Releases

@@ -70,3 +70,6 @@ intermediate values, measure again before quoting them.
 ## Decisions and assumptions
 
 - 2026-12-17: limits of R1, R3, R4 (assumed). Nothing of this is tried yet.
+- 2026-12-18: stop after R1, although 5 of 25 circuits pass the operation count rule: the
+  matrix part is 13 to 23 % of the solve time, so even ideal lanes give at most 1.15 times
+  (R3 asks 1.15 on 5 circuits; reachable on none for sure). Table in `SUMMARY.md` (assumed).

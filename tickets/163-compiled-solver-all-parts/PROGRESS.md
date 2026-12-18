@@ -164,3 +164,19 @@ Order of work (assumed): by circuits a user can write.
   netlist with a breakpoint): 5.1e-12 of the limit; 0.0046 s against 0.0071 s (not pinned).
 - Test `breakpoints_run_compiled_within_the_limit`: lands on both breakpoints, same rejected
   steps, within the limit; mutant breakpoint 1 ns late: fails.
+
+## Part 8: gate drivers
+
+- 2026-12-18: a gate driver compiles to two switch slots (output to VDD, output to GND) with
+  one state, plus GMIN on the input. After each accepted step the input is sensed with
+  hysteresis, the crossing interpolated and the change scheduled after the delay, with the
+  operations of `settle` in the general solver; the pending change limits the step.
+- First version lost the sensed level and the pending time between steps (`accept` copied
+  only the switch states): edges 20 ns late. Found by the test below.
+- Test `gate_drivers_run_compiled_within_the_limit`: 3 drivers with other delays on RC
+  inputs, 18 edges in both solvers, same steps (time within 1e-9), compared point by point:
+  2.2e-6 of the limit. Point by point, because an edge lies 1e-16 s before the next point
+  and the times differ by 4e-17 s: interpolation would read the jump as error. Mutant
+  delays swapped: fails.
+- No `--at-times` check: gate drivers exist only in the Rust API, no netlist builds one.
+- R5: 50 drivers, one core, 21 runs, median: 0.0221 s against 0.0692 s (3.1 times).

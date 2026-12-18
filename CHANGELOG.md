@@ -28,6 +28,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
   (Y)
 - `lohuwika run`: formulas that compare `time` with a value (breakpoints) on the compiled
   solver (before: `fallback` `breakpoints`) (LoHuWiKa#163, part 7). (Y)
+- Engine (Rust API): gate drivers (`Circuit::gate_driver`) on the compiled solver (before:
+  `fallback` `gate driver`). 50 drivers 3.1 times faster (LoHuWiKa#163, part 8). (Y)
 - Cleanup after 162, 168, 179 to 182: shared helpers of both solvers, one error helper of
   the CLI, test helpers; one test added; no behaviour change, outputs byte-identical
   (LoHuWiKa#183). (Z)

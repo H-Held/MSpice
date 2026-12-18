@@ -72,6 +72,9 @@ struct State {
     charge: Vec<f64>,
     charge_current: Vec<f64>,
     on: Vec<bool>,
+    /// Per gate driver: sensed input level, time and level of the next output change.
+    sensed: Vec<bool>,
+    pending: Vec<(f64, bool)>,
 }
 
 pub(super) struct Sim<'a> {
@@ -386,6 +389,8 @@ impl<'a> Sim<'a> {
         std::mem::swap(&mut out.x, &mut self.guess);
         out.x[0] = 0.0;
         out.on.copy_from_slice(&input.on);
+        out.sensed.copy_from_slice(&input.sensed);
+        out.pending.copy_from_slice(&input.pending);
         for s in &c.sources {
             if let Some((a, b)) = s.check {
                 let (want, got) = (c.memory[s.slot], out.x[a] - out.x[b]);
@@ -507,9 +512,12 @@ impl<'a> Sim<'a> {
         true
     }
 
-    /// Switches after the accepted point `s`.
-    fn settle(&self, s: &mut State, result: &mut SimResult) {
+    /// Switches and gate drivers after the accepted point `s`, `before` the point before it.
+    fn settle(&self, before: &State, s: &mut State, result: &mut SimResult) {
         for (sw, on) in self.c.switches.iter().zip(&mut s.on) {
+            if sw.driven {
+                continue;
+            }
             let v = s.x[sw.p] - s.x[sw.m];
             let next = if *on {
                 v >= sw.threshold - sw.hysteresis
@@ -522,12 +530,51 @@ impl<'a> Sim<'a> {
                 result.switch_events += 1;
             }
         }
+        // Gate drivers: the crossing of the input is interpolated, the output changes after
+        // the delay, with the operations of `settle` in the general solver.
+        let tiny = 1e-15 + s.t.abs() * 1e-12;
+        for (k, d) in self.c.drivers.iter().enumerate() {
+            let v0 = before.x[d.a] - before.x[d.b];
+            let v1 = s.x[d.a] - s.x[d.b];
+            let mut sensed = s.sensed[k];
+            let mut level = 0.0;
+            if !sensed && v1 > d.threshold + d.hysteresis {
+                sensed = true;
+                level = d.threshold + d.hysteresis;
+            } else if sensed && v1 < d.threshold - d.hysteresis {
+                sensed = false;
+                level = d.threshold - d.hysteresis;
+            }
+            if sensed != s.sensed[k] {
+                s.sensed[k] = sensed;
+                let frac = if v1 != v0 {
+                    ((level - v0) / (v1 - v0)).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                };
+                let crossing = before.t + frac * (s.t - before.t);
+                s.pending[k] = (crossing + d.delay[usize::from(sensed)], sensed);
+            }
+            let (due, high) = s.pending[k];
+            if due <= s.t + tiny {
+                if s.on[d.sw] != high {
+                    s.on[d.sw] = high;
+                    s.on[d.sw + 1] = high;
+                    s.restart = true;
+                    result.switch_events += 1;
+                }
+                s.pending[k].0 = f64::INFINITY;
+            }
+        }
     }
 
     /// Earliest interpolated switching time in the step, infinity if none.
     fn crossing(&self, before: &State, after: &State) -> f64 {
         let mut first = f64::INFINITY;
         for (sw, &on) in self.c.switches.iter().zip(&after.on) {
+            if sw.driven {
+                continue;
+            }
             let v0 = before.x[sw.p] - before.x[sw.m];
             let v1 = after.x[sw.p] - after.x[sw.m];
             let level = if on {
@@ -690,6 +737,8 @@ impl<'a> Sim<'a> {
             charge: self.c.devices.charges.q.clone(),
             charge_current: vec![0.0; self.c.charges],
             on: self.c.switches.iter().map(|s| s.initial).collect(),
+            sensed: vec![false; self.c.drivers.len()],
+            pending: vec![(f64::INFINITY, false); self.c.drivers.len()],
         };
         let mut next = s.clone();
         let mut half = s.clone();
@@ -747,6 +796,12 @@ impl<'a> Sim<'a> {
             }
             // Breakpoints of the circuit (LoHuWiKa#163), with the tolerance of the general
             // solver: a breakpoint just reached is not hit again.
+            // Output changes of the gate drivers.
+            for &(due, _) in &s.pending {
+                if due > s.t {
+                    limit = min(limit, due - s.t);
+                }
+            }
             let after = s.t + max(1e-15, s.t.abs() * 1e-12);
             if let Some(&bp) = self.c.circuit.breakpoints.iter().find(|&&b| b > after) {
                 limit = min(limit, bp - s.t);
@@ -789,6 +844,7 @@ impl<'a> Sim<'a> {
                 };
                 std::mem::swap(&mut s, &mut next);
                 s.restart = hits_event;
+                self.settle(&next, &mut s, result);
                 h = if ratio > 1.0 {
                     min(max_step, 2.0 * dt)
                 } else {
@@ -831,6 +887,7 @@ impl<'a> Sim<'a> {
                 }
                 std::mem::swap(&mut s, &mut half2);
                 s.restart = hits_event;
+                self.settle(&half2, &mut s, result);
                 h = if worst > 1.0 {
                     min(max_step, 2.0 * dt)
                 } else {
@@ -838,7 +895,6 @@ impl<'a> Sim<'a> {
                     min(max_step, dt * f.clamp(0.6, 2.0))
                 };
             }
-            self.settle(&mut s, result);
             result.accepted += 1;
             self.record(&s, rows);
             self.note_curves(&s, result);

@@ -4,7 +4,7 @@
 //! reason in `Table::fallback` (LoHuWiKa#162 R6, check C9).
 #![allow(clippy::unwrap_used)]
 
-use lohuwika_core::sim::circuit::{BjtParams, Circuit, LteMethod, Settings, Waveform};
+use lohuwika_core::sim::circuit::{BjtParams, Circuit, LteMethod, Method, Settings, Waveform};
 
 /// Common-emitter stage; `vaf` > 0 adds the Early effect.
 fn stage(vaf: f64) -> Circuit {
@@ -63,12 +63,64 @@ fn bits(c: &Circuit, s: &Settings) -> Vec<u64> {
         .collect()
 }
 
+// TC-163-1: this test asserted the fallback `Early effect` (LoHuWiKa#162 R6, C9). LoHuWiKa#163
+// R1 compiles the Early effect: the stage now runs compiled and stays within the limit of R3.
+// The fallback with the same bits is checked with a setting the compiled solver still
+// leaves to the general one (`integration method`), below.
 #[test]
-fn early_effect_runs_on_the_general_solver_with_the_same_bits() {
+fn early_effect_runs_compiled_within_the_limit() {
+    let mut c = stage(50.0);
+    // A second stage also with the reverse Early voltage (only reachable through this API).
+    let m = BjtParams {
+        vaf: 80.0,
+        var: 20.0,
+        cje: 1e-12,
+        ..BjtParams::default()
+    };
+    c.resistor("vcc", "c2", 1e3).unwrap();
+    c.npn_model("c2", "b", "0", &m).unwrap();
+    let s = settings(true);
+    let table = c.run_table(&s).unwrap();
+    assert_eq!(table.fallback, None);
+    let compiled = table.into_samples();
+    let general = c.run(&settings(false)).unwrap();
+    // Steps may differ with the last digits of the derivatives: compare with the general
+    // solution interpolated linearly between its points.
+    let mut worst = 0.0_f64;
+    for k in 1..general.nodes.len() {
+        let top = general
+            .samples
+            .iter()
+            .map(|x| x.volts[k].abs())
+            .fold(0.0, f64::max);
+        let limit = 10.0 * (s.rel_tol * top + s.abs_tol);
+        for a in &compiled.samples {
+            let i = general.samples.partition_point(|b| b.time < a.time);
+            let b = &general.samples[i.min(general.samples.len() - 1)];
+            let want = if i == 0 || b.time == a.time {
+                b.volts[k]
+            } else {
+                let p = &general.samples[i - 1];
+                let f = (a.time - p.time) / (b.time - p.time);
+                p.volts[k] + f * (b.volts[k] - p.volts[k])
+            };
+            worst = worst.max((a.volts[k] - want).abs() / limit);
+        }
+    }
+    println!("worst error {worst} of the limit");
+    assert!(worst <= 1.0, "error {worst} of the limit");
+}
+
+#[test]
+fn backward_euler_runs_on_the_general_solver_with_the_same_bits() {
     let c = stage(50.0);
-    let table = c.run_table(&settings(true)).unwrap();
-    assert_eq!(table.fallback, Some("Early effect"));
-    assert_eq!(bits(&c, &settings(true)), bits(&c, &settings(false)));
+    let euler = |compiled| Settings {
+        method: Method::BackwardEuler,
+        ..settings(compiled)
+    };
+    let table = c.run_table(&euler(true)).unwrap();
+    assert_eq!(table.fallback, Some("integration method"));
+    assert_eq!(bits(&c, &euler(true)), bits(&c, &euler(false)));
 }
 
 #[test]

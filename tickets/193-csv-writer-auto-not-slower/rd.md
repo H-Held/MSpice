@@ -1,6 +1,6 @@
 # 193 - CSV writer: `auto` never slower than `--threads 1`
 
-- Status: blocked
+- Status: ready
 - Difficulty: medium (measure, then a rule for the writer threads)
 - Task: none
 - Requested by: Henry (2026-12-18, gap of 161, decision 008)
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/193-csv-writer-auto-not-slower
 - Merge into: dev
-- Needs: 008 (solver threads on `dev`)
+- Needs: none (008 done)
 - Related: 008, 161, 162
 - Decision: [008 speed goal](../../decisions/closed/2026-12-18-008-speed-goal.md) (closed)
 - Version impact: Z

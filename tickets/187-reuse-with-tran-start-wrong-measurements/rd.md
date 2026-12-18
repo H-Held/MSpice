@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/187-reuse-with-tran-start-wrong-measurements
 - Merge into: dev
-- Needs: none (`lib.rs` is in the Affected areas of 008: wait for its merge)
+- Needs: none (008 done)
 - Related: 166, 184
 - Decision: none
 - Version impact: Z

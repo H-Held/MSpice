@@ -1,10 +1,10 @@
 # 176 - suite50 tool: errors instead of a panic, `null` memory, no ignored options
 
-- Status: ready
+- Status: in-progress
 - Difficulty: easy
 - Task: none
 - Requested by: cleanup 174 (review)
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/176-suite50-tool-robust
 - Merge into: dev

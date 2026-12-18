@@ -1,6 +1,6 @@
 # 063 - Tolerance analysis: Monte Carlo and worst case
 
-- Status: blocked
+- Status: ready
 - Difficulty: hard (seeded randomness, distributions, worst-case corners, statistics)
 - Task: none
 - Requested by: Henry

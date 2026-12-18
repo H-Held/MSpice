@@ -331,13 +331,7 @@ impl Leds {
             let b = s[i] * softplus;
             let base = if b > 1e-300 { b } else { 1e-300 };
             let y = (p[i] - 1.0) * ln(base);
-            let power = exp(if y < -700.0 {
-                -700.0
-            } else if y > 700.0 {
-                700.0
-            } else {
-                y
-            });
+            let power = exp(y.clamp(-700.0, 700.0));
             let amps = scale[i] * power * base;
             g[i] = scale[i] * p[i] * power * logistic;
             j[i] = g[i] * u - amps;

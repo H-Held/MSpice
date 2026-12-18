@@ -7,6 +7,14 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Changed
 
+- `lohuwika run`: one run on several cores (LoHuWiKa#008). Device evaluation and the
+  factor of the matrix are shared in independent blocks; the output is bit for bit the same
+  for every core count. `--threads <n|auto>` now also limits the solver, `threads` in
+  section `[simulation]` of the project file sets the default; `--timing` and stats give
+  `threads`, the cores really used. Small runs (`N_PAR`) and runs without independent blocks
+  stay on one core; `auto` tries both at the start and keeps the faster. Long suite50
+  circuits: op-amp chains 1.9 to 2.1 times faster, `diode_l3` 1.4, `lc_l3` 1.4; the rest
+  within the noise of the measurement (docs/api/timing.md). Engine: `Settings::threads`, `SimResult::threads`. (Y)
 - `lohuwika run`: circuits with library parts run on the compiled solver; before, every
   one of them fell back to the general solver (`fallback`: `operating point retries`).
   50 library capacitors: 4.5 times faster. Same values within the limit of LoHuWiKa#163 R3

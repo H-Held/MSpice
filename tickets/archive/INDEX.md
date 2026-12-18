@@ -104,4 +104,5 @@
 | 175 | `run -o`: streamed CSV keeps mode and links of the output file | done | 2026-12-18 | dev | [SUMMARY](175-streamed-output-keeps-file/SUMMARY.md) |
 | 176 | suite50 tool: errors instead of a panic, `null` memory, no ignored options | done | 2026-12-18 | dev | [SUMMARY](176-suite50-tool-robust/SUMMARY.md) |
 | 184 | Cleanup after 165, 166, 167, 175, 176 | done | 2026-12-18 | dev | [SUMMARY](184-cleanup/SUMMARY.md) |
+| 008 | Several CPU cores inside one simulation, automatic or chosen by the user | done | 2026-12-18 | dev | [SUMMARY](008-threads-in-one-run/SUMMARY.md) |
 | 163 | Compiled solver for the remaining parts and modes | done | 2026-12-18 | dev | [SUMMARY](163-compiled-solver-all-parts/SUMMARY.md) |

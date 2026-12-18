@@ -33,6 +33,8 @@ pub(crate) struct Timing {
     pub accepted: u32,
     pub rejected: u32,
     pub newton_iterations: u32,
+    /// CPU cores of the run (LoHuWiKa#008).
+    pub threads: usize,
 }
 
 impl Timing {
@@ -56,6 +58,7 @@ impl Timing {
             "accepted": self.accepted,
             "rejected": self.rejected,
             "newton_iterations": self.newton_iterations,
+            "threads": self.threads,
         });
         let _ = writeln!(err, "{json}");
     }

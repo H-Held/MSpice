@@ -49,6 +49,15 @@ pub(crate) struct Sidecar {
     pub max_bytes: Option<u64>,
     /// `cache_dir`, relative to the project file.
     pub dir: Option<PathBuf>,
+    /// `threads` (LoHuWiKa#008): `Some(None)` for `"auto"`; `None`: not given.
+    pub threads: Option<Option<usize>>,
+}
+
+/// Error in the project file: usage (exit code 2: `threads`, LoHuWiKa#008 R7) or input.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum SidecarError {
+    Usage(String),
+    Input(String),
 }
 
 impl Default for Sidecar {
@@ -58,6 +67,7 @@ impl Default for Sidecar {
             min_seconds: MIN_SECONDS,
             max_bytes: None,
             dir: None,
+            threads: None,
         }
     }
 }
@@ -76,14 +86,14 @@ fn sidecar_path(netlist: &str) -> PathBuf {
 ///
 /// # Errors
 /// The text of the error line: `<file>:<line>: error: <message>`.
-pub(crate) fn read_sidecar(netlist: &str) -> Result<Sidecar, String> {
+pub(crate) fn read_sidecar(netlist: &str) -> Result<Sidecar, SidecarError> {
     let file = sidecar_path(netlist);
     let mut s = Sidecar::default();
     let Ok(bytes) = fs::read(&file) else {
         return Ok(s);
     };
     let name = file.display().to_string();
-    let bad = |line: usize, m: &str| format!("{name}:{line}: error: {m}");
+    let bad = |line: usize, m: &str| SidecarError::Input(format!("{name}:{line}: error: {m}"));
     let doc =
         toml::parse(&String::from_utf8_lossy(&bytes)).map_err(|e| bad(e.pos.line, &e.message))?;
     let Some(sim) = doc.entry("simulation") else {
@@ -124,6 +134,19 @@ pub(crate) fn read_sidecar(netlist: &str) -> Result<Sidecar, String> {
                     .as_str()
                     .ok_or_else(|| bad(line, "cache_dir must be a string"))?;
                 s.dir = Some(file.parent().unwrap_or(Path::new(".")).join(d));
+            }
+            "threads" => {
+                let n = if e.value.as_str() == Some("auto") {
+                    Some(None)
+                } else {
+                    let whole = e.value.as_i64().filter(|&n| n >= 1);
+                    whole.and_then(|n| usize::try_from(n).ok()).map(Some)
+                };
+                let usage = || {
+                    let m = "threads needs a positive integer or 'auto'";
+                    SidecarError::Usage(format!("{name}:{line}: {m}"))
+                };
+                s.threads = Some(n.ok_or_else(usage)?);
             }
             other => return Err(bad(line, &format!("unknown key '{other}' in [simulation]"))),
         }
@@ -314,6 +337,8 @@ fn load(path: &Path, key: &str) -> Result<Loaded, Refused> {
             warning: text("warning")?,
             notices: strings("notices")?,
             operating_point: meta["operating_point"].as_bool()?,
+            // Entries of 166 have no `threads`; a stored run had at least one.
+            threads: meta["threads"].as_u64().map_or(1, |t| t.max(1) as usize),
         })
     })()
     .ok_or_else(bad)?;
@@ -363,6 +388,7 @@ fn extra(key: &str, netlist: &str, t: &Table, warning: &str, solve: Duration) ->
         "warning": r.warning,
         "notices": r.notices,
         "operating_point": r.operating_point,
+        "threads": r.threads,
         "plan_s": t.plan.as_secs_f64(),
         "solve_s": solve.as_secs_f64(),
         "fallback": t.fallback,
@@ -612,10 +638,11 @@ pub(crate) fn command(args: &[String], out: &mut dyn Write, err: &mut dyn Write)
         _ => return crate::usage_error(err, "cache needs info or clear, and at most a netlist"),
     };
     let sidecar = match netlist.map(read_sidecar) {
-        Some(Err(text)) => {
+        Some(Err(SidecarError::Input(text))) => {
             let _ = writeln!(err, "{text}");
             return crate::EXIT_INPUT;
         }
+        Some(Err(SidecarError::Usage(text))) => return crate::usage_error(err, &text),
         Some(Ok(s)) => s,
         None => Sidecar::default(),
     };

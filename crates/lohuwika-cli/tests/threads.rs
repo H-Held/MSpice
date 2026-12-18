@@ -118,6 +118,29 @@ fn a_small_run_takes_one_core() {
     }
 }
 
+/// LoHuWiKa#193 R2: a run of fewer than 1000 steps (`tstop / largest step`) is too short for
+/// the team: `auto` stays on one core, a number given still takes its cores; same output.
+#[test]
+fn a_short_run_with_auto_takes_one_core() {
+    let mut s = Scratch::new();
+    // 100 steps of at most 20 ns: work as in `every_thread_count_gives_the_same_output`.
+    let net = s.write(
+        "short.cir",
+        &mos_bank(160).replace(".tran 20n 20u", ".tran 20n 2u"),
+    );
+    let run = |k: &str| {
+        let r = cli(&["run", "--timing", "--threads", k, &net]);
+        assert_eq!(r.code, 0, "{}", r.err);
+        let used = timing(&r.err)["threads"].as_u64().expect("threads");
+        (r.out, used)
+    };
+    let (auto, used) = run("auto");
+    assert_eq!(used, 1, "auto on a short run");
+    let (two, used) = run("2");
+    assert_eq!(used, 2.min(cores()), "a number given is the user's choice");
+    assert!(two == auto);
+}
+
 /// C16: a wrong `threads` in the project file is a usage error with file and line.
 #[test]
 fn threads_of_the_project_file_needs_a_positive_integer_or_auto() {

@@ -190,6 +190,13 @@ const DEVICE_COST: usize = 40;
 const SIX_CORES: usize = 20_000;
 /// Most cores of `auto`: the measuring machine has 6; more were not measured.
 const MOST_CORES: usize = 6;
+/// Fewest time steps (`tstop / largest step`, a lower bound of the accepted steps) for which
+/// `auto` plans a team (LoHuWiKa#193 R2). Planning the team and the trial cost about 8 ms;
+/// a short run never earns them back. Measured 2026-12-18 (i7-9850H, `opamp_s3` with work
+/// 11039 and smaller tmax, median of 15, one core against `auto`): 200 steps 0.89 times,
+/// 500 0.96, 1000 1.05, 2000 1.05, 4000 1.20. Long suite50 circuits have at least 1120
+/// (`opamp_l2`).
+const TEAM_STEPS: f64 = 1000.0;
 
 /// Cores for `plan` and their programs (LoHuWiKa#008), `None` for one core: below `N_PAR`,
 /// with fewer than two independent blocks, without machine code, or with lanes that do not
@@ -211,6 +218,10 @@ fn cores(
         k => k.min(available),
     };
     if limit < 2 || !native || !devices.in_order() {
+        return None;
+    }
+    // A number given is the user's choice (R1); `auto` skips runs too short to pay.
+    if cfg.threads == 0 && cfg.stop / cfg.max_step < TEAM_STEPS {
         return None;
     }
     let (ne, nm, nc) = devices.counts();

@@ -22,7 +22,6 @@ Values of `fallback` (LoHuWiKa#162, #163):
 | Value | Cause |
 |---|---|
 | `invalid settings`, `fixed step`, `integration method` | settings: zero step or tolerance, `--fixed-step`, `.options method=gear` |
-| `breakpoints` | formula that compares `time` with a value, e.g. `B0 a 0 V=(time<1u) ? 0 : 1` |
 | `pin drivers` | co-simulation pins |
 | `Newton iteration failed` | the compiled run gave up; the general solver runs the whole circuit again |
 | `driven source` | load drivers of co-simulation |

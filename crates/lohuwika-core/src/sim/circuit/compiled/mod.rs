@@ -159,7 +159,6 @@ fn unsupported(c: &Circuit, cfg: &Settings) -> Option<&'static str> {
         (!cfg.predict_guess, "no extrapolated start"),
         (cfg.reuse_jacobian || cfg.lte_chgtol > 0.0, "solver option"),
         (!cfg.steplog.is_empty(), "step log"),
-        (!c.breakpoints.is_empty(), "breakpoints"),
         (!c.drivers.is_empty(), "pin drivers"),
     ];
     checks.iter().find(|c| c.0).map(|c| c.1)

@@ -26,6 +26,8 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 - `lohuwika run`: `.options method=euler` on the compiled solver (before: `fallback`
   `integration method`); 3 to 4.7 times faster on suite circuits (LoHuWiKa#163, part 6).
   (Y)
+- `lohuwika run`: formulas that compare `time` with a value (breakpoints) on the compiled
+  solver (before: `fallback` `breakpoints`) (LoHuWiKa#163, part 7). (Y)
 - Cleanup after 162, 168, 179 to 182: shared helpers of both solvers, one error helper of
   the CLI, test helpers; one test added; no behaviour change, outputs byte-identical
   (LoHuWiKa#183). (Z)

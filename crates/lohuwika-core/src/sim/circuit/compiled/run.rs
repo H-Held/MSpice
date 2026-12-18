@@ -745,6 +745,12 @@ impl<'a> Sim<'a> {
                     wave_step = min(wave_step, src.wave.step_limit(s.t));
                 }
             }
+            // Breakpoints of the circuit (LoHuWiKa#163), with the tolerance of the general
+            // solver: a breakpoint just reached is not hit again.
+            let after = s.t + max(1e-15, s.t.abs() * 1e-12);
+            if let Some(&bp) = self.c.circuit.breakpoints.iter().find(|&&b| b > after) {
+                limit = min(limit, bp - s.t);
+            }
             let mut dt = min(min(h, limit), wave_step);
             if s.restart && s.steps > 0 {
                 dt = min(dt, max(0.1 * h, max_step * 1e-6));

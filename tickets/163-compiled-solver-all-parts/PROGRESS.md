@@ -155,3 +155,12 @@ Order of work (assumed): by circuits a user can write.
   0.036 against 0.109 (3.0), `rc_s2_sampsum` 0.0068 against 0.0217 (3.2), `lc_l3_pdn_grid`
   6.7 s against 28.7 s (4.3, not pinned).
 - Test `backward_euler_runs_compiled_within_the_limit` (LED strands, saturating inductor).
+
+## Part 7: breakpoints
+
+- 2026-12-18: the compiled time loop limits the step to the next breakpoint of the circuit,
+  with the tolerance of the general solver (`t + max(1e-15, 1e-12 |t|)`).
+- R3: `tickets/archive/117-fixed-step-ramp-threshold/repro/r1b_time_source.cir` (only repo
+  netlist with a breakpoint): 5.1e-12 of the limit; 0.0046 s against 0.0071 s (not pinned).
+- Test `breakpoints_run_compiled_within_the_limit`: lands on both breakpoints, same rejected
+  steps, within the limit; mutant breakpoint 1 ns late: fails.

@@ -167,3 +167,35 @@ fn backward_euler_runs_compiled_within_the_limit() {
         assert!(share <= 1.0, "error {share} of the limit");
     }
 }
+
+#[test]
+fn breakpoints_run_compiled_within_the_limit() {
+    // A current that starts at a breakpoint: the compiled solver lands on it as the general one.
+    let t0 = 0.4567e-3;
+    let mut c = Circuit::new();
+    c.behavioural_current(
+        "0",
+        "a",
+        &[lohuwika_core::sim::circuit::TIME_CONTROL],
+        Box::new(move |v: &[f64]| if v[0] > t0 { 1e-3 } else { 0.0 }),
+        "",
+    )
+    .unwrap();
+    c.resistor("a", "0", 1e3).unwrap();
+    c.capacitor("a", "0", 1e-6).unwrap();
+    c.breakpoint(t0).unwrap();
+    c.breakpoint(2.5e-3).unwrap();
+    let table = c.run_table(&settings(true, 3e-3, 1e-5)).unwrap();
+    assert_eq!(table.fallback, None);
+    let compiled = table.into_samples();
+    let general = c.run(&settings(false, 3e-3, 1e-5)).unwrap();
+    for bp in [t0, 2.5e-3] {
+        assert!(
+            compiled.samples.iter().any(|s| s.time == bp),
+            "lands on {bp}"
+        );
+    }
+    assert_eq!(compiled.rejected, general.rejected);
+    let share = worst(&compiled, &general, &settings(true, 3e-3, 1e-5));
+    assert!(share <= 1.0, "error {share} of the limit");
+}

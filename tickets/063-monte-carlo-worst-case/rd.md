@@ -1,6 +1,6 @@
 # 063 - Tolerance analysis: Monte Carlo and worst case
 
-- Status: blocked
+- Status: ready
 - Difficulty: hard (seeded randomness, distributions, worst-case corners, statistics)
 - Task: none
 - Requested by: Henry
@@ -8,7 +8,7 @@
 - Base: dev
 - Branch: ticket/063-tolerance
 - Merge into: dev
-- Needs: 062 (step runner on `dev`)
+- Needs: none (062 done)
 - Related: 054 (checks give yield), 070 (ratings)
 - Decision: none
 - Version impact: Y

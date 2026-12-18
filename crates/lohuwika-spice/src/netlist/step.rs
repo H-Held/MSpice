@@ -1,0 +1,320 @@
+// SPDX-License-Identifier: LicenseRef-Apache-2.0-with-Commons-Clause
+// Copyright 2026 The LoHuWiKa Authors
+//! `.step` lines of a deck (LoHuWiKa#062): the runs of a parameter step.
+//!
+//! Syntax as LTspice (assumed, 2026-12-09):
+//!
+//! - `.step param <name> <start> <stop> <incr>`: `start`, `start + incr`, ... up to `stop`
+//!   (a value within 1e-9 of the span past `stop` still counts);
+//! - `.step param <name> list <v1> <v2> ...`;
+//! - `.step dec|oct param <name> <start> <stop> <points>`: `points` per decade or octave,
+//!   from `start` up to `stop`.
+//!
+//! Up to 3 `.step` lines. The runs are all combinations; the first line is the outer loop,
+//! the last line changes fastest (assumed, 2026-12-18: reading order of the file).
+
+use super::model::Deck;
+use super::SourceLoc;
+use crate::expr::parse_spice_number;
+
+/// Most runs of one step (E1050).
+pub const MAX_STEP_RUNS: u128 = 10_000;
+/// Most `.step` lines.
+pub const MAX_STEP_LINES: usize = 3;
+
+/// Runs of the `.step` lines of a deck.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StepSweep {
+    /// Stepped parameters (lower case), one per `.step` line, in file order.
+    pub params: Vec<String>,
+    /// Values of every run, one per parameter, in run order.
+    pub runs: Vec<Vec<f64>>,
+    /// Location of each `.step` line.
+    pub locs: Vec<SourceLoc>,
+}
+
+/// A `.step` line that cannot be run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StepError {
+    /// `E1050` (too many runs), `E1053` (syntax, too many lines).
+    pub code: &'static str,
+    /// Text after `error <code>: `.
+    pub message: String,
+    /// Line of the problem.
+    pub loc: SourceLoc,
+}
+
+/// The `.step` lines of `deck`; `None` without any.
+///
+/// ```
+/// use lohuwika_spice::netlist::{read_spice_text, step_sweep, ReadOptions};
+/// let deck = read_spice_text("t\n.param r=1k\n.step param R 1k 3k 1k\n", ".", "x.cir",
+///     &ReadOptions::default());
+/// let s = step_sweep(&deck).unwrap().unwrap();
+/// assert_eq!(s.params, vec!["r"]);
+/// assert_eq!(s.runs, vec![vec![1000.0], vec![2000.0], vec![3000.0]]);
+/// ```
+///
+/// # Errors
+/// [`StepError`] for a line that cannot be read, more than [`MAX_STEP_LINES`] lines or more
+/// than [`MAX_STEP_RUNS`] runs.
+pub fn step_sweep(deck: &Deck) -> Result<Option<StepSweep>, StepError> {
+    let lines: Vec<_> = deck
+        .lines
+        .iter()
+        .filter(|l| l.text.split_whitespace().next() == Some(".step"))
+        .collect();
+    if lines.is_empty() {
+        return Ok(None);
+    }
+    if lines.len() > MAX_STEP_LINES {
+        return Err(StepError {
+            code: "E1053",
+            message: format!(".step: at most {MAX_STEP_LINES} .step lines"),
+            loc: lines[MAX_STEP_LINES].loc.clone(),
+        });
+    }
+    let mut params = Vec::new();
+    let mut values = Vec::new();
+    for l in &lines {
+        let (name, v) = one_line(&l.text).map_err(|message| StepError {
+            code: "E1053",
+            message,
+            loc: l.loc.clone(),
+        })?;
+        if params.contains(&name) {
+            return Err(StepError {
+                code: "E1053",
+                message: format!(".step: parameter '{name}' stepped twice"),
+                loc: l.loc.clone(),
+            });
+        }
+        params.push(name);
+        values.push(v);
+    }
+    let count = values.iter().map(|v| v.0).product::<u128>();
+    if count > MAX_STEP_RUNS {
+        return Err(StepError {
+            code: "E1050",
+            message: format!(".step gives {count} runs, limit {MAX_STEP_RUNS}"),
+            loc: lines[0].loc.clone(),
+        });
+    }
+    let mut runs = vec![Vec::new()];
+    for (_, v) in &values {
+        runs = runs
+            .into_iter()
+            .flat_map(|run: Vec<f64>| {
+                v.iter().map(move |&x| {
+                    let mut r = run.clone();
+                    r.push(x);
+                    r
+                })
+            })
+            .collect();
+    }
+    Ok(Some(StepSweep {
+        params,
+        runs,
+        locs: lines.iter().map(|l| l.loc.clone()).collect(),
+    }))
+}
+
+/// Usage text of a `.step` line.
+const SYNTAX: &str = ".step: expected 'param <name> <start> <stop> <incr>', \
+                      'param <name> list <values>' or 'dec|oct param <name> <start> <stop> <points>'";
+
+/// Parameter, number of values and the values of one `.step` line (lower case text). Past
+/// [`MAX_STEP_RUNS`] values only the number is kept.
+fn one_line(text: &str) -> Result<(String, (u128, Vec<f64>)), String> {
+    let words: Vec<&str> = text.split_whitespace().skip(1).collect();
+    let number = |w: &str| {
+        parse_spice_number(w)
+            .filter(|v| v.is_finite())
+            .ok_or_else(|| format!(".step: '{w}' is no number"))
+    };
+    match words.as_slice() {
+        ["param", name, "list", vs @ ..] if !vs.is_empty() => {
+            let v: Vec<f64> = vs.iter().map(|w| number(w)).collect::<Result<_, _>>()?;
+            Ok(((*name).to_owned(), (v.len() as u128, v)))
+        }
+        ["param", name, start, stop, incr] => {
+            let (a, b, d) = (number(start)?, number(stop)?, number(incr)?);
+            Ok(((*name).to_owned(), linear(a, b, d)?))
+        }
+        [kind @ ("dec" | "oct"), "param", name, start, stop, points] => {
+            let (a, b) = (number(start)?, number(stop)?);
+            let n = points
+                .parse::<u32>()
+                .ok()
+                .filter(|&n| n > 0)
+                .ok_or_else(|| {
+                    format!(".step: '{points}' points must be a whole number above 0")
+                })?;
+            let base = if *kind == "dec" { 10.0 } else { 2.0 };
+            let v = logarithmic(a, b, base, n)?;
+            Ok(((*name).to_owned(), (v.len() as u128, v)))
+        }
+        _ => Err(SYNTAX.to_owned()),
+    }
+}
+
+/// `a, a + d, ...` up to `b`: their number, and the values up to [`MAX_STEP_RUNS`].
+fn linear(a: f64, b: f64, d: f64) -> Result<(u128, Vec<f64>), String> {
+    if d == 0.0 || (b - a) * d < 0.0 {
+        return Err(".step: the increment does not lead from start to stop".to_owned());
+    }
+    let n = ((b - a) / d + 1e-9).floor();
+    if !n.is_finite() || n >= 1e30 {
+        return Err(".step: too many values".to_owned());
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let count = n as u128 + 1;
+    if count > MAX_STEP_RUNS {
+        return Ok((count, Vec::new()));
+    }
+    Ok((count, (0..count).map(|k| a + d * k as f64).collect()))
+}
+
+/// `points` values per factor `base` (10 or 2) from `a` up to `b`.
+fn logarithmic(a: f64, b: f64, base: f64, points: u32) -> Result<Vec<f64>, String> {
+    if a <= 0.0 || b < a {
+        return Err(".step: dec and oct need 0 < start <= stop".to_owned());
+    }
+    // Multiply instead of powers: the bits do not depend on the system (LoHuWiKa#009).
+    let mut out = Vec::new();
+    let factor = nth_root(base, points);
+    let mut k = 0u32;
+    let mut v = a;
+    while v <= b * (1.0 + 1e-9) {
+        out.push(v);
+        if out.len() as u128 > MAX_STEP_RUNS {
+            break;
+        }
+        k += 1;
+        // Every full decade or octave exactly, in between by the factor.
+        v = if k % points == 0 {
+            a * repeat(base, k / points)
+        } else {
+            out[out.len() - 1] * factor
+        };
+    }
+    Ok(out)
+}
+
+/// `base` to the power `n`, by multiplication.
+fn repeat(base: f64, n: u32) -> f64 {
+    (0..n).fold(1.0, |p, _| p * base)
+}
+
+/// `x` with `x^n = base` (bisection, the same bits on every system).
+fn nth_root(base: f64, n: u32) -> f64 {
+    if n == 1 {
+        return base;
+    }
+    let (mut lo, mut hi) = (1.0_f64, base);
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if repeat(mid, n) < base {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    hi
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::netlist::{read_spice_text, ReadOptions};
+
+    fn sweep(lines: &str) -> Result<Option<StepSweep>, StepError> {
+        let deck = read_spice_text(
+            &format!("t\n.param r=1k c=1u\n{lines}"),
+            ".",
+            "x.cir",
+            &ReadOptions::default(),
+        );
+        step_sweep(&deck)
+    }
+
+    #[test]
+    fn linear_list_and_logarithmic_steps() {
+        let s = sweep(".step param r 1k 3k 1k\n")
+            .expect("valid")
+            .expect("steps");
+        assert_eq!(s.runs, vec![vec![1000.0], vec![2000.0], vec![3000.0]]);
+        let s = sweep(".step param r list 1k 4.7k\n")
+            .expect("valid")
+            .expect("steps");
+        assert_eq!(s.runs, vec![vec![1000.0], vec![4700.0]]);
+        let s = sweep(".step dec param r 1 100 2\n")
+            .expect("valid")
+            .expect("steps");
+        let v: Vec<f64> = s.runs.iter().map(|r| r[0]).collect();
+        assert_eq!(v.len(), 5);
+        assert_eq!((v[0], v[2], v[4]), (1.0, 10.0, 100.0));
+        assert!((v[1] - 10f64.sqrt()).abs() < 1e-12, "{v:?}");
+        let s = sweep(".step oct param r 1 8 1\n")
+            .expect("valid")
+            .expect("steps");
+        assert_eq!(s.runs.len(), 4);
+        // Decreasing steps reach the stop value as well.
+        let s = sweep(".step param r 3 1 -1\n")
+            .expect("valid")
+            .expect("steps");
+        assert_eq!(s.runs, vec![vec![3.0], vec![2.0], vec![1.0]]);
+    }
+
+    #[test]
+    fn nested_steps_give_all_combinations_first_line_outside() {
+        let s = sweep(".step param r list 1 2\n.step param c list 5 6 7\n")
+            .expect("valid")
+            .expect("valid");
+        assert_eq!(s.params, vec!["r", "c"]);
+        assert_eq!(s.runs.len(), 6);
+        assert_eq!(s.runs[0], vec![1.0, 5.0]);
+        assert_eq!(s.runs[1], vec![1.0, 6.0]);
+        assert_eq!(s.runs[5], vec![2.0, 7.0]);
+    }
+
+    #[test]
+    fn no_step_and_bad_steps() {
+        assert_eq!(sweep(""), Ok(None));
+        let e = sweep(".step param r 1 20000 1\n").expect_err("refused");
+        assert_eq!(
+            (e.code, e.message.as_str()),
+            ("E1050", ".step gives 20000 runs, limit 10000")
+        );
+        assert_eq!(
+            sweep(".step param r list 1 2\n.step param c 1 5000 1\n")
+                .expect("valid")
+                .expect("valid")
+                .runs
+                .len(),
+            10000
+        );
+        let e = sweep(".step param r list 1 2\n.step param c 1 5001 1\n").expect_err("refused");
+        assert_eq!(e.message, ".step gives 10002 runs, limit 10000");
+        for bad in [
+            ".step param r\n",
+            ".step param r 1 2 0\n",
+            ".step param r 1 2 -1\n",
+            ".step dec param r 0 10 3\n",
+            ".step dec param r 1 10 0\n",
+            ".step param r list 1 x\n",
+            ".step r 1 2 1\n",
+        ] {
+            assert_eq!(sweep(bad).expect_err("refused").code, "E1053", "{bad}");
+        }
+        let four = ".step param r list 1\n.step param c list 1\n.step param a list 1\n\
+                    .step param b list 1\n";
+        assert_eq!(sweep(four).expect_err("refused").code, "E1053");
+        let twice = ".step param r list 1\n.step param r list 2\n";
+        assert!(sweep(twice)
+            .expect_err("refused")
+            .message
+            .contains("stepped twice"));
+    }
+}

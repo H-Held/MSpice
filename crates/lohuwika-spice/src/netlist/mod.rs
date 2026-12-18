@@ -10,13 +10,15 @@ mod definitions;
 mod flatten;
 mod model;
 mod read;
+mod step;
 
 pub use definitions::{collect_definitions, Definitions, ModelDef, Scope, SubcktDef};
-pub use flatten::{flatten, flatten_with_parts, load_spice_file};
+pub use flatten::{flatten, flatten_stepped, flatten_with_parts, load_spice_file};
 pub use model::{
     CardParam, Deck, Directive, FlatElement, FlatModel, FlatNetlist, FlattenOptions, PartCard,
     ReadOptions, ReportItem, ReportKind,
 };
 pub use read::{read_spice_file, read_spice_text, take_file_read_time};
+pub use step::{step_sweep, StepError, StepSweep, MAX_STEP_LINES, MAX_STEP_RUNS};
 
 pub use crate::lexer::{split_assignments, tokenize_line, Line, SourceLoc};

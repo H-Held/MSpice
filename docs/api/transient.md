@@ -2,7 +2,8 @@
 
 Options of `lohuwika run` for the transient solver. Measurements:
 [measurements.md](measurements.md); operating point:
-[operating-point.md](operating-point.md); run report: [report.md](report.md).
+[operating-point.md](operating-point.md); run report: [report.md](report.md);
+parameter step `.step`: [step.md](step.md).
 
 ## Largest step (`--max-step`) and fast mode (`--fast`)
 

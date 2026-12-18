@@ -79,6 +79,13 @@ impl Importer<'_> {
                     }
                 }
                 ".ic" => self.initial_conditions(d)?,
+                // LoHuWiKa#062: `lohuwika run` runs the steps of the netlist file; one run
+                // sees its values. In an include file the run would not see the step.
+                ".step" => {
+                    if net.files.first().is_some_and(|top| *top != d.loc.file) {
+                        return fail(&d.loc, ".step: only in the netlist file, not in an include");
+                    }
+                }
                 ".save" => self.save(d)?,
                 ".op" => {
                     if let Some(extra) = d.tokens.get(1) {

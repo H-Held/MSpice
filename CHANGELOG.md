@@ -5,6 +5,15 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ## [Unreleased]
 
+### Added
+
+- `lohuwika run`: parameter step `.step param <name> <start> <stop> <incr>`, `list`, `dec`,
+  `oct`, up to 3 nested lines (LoHuWiKa#062). One full run per step; CSV with the columns
+  `step` and the stepped parameters first, one measurement table for all steps, a failed
+  step gives `step <i>: error <code>` and exit 1. `--jobs <n>` runs n steps at once on one
+  core each, default the allowed cores; same output for every n. Errors E1050 to E1053
+  (docs/api/step.md). Engine: `netlist::step_sweep`, `netlist::flatten_stepped`. (Y)
+
 ### Changed
 
 - `lohuwika run`: one run on several cores (LoHuWiKa#008). Device evaluation and the

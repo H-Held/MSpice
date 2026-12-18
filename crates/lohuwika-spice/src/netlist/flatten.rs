@@ -106,6 +106,7 @@ fn directive_known(d: &str) -> bool {
             | ".probe"
             | ".width"
             | ".title"
+            | ".step"
     )
 }
 
@@ -903,7 +904,7 @@ impl Flattener {
 /// assert_eq!(net.elements[0].args, vec!["2000"]);
 /// ```
 pub fn flatten(deck: &Deck, opt: &FlattenOptions) -> FlatNetlist {
-    flatten_deck(deck, opt, false)
+    flatten_deck(deck, opt, false, &[])
 }
 
 /// [`flatten`] for a run with part libraries (LoHuWiKa#010): an `X` card whose last word is
@@ -917,10 +918,35 @@ pub fn flatten(deck: &Deck, opt: &FlattenOptions) -> FlatNetlist {
 /// assert_eq!(net.parts[0].params[0].value, Ok(2000.0));
 /// ```
 pub fn flatten_with_parts(deck: &Deck, opt: &FlattenOptions) -> FlatNetlist {
-    flatten_deck(deck, opt, true)
+    flatten_deck(deck, opt, true, &[])
 }
 
-fn flatten_deck(deck: &Deck, opt: &FlattenOptions, parts: bool) -> FlatNetlist {
+/// [`flatten`] or [`flatten_with_parts`] (`parts`) for one run of a `.step` (LoHuWiKa#062):
+/// each `(name, value)` replaces the global `.param name` before the other global
+/// parameters are evaluated, so parameters computed from it follow.
+///
+/// ```
+/// use lohuwika_spice::netlist::{flatten_stepped, read_spice_text, FlattenOptions, ReadOptions};
+/// let deck = read_spice_text("t\n.param r=1k\n.param g={2*r}\nR1 a 0 {g}\n", ".", "x",
+///     &ReadOptions::default());
+/// let net = flatten_stepped(&deck, &FlattenOptions::default(), false, &[("r".into(), 5.0)]);
+/// assert_eq!(net.elements[0].args, vec!["10"]);
+/// ```
+pub fn flatten_stepped(
+    deck: &Deck,
+    opt: &FlattenOptions,
+    parts: bool,
+    values: &[(String, f64)],
+) -> FlatNetlist {
+    flatten_deck(deck, opt, parts, values)
+}
+
+fn flatten_deck(
+    deck: &Deck,
+    opt: &FlattenOptions,
+    parts: bool,
+    overrides: &[(String, f64)],
+) -> FlatNetlist {
     let mut out = FlatNetlist {
         title: deck.title.clone(),
         files: deck.files.clone(),
@@ -942,7 +968,22 @@ fn flatten_deck(deck: &Deck, opt: &FlattenOptions, parts: bool) -> FlatNetlist {
         parts,
     };
     let top_scope = &defs.scopes[0];
-    fl.eval_params(&top_scope.params, &top_scope.param_locs, 0, "");
+    if overrides.is_empty() {
+        fl.eval_params(&top_scope.params, &top_scope.param_locs, 0, "");
+    } else {
+        let stepped = |name: &str| overrides.iter().any(|(n, _)| n == name);
+        let (params, locs): (Vec<_>, Vec<_>) = top_scope
+            .params
+            .iter()
+            .zip(&top_scope.param_locs)
+            .filter(|(p, _)| !stepped(&p.0))
+            .map(|(p, l)| (p.clone(), l.clone()))
+            .unzip();
+        for (name, value) in overrides {
+            fl.params[0].values.insert(name.clone(), *value);
+        }
+        fl.eval_params(&params, &locs, 0, "");
+    }
     fl.out.global_params = fl.params[0].values.clone();
     let top = Rc::new(Frame {
         scope: 0,

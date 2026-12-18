@@ -1,0 +1,65 @@
+# Stored results: `run --cache` and `run --reuse`
+
+A repeated run takes the values of an earlier one if nothing that decides them changed
+(LoHuWiKa#166). The engine is deterministic: a stored result has the same bits as a new run, so
+CSV, binary file, measurements, warnings and exit code are the same.
+
+```sh
+lohuwika run --cache circuit.cir            # stored result, else simulate and store
+lohuwika run --format bin -o old.bin circuit.cir
+lohuwika run --reuse old.bin circuit.cir    # this result, if it fits
+lohuwika cache info [circuit.cir]
+lohuwika cache clear [circuit.cir]
+```
+
+Off by default. Per project in `<netlist stem>.lohuwika.toml`:
+
+```toml
+[simulation]
+cache = true                 # like --cache; --no-cache wins
+cache_min_seconds = 1        # shorter runs are not stored (default 1)
+cache_max_megabytes = 500    # lower limit than the default
+cache_dir = "results-cache"  # relative to this file
+```
+
+## Messages on standard error
+
+| Text | When |
+|---|---|
+| `cache: hit, result of 2026-12-18 01:23:45 UTC` | the stored result is used |
+| `cache: stored` | the run was stored |
+| `cache: miss, changed: <line>` | an entry of the same netlist file exists; the first line of the key that differs |
+| `cache: off for co-simulation`, `cache: off for --power` | these runs are never stored |
+| `lohuwika: warning W1460: cache entry damaged, simulated again` | the entry fails its checksums; it is deleted |
+| `lohuwika: warning W1461: cache not writable: <reason>` | the run succeeds without storing |
+| `lohuwika: error E1460: stored result does not fit: changed: <line>` | `--reuse` with a file of another circuit or other settings; exit 1, no output file |
+| `lohuwika: error E1461: result file has no circuit information` | `--reuse` with a version 1 file or one written with `--save`, `--digits` or `--thin`; exit 1 |
+
+## What decides a hit
+
+The key is one text, compared completely (the file name holds only its hash, so two circuits
+with the same hash never share a result):
+
+- logical netlist lines after includes, without comments, title and repeated spaces; not in
+  it: `.meas`, `.measure`, `.check`, `.save`, `.print`, `.plot`, `.probe`, `.width`, `.title`,
+  `.end`;
+- every file of the part libraries (`--lib`), by checksum;
+- all solver settings after command line and netlist (stop, steps, tolerances, method, fast
+  level) and the `.tran` start;
+- version of LoHuWiKa and a checksum of the running program: another build never takes the
+  result of an older one.
+
+Not in it: thread count, output file and format, `--save`, `--thin`, `--digits`. Changed
+measurements are computed from the stored waveforms.
+
+## Where and how much
+
+- Folder: `LOHUWIKA_CACHE_DIR`, else `$XDG_CACHE_HOME/lohuwika` or `~/.cache/lohuwika`
+  (Linux), `~/Library/Caches/lohuwika` (macOS), `%LOCALAPPDATA%\lohuwika\cache` (Windows).
+  Only the user can read it (the key holds the netlist). Nothing leaves the machine.
+- Entries are binary tables ([table-file.md](table-file.md)) with all rows and all bits, plus
+  key and counters of the run. Written under a temporary name and renamed at the end: two
+  processes with the same circuit leave one complete entry.
+- Limit: 2 GB or 10 % of the free disk, the smaller one. The entries used longest ago go first.
+- Not stored: runs below `cache_min_seconds` and results that would load slower than the run
+  took (reading at 300 MB/s assumed).

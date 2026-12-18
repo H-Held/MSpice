@@ -192,6 +192,20 @@ impl Table {
         out
     }
 
+    /// Append one row of [`Table::columns`] values, for a table read back from a file
+    /// (LoHuWiKa#166); kept like the rows of a run (RAM, then packed blocks).
+    pub fn push_row(&mut self, row: &[f64]) {
+        self.push(row);
+    }
+
+    /// Error when rows found no room, as at the end of a run (LoHuWiKa#165).
+    ///
+    /// # Errors
+    /// `out of memory for results at t = …`.
+    pub fn room(&self) -> Result<()> {
+        self.check_room()
+    }
+
     /// Columns of a full row in this table (time first), when it keeps only some.
     #[must_use]
     pub fn kept(&self) -> Option<&[usize]> {

@@ -31,9 +31,10 @@ standard output. It reads version 2 (below) and version 1 (`LHWKTAB1`, LoHuWiKa 
 | 8 | `u32` | number of columns `C`, time included |
 | 12 | `u32` | length `H` of the header text, a multiple of 8 |
 | 16 | `u32` | digits `n` of `--digits` (6 to 17) |
-| 20 | `u32` | 0 |
+| 20 | `u32` | length `E` of the result text, 0 or a multiple of 8 (LoHuWiKa#166) |
 | 24 | `H` bytes | CSV header line as UTF-8 without line end, padded with spaces |
-| 24 + `H` | blocks | until the end block |
+| 24 + `H` | `E` bytes | if `E > 0`: `u64` FNV-1a 64 of the rest, then key and result text of the run, UTF-8, padded with spaces ([cache.md](cache.md)) |
+| 24 + `H` + `E` | blocks | until the end block |
 
 Each block: `u32` rows `r`, `u32` byte count `b`, `u64` FNV-1a 64 of the `b` bytes, then the
 `b` bytes. A block holds at most 4096 rows. The end block has `r = 0` and `b = 8`; its bytes are
@@ -109,7 +110,8 @@ def read_table(path):
     columns, head, digits = struct.unpack_from("<III", raw, 8)
     names = raw[24:24 + head].decode().rstrip().split(",")
     bits = 52 if digits >= 17 else -(-digits * 33219 // 10000) - 1
-    rows, at = [], 24 + head
+    extra = struct.unpack_from("<I", raw, 20)[0]
+    rows, at = [], 24 + head + extra
     while True:
         r, size = struct.unpack_from("<II", raw, at)
         data, at = raw[at + 16:at + 16 + size], at + 16 + size

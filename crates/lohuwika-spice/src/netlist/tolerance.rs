@@ -155,9 +155,10 @@ impl Toleranced {
         f
     }
 
-    /// `n` random runs from `seed`: per run one draw per element, in element order.
-    /// Uniform in nominal ± tolerance; Gauss with σ = tolerance / 3, drawn again when the
-    /// value would not be positive.
+    /// `n` random runs from `seed`: per run one value per element with a tolerance above 0,
+    /// in element order (elements with 0 % take no random number). Uniform in nominal ±
+    /// tolerance from one number; Gauss with σ = tolerance / 3 from two numbers, drawn again
+    /// when the value would not be positive.
     #[must_use]
     pub fn monte_carlo(&self, n: usize, seed: u64) -> Vec<Vec<f64>> {
         let mut r = Random::new(seed);

@@ -56,15 +56,35 @@ pub(super) struct Frame {
     pub iq: *mut f64,
 }
 
+impl Frame {
+    /// No memory, no point, no charges.
+    pub const EMPTY: Self = Self {
+        memory: std::ptr::null_mut(),
+        length: 0,
+        x: std::ptr::null(),
+        x_len: 0,
+        ca: 0.0,
+        trap: 0.0,
+        q0: std::ptr::null(),
+        iq0: std::ptr::null(),
+        q: std::ptr::null_mut(),
+        iq: std::ptr::null_mut(),
+    };
+}
+
 /// Where the memory has what a part reads and writes.
 pub(super) struct Places {
-    /// First conductance, companion current and unknown; numbers of junctions, MOSFETs,
-    /// charges.
+    /// Slot of the first conductance.
     pub g: usize,
+    /// Slot of the first companion current.
     pub j: usize,
+    /// Slot of unknown 0.
     pub x: usize,
+    /// Number of unknowns.
     pub n: usize,
+    /// Number of junctions.
     pub ne: usize,
+    /// Number of MOSFETs.
     pub nm: usize,
 }
 
@@ -92,7 +112,8 @@ pub(super) struct Team {
     ready: Alone<AtomicUsize>,
     finished: Alone<AtomicUsize>,
     failed: AtomicBool,
-    /// Largest junction move, as bits: they sort like the numbers.
+    /// Largest junction move, as bits: it is never negative or NaN, so the bits sort like the
+    /// numbers.
     moved: AtomicU64,
     missed: AtomicBool,
     job: UnsafeCell<(Job, Frame)>,
@@ -105,7 +126,7 @@ pub(super) struct Team {
 // `all` returns or unwinds only after every other core is back (`Settle`).
 unsafe impl Sync for Team {}
 
-struct SendPart<'a>(&'a mut Part, usize);
+struct SendPart<'a>(&'a mut Part);
 // SAFETY: a part owns all its data; the machine code pages are read only.
 unsafe impl Send for SendPart<'_> {}
 
@@ -142,18 +163,6 @@ impl Drop for Settle<'_> {
 
 impl Team {
     pub(super) fn new(size: usize) -> Self {
-        let none = Frame {
-            memory: std::ptr::null_mut(),
-            length: 0,
-            x: std::ptr::null(),
-            x_len: 0,
-            ca: 0.0,
-            trap: 0.0,
-            q0: std::ptr::null(),
-            iq0: std::ptr::null(),
-            q: std::ptr::null_mut(),
-            iq: std::ptr::null_mut(),
-        };
         Self {
             size,
             round: Alone(AtomicUsize::new(0)),
@@ -162,7 +171,7 @@ impl Team {
             failed: AtomicBool::new(false),
             moved: AtomicU64::new(0),
             missed: AtomicBool::new(false),
-            job: UnsafeCell::new((Job::Stop, none)),
+            job: UnsafeCell::new((Job::Stop, Frame::EMPTY)),
         }
     }
 
@@ -234,9 +243,10 @@ impl Team {
         let (own, others) = parts.split_at_mut(1);
         std::thread::scope(|scope| {
             for part in others {
-                let part = SendPart(part, 0);
+                let part = SendPart(part);
                 scope.spawn(move || {
-                    let SendPart(part, mut seen) = { part };
+                    let SendPart(part) = { part };
+                    let mut seen = 0;
                     let mut guard = Guard {
                         team: self,
                         done: false,
@@ -453,7 +463,9 @@ pub(super) fn plan(
     size: usize,
 ) -> Option<Plan> {
     let mut splits: Vec<Split> = code.iter().map(|c| split(c, size)).collect();
-    // Program 0 runs once on one core: the same slots, but no parts.
+    // Program 0 (CONST) runs once on one core, in `build`: it needs the same slots. Its part
+    // programs are built below like the others but never run (cleanup 203, A3: kept, a part
+    // that fails `make` still turns the team down).
     renumber(&mut splits, base, memory);
     let length = memory.len();
     let make = |c: &Vec<Stmt>| -> Option<Option<Program>> {
@@ -554,18 +566,7 @@ mod tests {
         parts[2].from[0] = 1;
         let ran = team.run_guarded(&mut parts, &work, |own| {
             for _ in 0..3 {
-                let frame = Frame {
-                    memory: std::ptr::null_mut(),
-                    length: 0,
-                    x: std::ptr::null(),
-                    x_len: 0,
-                    ca: 0.0,
-                    trap: 0.0,
-                    q0: std::ptr::null(),
-                    iq0: std::ptr::null(),
-                    q: std::ptr::null_mut(),
-                    iq: std::ptr::null_mut(),
-                };
+                let frame = Frame::EMPTY;
                 team.all(Job::Exact, frame, own, &work, || {});
             }
         });
@@ -618,14 +619,7 @@ mod tests {
             let frame = Frame {
                 memory: memory.values.as_mut_ptr(),
                 length: memory.values.len(),
-                x: std::ptr::null(),
-                x_len: 0,
-                ca: 0.0,
-                trap: 0.0,
-                q0: std::ptr::null(),
-                iq0: std::ptr::null(),
-                q: std::ptr::null_mut(),
-                iq: std::ptr::null_mut(),
+                ..Frame::EMPTY
             };
             // Busy from the hand-over on: worker 2 may not have started when worker 1 fails.
             busy.store(1, Ordering::Release);

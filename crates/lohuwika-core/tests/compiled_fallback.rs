@@ -111,6 +111,74 @@ fn early_effect_runs_compiled_within_the_limit() {
     assert!(worst <= 1.0, "error {worst} of the limit");
 }
 
+/// Cleanup 203 (T1): a PNP stage with forward and reverse Early voltage runs compiled and stays
+/// within the limit of LoHuWiKa#163 R3 against the general solver (the NPN test above does not
+/// reach the signs of the PNP stamps).
+#[test]
+fn pnp_early_effect_runs_compiled_within_the_limit() {
+    let mut c = Circuit::new();
+    let dc = Waveform {
+        high: 5.0,
+        ..Waveform::default()
+    };
+    // Base 0.6 V to 0.8 V below the emitter at 5 V.
+    let input = Waveform {
+        low: 4.4,
+        high: 4.2,
+        rise: 1e-4,
+        fall: 1e-4,
+        on: 5e-4,
+        period: 1e-3,
+        ..Waveform::default()
+    };
+    c.voltage("vcc", "0", dc, "i(v1)").unwrap();
+    c.voltage("in", "0", input, "").unwrap();
+    c.resistor("in", "b", 1e3).unwrap();
+    c.resistor("c", "0", 1e3).unwrap();
+    let m = BjtParams {
+        vaf: 30.0,
+        var: 10.0,
+        cje: 1e-12,
+        ..BjtParams::default()
+    };
+    c.pnp_model("c", "b", "vcc", &m).unwrap();
+    let s = settings(true);
+    let table = c.run_table(&s).unwrap();
+    assert_eq!(table.fallback, None);
+    let compiled = table.into_samples();
+    let general = c.run(&settings(false)).unwrap();
+    let mut worst = 0.0_f64;
+    for k in 1..general.nodes.len() {
+        let top = general
+            .samples
+            .iter()
+            .map(|x| x.volts[k].abs())
+            .fold(0.0, f64::max);
+        let limit = 10.0 * (s.rel_tol * top + s.abs_tol);
+        for a in &compiled.samples {
+            let i = general.samples.partition_point(|b| b.time < a.time);
+            let b = &general.samples[i.min(general.samples.len() - 1)];
+            let want = if i == 0 || b.time == a.time {
+                b.volts[k]
+            } else {
+                let p = &general.samples[i - 1];
+                let f = (a.time - p.time) / (b.time - p.time);
+                p.volts[k] + f * (b.volts[k] - p.volts[k])
+            };
+            worst = worst.max((a.volts[k] - want).abs() / limit);
+        }
+    }
+    // The stage switches: the collector swings by volts, not only by noise.
+    let vc = general.nodes.iter().position(|n| n == "c").unwrap();
+    let swing = general
+        .samples
+        .iter()
+        .map(|x| x.volts[vc])
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(swing > 1.0, "collector at most {swing} V");
+    assert!(worst <= 1.0, "error {worst} of the limit");
+}
+
 #[test]
 fn gear_runs_on_the_general_solver_with_the_same_bits() {
     // RC low pass (the transistor stage needs more than the step limit with Gear, also on

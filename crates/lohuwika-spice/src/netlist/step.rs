@@ -5,7 +5,7 @@
 //! Syntax as LTspice (assumed, 2026-12-09):
 //!
 //! - `.step param <name> <start> <stop> <incr>`: `start`, `start + incr`, ... up to `stop`
-//!   (a value within 1e-9 of the span past `stop` still counts);
+//!   (a value up to 1e-9 of one increment past `stop` still counts);
 //! - `.step param <name> list <v1> <v2> ...`;
 //! - `.step dec|oct param <name> <start> <stop> <points>`: `points` per decade or octave,
 //!   from `start` up to `stop`.

@@ -133,19 +133,7 @@ impl InductorCurve {
     /// from 0 A, odd in the current.
     #[must_use]
     pub fn flux(&self, amps: f64) -> f64 {
-        let x = amps.abs();
-        let first = self.points[0];
-        let phi = if x < first.0 {
-            first.1 * x
-        } else {
-            // One segment search for the flux and the inductance (per Newton step).
-            let seg = self.segment(x);
-            let k = seg.unwrap_or(self.points.len() - 1);
-            let (i0, l0) = self.points[k];
-            let l = self.inductance_in(seg, x);
-            self.flux_at[k] + 0.5 * (l0 + l) * (x - i0)
-        };
-        phi.copysign(amps)
+        self.flux_and_inductance(amps).0
     }
 
     /// [`flux`](Self::flux) and [`inductance`](Self::inductance) at `amps` with one segment
@@ -157,6 +145,7 @@ impl InductorCurve {
         if x < first.0 {
             return ((first.1 * x).copysign(amps), first.1);
         }
+        // One segment search for the flux and the inductance (per Newton step).
         let seg = self.segment(x);
         let k = seg.unwrap_or(self.points.len() - 1);
         let (i0, l0) = self.points[k];
@@ -307,4 +296,25 @@ fn short(v: f64) -> String {
     let s = format!("{v:.6}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     s.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::InductorCurve;
+
+    /// Cleanup 203 (T2): one search gives exactly the values of `flux` and `inductance`, for
+    /// both signs, below the first point, inside and beyond the table.
+    #[test]
+    fn flux_and_inductance_match_the_single_calls() {
+        let curve = InductorCurve::new("L1", &[(0.5, 10e-6), (1.0, 8e-6), (2.0, 3e-6)])
+            .expect("valid table");
+        for amps in [0.0, 0.2, -0.2, 0.5, 0.75, -0.75, 1.5, -2.0, 3.0, -3.0] {
+            let (phi, l) = curve.flux_and_inductance(amps);
+            assert_eq!(phi.to_bits(), curve.flux(amps).to_bits(), "{amps}");
+            assert_eq!(l.to_bits(), curve.inductance(amps).to_bits(), "{amps}");
+        }
+        // Odd flux, even inductance.
+        assert_eq!(curve.flux(-1.5), -curve.flux(1.5));
+        assert_eq!(curve.inductance(-1.5), curve.inductance(1.5));
+    }
 }

@@ -91,7 +91,7 @@ counts.
 | 190 | [suite50 tool: `case` gives exit 2 for a CSV error, a NaN error names the other file](190-suite50-tool-exit-and-file-names/rd.md) | ready | easy | - | dev | none |
 | 191 | [Cache: compare the key from the head of a file, not from every block](191-cache-lookup-reads-head-only/rd.md) | ready | medium | - | dev | none |
 | 192 | [Formulas in the compiled code](192-formulas-in-compiled-code/rd.md) | ready | expert | - | dev | none (163 done) |
-| 193 | [CSV writer: `auto` never slower than `--threads 1`](193-csv-writer-auto-not-slower/rd.md) | ready | medium | - | dev | none (008 done) |
+| 193 | [CSV writer: `auto` never slower than `--threads 1`](193-csv-writer-auto-not-slower/rd.md) | in-progress | medium | - | dev | none (008 done) |
 | 194 | [Memory budget `--max-ram`](194-max-ram-budget/rd.md) | ready | medium | - | dev | none |
 | 195 | [Recording only the signals of the checks, and a time window](195-record-checks-window/rd.md) | ready | medium | - | dev | none |
 | 196 | [Pass/fail mode: measurements while running, no waveform](196-record-pass-fail/rd.md) | ready | hard | - | dev | none |

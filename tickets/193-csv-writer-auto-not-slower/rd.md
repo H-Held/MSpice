@@ -1,10 +1,10 @@
 # 193 - CSV writer: `auto` never slower than `--threads 1`
 
-- Status: ready
+- Status: in-progress
 - Difficulty: medium (measure, then a rule for the writer threads)
 - Task: none
 - Requested by: Henry (2026-12-18, gap of 161, decision 008)
-- Locked by: none
+- Locked by: DennisPockrandt (Claude Code)
 - Base: dev
 - Branch: ticket/193-csv-writer-auto-not-slower
 - Merge into: dev

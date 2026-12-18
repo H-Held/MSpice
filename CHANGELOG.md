@@ -7,6 +7,13 @@ or `(Z)`. Rules: [docs/WORKFLOW.md](docs/WORKFLOW.md#versions).
 
 ### Added
 
+- `lohuwika run --mc <n> [--seed <s>]` and `--wc`: tolerance analysis (LoHuWiKa#063).
+  `.tol <element|type> <percent> [dist=uniform|gauss]`, defaults R 1 %, C 10 %, L 20 %.
+  Monte Carlo with a seeded generator (same seed, same CSV on every system); worst case
+  over all corners up to 1024, else from sensitivities. CSV with the column `run` and one
+  column per element value; statistics per measurement (min, max, mean, σ) and the yield of
+  the checks, exit 3 below 100 %. Errors E1060 to E1064 (docs/api/tolerance.md). Engine:
+  `netlist::tolerances`, `lohuwika_math::random`. (Y)
 - `lohuwika run`: parameter step `.step param <name> <start> <stop> <incr>`, `list`, `dec`,
   `oct`, up to 3 nested lines (LoHuWiKa#062). One full run per step; CSV with the columns
   `step` and the stepped parameters first, one measurement table for all steps, a failed

@@ -128,6 +128,83 @@ pub(crate) fn report_steps(steps: &[(usize, Vec<Outcome>)], err: &mut dyn Write)
     EXIT_CHECK
 }
 
+/// Statistics of tolerance runs (LoHuWiKa#063 R4): per measurement min, max, mean and σ over
+/// the runs where it is defined, per check its yield `<passed>/<n>`; then `yield <p>/<n>`,
+/// the runs that passed every check. `n` counts every run, failed runs included. Returns
+/// [`EXIT_CHECK`] and the text `yield <p>/<n>` when a check exists and not every run passed.
+pub(crate) fn report_tolerance(
+    runs: &[(usize, Vec<Outcome>)],
+    n: usize,
+    err: &mut dyn Write,
+) -> (i32, String) {
+    let Some((_, first)) = runs.iter().find(|(_, o)| !o.is_empty()) else {
+        return (EXIT_OK, String::new());
+    };
+    let mut table =
+        vec![["name", "unit", "min", "max", "mean", "sigma", "yield"].map(str::to_owned)];
+    for (m, o) in first.iter().enumerate() {
+        let values: Vec<f64> = runs
+            .iter()
+            .filter_map(|(_, r)| r.get(m).and_then(|o| o.value))
+            .collect();
+        let missing = runs.len() - values.len();
+        if missing > 0 {
+            let _ = writeln!(
+                err,
+                "warning: .meas {}: undefined in {missing} of {n} runs",
+                o.name
+            );
+        }
+        let stats = lohuwika_math::random::mean_sigma(&values);
+        let low = values.iter().copied().reduce(f64::min);
+        let high = values.iter().copied().reduce(f64::max);
+        let checked = o.check.map(|_| {
+            let passed = runs
+                .iter()
+                .filter(|(_, r)| r.get(m).is_some_and(|o| o.verdict == Verdict::Pass))
+                .count();
+            format!("{passed}/{n}")
+        });
+        table.push([
+            o.name.clone(),
+            o.unit.clone(),
+            num(low),
+            num(high),
+            num(stats.map(|s| s.0)),
+            num(stats.map(|s| s.1)),
+            checked.unwrap_or_else(|| "-".to_owned()),
+        ]);
+    }
+    let mut width = [0usize; 7];
+    for r in &table {
+        for (w, cell) in width.iter_mut().zip(r) {
+            *w = (*w).max(cell.chars().count());
+        }
+    }
+    for r in &table {
+        let cells: Vec<String> = r
+            .iter()
+            .zip(width)
+            .map(|(c, w)| format!("{c:<w$}"))
+            .collect();
+        let _ = writeln!(err, "{}", cells.join(" | ").trim_end());
+    }
+    if first.iter().all(|o| o.check.is_none()) {
+        return (EXIT_OK, String::new());
+    }
+    let passed = runs
+        .iter()
+        .filter(|(_, r)| crate::step_cmd::passed(r))
+        .count();
+    let text = format!("yield {passed}/{n}");
+    if passed == n {
+        let _ = writeln!(err, "{text}");
+        return (EXIT_OK, text);
+    }
+    let _ = writeln!(err, "error E1001: {text}");
+    (EXIT_CHECK, text)
+}
+
 /// `<n> of <m> checks failed` (E1001).
 pub(crate) fn failed_text(outcomes: &[Outcome]) -> String {
     let checks = outcomes

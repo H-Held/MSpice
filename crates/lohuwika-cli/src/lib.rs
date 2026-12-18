@@ -132,8 +132,13 @@ Options of run:
                         <netlist stem>.lohuwika.toml; docs/api/cache.md)
   --no-cache            no stored result, wins over --cache and the project file
   --reuse <file.bin>    take the result of an earlier 'run --format bin' if it fits
-  --jobs <n>            .step in the netlist: run n steps at once, one core each
+  --jobs <n>            .step, --mc, --wc: run n runs at once, one core each
                         (default: the allowed cores; docs/api/step.md)
+  --mc <n>              Monte Carlo: n runs with random values of the toleranced R, C
+                        and L (.tol, docs/api/tolerance.md); statistics and yield
+  --seed <s>            with --mc: random numbers from seed s (default: printed)
+  --wc                  worst case: all corners of the tolerances, or with more than
+                        1024 corners per measurement from its sensitivities
   --fixed-step          fixed steps of the .tran maximum step instead of adaptive steps
   --fast[=1|2|3]        fast mode, level 2 without a number: looser tolerances, larger
                         errors than normal (docs/api/fast-mode.md). Level 1 about 2.3,
@@ -449,6 +454,9 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
     let mut libraries: Vec<String> = Vec::new();
     let mut show_timing = false;
     let mut jobs = None;
+    let mut mc: Option<usize> = None;
+    let mut seed: Option<u64> = None;
+    let mut wc = false;
     let mut k = 0;
     while k < args.len() {
         let a = args[k].as_str();
@@ -571,6 +579,20 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 Some(n) if n >= 1 => jobs = Some(n),
                 _ => return report::usage_code(err, "E1052", "--jobs needs 1 or more"),
             }
+        } else if a == "--mc" {
+            k += 1;
+            match args.get(k).and_then(|v| v.parse::<usize>().ok()) {
+                Some(n) if (1..=lohuwika_spice::netlist::MAX_MC_RUNS).contains(&n) => mc = Some(n),
+                _ => return report::usage_code(err, "E1061", "--mc needs 1 to 100000 runs"),
+            }
+        } else if a == "--seed" {
+            k += 1;
+            match args.get(k).and_then(|v| v.parse::<u64>().ok()) {
+                Some(n) => seed = Some(n),
+                None => return usage_error(err, "--seed needs a whole number from 0 to 2^64 - 1"),
+            }
+        } else if a == "--wc" {
+            wc = true;
         } else if a == "--fixed-step" {
             opt.adaptive = false;
         } else if a == "--fast" || a.starts_with("--fast=") {
@@ -628,6 +650,72 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         return usage_error(err, "option --digits needs --format bin");
     }
     written.format = format;
+    // LoHuWiKa#062, #063: options a run of many runs cannot use.
+    let other = [
+        (!cosim.config.is_empty(), "--cosim"),
+        (!cosim.power.is_empty(), "--power"),
+        (reuse.is_some(), "--reuse"),
+        (use_cache == Some(true), "--cache"),
+        (format == Format::Binary, "--format bin"),
+        (!op_out.is_empty(), "--op-out"),
+        (!reports.is_empty(), "--report"),
+        (written.thin.is_some(), "--thin"),
+        (show_timing, "--timing"),
+    ];
+    let conflict = other.iter().find(|(given, _)| *given).map(|(_, o)| *o);
+    if mc.is_some() && wc {
+        return report::usage_code(err, "E1060", "choose --mc or --wc");
+    }
+    if seed.is_some() && mc.is_none() {
+        return usage_error(err, "--seed needs --mc");
+    }
+    if mc.is_some() || wc {
+        let what = if wc { "--wc" } else { "--mc" };
+        if let Some(option) = conflict {
+            return usage_error(err, &format!("{option} cannot be used with {what}"));
+        }
+        let deck = lohuwika_spice::netlist::read_spice_file(&netlist, &ReadOptions::default());
+        if !matches!(lohuwika_spice::netlist::step_sweep(&deck), Ok(None)) {
+            return usage_error(err, &format!("{what} cannot be used with .step"));
+        }
+        let flat = if libraries.is_empty() {
+            lohuwika_spice::netlist::flatten(&deck, &FlattenOptions::default())
+        } else {
+            lohuwika_spice::netlist::flatten_with_parts(&deck, &FlattenOptions::default())
+        };
+        let tol = match lohuwika_spice::netlist::tolerances(&flat) {
+            Ok(t) => t,
+            Err(e) => {
+                return step_cmd::refused(err, e.code, &e.loc.file, e.loc.line, &e.message).code
+            }
+        };
+        let method = match mc {
+            Some(n) => step_cmd::Method::MonteCarlo(
+                n,
+                seed.unwrap_or_else(|| {
+                    let s = step_cmd::new_seed();
+                    let _ = writeln!(err, "notice: seed {s}");
+                    s
+                }),
+            ),
+            None => step_cmd::Method::WorstCase,
+        };
+        let steps = step_cmd::Steps {
+            netlist: &netlist,
+            vary: step_cmd::Vary::Elements {
+                flat: &flat,
+                tol: &tol,
+            },
+            opt: &opt,
+            max_steps,
+            libraries: &libraries,
+            save: &save,
+            output: &output,
+            jobs,
+            threads,
+        };
+        return step_cmd::run_tolerance(&steps, method, out, err).code;
+    }
     // LoHuWiKa#062: `.step` in the netlist file. Only files that name it are read twice.
     let stepped = std::fs::read(&netlist)
         .ok()
@@ -641,18 +729,7 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             }
         };
         if let Some(sweep) = sweep {
-            let other = [
-                (!cosim.config.is_empty(), "--cosim"),
-                (!cosim.power.is_empty(), "--power"),
-                (reuse.is_some(), "--reuse"),
-                (use_cache == Some(true), "--cache"),
-                (format == Format::Binary, "--format bin"),
-                (!op_out.is_empty(), "--op-out"),
-                (!reports.is_empty(), "--report"),
-                (written.thin.is_some(), "--thin"),
-                (show_timing, "--timing"),
-            ];
-            if let Some((_, option)) = other.iter().find(|(given, _)| *given) {
+            if let Some(option) = conflict {
                 return usage_error(err, &format!("{option} cannot be used with .step"));
             }
             if let Some(p) = step_cmd::unknown_parameter(&deck, &sweep) {
@@ -663,8 +740,10 @@ fn run_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             }
             let steps = step_cmd::Steps {
                 netlist: &netlist,
-                deck: &deck,
-                sweep: &sweep,
+                vary: step_cmd::Vary::Params {
+                    deck: &deck,
+                    sweep: &sweep,
+                },
                 opt: &opt,
                 max_steps,
                 libraries: &libraries,

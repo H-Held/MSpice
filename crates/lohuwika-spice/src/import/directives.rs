@@ -86,6 +86,8 @@ impl Importer<'_> {
                         return fail(&d.loc, ".step: only in the netlist file, not in an include");
                     }
                 }
+                // LoHuWiKa#063: `lohuwika run --mc` / `--wc` read `.tol`; a single run ignores it.
+                ".tol" => {}
                 ".save" => self.save(d)?,
                 ".op" => {
                     if let Some(extra) = d.tokens.get(1) {
